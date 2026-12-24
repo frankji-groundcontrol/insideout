@@ -39,9 +39,9 @@ because they are the only two the server refuses to boot without.
 `./scripts/env.sh check` validates them at any time — and shows the defaults
 in effect for every unset optional, tagged by consumer — while the `dev.sh`
 wrapper below runs that check automatically before launching.
-`./scripts/env.sh edit` lists every variable with its live state (set,
-default-from-the-skeleton, missing, placeholder, unset) and lets you set or
-clear one; secrets stay masked both on screen and while typing.
+`./scripts/env.sh edit` asks about one group of settings at a time (`edit ai`
+goes straight to the AI coach), and `edit --list` prints every variable with
+its live state; secrets stay masked both on screen and while typing.
 
 Neither process loads the root `.env` itself — the Go server reads plain
 environment variables; docker-compose interpolates the file directly.

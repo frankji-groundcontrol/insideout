@@ -1,287 +1,215 @@
 #!/usr/bin/env python3
-"""Interactive editor for InsideOut's environment — `scripts/env.sh edit`.
+"""Question-and-answer editor for the root .env — `scripts/env.sh edit`.
 
-A scrollable list of every variable the repo knows about: what is set, what
-merely came from `.env.example`, what is required and missing, and which
-component reads it. ↑/↓ move, Enter sets, `c` clears, `/` filters, `q` quits.
+    env.sh edit            a short menu of groups; pick one, answer its questions
+    env.sh edit ai         go straight to a group
+    env.sh edit model      go straight to every setting whose name contains that
+    env.sh edit --list     every variable and its state, no terminal needed
 
-All of the logic lives in env_catalog.py; this file only draws. curses needs a
-tty, so keeping the two apart is what makes the behaviour testable at all —
-`--list` renders the same rows non-interactively, and that is the surface the
-test_env_*.py files assert on.
-
-Secrets are masked in BOTH directions: shown as ••••••, typed as ******. The
-catalog decides by variable NAME, before any value reaches the screen.
-
-Writes only the root .env. `env.sh propagate` regenerates any component
-copies (none today) and this offers to re-run it on exit when anything
-changed.
+Each answer is saved as soon as it is given. Which variables exist, what they
+mean and what state they are in comes from env_catalog.py; whether a value is
+usable comes from `env.sh check`. A secret is decided by variable NAME, is
+never printed, and is typed as `*`.
 """
 
 from __future__ import annotations
 
-import curses
 import os
+import re
+import secrets
+import select
+import shutil
 import subprocess
 import sys
-import unicodedata
+import termios
+import textwrap
 from pathlib import Path
+
+try:
+    import readline  # noqa: F401  arrow keys while typing a visible value
+except ImportError:
+    pass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import env_catalog as cat  # noqa: E402
 
-#: `default` gets its own mark so you can see at a glance which values you
-#: chose and which merely came from the skeleton.
 MARK = {"missing": "!", "placeholder": "~", "unset": "·", "default": "=", "set": "✓"}
 
-
-def _pair(status: str) -> int:
-    try:
-        return curses.color_pair(
-            {"missing": 1, "placeholder": 2, "set": 3, "unset": 4, "default": 4}[status])
-    except curses.error:
-        return curses.A_NORMAL      # a terminal with no colour still renders
-
-
-def _try(fn, *args):
-    """Call an optional curses capability; None if the terminal lacks it."""
-    try:
-        return fn(*args)
-    except curses.error:
-        return None
+#: Menu groups; a variable joins the first pattern its name matches, so the
+#: last one catches everything else.
+GROUPS = (
+    ("Database", r"^DATABASE_"),
+    ("Sign-in secret", r"JWT_SECRET"),
+    ("AI coach", r"_(LLM|AI)_"),
+    ("Email", r"_MAIL_|PUBLIC_URL"),
+    ("GitHub", r"GITHUB|_GH_"),
+    ("Docker", r"^POSTGRES_|^(SERVER|CLIENT)_PORT$"),
+    ("Server", r""),
+)
 
 
-def _width(ch: str) -> int:
-    """Terminal columns one character occupies (1, or 2 for CJK/fullwidth)."""
-    return 2 if unicodedata.east_asian_width(ch) in "WF" else 1
+def grouped(root: Path) -> dict[str, list[cat.Var]]:
+    """Every variable by menu group, in the order .env.example lists them."""
+    order = [name for name, *_ in cat.parse_skeleton(root / ".env.example")]
+    rank = {name: i for i, name in enumerate(order)}
+    out: dict[str, list[cat.Var]] = {label: [] for label, _ in GROUPS}
+    for v in sorted(cat.build(root), key=lambda v: rank.get(v.name, len(rank))):
+        out[next(label for label, rx in GROUPS if re.search(rx, v.name))].append(v)
+    return out
 
 
-def _clip(text: str, cols: int) -> str:
-    """Truncate to `cols` terminal COLUMNS and pad to exactly that width.
+def find(root: Path, query: str) -> list[cat.Var]:
+    """A menu number, the start of a group's name, or any part of a setting's."""
+    groups, q = grouped(root), query.strip().lower()
+    labels = list(groups)
+    if q.isdigit():
+        return groups[labels[int(q) - 1]] if 1 <= int(q) <= len(labels) else []
+    for label in labels:
+        if label.lower().startswith(q):
+            return groups[label]
+    every = [v for vs in groups.values() for v in vs]
+    return ([v for v in every if v.name.lower() == q]
+            or [v for v in every if q in v.name.lower()])
 
-    curses' `n` argument counts characters, not columns, so a plain `text[:n]`
-    lets a CJK string occupy twice its budget and spill past the edge. The
-    skeleton comments in this repo are bilingual, so the hint line hits this on
-    most rows.
+
+def group_state(vs: list[cat.Var]) -> str:
+    todo = [v.name for v in vs if v.status in ("missing", "placeholder")]
+    if todo:
+        return "! needs " + ", ".join(todo)
+    n = sum(v.status == "set" for v in vs)
+    return f"✓ {n} set" if n else "· nothing set (optional)"
+
+
+def now(v: cat.Var) -> str:
+    """The current value in words; never a secret's value."""
+    if v.placeholder:
+        return "still the placeholder, needs a real value"
+    if v.value:
+        return "set (hidden)" if v.secret else v.value
+    return "not set" + (f" (example: {v.example})" if v.example else "")
+
+
+def help_text(v: cat.Var) -> str:
+    """The English half of the bilingual comment above the variable."""
+    return re.split(r"[\u3000-\u9fff\uff00-\uffef]", v.comment, maxsplit=1)[0].rstrip(" /")
+
+
+def read_hidden(prompt: str) -> str:
+    """Read one secret, echoing `*`. Esc or a multi-line paste returns "".
+
+    Not getpass: it shows nothing at all, so a paste looks like it failed, and
+    macOS cuts a line-mode read at 1024 bytes, shorter than a private key.
     """
-    out, used = [], 0
-    for ch in text:
-        cw = _width(ch)
-        if used + cw > cols:
-            break
-        out.append(ch)
-        used += cw
-    return "".join(out) + " " * (cols - used)
-
-
-def put(scr, y: int, x: int, text: str, attr: int = curses.A_NORMAL) -> None:
-    """Write a line, clamped so it can never touch the bottom-right cell.
-
-    curses refuses a write that would fill the last column of the last row (it
-    implies a scroll) and raises `addnwstr() returned ERR`. A full-width status
-    line at h-1 therefore crashes the app — in the reference implementation
-    that happened on the first Enter keypress, with 29 unit tests green. Clamp
-    to w-1 and swallow the error at the edges so a narrow terminal degrades
-    instead of aborting.
-    """
-    h, w = scr.getmaxyx()
-    if not (0 <= y < h) or w <= 1:
-        return
-    room = w - x - 1
-    if room <= 0:
-        return
+    fd = sys.stdin.fileno()
+    saved = termios.tcgetattr(fd)
+    raw = termios.tcgetattr(fd)
+    raw[3] &= ~(termios.ICANON | termios.ECHO | termios.IEXTEN)
+    buf, shown = bytearray(), 0
     try:
-        scr.addstr(y, x, _clip(text, room), attr)
-    except curses.error:
-        pass
-
-
-class Editor:
-    def __init__(self, root: Path):
-        self.root = root
-        self.vars = cat.build(root)
-        #: The unfiltered catalog. The header must always describe the WHOLE
-        #: environment — summarising the filtered view reports "0 yours" the
-        #: moment you press `/`, which reads as data loss.
-        self.all = list(self.vars)
-        self.filtered = False
-        self.sel = 0
-        self.top = 0
-        self.dirty: set[str] = set()
-        self.msg = ""
-
-    # ---- drawing ---------------------------------------------------------
-    def draw(self, scr) -> None:
-        scr.erase()
-        h, w = scr.getmaxyx()
-        body = max(1, h - 6)          # header(2) + hint(1) + keys(1) + msg(1)
-        self._scroll(body)
-
-        put(scr, 0, 0, " InsideOut environment ", curses.A_REVERSE)
-        shown = "" if not self.filtered else f"  [showing {len(self.vars)}]"
-        put(scr, 1, 0, f" {cat.env_path(self.root)} — {cat.summary(self.all)}{shown}",
-            curses.A_DIM)
-
-        for i in range(body):
-            idx = self.top + i
-            if idx >= len(self.vars):
-                break
-            self._row(scr, 2 + i, self.vars[idx], idx == self.sel)
-
-        if self.vars:
-            put(scr, h - 3, 0, f" {self._hint(self.vars[self.sel])}", curses.A_DIM)
-        put(scr, h - 2, 0,
-            " ↑/↓ move · enter set · c clear · / filter outstanding · q quit ",
-            curses.A_REVERSE)
-        if self.msg:
-            put(scr, h - 1, 0, f" {self.msg}", curses.A_BOLD)
-        scr.refresh()
-
-    def _row(self, scr, y: int, v: cat.Var, active: bool) -> None:
-        attr = curses.A_REVERSE if active else curses.A_NORMAL
-        req = "required" if v.required else "optional"
-        who = ",".join(v.components) or "server"
-        line = (f" {MARK[v.status]} {v.name:<29} {v.display()[:26]:<28} "
-                f"{req:<9} {who}")
-        put(scr, y, 0, line, attr | _pair(v.status))
-
-    def _hint(self, v: cat.Var) -> str:
-        """Help text for the selected row.
-
-        A skeleton comment block attaches to the FIRST key under it, so later
-        keys in the same block have none. Fall back to what we do know rather
-        than showing a bare `NAME:` with nothing after it.
-        """
-        if v.comment:
-            return f"{v.name}: {v.comment}"
-        bits = ["required" if v.required else "optional"]
-        bits.append("read by " + (", ".join(v.components) or "the Go server"))
-        if v.example:
-            bits.append(f"example: {v.example}")
-        if v.status == "default":
-            bits.append("currently the .env.example value, not one you chose")
-        return f"{v.name}: " + " · ".join(bits)
-
-    def _scroll(self, body: int) -> None:
-        self.sel = max(0, min(self.sel, len(self.vars) - 1))
-        if self.sel < self.top:
-            self.top = self.sel
-        elif self.sel >= self.top + body:
-            self.top = self.sel - body + 1
-
-    # ---- editing ---------------------------------------------------------
-    def prompt(self, scr, v: cat.Var) -> str | None:
-        """Read a value. Secrets echo as `*`, so nothing sensitive reaches the
-        screen or a scrollback buffer. Esc cancels; empty input keeps the
-        current value (clearing is the explicit `c` key instead)."""
-        h, w = scr.getmaxyx()
-        label = f" {v.name} = " + ("(hidden) " if v.secret else "")
-        buf: list[str] = []
-        _try(curses.curs_set, 1)          # optional capability, see run()
-        try:
-            while True:
-                shown = "*" * len(buf) if v.secret else "".join(buf)
-                put(scr, h - 1, 0, label + shown, curses.A_BOLD)
-                try:
-                    scr.move(h - 1, min(len(label) + len(shown), w - 2))
-                except curses.error:
-                    pass
-                scr.refresh()
-                ch = scr.get_wch()
-                if ch == "\x1b":                          # Esc
-                    return None
-                if ch in ("\n", "\r", curses.KEY_ENTER):
-                    return "".join(buf)
-                if ch in ("\x7f", "\b", curses.KEY_BACKSPACE, 263):
-                    if buf:
-                        buf.pop()
-                elif isinstance(ch, str) and ch.isprintable():
-                    buf.append(ch)
-        finally:
-            _try(curses.curs_set, 0)
-
-    def _reload(self, keep: str) -> None:
-        """Rebuild after a write and follow the row that moved.
-
-        Re-sorting relocates the edited variable (it just became `set`); without
-        following it the cursor silently lands on an unrelated one — which is
-        how Piper's TUI overran its target and clobbered a real value.
-        """
-        self.all = cat.build(self.root)
-        self.vars = ([v for v in self.all if v.status != "set"]
-                     if self.filtered else list(self.all))
-        self.sel = next((i for i, x in enumerate(self.vars) if x.name == keep),
-                        min(self.sel, max(0, len(self.vars) - 1)))
-
-    def apply(self, v: cat.Var, value: str | None) -> None:
-        if value is None:
-            cat.clear_var(self.root, v.name)
-            self.msg = f"{v.name} cleared in .env"
-        else:
-            cat.set_var(self.root, v.name, value)
-            self.msg = f"{v.name} saved to .env"
-        self.dirty.add(v.name)
-        self._reload(v.name)
-
-    # ---- loop ------------------------------------------------------------
-    def run(self, scr) -> None:
-        # curses waits ESCDELAY (1000ms by default) after a bare ESC to see
-        # whether it begins an escape sequence, which makes cancelling feel
-        # broken. 25ms is still long enough to assemble a real arrow key.
-        curses.set_escdelay(25)
-        # Every capability below is optional. TERM=vt100/vt220/ansi/dumb have
-        # no cursor-visibility or default-colour support, and an unguarded call
-        # aborts the whole tool with a raw traceback — the opposite of put()'s
-        # promise that a limited terminal degrades rather than crashes.
-        _try(curses.curs_set, 0)
-        if _try(curses.use_default_colors) is not None:
-            for i, c in ((1, curses.COLOR_RED), (2, curses.COLOR_YELLOW),
-                         (3, curses.COLOR_GREEN), (4, curses.COLOR_BLUE)):
-                _try(curses.init_pair, i, c, -1)
+        termios.tcsetattr(fd, termios.TCSAFLUSH, raw)   # before the prompt shows
+        print(prompt, end="", flush=True)
         while True:
-            self.draw(scr)
-            try:
-                key = scr.get_wch()
-            except curses.error:
-                continue
-            if key in ("q", "Q"):
-                return
-            if key in (curses.KEY_UP, "k"):
-                self.sel = max(0, self.sel - 1)
-            elif key in (curses.KEY_DOWN, "j"):
-                self.sel = min(len(self.vars) - 1, self.sel + 1)
-            elif key == curses.KEY_NPAGE:
-                self.sel = min(len(self.vars) - 1, self.sel + 10)
-            elif key == curses.KEY_PPAGE:
-                self.sel = max(0, self.sel - 10)
-            elif key == "/":
-                self.filtered = not self.filtered
-                self.all = cat.build(self.root)
-                self.vars = ([v for v in self.all if v.status != "set"]
-                             if self.filtered else list(self.all))
-                if not self.vars:                      # nothing outstanding
-                    self.vars, self.filtered = list(self.all), False
-                    self.msg = "nothing outstanding — showing everything"
-                self.sel = self.top = 0
-            elif key in ("\n", "\r", curses.KEY_ENTER):
-                if not self.vars:
-                    continue
-                v = self.vars[self.sel]
-                got = self.prompt(scr, v)
-                if got:
-                    self.apply(v, got)
-                else:
-                    self.msg = "cancelled"
-            elif key in ("c", "C"):
-                if not self.vars:
-                    continue
-                v = self.vars[self.sel]
-                if v.value:
-                    self.apply(v, None)
+            ch = os.read(fd, 1)
+            if ch == b"\n":
+                break
+            if ch in (b"", b"\x04"):
+                raise EOFError
+            if ch == b"\x1b":                            # Esc, or an arrow key
+                termios.tcflush(fd, termios.TCIFLUSH)
+                print("\n  cancelled", end="")
+                return ""
+            if ch in (b"\x7f", b"\b"):
+                while buf and buf.pop() & 0xC0 == 0x80:  # a whole UTF-8 character
+                    pass
+            elif ch >= b" ":
+                buf += ch
+            stars = min(len(buf.decode(errors="ignore")), 40)   # stay on one line
+            if stars != shown:
+                print(f"\r\x1b[K{prompt}{'*' * stars}", end="", flush=True)
+                shown = stars
+        rest = b""
+        while select.select([fd], [], [], 0.05)[0]:
+            rest += os.read(fd, 4096)
+        if rest.strip():     # else the other lines would answer the next questions
+            print("\n  that was more than one line, so nothing was saved", end="")
+            return ""
+        return buf.decode(errors="replace")
+    finally:
+        print()
+        termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+
+
+def ask(root: Path, v: cat.Var, position: str) -> None:
+    width = min(shutil.get_terminal_size().columns - 2, 88)
+    print(f"\n{v.name}  {position}{'  required' if v.required else ''}")
+    for line in textwrap.wrap(help_text(v), width - 2, max_lines=3, placeholder=" …"):
+        print(f"  {line}")
+    print(f"  now: {now(v)}")
+    jwt = v.name == "INSIDEOUT_JWT_SECRET"
+    if jwt:
+        print("  type g to generate one (everyone signed in will have to sign in again)")
+    value = (read_hidden("  new value (hidden): ") if v.secret
+             else input("  new value: ")).strip()
+    if not value:
+        return
+    env = cat.env_path(root)
+    if not env.exists():                     # keep the skeleton's comments and order
+        shutil.copyfile(root / ".env.example", env)
+        env.chmod(0o600)
+    if value == "-":
+        cat.clear_var(root, v.name)
+        print("  cleared")
+        return
+    cat.set_var(root, v.name, secrets.token_hex(32) if jwt and value == "g" else value)
+    print("  saved")
+
+
+def walk(root: Path, vs: list[cat.Var]) -> None:
+    """Ask about each variable; Ctrl-D leaves early with earlier answers kept."""
+    print("\nEnter keeps the current value, - clears it, Ctrl-D goes back.")
+    try:
+        for i, v in enumerate(vs, 1):
+            ask(root, v, f"({i} of {len(vs)})")
+    except EOFError:
+        print()
+
+
+def problems(root: Path) -> list[str]:
+    """What `env.sh check` objects to; it is the one judge of valid values."""
+    if not cat.env_path(root).exists():
+        return []
+    got = subprocess.run([str(root / "scripts" / "env.sh"), "check"], cwd=root,
+                         capture_output=True, text=True)
+    return [ln for ln in got.stdout.splitlines() if ln.startswith(("FAIL:", "warn:"))]
+
+
+def menu(root: Path) -> None:
+    while True:
+        print(f"\nInsideOut settings, saved in {cat.env_path(root)}\n")
+        groups = grouped(root)
+        todo = [v.name for vs in groups.values() for v in vs
+                if v.status in ("missing", "placeholder")]
+        for i, (label, vs) in enumerate(groups.items(), 1):
+            print(f"  {i}  {label:<16} {group_state(vs)}")
+        for line in problems(root):
+            if not any(name in line for name in todo):   # already marked "needs"
+                print(f"\n  {line}")
+        try:
+            query = input("\nNumber, or part of a setting's name (Enter to finish): ").strip()
+        except EOFError:
+            print()
+            return
+        if not query:
+            return
+        found = find(root, query)
+        if found:
+            walk(root, found)
+        else:
+            print(f"\nNo setting matches {query!r}.")
 
 
 def render_rows(root: Path) -> list[str]:
-    """The same rows the TUI shows, as plain text. The testable surface."""
+    """Every variable and its state as plain text, for `--list`."""
     vars_ = cat.build(root)
     rows = [cat.summary(vars_)]
     for v in vars_:
@@ -293,47 +221,33 @@ def render_rows(root: Path) -> list[str]:
 
 
 def main() -> int:
-    # The skeletons always come from the repo; which .env is read and written
-    # is decided by env_catalog.env_path, which honours INSIDEOUT_ENV_FILE —
-    # exactly as env.sh overrides ENV_FILE but not EXAMPLE_FILE.
+    # The skeleton always comes from the repo; which .env is read and written is
+    # decided by env_catalog.env_path, which honours INSIDEOUT_ENV_FILE.
     root = Path(__file__).resolve().parent.parent
-    if "--list" in sys.argv:
+    query = " ".join(sys.argv[1:])
+    if query == "--list":
         print("\n".join(render_rows(root)))
         return 0
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         print("env.sh edit needs a terminal; use `./scripts/env.sh edit --list` "
               "for a non-interactive view.", file=sys.stderr)
         return 2
-    # TERM=dumb (and an unset TERM) have no cursor addressing at all, so curses
-    # cannot start — it hangs or aborts rather than returning. Refuse up front
-    # and name the working alternative, instead of leaving a dead terminal.
-    if os.environ.get("TERM", "") in ("", "dumb"):
-        print(f"env.sh edit cannot drive TERM={os.environ.get('TERM', '')!r}; "
-              "use `./scripts/env.sh edit --list`.", file=sys.stderr)
-        return 2
-    ed = Editor(root)
     try:
-        curses.wrapper(ed.run)
-    except curses.error as exc:
-        # Any remaining terminal-capability failure degrades to the list view
-        # rather than a traceback — same promise put() makes about narrow ones.
-        print(f"env.sh edit: this terminal could not run the curses UI ({exc}); "
-              "use `./scripts/env.sh edit --list`.", file=sys.stderr)
-        return 2
-    if ed.dirty:
-        print("updated in .env: " + ", ".join(sorted(ed.dirty)))
-        # Offer re-propagate so a future component copy cannot stay stale.
-        # On EOF (Ctrl-D, or a piped stdin) default to yes.
-        try:
-            ans = input("re-run `env.sh propagate` so the components see it? [Y/n]: ")
-        except EOFError:
-            ans = ""
-            print("(no input — running propagate)")
-        if ans.strip().lower() in ("", "y", "yes"):
-            subprocess.run([str(root / "scripts" / "env.sh"), "propagate"], cwd=root)
+        if query:
+            found = find(root, query)
+            if not found:
+                print(f"No setting matches {query!r}; see `./scripts/env.sh edit --list`.",
+                      file=sys.stderr)
+                return 2
+            walk(root, found)
+            for line in problems(root):
+                print(f"\n{line}")
         else:
-            print("skipped — run `./scripts/env.sh propagate` if a component "
-                  "copy is still generated from this file.")
+            menu(root)
+    except KeyboardInterrupt:
+        print("\nStopped. Everything marked saved is kept.")
+        return 130
+    print("\nDone. Restart the server to use any change.")
     return 0
 
 

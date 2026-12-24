@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 """Reading the environment — run: python3 scripts/tests/env/test_env_catalog.py
 
-`env.sh edit` needs a tty and cannot be exercised headlessly, so every decision
-it makes lives in env_catalog and is asserted here instead. This file covers the
-READ path: the schema convention, the five states, masking, attribution and
+This file covers the READ path: the schema convention, the five states, masking, attribution and
 parsing — plus the linters that hold THIS repo's own skeletons honest. The write
 path is scripts/tests/env/test_env_writes.py; the shared harness is env_testlib.py.
 
-These cover the LOGIC. They cannot see a curses crash: the rendering layer is
-driven separately in tmux (`tmux capture-pane -p` returns the rendered cell
-grid; a raw pty returns the escape stream and reports phantom misalignment).
-See docs/practices/2026-07-30-verifying-a-tty-only-tool.md.
+The prompts of `env.sh edit` are driven on a pty by test_env_edit.py.
 """
 
 from __future__ import annotations

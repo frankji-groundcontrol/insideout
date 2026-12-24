@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Writing the environment — run: python3 scripts/tests/env/test_env_writes.py
 
-The write path: set_var / clear_var / quote / env_path, file permissions, and
-_clip — the one piece of env_tui's rendering logic that can be exercised
-without a terminal. The read path is scripts/tests/env/test_env_catalog.py; the shared
+The write path: set_var / clear_var / quote / env_path and file permissions.
+The read path is scripts/tests/env/test_env_catalog.py; the shared
 harness is env_testlib.py.
 
 Several of these are regressions from the 2026-07-30 adversarial review, where
@@ -129,19 +128,5 @@ def t_unreadable_env_degrades_instead_of_raising():
         finally:
             p.chmod(0o600)
 
-
-def t_tui_clip_measures_columns_not_characters():
-    """The one piece of rendering logic that IS testable headlessly.
-
-    curses' `n` counts characters; a CJK glyph occupies two columns, so a plain
-    slice lets a bilingual line spill past the edge. Every hint in this repo
-    carries Chinese, so this is the common case, not the exotic one.
-    """
-    import env_tui as tui
-    for text, cols in [("plain ascii", 10), ("中文提示很长很长", 10),
-                       ("a中b文c", 5), ("", 8), ("中", 1), ("x", 0)]:
-        out = tui._clip(text, cols)
-        width = sum(tui._width(c) for c in out)
-        check(f"clip({text!r}, {cols}) occupies exactly {cols} columns", width == cols)
 
 raise SystemExit(run(globals()))
