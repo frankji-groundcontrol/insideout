@@ -4,6 +4,7 @@
 package local
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -100,6 +101,10 @@ func generateJWTSecret() (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
+// localAddr is the uncommon port local development uses. Keep in step with
+// scripts/dev.sh.
+const localAddr = ":27180"
+
 // childEnv returns an environ for the server child: the current
 // environment with the setup-written values overriding, plus
 // INSIDEOUT_COOKIE_SECURE=0 because a local server serves plain http
@@ -112,6 +117,7 @@ func childEnv(environ []string, vals map[string]string) []string {
 		"DATABASE_OWNER_URL":      vals["DATABASE_OWNER_URL"],
 		"INSIDEOUT_JWT_SECRET":    vals["INSIDEOUT_JWT_SECRET"],
 		"INSIDEOUT_COOKIE_SECURE": "0",
+		"INSIDEOUT_ADDR":          cmp.Or(vals["INSIDEOUT_ADDR"], envValue(environ, "INSIDEOUT_ADDR"), localAddr),
 	}
 	var out []string
 	for _, kv := range environ {
@@ -127,4 +133,13 @@ func childEnv(environ []string, vals map[string]string) []string {
 		}
 	}
 	return out
+}
+
+func envValue(environ []string, key string) string {
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, key+"="); ok {
+			return v
+		}
+	}
+	return ""
 }

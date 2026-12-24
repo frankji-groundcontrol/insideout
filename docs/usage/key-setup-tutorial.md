@@ -155,7 +155,7 @@ does not continue probing the hosted service:
 In a second terminal:
 
 ```bash
-export INSIDEOUT_API=http://127.0.0.1:8080/api/v1
+export INSIDEOUT_API=http://127.0.0.1:27180/api/v1
 ./scripts/env.sh check server --db
 insideout setup --check
 ```

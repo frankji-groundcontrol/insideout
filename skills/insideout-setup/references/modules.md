@@ -239,4 +239,4 @@ the module view:
 
 Verify: `insideout whoami` — `not signed in` is the
 finished-install signal on the hosted path; on a local server,
-`curl -s http://127.0.0.1:8080/healthz` answers once the server runs.
+`curl -s http://127.0.0.1:27180/healthz` answers once the server runs.

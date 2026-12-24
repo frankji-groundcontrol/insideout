@@ -77,7 +77,7 @@ services:
       # deliberate dev posture: the sender logs recipient+subject instead of
       # delivering (full bodies only with INSIDEOUT_MAIL_DEV_BODY=1 — never
       # on a deployed host). MAIL_FROM / PUBLIC_URL fall back to the
-      # server-side defaults (Resend sandbox sender / http://localhost:5173)
+      # server-side defaults (Resend sandbox sender / http://localhost:27173)
       # when unset; set PUBLIC_URL to the browser origin that serves the
       # Flutter app — required by config validation once a mail key is set.
       INSIDEOUT_MAIL_API_KEY: ${INSIDEOUT_MAIL_API_KEY:-}
@@ -121,7 +121,7 @@ services:
       # client can write X-Forwarded-For itself. The client service below is
       # the published front door and reaches the server over the compose
       # network, not through this mapping.
-      - "127.0.0.1:${SERVER_PORT:-8080}:8080"
+      - "127.0.0.1:${SERVER_PORT:-27180}:8080"
     healthcheck:
       # distroless ships no shell or curl: the binary self-probes via its
       # `health` subcommand (port derived from INSIDEOUT_ADDR above).
@@ -152,12 +152,12 @@ services:
       # default stays the hosted pass-through.
       NGINX_XFF: $$proxy_add_x_forwarded_for
     ports:
-      # nginx-unprivileged listens on 8080 in-container. The 5173 default
+      # nginx-unprivileged listens on 8080 in-container. The 27173 default
       # keeps the server's default INSIDEOUT_PUBLIC_URL
-      # (http://localhost:5173) truthful for emailed links on this host.
+      # (http://localhost:27173) truthful for emailed links on this host.
       # On every interface: with hops at 1 or more, bind CLIENT_PORT to
       # 127.0.0.1 or firewall it unless nothing else can reach it.
-      - "${CLIENT_PORT:-5173}:8080"
+      - "${CLIENT_PORT:-27173}:8080"
     healthcheck:
       # busybox wget against nginx's /healthz stub (client/nginx.conf).
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

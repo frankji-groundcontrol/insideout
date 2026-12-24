@@ -27,7 +27,7 @@ class TestServerPort(unittest.TestCase):
             _helpers.assert_single_line(self, raw, f"{host}: must be one line")
             raw = _helpers.without_terminal_newline(raw).strip()
             if raw:
-                self.assertTrue(_port_ok(raw), f"{host}: TCP port (default 8080)")
+                self.assertTrue(_port_ok(raw), f"{host}: TCP port (default 27180)")
 
 
 if __name__ == "__main__":

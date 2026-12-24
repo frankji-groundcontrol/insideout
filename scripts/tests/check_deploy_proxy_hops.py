@@ -141,7 +141,7 @@ def hops_follow_nginx(failures):
 
 def client_port_is_public():
     """True while the client service publishes a port on every interface, the way
-    `"${CLIENT_PORT:-5173}:8080"` does (nginx listens on 8080 in the container)."""
+    `"${CLIENT_PORT:-27173}:8080"` does (nginx listens on 8080 in the container)."""
     client = compose_service("client") or ""
     published = re.findall(r'^\s+- "?([^"\s#]*:8080)"?\s*(?:#.*)?$', client, re.M)
     return any(not re.match(r"(127\.0\.0\.1|\[::1\]):", port) for port in published)

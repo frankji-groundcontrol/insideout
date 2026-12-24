@@ -99,7 +99,7 @@ themselves when it is unset.
 | `DATABASE_URL` | **yes** | — | PostgreSQL DSN for the **runtime** role `insideout_app` (DML, subject to RLS). `serve` exits 1 when this role has `BYPASSRLS` or is a superuser (see [Troubleshooting](#troubleshooting)). May carry `?pgbouncer=true` (see [Database setups](#database-setups)). |
 | `DATABASE_OWNER_URL` | no | empty | DSN for `insideout_owner` (NOSUPERUSER) used to apply migrations. Empty is valid only for `migrate` and `seed` run with an owner DSN (those commands then use `DATABASE_URL` as the owner). `serve` refuses an owner-privileged pool role (`BYPASSRLS` or superuser) before it migrates, so for `serve` `DATABASE_URL` must be the non-bypass app role, and `DATABASE_OWNER_URL` is required whenever migrations are pending (startup migrate runs on the app pool and fails without it). Required on the bundled postgres, whose `DATABASE_URL` is the app role: `env.sh check` fails when it is empty there. |
 | `INSIDEOUT_JWT_SECRET` | **yes** | — | HMAC signing secret for access/refresh JWTs. **Min 32 characters** (fail-fast). |
-| `INSIDEOUT_ADDR` | no | `:8080` | HTTP listen address (host:port). |
+| `INSIDEOUT_ADDR` | no | `:8080` | HTTP listen address (host:port). `scripts/dev.sh` and `insideout setup --local` use `:27180` when it is unset. |
 | `INSIDEOUT_TRUSTED_PROXY_HOPS` | no | `0` | How many reverse proxies in front of the server append to `X-Forwarded-For`. The server's own default is `0` (key the per-client throttles on the TCP peer and ignore the header, logged once if it is sent). The shipped compose stack defaults to `1`, because its nginx appends the peer it saw. `N` takes the address `N` hops from the right. A non-integer or negative value fails startup. |
 | `INSIDEOUT_ACCESS_TTL` | no | `15m` | Access-token lifetime (Go `time.Duration`). |
 | `INSIDEOUT_REFRESH_TTL` | no | `720h` | Refresh-token lifetime (Go `time.Duration`). |
@@ -109,7 +109,7 @@ themselves when it is unset.
 | `INSIDEOUT_MAIL_API_KEY` | no | — | Resend API key for transactional email (magic-link login, password reset). **Empty = mail dev mode**: recipient and subject are logged, not sent — message bodies (magic links) appear only with `INSIDEOUT_MAIL_DEV_BODY=1`. Setting a key requires `INSIDEOUT_PUBLIC_URL` (fail-fast otherwise, so emailed links never point at the localhost default). |
 | `INSIDEOUT_MAIL_DEV_BODY` | no | off | Dev mode only: exactly `1` includes full message bodies in the not-sent mail log (`scripts/dev.sh` sets it locally). Never set on a deployed host. |
 | `INSIDEOUT_MAIL_FROM` | no | `InsideOut <onboarding@resend.dev>` | From address for auth email; must be a Resend-verified sender. The default is Resend's sandbox address, which only delivers to the Resend account's own email. |
-| `INSIDEOUT_PUBLIC_URL` | no | `http://localhost:5173` | Browser origin of the Flutter app — the base of every emailed invite/magic/reset link. Set to the hosted domain in production. Locally, run the web dev server on this port (`flutter run --web-port=5173`) or set this to the port in use. |
+| `INSIDEOUT_PUBLIC_URL` | no | `http://localhost:27173` | Browser origin of the Flutter app — the base of every emailed invite/magic/reset link. Set to the hosted domain in production. Locally, run the web dev server on this port (`flutter run --web-port=27173`) or set this to the port in use. |
 | `GITHUB_TOKEN` | no | — | Optional GitHub PAT, read only by `insideout setup --check`, which validates it against the GitHub API. The server never reads it and `docker-compose.yml` does not pass it, so a token in the server's environment changes nothing: commit sync reads a private repo with the GitHub App's installation token (the App installed on it, `INSIDEOUT_GH_APP_ID` plus a private key, and a project holding the repo's one binding) and a public repo anonymously (rv4-FEAT-04). |
 | `INSIDEOUT_GH_APP_ID` | no | — | Numeric id of the GitHub App; with the App's private key it mints installation access tokens (server-to-server evidence sync). Authenticates nothing alone. |
 | `INSIDEOUT_GH_PRIVATE_KEY` | no | — | The App's `.pem` with newlines escaped as literal `\n` on a single line. Ignored when `INSIDEOUT_GH_PRIVATE_KEY_FILE` is set. |
@@ -160,8 +160,8 @@ regardless.
 | `POSTGRES_OWNER_PASSWORD` | no | `insideout_owner_dev_password` (dev-only) | Init password for `insideout_owner`. Same dev-only default posture; must match `DATABASE_OWNER_URL` when that URL is set. |
 | `POSTGRES_SUPERUSER_PASSWORD` | no | `insideout_dev_password` | Bootstrap superuser password for the postgres image. The app never connects with it. |
 | `POSTGRES_PORT` | no | `5442` | Host side of the postgres mapping (`5432` inside). |
-| `SERVER_PORT` | no | `8080` | Host side of the server mapping (`:8080` inside, hardcoded), published on `127.0.0.1` only (rv4-SEC-02); the client service is the front door. |
-| `CLIENT_PORT` | no | `5173` | Host side of the client mapping (nginx on `:8080` inside); default matches `INSIDEOUT_PUBLIC_URL`. |
+| `SERVER_PORT` | no | `27180` | Host side of the server mapping (`:8080` inside, hardcoded), published on `127.0.0.1` only (rv4-SEC-02); the client service is the front door. |
+| `CLIENT_PORT` | no | `27173` | Host side of the client mapping (nginx on `:8080` inside); default matches `INSIDEOUT_PUBLIC_URL`. |
 
 Compose also interpolates the operator-facing vars that flow into the Go
 backend — `DATABASE_URL`, `INSIDEOUT_JWT_SECRET`, the `INSIDEOUT_LLM_*`
@@ -209,7 +209,7 @@ Flutter does not read the root `.env`. Hosted web bakes
 and nginx proxies `/api/` to the Go server. Locally:
 
 ```bash
-cd client && flutter run -d chrome --web-port=5173 --dart-define=API_BASE=http://127.0.0.1:8080/api/v1
+cd client && flutter run -d chrome --web-port=27173 --dart-define=API_BASE=http://127.0.0.1:27180/api/v1
 ```
 
 ## Database setups

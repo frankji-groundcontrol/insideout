@@ -19,8 +19,8 @@ browser ──> client (Flutter web + nginx, :8080) ── /api/ ──> server 
 | Service | Image / build | Container port | Host port |
 |---------|---------------|----------------|-----------|
 | `postgres` | `postgres:18` | 5432 | `127.0.0.1:${POSTGRES_PORT:-5442}` (localhost only) |
-| `server` | built from `server/` (golang:1.26-alpine → distroless/static, runs as nonroot) | 8080 | `127.0.0.1:${SERVER_PORT:-8080}` (localhost only) |
-| `client` | built from `client/` (Flutter build → nginx-unprivileged) | 8080 | `${CLIENT_PORT:-5173}` |
+| `server` | built from `server/` (golang:1.26-alpine → distroless/static, runs as nonroot) | 8080 | `127.0.0.1:${SERVER_PORT:-27180}` (localhost only) |
+| `client` | built from `client/` (Flutter build → nginx-unprivileged) | 8080 | `${CLIENT_PORT:-27173}` |
 
 The bundled `postgres` service is the self-hosted default. When
 `DATABASE_URL` points at an external instance instead, simply don't start it
@@ -51,8 +51,8 @@ Optional, with defaults:
 | `POSTGRES_OWNER_PASSWORD` | `insideout_owner_dev_password` (dev-only) | postgres init — password for `insideout_owner`; must match `DATABASE_OWNER_URL` when set |
 | `POSTGRES_SUPERUSER_PASSWORD` | `insideout_dev_password` | postgres bootstrap superuser — **change it** |
 | `POSTGRES_PORT` | `5442` | host port for postgres |
-| `SERVER_PORT` | `8080` | host port for the Go API |
-| `CLIENT_PORT` | `5173` | host port for the client (Flutter web + nginx); matches the default `INSIDEOUT_PUBLIC_URL` |
+| `SERVER_PORT` | `27180` | host port for the Go API |
+| `CLIENT_PORT` | `27173` | host port for the client (Flutter web + nginx); matches the default `INSIDEOUT_PUBLIC_URL` |
 | `INSIDEOUT_LLM_BASE_URL` / `INSIDEOUT_LLM_API_KEY` | empty key | AI provider; empty key = offline template-reply coach. Include `/v1` on the base URL. |
 | `INSIDEOUT_LLM_MODEL` | `claude-sonnet-4-20250514` | model id |
 | `INSIDEOUT_LLM_SCHEMA` | `messages` | `messages` or `responses` |

@@ -1,7 +1,7 @@
 # addr
 
 `INSIDEOUT_ADDR` — the server listen address. Leave it empty to use the
-default `:8080`; set it only when the process must listen on another local
+default `:8080` (`:27180` under `scripts/dev.sh`); set it only when the process must listen on another local
 address or port.
 
 ## 1. Where the `.key` file is
@@ -20,7 +20,7 @@ process (and is fixed to `:8080` inside compose).
 
 From the repository root run `./scripts/env.sh edit`, choose
 `INSIDEOUT_ADDR`, and enter a value such as `:9000` or `127.0.0.1:9000`.
-Clear the row to restore the `:8080` default. The fallback platform `PORT` is
+Clear the row to restore the default. The fallback platform `PORT` is
 used only when this value is empty.
 
 ## 4. How to test it

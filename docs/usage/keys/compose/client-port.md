@@ -1,7 +1,7 @@
 # client-port
 
 `CLIENT_PORT` — the host port published for the web client container. Blank
-uses compose's `5173` default.
+uses compose's `27173` default.
 
 ## 1. Where the `.key` file is
 
@@ -17,7 +17,7 @@ changes only the host side.
 ## 3. How to set it
 
 Run `./scripts/env.sh edit`, choose `CLIENT_PORT`, and enter a free host TCP
-port such as `5173` or `15173`. Clear it to restore `5173`. If the port is
+port such as `27173` or `28173`. Clear it to restore `27173`. If the port is
 changed, set `INSIDEOUT_PUBLIC_URL` to the same browser origin when emailed
 links must open on that port.
 
@@ -37,7 +37,7 @@ Validate without rendering secrets and start the stack:
 ./scripts/env.sh check
 docker compose up -d client
 docker compose ps client
-curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5173/healthz
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:27173/healthz
 ```
 
 Expected output is `200` and the client service is `healthy` (substitute the

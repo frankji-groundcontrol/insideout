@@ -80,6 +80,20 @@ func TestChildEnvInjectsWrittenValues(t *testing.T) {
 	}
 }
 
+func TestChildEnvLocalPort(t *testing.T) {
+	const k = "INSIDEOUT_ADDR"
+	for _, c := range []struct{ file, shell, want string }{
+		{"", "", ":27180"},
+		{"", ":9001", ":9001"},
+		{":9002", ":9001", ":9002"}, // .env wins, as in scripts/dev.sh
+	} {
+		env := childEnv([]string{k + "=" + c.shell}, map[string]string{k: c.file})
+		if got := envValue(env, k); got != c.want {
+			t.Errorf("file=%q shell=%q: %s = %q, want %q", c.file, c.shell, k, got, c.want)
+		}
+	}
+}
+
 func TestReadEnvValues(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, ".env")

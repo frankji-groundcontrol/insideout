@@ -53,11 +53,11 @@ values):
 ```bash
 ./scripts/dev.sh -C server go run ./cmd/insideout                              # dev server
 ./scripts/dev.sh -C server go test ./internal/store/... -run TestAuthz -v      # integration tests
-./scripts/dev.sh -C client flutter run -d chrome --web-port=5173 --dart-define=API_BASE=http://127.0.0.1:8080/api/v1
+./scripts/dev.sh -C client flutter run -d chrome --web-port=27173 --dart-define=API_BASE=http://127.0.0.1:27180/api/v1
 ```
 
 The server builds invite, magic-link and reset links from
-`INSIDEOUT_PUBLIC_URL` (default `http://localhost:5173`; in dev the server
+`INSIDEOUT_PUBLIC_URL` (default `http://localhost:27173`; in dev the server
 logs them — `scripts/dev.sh` sets `INSIDEOUT_MAIL_DEV_BODY=1` for it, see
 [Mail dev mode](#mail-dev-mode)), so the web dev server must run on that
 port (`flutter run` picks a random one unless `--web-port` pins it) or
@@ -161,7 +161,7 @@ twice on a terminal, one line when piped); an existing account is promoted and
 its password is left alone. Then mint per-email invites. For a
 disposable local database, run `./scripts/dev.sh -C server go run ./cmd/insideout
 seed`, promote `demo@insideout.local`, set
-`INSIDEOUT_API=http://127.0.0.1:8080/api/v1`, and sign in through
+`INSIDEOUT_API=http://127.0.0.1:27180/api/v1`, and sign in through
 `insideout setup` before optionally running `insideout signup-mode open`.
 Restore
 `invitation_only` afterward. See
@@ -178,7 +178,7 @@ action needed — just don't strip that query parameter.
 Server (from the repo root):
 
 ```bash
-./scripts/dev.sh -C server go run ./cmd/insideout   # listens on INSIDEOUT_ADDR, default :8080
+./scripts/dev.sh -C server go run ./cmd/insideout   # listens on INSIDEOUT_ADDR, dev.sh default :27180
 ```
 
 Remember `INSIDEOUT_COOKIE_SECURE=0` when serving over plain http locally.
@@ -186,22 +186,28 @@ Remember `INSIDEOUT_COOKIE_SECURE=0` when serving over plain http locally.
 Frontend (from `client/`):
 
 ```bash
-flutter run -d chrome --web-port=5173 --dart-define=API_BASE=http://127.0.0.1:8080/api/v1
+flutter run -d chrome --web-port=27173 --dart-define=API_BASE=http://127.0.0.1:27180/api/v1
 ```
 
-Or `./scripts/dev.sh -C client flutter run -d chrome --web-port=5173 --dart-define=API_BASE=http://127.0.0.1:8080/api/v1`.
+Or `./scripts/dev.sh -C client flutter run -d chrome --web-port=27173 --dart-define=API_BASE=http://127.0.0.1:27180/api/v1`.
 For browser dev against the local server, `scripts/dev.sh` exports
 `INSIDEOUT_CORS_ORIGINS=localhost` when unset, so Flutter web on any
 localhost port passes CORS without extra config.
 Hosted web uses same-origin `/api/v1` behind nginx
 ([deployment.md](./deployment.md#railway-current-public-deploy)).
 
+**Ports.** The server runs on 27180 and the web client on 27173, under both
+`scripts/dev.sh` and `docker compose`, so they do not clash with other apps. To
+use others, set `INSIDEOUT_ADDR` and `INSIDEOUT_PUBLIC_URL` in `.env` and pass the
+same ports to `flutter run`; under compose, set `SERVER_PORT`, `CLIENT_PORT` and
+`INSIDEOUT_PUBLIC_URL` ([environment.md](./environment.md)).
+
 Android (rv4-COMP-06): no build type allows cleartext http except debug and
 profile, and those only for `localhost`, `127.0.0.1` and `10.0.2.2`. In the
 emulator, point the app at the host through its alias:
-`--dart-define=API_BASE=http://10.0.2.2:8080/api/v1`. On a physical device run
-`adb reverse tcp:8080 tcp:8080` and use `http://127.0.0.1:8080/api/v1`. A LAN
-address such as `http://192.168.x.y:8080` no longer works over http, even in
+`--dart-define=API_BASE=http://10.0.2.2:27180/api/v1`. On a physical device run
+`adb reverse tcp:27180 tcp:27180` and use `http://127.0.0.1:27180/api/v1`. A LAN
+address such as `http://192.168.x.y:27180` no longer works over http, even in
 debug; use the reverse above or an https endpoint. A release build needs an
 `https` `API_BASE`.
 

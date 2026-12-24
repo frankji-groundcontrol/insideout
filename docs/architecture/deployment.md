@@ -35,7 +35,7 @@
   `http://server.railway.internal:8080`).
 
 Ports (host side, all overridable): postgres `POSTGRES_PORT` (default 5442),
-server `SERVER_PORT` (default 8080), client `CLIENT_PORT` (default 5173,
+server `SERVER_PORT` (default 27180), client `CLIENT_PORT` (default 27173,
 matching the default `INSIDEOUT_PUBLIC_URL`).
 
 Stopping the server: on SIGTERM `runServe` gives in-flight requests a 20 s

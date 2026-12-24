@@ -17,7 +17,7 @@ passes the value to the server container.
 ## 3. How to set it
 
 Run `./scripts/env.sh edit`, choose `INSIDEOUT_CORS_ORIGINS`, and enter origins
-without trailing slashes, for example `http://localhost:5173,http://127.0.0.1:5173`.
+without trailing slashes, for example `http://localhost:27173,http://127.0.0.1:27173`.
 Use the `localhost` token when any localhost or `127.0.0.1` port should match.
 Clear the row when the client is same-origin through the compose nginx proxy.
 
@@ -35,9 +35,9 @@ After the server is running, send a preflight from an allowed origin:
 
 ```bash
 curl -sS -D - -o /dev/null -X OPTIONS \
-  -H 'Origin: http://localhost:5173' \
+  -H 'Origin: http://localhost:27173' \
   -H 'Access-Control-Request-Method: GET' \
-  http://127.0.0.1:8080/api/v1/me \
+  http://127.0.0.1:27180/api/v1/me \
   | grep -E 'Access-Control-Allow-(Origin|Credentials|Methods):'
 ```
 

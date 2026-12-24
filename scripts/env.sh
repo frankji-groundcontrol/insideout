@@ -54,7 +54,7 @@ exact_flag() {
 report_defaults() {
   local spec name dflt who
   for spec in \
-    "INSIDEOUT_ADDR|:8080|Go server listen address" \
+    "INSIDEOUT_ADDR|:8080 (dev.sh: :27180)|Go server listen address" \
     "INSIDEOUT_ACCESS_TTL|15m|Go server access-token lifetime" \
     "INSIDEOUT_REFRESH_TTL|720h|Go server refresh-token lifetime" \
     "INSIDEOUT_COOKIE_SECURE|on (Secure cookies)|Go server; exactly '0' for plain-http dev" \
@@ -66,7 +66,7 @@ report_defaults() {
     "INSIDEOUT_MAIL_API_KEY|empty (mail dev mode — recipient+subject logged, not sent)|Go server; Resend key for magic-link + password-reset email" \
     "INSIDEOUT_MAIL_DEV_BODY|off (dev mail logs omit bodies)|Go server; exactly '1' logs full bodies incl. magic links" \
     "INSIDEOUT_MAIL_FROM|InsideOut <onboarding@resend.dev>|Go server; Resend-verified sender for auth email" \
-    "INSIDEOUT_PUBLIC_URL|http://localhost:5173|Go server; browser origin of the Flutter app, base of emailed links"; do
+    "INSIDEOUT_PUBLIC_URL|http://localhost:27173|Go server; browser origin of the Flutter app, base of emailed links"; do
     name="${spec%%|*}"; spec="${spec#*|}"; dflt="${spec%%|*}"; who="${spec#*|}"
     [ -n "${!name:-}" ] && continue
     info "$name" "default in effect: $dflt — $who"

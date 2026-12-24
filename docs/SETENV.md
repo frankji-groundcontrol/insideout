@@ -291,7 +291,7 @@ All commands from the repo root. The `dev.sh` ones preflight
 python3 scripts/tests/env/test_env_catalog.py               # catalog: read path
 python3 scripts/tests/env/test_env_writes.py                # catalog: write path
 ./scripts/dev.sh -C server go run ./cmd/insideout migrate   # apply migrations
-./scripts/dev.sh -C server go run ./cmd/insideout           # boot: listens on :8080
+./scripts/dev.sh -C server go run ./cmd/insideout           # boot: listens on :27180
 ./scripts/dev.sh -C server go test ./internal/store/... -run TestAuthz -v   # real-DB RLS proof
 ./server/scripts/smoke.sh                                   # five-surface live smoke
 ```

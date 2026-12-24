@@ -89,7 +89,7 @@ func Load() (*Config, error) {
 		MailAPIKey:           os.Getenv("INSIDEOUT_MAIL_API_KEY"),
 		MailFrom:             getenv("INSIDEOUT_MAIL_FROM", "InsideOut <onboarding@resend.dev>"),
 		MailDevBody:          os.Getenv("INSIDEOUT_MAIL_DEV_BODY") == "1",
-		PublicURL:            strings.TrimRight(getenv("INSIDEOUT_PUBLIC_URL", "http://localhost:5173"), "/"),
+		PublicURL:            strings.TrimRight(getenv("INSIDEOUT_PUBLIC_URL", "http://localhost:27173"), "/"),
 	}
 
 	var err error
