@@ -42,7 +42,7 @@ are uncommented, because only those two make the server refuse to boot. The
 [`scripts/tests/env/test_env_catalog.py`](../../scripts/tests/env/test_env_catalog.py) asserts the
 two agree, and `server/internal/setup/catalog/parity_test.go` feeds the same
 skeleton and a live `.env` through both the Go catalog and `scripts/env_catalog.py`
-and fails CI if they differ. `./scripts/env.sh edit` shows every variable's live state; the
+and fails CI if they differ. `./scripts/env.sh edit --list` shows every variable's live state; the
 hands-on walkthrough is [SETENV.md](../SETENV.md).
 
 **Naming convention:** ecosystem variables keep their conventional names
@@ -61,7 +61,7 @@ secret on request, never prints values):
 
 ```bash
 ./scripts/env.sh init
-./scripts/env.sh edit    # or: pick any single variable from a live list
+./scripts/env.sh edit    # or: pick a group and answer its questions; e.g. edit ai
 ```
 
 Or by hand — `cp .env.example .env`, then fill in the two required values:

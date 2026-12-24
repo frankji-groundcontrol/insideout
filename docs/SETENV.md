@@ -38,7 +38,7 @@ insideout/
 │   ├── env-lib.sh        #   shared helpers (sourced)
 │   ├── env-write.sh      #   the two verbs that write files (sourced)
 │   ├── env_catalog.py    #   all catalog logic — testable without a terminal
-│   ├── env_tui.py        #   the curses screen; a thin renderer over the catalog
+│   ├── env_tui.py        #   the questions `env.sh edit` asks
 │   └── dev.sh            # owns the processes; gates every launch on env.sh check
 └── client/               # Flutter; no .env — API_BASE is a dart-define
 ```
@@ -251,23 +251,25 @@ Per-key detail:
 ## Seeing and setting everything
 
 ```bash
-./scripts/env.sh edit          # curses list of every variable and its state
-./scripts/env.sh edit --list   # the same rows, no terminal needed
+./scripts/env.sh edit          # a short menu: database, AI coach, email, …
+./scripts/env.sh edit ai       # straight to one group
+./scripts/env.sh edit model    # straight to settings whose name contains "model"
+./scripts/env.sh edit --list   # every variable and its state, no terminal needed
 ```
 
-↑/↓ move, Enter sets, `c` clears (writing the key back to its commented form),
-`/` shows only what is outstanding, `q` quits. Each row carries one of the five
-states above plus which component reads it.
+Pick a group and it asks about each setting in turn, with a short explanation
+and the current value. Enter keeps the value, `-` clears it, Ctrl-D goes back.
+At a hidden prompt, Esc cancels. Every answer is saved at once, and the menu
+then shows anything `env.sh check` objects to. For `INSIDEOUT_JWT_SECRET`,
+type `g` to generate one.
 
-Secrets are masked in **both** directions — shown as `••••••`, typed as
-`******` — decided by the variable's *name* before any value reaches the
-screen, because the decision has to be made before a widget could hold it.
+Secrets are never printed and are typed as `*`, decided by the variable's
+*name*. A secret pasted with more than one line is refused, so its other lines
+cannot land in the next setting.
 
-It writes only the root `.env`, then offers to re-run `propagate` so the
-components see the change. All of its logic lives in
-[`scripts/env_catalog.py`](../scripts/env_catalog.py); the curses file only
-draws. That split is what makes the behaviour testable at all — see
-[verifying a tty-only tool](./practices/2026-07-30-verifying-a-tty-only-tool.md).
+It writes only the root `.env`, creating it from `.env.example` if needed.
+Restart the server to use a change. The prompts are tested in a real terminal
+session by [`test_env_edit.py`](../scripts/tests/env/test_env_edit.py).
 
 ## Propagating to the components
 

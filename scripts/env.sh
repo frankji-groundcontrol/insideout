@@ -9,7 +9,7 @@
 #
 # Usage / 用法 (repo root / 仓库根目录):
 #   ./scripts/env.sh init                    # interactive setup / 交互式配置
-#   ./scripts/env.sh edit [--list]           # every variable + its state; set/clear
+#   ./scripts/env.sh edit [name | --list]    # answer questions; name = a group or setting
 #   ./scripts/env.sh list                    # key NAMES only / 仅键名
 #   ./scripts/env.sh redact                  # KEY=<redacted> — safe to paste anywhere
 #   ./scripts/env.sh check [server|client] [--db]   # validate; exit 1 on failure
@@ -192,6 +192,15 @@ do_check() {
   else
     ok INSIDEOUT_LLM_API_KEY "$(mask_secret "$INSIDEOUT_LLM_API_KEY") (Go server)"
   fi
+  # The server refuses to start on any other schema / 其他取值会使服务端拒绝启动
+  case "${INSIDEOUT_LLM_SCHEMA:-messages}" in
+    messages|responses) : ;;
+    *) fail INSIDEOUT_LLM_SCHEMA "'$INSIDEOUT_LLM_SCHEMA' — must be messages or responses" ;;
+  esac
+  case "${INSIDEOUT_LLM_BASE_URL:-https://}" in
+    http://*|https://*) : ;;
+    *) warn INSIDEOUT_LLM_BASE_URL "should start with https:// (value hidden)" ;;
+  esac
   # GITHUB_TOKEN — optional; only 'insideout setup --check' reads it, the server never does / 可选，仅 setup --check 读取
   if [ -n "${GITHUB_TOKEN:-}" ]; then ok GITHUB_TOKEN "$(mask_secret "$GITHUB_TOKEN") (optional; read only by insideout setup --check)"
   else info GITHUB_TOKEN "empty — optional; read only by insideout setup --check (the server ignores it)"; fi
@@ -246,7 +255,7 @@ do_check() {
   report_defaults
   echo "$n_ok ok, $n_warn warning(s), $n_fail failure(s)${comp:+ — for $comp}"
   if [ "$n_fail" -gt 0 ]; then
-    echo "hint: ./scripts/env.sh init (guided) or ./scripts/env.sh edit (pick a variable)"
+    echo "hint: ./scripts/env.sh init (guided) or ./scripts/env.sh edit (pick a setting)"
     exit 1
   fi
   exit 0
@@ -271,7 +280,9 @@ env.sh——配置、查看、校验与传播环境变量；绝不打印值；de
 
 Usage (repo root / 仓库根目录):
   init                     interactive setup / 交互式配置
-  edit [--list]            every variable + its state; enter sets, c clears
+  edit                     pick a group (database, AI coach, …), answer its questions
+  edit <name>              straight to a group or setting: edit ai, edit model
+  edit --list              every variable + its state, no terminal needed
   list                     key names only / 仅键名
   redact                   KEY=<redacted> — safe to paste anywhere
   check [server|client] [--db]  validate; --db also probes the database
@@ -287,8 +298,6 @@ case "${1:-}" in
   check)     shift; do_check "$@" ;;
   list)      do_list ;;
   redact)    do_redact ;;
-  # All catalog logic lives in scripts/env_catalog.py; `edit --list` renders
-  # the same rows without a tty, which is what makes the TUI testable.
   edit)      shift; exec python3 "$here/env_tui.py" "$@" ;;
   -h|--help) usage ;;
   *)         usage >&2; exit 2 ;;

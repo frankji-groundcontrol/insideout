@@ -9,6 +9,11 @@ Closed failures — the system says no, or says nothing, instead of saying
 "broken" — are the right default for security, and exactly why they need a
 different kind of verification.
 
+> **Update 2026-12-24:** `env.sh edit` no longer uses curses. It asks plain
+> questions, which [`test_env_edit.py`](../../scripts/tests/env/test_env_edit.py)
+> drives on a pty. The curses details below describe the old screen and still
+> apply to any full-screen tool.
+
 ## 1. Split logic from rendering, then test the logic
 
 curses needs a tty, so a TUI cannot be exercised in a test run. Everything the

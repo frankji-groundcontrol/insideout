@@ -1,10 +1,8 @@
 """The env catalog: every variable InsideOut knows about, and its current state.
 
-Split from the TUI on purpose. curses needs a tty, so anything that cannot be
-exercised headlessly cannot be tested — this module holds all of the decisions
-and `env_tui.py` is a thin rendering shell over it. `env.sh edit --list` prints
-the same catalog the TUI shows, which is what test_env_catalog.py (read path)
-and test_env_writes.py (write path) assert on.
+Split from the prompts on purpose: this module holds the state and file rules
+and `env_tui.py` only asks questions. test_env_catalog.py covers the read path,
+test_env_writes.py the write path, and test_env_edit.py the prompts in a pty.
 
 Where the facts come from:
 
