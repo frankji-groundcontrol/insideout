@@ -75,6 +75,16 @@ A non-2xx HTTP response surfaces the provider's actual error message (e.g.
 code `anthropic_rate_limit` (the stream is already open by then — see
 [backend](./backend.md)).
 
+## The browser agent (in progress)
+
+`internal/agent/browser_stream.go` serves an agent whose loop and tools run in
+the user's browser ([plan](../plans/2026-12-24-coach-browser-agent.md)). Each
+model call is one `POST /api/v1/conversations/{id}/api/stream`, answered in the
+events Pi's `streamProxy` reads. A call that ends with a user message opens an
+`ai_runs` row and passes the rate limit; a call that ends with a tool result
+continues the open row, up to 30 calls. `internal/pimsg` reads Pi's messages and
+drops tool output before `store/agent_state.go` saves them.
+
 ## Stage state machine
 
 One agent, four stages, driven by `agent_conversations.stage` — not a
@@ -153,7 +163,8 @@ the gate is an open owner question, one condition in `tools.go` plus its pinning
 test, written up in the w3-coach-trust record under "The gate decision".
 
 Rate-limit and circuit-breaker checks (ported from the original Postgres
-functions, `server/db/migrations/20260720135755_ai_ops.sql`) run **before**
+functions, `server/db/migrations/20260720135755_ai_ops.sql`; 100 a day added in
+`20261225120000_browser_agent_state.sql`) run **before**
 the stream opens, so throttling still returns plain JSON 429/503. Every user
 message creates an `ai_runs` row (the limiter's counting source); a provider
 429 marks the run `failed` rather than leaving it stranded `pending`.

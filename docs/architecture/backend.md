@@ -43,6 +43,7 @@ server/
     mcpserver/         the MCP surface: one tool per CLI verb, an agent profile that
                        withholds the four password tools, and the result fence (fence.go)
     modtidy/           the module tidiness guard: `go mod tidy -diff` must print nothing
+    pimsg/             reads the browser coach's agent messages and drops tool output
     presence/          in-memory who-is-here registry behind live canvas presence
     progresshub/       in-memory fan-out for the live roadmap progress view
     prdcommit/         the human-only Commit that pins a PRD version
@@ -207,6 +208,7 @@ Domain handlers live in `internal/api`, grouped by resource:
 - PRDs: `prd*.go` (PRDs, audience views, readiness, Commit; `prd_list.go`
   the workspace's PRD list, `GET /workspaces/{id}/prds`, member-visible and
   agent-allowed; a project view's `prdId` names the PRD it was built from),
+  `conversation_agent.go` (the browser coach's model route and saved state),
   `conversations.go`
   (the coach's SSE turns, the stage confirm and the human-only `stage/decline`
   route, and the conversation view with `criticSkipped` and `criticRounds`),

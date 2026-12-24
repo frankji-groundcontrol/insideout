@@ -65,3 +65,19 @@ int coachRetrySeconds(ApiException e) {
   if (e.retryAfterSeconds != null) return e.retryAfterSeconds!;
   return e.code == 'app_throttle' ? 60 : 30;
 }
+
+/// The words for a Coach backoff with [seconds] left. A wait of more than an
+/// hour is the server's daily limit, so it is told in hours.
+String coachBackoffMessage(
+  Object? e,
+  int seconds,
+  String Function(String key, [Map<String, Object> params]) t,
+) {
+  if (e is ApiException && isCoachUnavailable(e)) {
+    return t('coach.serviceUnavailable', {'seconds': seconds});
+  }
+  if (seconds > 3600) {
+    return t('coach.dailyLimit', {'hours': (seconds / 3600).ceil()});
+  }
+  return t('coach.rateLimited', {'seconds': seconds});
+}

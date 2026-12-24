@@ -89,6 +89,7 @@ const zhPrd = <String, String>{
   'coach.send': '发送',
   'coach.interruptedSuffix': '——已中断',
   'coach.thinking': '思考中...',
+  'coach.dailyLimit': '今天的 AI 使用次数已达上限，约 {hours} 小时后可再试。',
   'coach.rateLimited': '请求过于频繁，{seconds} 秒后重试...',
   'coach.serviceUnavailable': 'AI 服务暂时不可用，{seconds} 秒后重试...',
   'coach.offline': '此服务器未配置 AI，教练回复为原样回显，并非 AI 回答。',

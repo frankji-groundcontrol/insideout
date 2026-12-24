@@ -27,6 +27,7 @@ var deadlineExempt = map[string]bool{
 	"GET /api/v1/projects/{pid}/presence/stream":         true,
 	"GET /api/v1/projects/{pid}/roadmap/progress/stream": true,
 	"POST /api/v1/conversations/{id}/messages":           true,
+	"POST /api/v1/conversations/{id}/api/stream":         true,
 	"POST /api/v1/prds/{pid}/build":                      true,
 	"POST /api/v1/roadmap/{nid}/expand":                  true,
 }

@@ -27,14 +27,7 @@ Future<bool> guardWrite(
       if (isCoachBackoff(e)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              t(
-                isCoachUnavailable(e)
-                    ? 'coach.serviceUnavailable'
-                    : 'coach.rateLimited',
-                {'seconds': coachRetrySeconds(e)},
-              ),
-            ),
+            content: Text(coachBackoffMessage(e, coachRetrySeconds(e), t)),
           ),
         );
         return false;

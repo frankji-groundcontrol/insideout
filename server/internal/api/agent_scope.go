@@ -121,6 +121,10 @@ var agentRoutePolicy = map[string]agentAccess{
 
 	// No agent tool calls these: the coach conversation (the web client's),
 	// edits to people and members, live streams, evidence entry.
+	// The browser coach's worker holds an agent token (conversation_agent.go).
+	"POST /api/v1/conversations/{id}/api/stream":         agentOK,
+	"GET /api/v1/conversations/{id}/state":               agentOK,
+	"POST /api/v1/conversations/{id}/state":              agentOK,
 	"GET /api/v1/conversations/{id}":                     humanOnly,
 	"GET /api/v1/conversations/{id}/messages":            humanOnly,
 	"POST /api/v1/conversations/{id}/messages":           humanOnly,

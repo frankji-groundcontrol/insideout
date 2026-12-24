@@ -54,9 +54,10 @@ rule, not the MCP binary's.
 
 ## What each scope may do
 
-The agent scope is exactly the routes the MCP tools call, minus the human-only
-ones below, nothing wider: 47 of the 81 authenticated routes (the mint route
-included). A route joins the agent list only when a tool needs it.
+The agent scope is exactly the routes the MCP tools call and the three the
+browser coach's worker uses, minus the human-only ones below, nothing wider: 55
+of the 89 authenticated routes (the mint route included). A route joins the
+agent list only when a tool needs it.
 
 Agent-allowed: `GET /me`; workspaces (list, create, join, read
 `GET /workspaces/{id}`, edit `PATCH /workspaces/{id}`); projects (list, create,

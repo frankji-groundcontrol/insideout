@@ -15,9 +15,11 @@ import (
 // written as plain JSON (the preserved 429/503 contract, see
 // docs/plans/2026-07-20-go-rewrite/03-agents.md §4) and it returns false.
 func (c *Coach) preflight(w http.ResponseWriter, r *http.Request, userID uuid.UUID) bool {
-	ctx := r.Context()
+	return c.checkRate(w, r, userID) && c.checkCircuit(w, r)
+}
 
-	rl, err := c.store.CheckRateLimit(ctx, userID)
+func (c *Coach) checkRate(w http.ResponseWriter, r *http.Request, userID uuid.UUID) bool {
+	rl, err := c.store.CheckRateLimit(r.Context(), userID)
 	if err != nil {
 		c.log.Error("check rate limit", "error", err)
 		httpx.WriteError(w, http.StatusInternalServerError, "internal error", "", nil)
@@ -29,8 +31,11 @@ func (c *Coach) preflight(w http.ResponseWriter, r *http.Request, userID uuid.UU
 		})
 		return false
 	}
+	return true
+}
 
-	circuit, err := c.store.CheckCircuit(ctx)
+func (c *Coach) checkCircuit(w http.ResponseWriter, r *http.Request) bool {
+	circuit, err := c.store.CheckCircuit(r.Context())
 	if err != nil {
 		c.log.Error("check circuit", "error", err)
 		httpx.WriteError(w, http.StatusInternalServerError, "internal error", "", nil)
