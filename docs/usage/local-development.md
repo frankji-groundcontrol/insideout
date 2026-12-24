@@ -20,7 +20,7 @@ This doc supersedes the old `docs/INSTALL.md` (removed 2026-07-21; see git histo
   command inside `server/` downloads it when your Go is older (network access
   once, then cached).
 - **Flutter 3.44.x** (for `client/`; CI and `client/Dockerfile` pin 3.44.0; see [`client/README.md`](../../client/README.md))
-- **PostgreSQL 18** reachable via `DATABASE_URL` — either your own instance or the bundled one below (CI and the bundled service run 18; older majors are untested)
+- **PostgreSQL 18** reachable via `DATABASE_URL` — a native install, your own instance or the bundled one below (CI and the bundled service run 18; older majors are untested)
 - **Docker** (optional) — only needed for the bundled Postgres / full-compose runs
 
 ## Environment
@@ -95,7 +95,7 @@ log line. Both variables are in the Go backend table of
 
 ## Database setup
 
-Two provisioning models, same migrations:
+Three provisioning models, same migrations:
 
 **(a) Bundled docker-compose Postgres** — `docker compose up -d postgres`
 brings up `postgres:18` on host port `${POSTGRES_PORT:-5442}`. On first boot,
@@ -112,6 +112,30 @@ database, the `insideout_app` role should own the database; on a shared
 multi-tenant instance, `insideout_app` owns only the `insideout` schema.
 Migrations create and stay inside the `insideout` schema — they never touch
 `public` objects belonging to other tenants.
+
+**(c) Native PostgreSQL on macOS (Homebrew)** — no containers or VM. The
+bundled role script needs only `psql`, so it is reused as is. From the repo
+root, with two passwords of your choice:
+
+```bash
+brew install postgresql@18 && brew services start postgresql@18
+export PATH="$(brew --prefix postgresql@18)/bin:$PATH"
+createdb insideout
+POSTGRES_USER="$(whoami)" POSTGRES_DB=insideout \
+  INSIDEOUT_OWNER_PASSWORD='<owner password>' INSIDEOUT_APP_PASSWORD='<app password>' \
+  sh docker/postgres-init/001-create-app-role.sh
+```
+
+Then set both DSNs in `.env`, on the default port 5432:
+
+```
+DATABASE_URL=postgres://insideout_app:<app password>@localhost:5432/insideout?sslmode=disable
+DATABASE_OWNER_URL=postgres://insideout_owner:<owner password>@localhost:5432/insideout?sslmode=disable
+```
+
+Homebrew's default cluster listens on localhost only and trusts every local
+connection, so any local user can connect as any role without a password. Use
+it for development only.
 
 Then, from the repo root (the wrapper exports `.env` first):
 
