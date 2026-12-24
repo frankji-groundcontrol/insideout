@@ -100,6 +100,8 @@ const enPrd = <String, String>{
   'coach.send': 'Send',
   'coach.interruptedSuffix': ' — interrupted',
   'coach.thinking': 'Thinking...',
+  'coach.dailyLimit':
+      'You have reached the daily AI limit. Try again in about {hours}h.',
   'coach.rateLimited': 'Rate limited. Retry in {seconds}s...',
   'coach.serviceUnavailable':
       'AI service temporarily unavailable. Retry in {seconds}s...',

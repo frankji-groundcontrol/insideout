@@ -35,6 +35,7 @@ var omissions = []omission{
 	{"POST /api/v1/conversations/{id}/stage", "*", "client,cli,mcp", true, "the coach conversation is the web client's"},
 	{"POST /api/v1/conversations/{id}/stage/decline", "*", "client,cli,mcp", true, "the coach conversation is the web client's"},
 	{"POST /api/v1/prds/{id}/conversation", "*", "client,cli,mcp", true, "the coach conversation is the web client's"},
+	{"POST /api/v1/conversations/{id}/state", "*", "client,cli,mcp", false, "the browser coach's worker saves its own state; it is not a user's action"},
 	{"POST /api/v1/projects/{pid}/cursor", "*", "client,cli,mcp", true, "a live canvas cursor, the web client's"},
 	{"PATCH /api/v1/me", "*", "mcp", true, "edits to people are a human's"},
 	{"PATCH /api/v1/workspaces/{id}/members/{userId}", "*", "mcp", true, "edits to members are a human's"},

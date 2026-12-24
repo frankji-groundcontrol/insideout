@@ -35,6 +35,7 @@ import (
 // `insideout.current_user_id() IS NULL` policy clause on purpose.
 var rlsTables = map[string]bool{
 	"agent_conversations":      true,
+	"agent_files":              false,
 	"agent_messages":           true,
 	"ai_runs":                  true,
 	"ideas":                    false,
@@ -144,6 +145,8 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("prd revision", err)
 	_, err = st.CreatePrdCommit(ctx, member.ID, prd.ID, "walk commit", "walkers", "", nil, "")
 	must("prd commit", err)
+	file := "walk file"
+	must("agent file", st.SaveAgentState(ctx, member.ID, conv.ID, 0, nil, map[string]*string{"walk.md": &file}))
 	_, err = st.InsertAgentMessage(ctx, member.ID, conv.ID, "user", "walk message", nil, nil, nil)
 	must("agent message", err)
 	_, err = st.CreateAIRun(ctx, ws.ID, &conv.ID, member.ID, "walk prompt")

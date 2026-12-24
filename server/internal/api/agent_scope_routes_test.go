@@ -31,6 +31,9 @@ import (
 // agentAllowedRoutes are the routes behind the MCP tools an agent needs.
 var agentAllowedRoutes = []string{
 	"GET /api/v1/me",
+	"POST /api/v1/conversations/{id}/api/stream",
+	"GET /api/v1/conversations/{id}/state",
+	"POST /api/v1/conversations/{id}/state",
 	"GET /api/v1/workspaces",
 	"POST /api/v1/workspaces",
 	"POST /api/v1/workspaces/join",

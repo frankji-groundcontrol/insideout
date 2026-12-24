@@ -68,10 +68,11 @@ not the table owner, so RLS applies to the runtime login. DEFINER
 helpers run as `insideout_owner` (NOSUPERUSER, `BYPASSRLS`) so membership
 lookups do not recurse under FORCE RLS.
 
-17 tables carry RLS, every one of them `FORCE`d (`workspace_memberships` too,
-since the 2026-08-19 role split): `agent_conversations`, `agent_messages`,
-`ai_runs`, `ideas`, `prd_commits`, `prd_revisions`, `prds`, `project_updates`,
-`projects`, `proposal_decisions`, `proposal_items`, `roadmap_evidence`,
+19 tables carry RLS, every one of them `FORCE`d (`workspace_memberships` too,
+since the 2026-08-19 role split): `agent_conversations`, `agent_files`,
+`agent_messages`, `ai_runs`, `ideas`, `prd_commits`, `prd_revisions`, `prds`, `project_updates`,
+`projects`, `proposal_decisions`, `proposal_items`, `roadmap_dependencies`,
+`roadmap_evidence`,
 `roadmap_node_assignments`, `roadmap_nodes`, `users`, `workspace_memberships`
 and `workspaces`.
 `sessions`, `auth_tokens`, `invitations`, `reset_watches`, `settings`,

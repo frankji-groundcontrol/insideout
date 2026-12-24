@@ -309,12 +309,7 @@ class _CoachPanelState extends State<CoachPanel> {
                   Cobalt.space3,
                 ),
                 child: CoachNotice(
-                  message: l10n.t(
-                    err is ApiException && isCoachUnavailable(err)
-                        ? 'coach.serviceUnavailable'
-                        : 'coach.rateLimited',
-                    {'seconds': retry},
-                  ),
+                  message: coachBackoffMessage(err, retry, l10n.t),
                   accent: Cobalt.warnAmber,
                 ),
               ),

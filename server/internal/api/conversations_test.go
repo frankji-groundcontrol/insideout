@@ -68,6 +68,9 @@ func (c stubCoach) ConfirmStage(ctx context.Context, actorID, conversationID uui
 	return nil
 }
 
+func (c stubCoach) HandleBrowserStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID, uuid.UUID) {
+}
+
 func (c stubCoach) HandleMessage(w http.ResponseWriter, r *http.Request, conversationID, userID, workspaceID, content string) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
