@@ -35,7 +35,7 @@ only its lifetime (never the token):
 
 ```bash
 curl -sS -H 'content-type: application/json' \
-  --data-binary @login.json http://127.0.0.1:8080/api/v1/auth/login \
+  --data-binary @login.json http://127.0.0.1:27180/api/v1/auth/login \
   | python3 -c 'import base64,json,sys; t=json.load(sys.stdin)["accessToken"]; p=t.split(".")[1]; p += "=" * (-len(p)%4); c=json.loads(base64.urlsafe_b64decode(p)); print(c["exp"]-c["iat"])'
 ```
 

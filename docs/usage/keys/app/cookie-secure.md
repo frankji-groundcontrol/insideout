@@ -38,7 +38,7 @@ file (kept outside git):
 
 ```bash
 curl -sS -D - -o /dev/null -H 'content-type: application/json' \
-  --data-binary @login.json http://127.0.0.1:8080/api/v1/auth/login \
+  --data-binary @login.json http://127.0.0.1:27180/api/v1/auth/login \
   | sed -n 's/^Set-Cookie: insideout_[^=]*=[^;]*;\(.*\)$/\1/p'
 ```
 

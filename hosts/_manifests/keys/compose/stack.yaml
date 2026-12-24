@@ -10,8 +10,8 @@ secrets:
   server-port:
     var: SERVER_PORT
     kind: value
-    note: host port for the server container; blank = '8080'
-    fallback: '8080'
+    note: host port for the server container; blank = '27180'
+    fallback: '27180'
   postgres-port:
     var: POSTGRES_PORT
     kind: value
@@ -26,5 +26,5 @@ secrets:
   client-port:
     var: CLIENT_PORT
     kind: value
-    note: host port for the web client container; blank = '5173'
-    fallback: '5173'
+    note: host port for the web client container; blank = '27173'
+    fallback: '27173'

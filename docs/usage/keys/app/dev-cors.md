@@ -38,7 +38,7 @@ from an otherwise unlisted origin:
 curl -sS -D - -o /dev/null -X OPTIONS \
   -H 'Origin: http://example.invalid' \
   -H 'Access-Control-Request-Method: GET' \
-  http://127.0.0.1:8080/api/v1/me \
+  http://127.0.0.1:27180/api/v1/me \
   | grep -E 'Access-Control-Allow-(Origin|Credentials):'
 ```
 

@@ -83,7 +83,7 @@ func Run(o Options) int {
 		fmt.Fprintf(os.Stderr, "setup: summary: %v\n", err)
 	}
 	fmt.Fprintln(os.Stderr, "\nThe installed CLI keeps calling the hosted API until you opt into this server:")
-	fmt.Fprintln(os.Stderr, "  export INSIDEOUT_API=http://127.0.0.1:8080/api/v1")
+	fmt.Fprintln(os.Stderr, "  export INSIDEOUT_API=http://127.0.0.1:27180/api/v1")
 	if !r.AskBoot {
 		return 0
 	}

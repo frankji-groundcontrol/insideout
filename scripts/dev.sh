@@ -17,9 +17,9 @@
 # Usage / 用法 (from the repo root / 在仓库根目录执行):
 #   ./scripts/dev.sh -C server go run ./cmd/insideout
 #   ./scripts/dev.sh -C server go test ./internal/store/... -run TestAuthz -v
-#   ./scripts/dev.sh -C client flutter run -d chrome --web-port=5173
-#     5173 = INSIDEOUT_PUBLIC_URL's default; invite/magic links point there.
-#     5173 即 INSIDEOUT_PUBLIC_URL 的默认端口；邀请与 magic link 都指向它。
+#   ./scripts/dev.sh -C client flutter run -d chrome --web-port=27173
+#     27173 = INSIDEOUT_PUBLIC_URL's default; invite/magic links point there.
+#     27173 即 INSIDEOUT_PUBLIC_URL 的默认端口；邀请与 magic link 都指向它。
 #
 # It never prints env values; the env.sh preflight fails loudly on missing or
 # invalid required keys (run ./scripts/env.sh init to set them).
@@ -69,6 +69,9 @@ fi
 # are cross-origin. Default the CORS allow-list to the `localhost` token
 # (any loopback port) for the server unless the user set one explicitly.
 if [ "$dir" = "server" ]; then
+  # An uncommon local port, so dev does not clash with other apps. Keep in
+  # step with localAddr in server/internal/setup/local/env.go.
+  export INSIDEOUT_ADDR="${INSIDEOUT_ADDR:-:27180}"
   export INSIDEOUT_CORS_ORIGINS="${INSIDEOUT_CORS_ORIGINS:-localhost}"
   # Mail dev mode logs the message body only with this opt-in; default it on
   # locally so magic links stay copyable from the logs. Deployed hosts leave

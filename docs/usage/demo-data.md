@@ -27,7 +27,7 @@ python3 -I scripts/demo/seed_dating_scenario.py \
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `--api` | `$INSIDEOUT_API`, else `http://127.0.0.1:8080/api/v1` | API base |
+| `--api` | `$INSIDEOUT_API`, else `http://127.0.0.1:27180/api/v1` | API base |
 | `--origin` | `$INSIDEOUT_ORIGIN`, else none | `Origin` header, when CORS needs one |
 | `--password` | `spark-demo-2026` (dev default) | Password for all five people |
 | `--admin-email` | `ops@spark.example.test` | An existing site admin |

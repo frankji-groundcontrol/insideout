@@ -170,7 +170,7 @@ The installed CLI keeps calling the hosted API until you opt into
 this server:
 
 ```bash
-export INSIDEOUT_API=http://127.0.0.1:8080/api/v1
+export INSIDEOUT_API=http://127.0.0.1:27180/api/v1
 ./scripts/dev.sh -C server go run ./cmd/insideout
 ```
 
@@ -185,7 +185,7 @@ shorter path:
 ```bash
 ./scripts/dev.sh -C server go run ./cmd/insideout seed
 ./scripts/dev.sh -C server go run ./cmd/insideout promote-admin demo@insideout.local
-export INSIDEOUT_API=http://127.0.0.1:8080/api/v1
+export INSIDEOUT_API=http://127.0.0.1:27180/api/v1
 insideout setup                 # sign in to the seeded account; password is hidden
 insideout signup-mode open      # optional, local disposable DB only
 ```
@@ -250,7 +250,7 @@ Do not read `.env`. Do not print secret values, tokens, or database URLs.
      when the DSN's role may create them (stdin carries the DSN, so
      setup cannot prompt), or run the SQL it prints.
 3. After a local server exists, set
-   `INSIDEOUT_API=http://127.0.0.1:8080/api/v1` or the CLI still calls
+   `INSIDEOUT_API=http://127.0.0.1:27180/api/v1` or the CLI still calls
    the hosted API.
 4. First admin: on a disposable local database, run `insideout seed`, then
    promote `demo@insideout.local`; on a shared or hosted server, run

@@ -215,7 +215,7 @@ no `env`:
 - The server is fixed when the process starts: the saved login's
   tokens are only ever sent to the server they were issued by. After
   `insideout login --api <other server>`, restart the MCP server. Add
-  `"env": { "INSIDEOUT_API": "http://127.0.0.1:8080/api/v1" }` only to
+  `"env": { "INSIDEOUT_API": "http://127.0.0.1:27180/api/v1" }` only to
   pin a server other than the saved login's; an `INSIDEOUT_TOKEN` in
   `env` is an explicit credential and is never renewed.
 

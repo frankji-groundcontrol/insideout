@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Seed the "Spark" dating-app demo story through the InsideOut HTTP API only.
 
-Usage: python3 -I scripts/demo/seed_dating_scenario.py --api http://127.0.0.1:8080/api/v1 \
-           [--origin http://localhost:5173] [--password ...] [--admin-email ...] [--admin-password ...]
+Usage: python3 -I scripts/demo/seed_dating_scenario.py --api http://127.0.0.1:27180/api/v1 \
+           [--origin http://localhost:27173] [--password ...] [--admin-email ...] [--admin-password ...]
 
 Registration is invitation-only by default, so a site admin mints one invite per
 person (create that admin once with `insideout promote-admin`; see
@@ -258,7 +258,7 @@ def dependencies(api, nodes):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--api", default=os.environ.get("INSIDEOUT_API", "http://127.0.0.1:8080/api/v1"))
+    ap.add_argument("--api", default=os.environ.get("INSIDEOUT_API", "http://127.0.0.1:27180/api/v1"))
     ap.add_argument("--origin", default=os.environ.get("INSIDEOUT_ORIGIN", ""))
     ap.add_argument("--password", default="spark-demo-2026", help="password for all five people (dev default)")
     ap.add_argument("--admin-email", default=f"ops@{S.DOMAIN}", help="an existing site admin (promote-admin)")

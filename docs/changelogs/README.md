@@ -17,6 +17,7 @@ code) with relative links.
 
 Per-month index files ([folder README](./index/README.md)), newest first:
 
+- [December 2026](./index/2026-12.md)
 - [November 2026](./index/2026-11.md)
 - [October 2026](./index/2026-10.md)
 - [September 2026](./index/2026-09.md)

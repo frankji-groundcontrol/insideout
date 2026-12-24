@@ -277,7 +277,7 @@ A failure returns to 1.3.1. Fix the URL or Docker, then try again.
 
 ← returns to 1.3.1. No prints the start command. Yes starts the API in
 the foreground. This path does not sign you in. After the API is up, set
-`INSIDEOUT_API=http://127.0.0.1:8080/api/v1` and run `insideout setup`
+`INSIDEOUT_API=http://127.0.0.1:27180/api/v1` and run `insideout setup`
 again, taking 1.2 with that address.
 
 A fresh database is invitation-only. On a disposable local database,

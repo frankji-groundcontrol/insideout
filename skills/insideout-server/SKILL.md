@@ -42,7 +42,7 @@ role may create them. Otherwise run the SQL the command prints.
 Then point the CLI at this server and sign in:
 
 ```bash
-export INSIDEOUT_API=http://127.0.0.1:8080/api/v1
+export INSIDEOUT_API=http://127.0.0.1:27180/api/v1
 insideout whoami
 ```
 
@@ -58,7 +58,7 @@ Day-to-day commands are
 After the server is up:
 
 ```bash
-cd client && flutter run -d chrome --web-port=5173 --dart-define=API_BASE=http://127.0.0.1:8080/api/v1
+cd client && flutter run -d chrome --web-port=27173 --dart-define=API_BASE=http://127.0.0.1:27180/api/v1
 ```
 
-Keep port 5173. Invite and magic-link URLs use it.
+Keep port 27173. Invite and magic-link URLs use it.

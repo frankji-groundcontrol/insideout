@@ -188,7 +188,7 @@ ask the server's administrator for one, then
 Headless or CI: set INSIDEOUT_TOKEN to an access token instead of signing in.
 It wins over the saved login and is never renewed.
 
-A local server is a different API. Set INSIDEOUT_API=http://127.0.0.1:8080/api/v1
+A local server is a different API. Set INSIDEOUT_API=http://127.0.0.1:27180/api/v1
 only after ./scripts/setup.sh --local has finished.
 Guide: docs/usage/installation.md
 `)

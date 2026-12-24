@@ -1,7 +1,7 @@
 # server-port
 
 `SERVER_PORT` — the host port published for the API container. Blank uses
-compose's `8080` default.
+compose's `27180` default.
 
 ## 1. Where the `.key` file is
 
@@ -17,7 +17,7 @@ bare process instead.
 ## 3. How to set it
 
 Run `./scripts/env.sh edit`, choose `SERVER_PORT`, and enter a free host TCP
-port such as `8080` or `18080`. Clear it to restore `8080`. If a local client
+port such as `27180` or `28180`. Clear it to restore `27180`. If a local client
 calls the API directly, update its `API_BASE` to the selected port.
 
 ## 4. How to test it
@@ -35,7 +35,7 @@ Start the API container and probe the published host port:
 ```bash
 ./scripts/env.sh check
 docker compose up -d server
-curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/healthz
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:27180/healthz
 ```
 
 Expected output is `200` (substitute the chosen port). A bind error means the
