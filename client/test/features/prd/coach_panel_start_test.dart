@@ -23,6 +23,7 @@ const _composerHint = 'Type your reply...';
 class _StartApi extends ApiClient {
   _StartApi({
     this.role = 'admin',
+    this.access = 'manage',
     this.failure,
     this.hold,
     this.existing = const [],
@@ -36,6 +37,9 @@ class _StartApi extends ApiClient {
 
   /// The viewer's role in the PRD's workspace.
   final String role;
+
+  /// The viewer's level on the PRD.
+  final String access;
 
   /// Thrown by the start call, when set.
   final Object? failure;
@@ -59,6 +63,7 @@ class _StartApi extends ApiClient {
     currentRevision: 1,
     updatedAt: '2026-10-05T00:00:00Z',
     authorId: 'u-author',
+    access: access,
   );
 
   @override
@@ -230,15 +235,27 @@ void main() {
   });
 
   testWidgets(
-    'a plain member who did not write the PRD reads why they cannot coach it',
+    'someone who may only read the PRD reads why they cannot coach it',
     (tester) async {
-      await _mount(tester, _StartApi(role: 'member'));
+      await _mount(tester, _StartApi(role: 'member', access: 'view'));
 
-      expect(find.textContaining('Only the author'), findsOneWidget);
+      expect(find.textContaining('Only people who can edit'), findsOneWidget);
+      // Nor can they change it by hand.
+      expect(find.text('Save'), findsNothing);
+      expect(find.textContaining('You can read this page'), findsOneWidget);
       expect(find.text(_sentence), findsNothing);
       expect(find.text('Start coaching'), findsNothing);
     },
   );
+
+  testWidgets('someone let in to edit may start one, but not send the PRD for '
+      'review', (tester) async {
+    await _mount(tester, _StartApi(role: 'member', access: 'edit'));
+
+    expect(find.text('Start coaching'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Next: Request review'), findsNothing);
+  });
 
   testWidgets('the author may start one even as a plain member', (
     tester,

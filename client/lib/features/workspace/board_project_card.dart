@@ -8,6 +8,7 @@ import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
+import '../access/page_access_person.dart';
 
 ShadeTone projectStatusTone(String status) => switch (status) {
   'done' => ShadeTone.done,
@@ -55,6 +56,7 @@ class BoardProjectCard extends StatelessWidget {
                   style: theme.textTheme.titleLarge,
                 ),
               ),
+              if (p.restricted) const RestrictedMark(),
               if (p.flagged)
                 ShadeChip(
                   label: l10n.t('project.quiet'),
@@ -66,7 +68,12 @@ class BoardProjectCard extends StatelessWidget {
           Row(
             children: [
               ShadeChip(
-                label: l10n.t('project.status.${p.status}'),
+                // Its status is withheld with the rest of it.
+                label: l10n.t(
+                  p.access == 'none'
+                      ? 'access.withheldCard'
+                      : 'project.status.${p.status}',
+                ),
                 tone: projectStatusTone(p.status),
               ),
               FutureBuilder<RoadmapProgress>(

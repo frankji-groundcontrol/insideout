@@ -7,6 +7,7 @@ import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
+import '../access/page_access_person.dart';
 import 'roadmap_node_detail.dart';
 import 'roadmap_window_layer.dart';
 
@@ -72,6 +73,10 @@ class RoadmapStepBox extends StatelessWidget {
                   label: t('roadmap.status.${node.status}'),
                   tone: ShadeChip.fromStatus(node.status),
                 ),
+                if (node.restricted) ...[
+                  const SizedBox(width: Cobalt.space2),
+                  const RestrictedMark(),
+                ],
                 const Spacer(),
                 SizedBox.square(
                   dimension: Cobalt.controlHeightDense,

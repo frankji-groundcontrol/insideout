@@ -5,6 +5,7 @@ import '../../api/models.dart';
 import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/ink_motion.dart';
+import '../access/page_access_person.dart';
 
 /// The Evidence page header: the project title, its owner and the lead line.
 /// The dock's Evidence pulse flashes it ([flash]) — a brandSubtle fill behind
@@ -15,6 +16,7 @@ class ProjectHeader extends StatelessWidget {
     required this.title,
     required this.ownerName,
     required this.flash,
+    this.restricted = false,
   });
 
   final String title;
@@ -22,6 +24,9 @@ class ProjectHeader extends StatelessWidget {
   /// Null when the project has no owner; '' while the members are unknown.
   final String? ownerName;
   final bool flash;
+
+  /// Only named people open the project.
+  final bool restricted;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +59,15 @@ class ProjectHeader extends StatelessWidget {
             style: theme.textTheme.labelSmall,
           ),
           const SizedBox(height: 8),
-          Text(title, style: theme.textTheme.displaySmall),
+          Row(
+            children: [
+              Flexible(child: Text(title, style: theme.textTheme.displaySmall)),
+              if (restricted) ...[
+                const SizedBox(width: Cobalt.space3),
+                const RestrictedMark(size: 24),
+              ],
+            ],
+          ),
           const SizedBox(height: 8),
           if (ownerName != '')
             Text(

@@ -167,7 +167,7 @@ const zhPrd = <String, String>{
   'coach.doing.chat': '正在回顾你们的对话',
   'coach.cutOff': '回答太长，在这里中断了。可以请教练继续。',
   'coach.replied': '教练已回复',
-  'coach.notAllowed': '只有作者或工作区管理员可以和教练一起修改这份 PRD。',
+  'coach.notAllowed': '只有可以编辑这份 PRD 的人才能和教练一起修改它。',
   'prd.conflict.notice': '你编辑期间，这一部分被修改了。保存将保留你的文字。',
   'prd.conflict.use': '使用另一版本',
   'prd.conflict.keep': '保留我的',

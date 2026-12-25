@@ -38,6 +38,7 @@ class MyWorkDetail extends StatefulWidget {
 class _MyWorkDetailState extends State<MyWorkDetail> {
   /// Whether the person may change the whole plan, for the menu.
   var _planWriter = false;
+  var _projectEditor = false;
 
   @override
   void initState() {
@@ -47,7 +48,11 @@ class _MyWorkDetailState extends State<MyWorkDetail> {
         .api
         .getProject(widget.node.projectId)
         .then((p) {
-          if (mounted) setState(() => _planWriter = p.project.canWritePlan);
+          if (!mounted) return;
+          setState(() {
+            _planWriter = p.project.canWritePlan;
+            _projectEditor = p.project.canEdit;
+          });
         })
         // The menu then hides what only a plan writer may do.
         .catchError((Object _) {});
@@ -82,7 +87,11 @@ class _MyWorkDetailState extends State<MyWorkDetail> {
                 onReload: widget.onReload,
                 descendants: roadmapDescendantCount(all, node),
                 planWriter: _planWriter,
-                parentWritable: roadmapParentWritable(all, node),
+                parentWritable: roadmapParentWritable(
+                  all,
+                  node,
+                  projectEditor: _projectEditor,
+                ),
                 inheritedOwner: inherited,
                 openedRoot: false,
               ),

@@ -111,13 +111,30 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _memberAction(WorkspaceMember m, String value) async {
     final api = context.read<Session>().api;
+    final leaving = value == 'remove' && _self(m);
+    if (value == 'owner' && !await _confirmHandOver(m)) return;
+    if (!mounted) return;
     final done = await guardWrite(
       context,
-      () => value == 'remove'
-          ? api.removeMember(widget.workspaceId, m.userId)
-          : api.updateMemberRole(widget.workspaceId, m.userId, value),
+      () => switch (value) {
+        'remove' => api.removeMember(widget.workspaceId, m.userId),
+        'owner' => api.transferWorkspace(widget.workspaceId, m.userId),
+        _ => api.updateMemberRole(widget.workspaceId, m.userId, value),
+      },
     );
-    if (done && mounted) await _reload();
+    if (!done || !mounted) return;
+    // Someone who left can no longer read this page.
+    if (leaving) return context.go('/dashboard');
+    await _reload();
+  }
+
+  Future<bool> _confirmHandOver(WorkspaceMember m) {
+    final t = context.read<Appearance>().t;
+    return showBlockConfirm(
+      context: context,
+      title: t('workspace.handOver'),
+      message: t('workspace.handOverConfirm', {'name': m.username}),
+    );
   }
 
   @override
@@ -154,7 +171,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                         const SizedBox(height: Cobalt.space3),
                         for (final m in snap.data!.members) ...[
-                          _memberCard(context, m, _admin(snap.data!.ws)),
+                          _memberCard(context, m, snap.data!.ws),
                           const SizedBox(height: Cobalt.space3),
                         ],
                         const SizedBox(height: Cobalt.space4),
@@ -245,9 +262,13 @@ class _SettingsPageState extends State<SettingsPage> {
   /// Member management is an admin's (FE-05).
   bool _admin(Workspace ws) => ws.myRole == 'admin';
 
-  /// [admin] manages everyone; anyone else only leaves (removes themselves).
-  Widget _memberCard(BuildContext context, WorkspaceMember m, bool admin) {
-    final self = m.userId == context.read<Session>().user?.id;
+  bool _self(WorkspaceMember m) => m.userId == context.read<Session>().user?.id;
+
+  /// A manager manages everyone but the owner, who hands the workspace over
+  /// before leaving; anyone else only leaves (removes themselves).
+  Widget _memberCard(BuildContext context, WorkspaceMember m, Workspace ws) {
+    final self = _self(m);
+    final admin = _admin(ws);
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
     return FieldCard(
@@ -263,30 +284,40 @@ class _SettingsPageState extends State<SettingsPage> {
               children: [
                 Text(m.username, style: theme.textTheme.titleSmall),
                 Text(
-                  '${m.email} · ${l10n.t('workspace.role.${m.role}')}',
+                  '${m.email} · ${l10n.t('workspace.role.${m.roleKey}')}',
                   style: theme.textTheme.bodySmall,
                 ),
               ],
             ),
           ),
-          if (admin || self)
+          if (!m.isOwner && (admin || self))
             PopupMenuButton<String>(
               tooltip: l10n.t('common.moreActions'),
               onSelected: (value) => _memberAction(m, value),
               itemBuilder: (_) => [
                 if (admin) ...[
-                  PopupMenuItem(
-                    value: 'admin',
-                    child: Text(l10n.t('workspace.role.admin')),
-                  ),
-                  PopupMenuItem(
-                    value: 'member',
-                    child: Text(l10n.t('workspace.role.member')),
-                  ),
+                  if (m.role == 'admin')
+                    PopupMenuItem(
+                      value: 'member',
+                      child: Text(l10n.t('workspace.makeMember')),
+                    )
+                  else
+                    PopupMenuItem(
+                      value: 'admin',
+                      child: Text(l10n.t('workspace.makeManager')),
+                    ),
+                  // Only the owner deletes, and only they hand over.
+                  if (ws.canDelete)
+                    PopupMenuItem(
+                      value: 'owner',
+                      child: Text(l10n.t('workspace.handOver')),
+                    ),
                 ],
                 PopupMenuItem(
                   value: 'remove',
-                  child: Text(l10n.t('workspace.removeMember')),
+                  child: Text(
+                    l10n.t(self ? 'workspace.leave' : 'workspace.removeMember'),
+                  ),
                 ),
               ],
             ),

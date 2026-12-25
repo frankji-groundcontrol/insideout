@@ -189,7 +189,7 @@ const enPrd = <String, String>{
       'The answer was too long and stops here. Ask the coach to go on.',
   'coach.replied': 'The coach replied',
   'coach.notAllowed':
-      'Only the author or a workspace admin can work on this PRD with the coach.',
+      'Only people who can edit this PRD can work on it with the coach.',
   'prd.conflict.notice':
       'This section changed while you were editing. Saving keeps your text.',
   'prd.conflict.use': 'Use the other version',

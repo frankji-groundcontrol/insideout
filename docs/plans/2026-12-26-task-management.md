@@ -1,8 +1,8 @@
 # 2026-12-26 — Task management: My Work, permissions, deadlines, alerts
 
 **Status:** step 1 merged (#62,
-[changelog](../changelogs/2026-12-26-my-work-page.md)); step 2's
-server half built ([changelog](../changelogs/2026-12-26-page-access.md)), its pages next. The owner approved the design on 2026-12-26.
+[changelog](../changelogs/2026-12-26-my-work-page.md)); step 2 built
+([rule](../changelogs/2026-12-26-page-access.md), [pages](../changelogs/2026-12-26-page-access-pages.md)); step 3 next. The owner approved the design on 2026-12-26.
 
 **Goal:** each person works from one tree of their own tasks. Managers see
 whether agreed dates are met. Urgent requests cannot be missed. A page's owner
@@ -91,8 +91,25 @@ can restrict anything, so the first changes nothing a person sees, except ideas 
 ## Step 5 — PRD to tasks
 
 - A task links to its PRD section and says what done means.
+- The tree shows it (owner, 2026-12-26: "allow PRD information linked with nodes on
+  tree"): a linked task carries a PRD mark; its details show the section's text as
+  committed, whether it changed since, and open the PRD at that section. The PRD lists
+  the tasks linked to each section. Someone who may not open the PRD sees neither.
 - A new commit suggests tasks to add, change or remove; a person accepts each.
-- The coach suggests splits and next steps; a person confirms.
+
+## Step 6 — The coach as project manager
+
+Asked for by the owner on 2026-12-26: "the coach will serve as PM during roadmap and
+trees". Design to be approved before it is built. What is settled by the steps before it:
+
+- The same coach bubble, on the roadmap, an opened tree and My Work, not only on a PRD.
+- It works within the rights of the person asking (step 2) and from facts the server
+  holds: dates and their moves (step 3), blockers, requests (step 4), the PRD (step 5).
+- It suggests splits, owners, dates and next steps; a person confirms each change.
+- One design for every way in (owner, same day: "api cli mcp skills should be designed in
+  roadmap and trees"): each PM action is an API route first, then a CLI command, an MCP
+  tool and a line in the skill, so the coach and a person's own agent do the same work
+  under the same rights. Steps 3 to 5 add their CLI and MCP reads as they land.
 
 ## Owner decisions, 2026-12-26
 
@@ -107,7 +124,8 @@ Left out for now: email and phone notifications, time tracking, performance scor
 ## Checklist
 
 - [x] Step 1: page, tests, real browser check, docs
-- [ ] Step 2
+- [x] Step 2: rule and API, then the pages
 - [ ] Step 3
 - [ ] Step 4
 - [ ] Step 5
+- [ ] Step 6: design approved, then built

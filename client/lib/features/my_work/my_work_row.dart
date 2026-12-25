@@ -7,6 +7,7 @@ import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
+import '../access/page_access_person.dart';
 import 'my_work_data.dart';
 
 /// One task as a line: the arrow that unfolds it, its title, state and due
@@ -119,6 +120,7 @@ class MyWorkRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (node.restricted) const RestrictedMark(),
                 if (!phone)
                   for (final chip in chips) ...[
                     const SizedBox(width: Cobalt.space2),

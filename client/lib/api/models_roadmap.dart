@@ -1,4 +1,4 @@
-import 'models_access.dart';
+import 'models_my_roadmap.dart';
 
 class RoadmapNode {
   RoadmapNode({
@@ -70,7 +70,7 @@ class RoadmapNode {
   final bool restricted;
 
   /// The unfinished nodes in [dependsOn] the caller cannot open.
-  final List<RestrictedTask> restrictedWaits;
+  final List<RoadmapLink> restrictedWaits;
 
   factory RoadmapNode.fromJson(Map<String, dynamic> j) => RoadmapNode(
     id: j['id'] as String,
@@ -98,10 +98,7 @@ class RoadmapNode {
     ],
     access: (j['access'] as String?) ?? 'view',
     restricted: (j['restricted'] as bool?) ?? false,
-    restrictedWaits: [
-      for (final t in (j['restrictedWaits'] as List?) ?? const [])
-        RestrictedTask.fromJson(t as Map<String, dynamic>),
-    ],
+    restrictedWaits: roadmapLinks(j['restrictedWaits']),
   );
 }
 
@@ -256,8 +253,8 @@ class ProgressItem {
   final String acceptance;
   final String ownerName;
 
-  /// Titles of the unfinished nodes this item waits on (empty when ready).
-  final List<String> waitsOn;
+  /// The unfinished nodes this item waits on (empty when ready).
+  final List<RoadmapLink> waitsOn;
 
   factory ProgressItem.fromJson(Map<String, dynamic> j) => ProgressItem(
     id: j['id'] as String,
@@ -267,10 +264,7 @@ class ProgressItem {
     pressure: j['pressure'] as String?,
     acceptance: (j['acceptance'] as String?) ?? '',
     ownerName: (j['ownerName'] as String?) ?? '',
-    waitsOn: [
-      for (final w in (j['waitsOn'] as List?) ?? const [])
-        (w as Map<String, dynamic>)['title'] as String,
-    ],
+    waitsOn: roadmapLinks(j['waitsOn']),
   );
 }
 

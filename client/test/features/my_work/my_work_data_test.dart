@@ -88,7 +88,7 @@ void main() {
   test('waiting names only unfinished work of others', () {
     final [(:node, :on)] = work.waiting();
     expect(node.id, 'a');
-    expect(ids(on), ['theirs']);
+    expect([for (final d in on) d.id], ['theirs']);
   });
 
   test('only tasks in the person’s trees open', () {

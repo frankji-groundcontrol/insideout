@@ -13,6 +13,7 @@ import 'sse_transport_stub.dart'
 import '../session/token_store.dart';
 
 part 'client_core.dart';
+part 'client_access.dart';
 part 'client_auth.dart';
 part 'client_workspace.dart';
 part 'client_project.dart';
@@ -26,6 +27,7 @@ part 'client_stream.dart';
 // ignore: library_private_types_in_public_api
 class ApiClient = _ApiCore
     with
+        _AccessVerbs,
         _AuthVerbs,
         _WorkspaceVerbs,
         _ProjectVerbs,

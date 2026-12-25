@@ -27,6 +27,9 @@ class DeskActions extends StatelessWidget {
     required this.onBuild,
     required this.onStatus,
     this.canDecide = true,
+    this.canEdit = true,
+    this.isAuthor = true,
+    this.onAccess,
   });
 
   final String prdId;
@@ -34,6 +37,9 @@ class DeskActions extends StatelessWidget {
 
   /// False for a viewer known not to be a workspace admin.
   final bool canDecide;
+  final bool canEdit;
+  final bool isAuthor;
+  final VoidCallback? onAccess;
   final VoidCallback onSave;
   final VoidCallback onSnapshot;
   final VoidCallback onBuild;
@@ -55,11 +61,12 @@ class DeskActions extends StatelessWidget {
       runSpacing: Cobalt.space2,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        BlockButton(
-          label: l10n.t('common.save'),
-          icon: Icons.save_outlined,
-          onPressed: onSave,
-        ),
+        if (canEdit)
+          BlockButton(
+            label: l10n.t('common.save'),
+            icon: Icons.save_outlined,
+            onPressed: onSave,
+          ),
         BlockButton(
           label: l10n.t('prd.buildMVP'),
           variant: BlockButtonVariant.secondary,
@@ -97,6 +104,8 @@ class DeskActions extends StatelessWidget {
                 context.go('/prd/$prdId/view');
               case 'export':
                 context.go('/prd/$prdId/export');
+              case 'access':
+                onAccess?.call();
               case 'snapshot':
                 onSnapshot();
               case 'draft' || 'reviewing' || 'approved' || 'rejected':
@@ -108,7 +117,10 @@ class DeskActions extends StatelessWidget {
             _menuItem('versions', l10n.t('versions.entry'), menuStyle),
             _menuItem('view', l10n.t('view.entry'), menuStyle),
             _menuItem('export', l10n.t('prd.exportMarkdown'), menuStyle),
-            _menuItem('snapshot', l10n.t('prd.snapshotRevision'), menuStyle),
+            if (isAuthor)
+              _menuItem('snapshot', l10n.t('prd.snapshotRevision'), menuStyle),
+            if (onAccess != null)
+              _menuItem('access', l10n.t('access.title'), menuStyle),
             const PopupMenuDivider(),
             for (final s in const [
               'draft',
@@ -120,7 +132,7 @@ class DeskActions extends StatelessWidget {
                 value: s,
                 enabled:
                     (_prdNextStatuses[status]?.contains(s) ?? false) &&
-                    (canDecide || !_adminOnly.contains(s)),
+                    (_adminOnly.contains(s) ? canDecide : isAuthor),
                 child: Text(
                   '${s == status ? '■ ' : ''}${l10n.t('prd.status.$s')}',
                   style: menuStyle,

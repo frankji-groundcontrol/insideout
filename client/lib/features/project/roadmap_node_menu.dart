@@ -83,6 +83,7 @@ class _NodeMenu extends StatelessWidget {
           ],
           if (_restructure) item('delegate', 'roadmap.delegate'),
         ],
+        if (node.access == 'manage') item('access', 'access.title'),
         if (node.ownerId != null &&
             node.ownerId == context.read<Session>().user?.id)
           item('handback', 'roadmap.handBack'),
@@ -106,6 +107,8 @@ class _NodeMenu extends StatelessWidget {
         node,
         inheritedOwner: inheritedOwner,
       );
+    } else if (value == 'access') {
+      await _access(context);
     } else if (value == 'delegate') {
       await _delegate(context, l10n);
     } else if (value == 'handback') {

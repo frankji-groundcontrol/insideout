@@ -27,10 +27,16 @@ List<RoadmapNode> roadmapMine(List<RoadmapNode> all, String userId) {
   return all.where(mine).toList();
 }
 
-/// Whether the caller may write [node]'s parent: then [node] lies strictly
-/// below a branch they hold, and they may move, delete or re-own it.
-bool roadmapParentWritable(List<RoadmapNode> all, RoadmapNode node) =>
-    all.any((n) => n.id == node.parentId && n.canWrite);
+/// Whether the caller may write what [node] hangs from, a task or, for a
+/// top-level one, the project ([projectEditor]): then they may move, delete
+/// or re-own it.
+bool roadmapParentWritable(
+  List<RoadmapNode> all,
+  RoadmapNode node, {
+  bool projectEditor = false,
+}) => node.parentId == null
+    ? projectEditor
+    : all.any((n) => n.id == node.parentId && n.canWrite);
 
 /// The owner [node] holds through an ancestor (ownership is inherited): the
 /// nearest owned node above it in [all], else, in an opened tree, the

@@ -112,7 +112,7 @@ Future<void> _makeTeammateAdmin(WidgetTester tester) async {
   await tester.ensureVisible(find.text('teammate'));
   await tester.tap(_menuOf('teammate'));
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Admin'));
+  await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Make manager'));
   await tester.pumpAndSettle();
 }
 

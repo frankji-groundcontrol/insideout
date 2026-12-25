@@ -54,13 +54,13 @@ var omissions = []omission{
 	{"POST /api/v1/roadmap/{nid}/handback", "*", "mcp", true, "ownership is write authority: a human decision"},
 
 	// Who can open a page.
-	{"PATCH /api/v1/projects/{pid}/access", "*", "client,cli,mcp", true, "a human decision; its web pages come with the second half of step 2 (docs/plans/2026-12-26-task-management.md)"},
-	{"PUT /api/v1/projects/{pid}/access/{userId}", "*", "client,cli,mcp", true, "a human decision; its web pages come with the second half of step 2 (docs/plans/2026-12-26-task-management.md)"},
-	{"PATCH /api/v1/prds/{pid}/access", "*", "client,cli,mcp", true, "a human decision; its web pages come with the second half of step 2 (docs/plans/2026-12-26-task-management.md)"},
-	{"PUT /api/v1/prds/{pid}/access/{userId}", "*", "client,cli,mcp", true, "a human decision; its web pages come with the second half of step 2 (docs/plans/2026-12-26-task-management.md)"},
-	{"PATCH /api/v1/roadmap/{pid}/access", "*", "client,cli,mcp", true, "a human decision; its web pages come with the second half of step 2 (docs/plans/2026-12-26-task-management.md)"},
-	{"PUT /api/v1/roadmap/{pid}/access/{userId}", "*", "client,cli,mcp", true, "a human decision; its web pages come with the second half of step 2 (docs/plans/2026-12-26-task-management.md)"},
-	{"POST /api/v1/workspaces/{id}/transfer", "*", "client,cli,mcp", true, "a human decision; its web pages come with the second half of step 2 (docs/plans/2026-12-26-task-management.md)"},
+	{"PATCH /api/v1/projects/{pid}/access", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PUT /api/v1/projects/{pid}/access/{userId}", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PATCH /api/v1/prds/{pid}/access", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PUT /api/v1/prds/{pid}/access/{userId}", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PATCH /api/v1/roadmap/{pid}/access", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PUT /api/v1/roadmap/{pid}/access/{userId}", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"POST /api/v1/workspaces/{id}/transfer", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
 
 	// Fields an agent-allowed route refuses to an agent token.
 	{"PATCH /api/v1/roadmap/{nid}", "ownerId", "mcp", false, "the server refuses an agent an owner change; an agent proposes one"},

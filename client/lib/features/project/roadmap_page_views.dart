@@ -107,7 +107,13 @@ extension _RoadmapViews on _RoadmapPageState {
       projectId: widget.projectId,
       steps: steps,
       all: all,
-      titles: {..._c.outsideTitles, for (final n in all) n.id: n.title},
+      titles: {
+        ..._c.outsideTitles,
+        for (final n in all) ...{
+          n.id: n.title,
+          for (final w in n.restrictedWaits) w.id: roadmapLinkName(l10n.t, w),
+        },
+      },
       inheritedOwner: (n) => _inherited(n, all),
       menu: (n, {addAfter, addParallel}) => RoadmapNodeMenu(
         projectId: widget.projectId,
@@ -115,7 +121,11 @@ extension _RoadmapViews on _RoadmapPageState {
         onReload: _c.reload,
         descendants: roadmapDescendantCount(all, n),
         planWriter: _c.planWriter,
-        parentWritable: roadmapParentWritable(all, n),
+        parentWritable: roadmapParentWritable(
+          all,
+          n,
+          projectEditor: _c.projectEditor,
+        ),
         inheritedOwner: _inherited(n, all),
         openedRoot: n.id == widget.rootId,
         onAddAfter: addAfter,
@@ -155,7 +165,7 @@ extension _RoadmapViews on _RoadmapPageState {
     if (steps.isEmpty || steps.first.id == widget.rootId) return null;
     final id = steps.first.parentId;
     final writable = id == null
-        ? _c.planWriter
+        ? _c.projectEditor
         : all.any((n) => n.id == id && n.canWrite);
     return writable ? (id: id) : null;
   }
@@ -204,7 +214,11 @@ extension _RoadmapViews on _RoadmapPageState {
     compact: compact,
     descendants: roadmapDescendantCount(all, node),
     planWriter: _c.planWriter,
-    parentWritable: roadmapParentWritable(all, node),
+    parentWritable: roadmapParentWritable(
+      all,
+      node,
+      projectEditor: _c.projectEditor,
+    ),
     inheritedOwner: _inherited(node, all),
     openedRoot: node.id == widget.rootId,
   );

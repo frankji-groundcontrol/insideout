@@ -9,6 +9,7 @@ import '../../theme/block_button.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
+import '../access/page_access_person.dart';
 import 'prd_desk_actions.dart';
 import 'prd_section_conflict.dart';
 import 'prd_section_field.dart';
@@ -28,6 +29,9 @@ class PrdDeskColumn extends StatelessWidget {
     required this.onBuild,
     required this.onStatus,
     this.canDecide = true,
+    this.canEdit = true,
+    this.isAuthor = true,
+    this.onAccess,
     this.conflicts = const {},
     this.onUseOther,
     this.onKeepMine,
@@ -48,6 +52,15 @@ class PrdDeskColumn extends StatelessWidget {
   /// menu then withholds Approved and Rejected, which the server would refuse.
   final bool canDecide;
 
+  /// False for someone who may only read the PRD.
+  final bool canEdit;
+
+  /// Sending for review and saving a revision are the author's.
+  final bool isAuthor;
+
+  /// Opens who can open the PRD; null for someone who may not change that.
+  final VoidCallback? onAccess;
+
   /// The other version of each section changed while it was being edited here.
   final Map<String, String> conflicts;
   final ValueChanged<String>? onUseOther;
@@ -67,15 +80,18 @@ class PrdDeskColumn extends StatelessWidget {
       controller: titleCtrl,
       style: theme.textTheme.headlineLarge!,
       maxLines: 1,
+      readOnly: !canEdit,
       onSubmitted: (_) => onSaveTitle(),
     );
-    final review = BlockButton(
-      label: status == 'draft'
-          ? l10n.t('prd.next.requestReview')
-          : l10n.t('prd.requestReview'),
-      icon: Icons.arrow_forward,
-      onPressed: status == 'draft' ? onRequestReview : null,
-    );
+    final review = !isAuthor
+        ? null
+        : BlockButton(
+            label: status == 'draft'
+                ? l10n.t('prd.next.requestReview')
+                : l10n.t('prd.requestReview'),
+            icon: Icons.arrow_forward,
+            onPressed: status == 'draft' ? onRequestReview : null,
+          );
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
@@ -100,7 +116,7 @@ class PrdDeskColumn extends StatelessWidget {
                 children: [
                   titleField,
                   const SizedBox(height: Cobalt.space2),
-                  review,
+                  ?review,
                 ],
               )
             else
@@ -109,7 +125,7 @@ class PrdDeskColumn extends StatelessWidget {
                 children: [
                   Expanded(child: titleField),
                   const SizedBox(width: Cobalt.space3),
-                  review,
+                  ?review,
                 ],
               ),
             const SizedBox(height: Cobalt.space6),
@@ -133,6 +149,10 @@ class PrdDeskColumn extends StatelessWidget {
                   tone: _statusTone(status),
                 ),
                 const SizedBox(width: Cobalt.space3),
+                if (prd?.restricted == true) ...[
+                  const RestrictedMark(),
+                  const SizedBox(width: Cobalt.space2),
+                ],
                 Expanded(
                   child: Text(
                     'v${prd?.currentRevision ?? 0} · ${timeAgo(prd?.updatedAt ?? '', l10n.t)}',
@@ -150,7 +170,18 @@ class PrdDeskColumn extends StatelessWidget {
               onBuild: onBuild,
               onStatus: onStatus,
               canDecide: canDecide,
+              canEdit: canEdit,
+              isAuthor: isAuthor,
+              onAccess: onAccess,
             ),
+            if (!canEdit)
+              Padding(
+                padding: const EdgeInsets.only(top: Cobalt.space3),
+                child: Text(
+                  l10n.t('access.readOnly'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
             const SizedBox(height: Cobalt.space6),
             for (final key in prdSectionKeys) _section(context, key),
           ],
@@ -187,6 +218,7 @@ class PrdDeskColumn extends StatelessWidget {
               minLines: 3,
               maxLines: null,
               markdown: true,
+              readOnly: !canEdit,
             ),
             if (other != null)
               PrdSectionConflict(
