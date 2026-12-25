@@ -10,6 +10,7 @@ import '../../chrome/loop_focus.dart';
 import '../../session/session.dart';
 import '../../theme/block_state.dart';
 import '../../widgets/guarded_action.dart';
+import '../access/ask_access.dart';
 import '../access/page_access_dialog.dart';
 import 'coach_conversation.dart';
 import 'coach_history.dart';
@@ -230,7 +231,12 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
     final desk = loading
         ? const BlockLoading()
         : error != null && prd == null
-        ? BlockError(error: error, onRetry: _load)
+        ? pageGate(
+            AsyncSnapshot<Object?>.withError(ConnectionState.done, error!),
+            _load,
+            kind: PageKind.prd,
+            id: widget.id,
+          )
         : Stack(
             children: [
               Positioned.fill(child: _prdColumn()),

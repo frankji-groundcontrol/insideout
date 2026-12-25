@@ -124,17 +124,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // All four actions survive as BlockIconButtons with their tooltips;
+      // All five actions survive as BlockIconButtons with their tooltips;
       // no bare Material IconButton is left in the chrome.
       final buttons = tester
           .widgetList<BlockIconButton>(find.byType(BlockIconButton))
           .toList();
-      expect(buttons, hasLength(4));
+      expect(buttons, hasLength(5));
       expect(
         buttons.map((b) => b.tooltip),
         containsAll([
           'Switch language',
           'Switch to light mode',
+          'Alerts',
           'Profile',
           'Logout',
         ]),

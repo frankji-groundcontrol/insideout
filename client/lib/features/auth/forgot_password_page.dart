@@ -44,6 +44,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   }
 
   Future<void> _submit() async {
+    if (busy) return;
     setState(() {
       busy = true;
       error = null;
@@ -109,6 +110,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     controller: email,
                     label: l10n.t('forgot.email'),
                     autofillHints: const [AutofillHints.email],
+                    onSubmitted: (_) => _submit(),
                   ),
                   if (error != null) ...[
                     const SizedBox(height: Cobalt.space3),

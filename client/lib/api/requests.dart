@@ -1,4 +1,5 @@
 export 'requests_access.dart';
+export 'requests_alerts.dart';
 export 'requests_plan.dart';
 
 /// One HTTP call the Dio wrapper issues. Tests assert method/path/body.

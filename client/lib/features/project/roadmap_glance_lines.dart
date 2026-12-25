@@ -7,6 +7,7 @@ import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
+import '../access/ask_access.dart';
 
 /// A first glance at a node, as My work and the opened node's banner show
 /// it: its Now items with their pressure, then what it waits on and what it
@@ -50,6 +51,7 @@ class RoadmapGlanceLines extends StatelessWidget {
             }),
             full,
           ),
+        AskAccessToLinks([...waitsOn, ...blocking]),
       ],
     );
   }

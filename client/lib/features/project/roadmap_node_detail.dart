@@ -9,6 +9,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
+import '../alerts/urgent_ask.dart';
 import '../deadlines/deadline_answer.dart';
 import 'roadmap_prd_link.dart';
 
@@ -127,6 +128,7 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
           roadmapOwnerLabel(t, node, widget.inheritedOwner) ??
               t('roadmap.ownerNone'),
         ),
+        UrgentAsk(node: node),
         if (node.deadline != null || node.agreement != null) ...[
           heading('roadmap.deadline'),
           DeadlineDetail(node: node, onReload: widget.onReload),

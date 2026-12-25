@@ -56,6 +56,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   }
 
   Future<void> _submit() async {
+    if (busy) return;
     final l10n = context.read<Appearance>();
     if (password.text.length < 8) {
       setState(() => error = l10n.t('reset.tooShort'));
@@ -196,6 +197,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           obscure: true,
           revealLabel: l10n.t('login.showPassword'),
           hideLabel: l10n.t('login.hidePassword'),
+          onSubmitted: _token.isEmpty ? null : (_) => _submit(),
         ),
         if (error != null) ...[
           const SizedBox(height: Cobalt.space3),

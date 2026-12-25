@@ -15,6 +15,7 @@ import '../session/token_store.dart';
 
 part 'client_core.dart';
 part 'client_access.dart';
+part 'client_alerts.dart';
 part 'client_auth.dart';
 part 'client_workspace.dart';
 part 'client_project.dart';
@@ -30,6 +31,7 @@ part 'client_stream.dart';
 class ApiClient = _ApiCore
     with
         _AccessVerbs,
+        _AlertVerbs,
         _AuthVerbs,
         _WorkspaceVerbs,
         _ProjectVerbs,

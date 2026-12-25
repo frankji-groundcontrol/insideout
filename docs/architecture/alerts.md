@@ -44,3 +44,10 @@ to the asker answers it and tells them.
 
 Store `server/internal/store/notices.go`, routes `server/internal/api/alerts.go`. CLI `alerts`, `alerts read`,
 `roadmap urgent`; MCP `alerts`, `roadmap_urgent`.
+
+## On the web
+
+`client/lib/session/alerts.dart` reads the alerts at sign-in, every minute and on coming back to the
+app: nothing is pushed. `client/lib/features/alerts/alerts_host.dart` wraps every page: the full
+screen at login, at reopening and after half an hour away, else the bar. The bell's page is
+`alerts_page.dart`; asking for a closed page is `client/lib/features/access/ask_access.dart`.
