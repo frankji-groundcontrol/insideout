@@ -13,6 +13,8 @@
     "byId": "475e27aa-89f3-40c5-ae7a-2b32a5f4a9a0",
     "by": "owner",
     "agreed": true,
+    "waits": false,
+    "maySet": true,
     "first": "2026-03-02",
     "suggested": "2026-03-09",
     "suggestedById": "475e27aa-89f3-40c5-ae7a-2b32a5f4a9a0",

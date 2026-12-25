@@ -67,7 +67,7 @@ var omissions = []omission{
 	{"PATCH /api/v1/roadmap/{nid}", "completionReason", "mcp", false, "the server refuses an agent a completion reason; done rides evidence"},
 	{"PATCH /api/v1/projects/{pid}", "ownerId", "mcp", false, "handleUpdateProject refuses an agent an ownerId"},
 
-	{"POST /api/v1/workspaces", "timeZone", "client,cli,mcp", false, "workspace update sets it"},
+	{"POST /api/v1/workspaces", "timeZone", "client,cli,mcp", false, "the web sends the browser's; workspace update sets it"},
 
 	// Session plumbing no verb sets.
 	{"POST /api/v1/auth/refresh", "*", "client,cli,mcp", false, "the client renews a session by itself on a 401"},

@@ -184,6 +184,6 @@ Left out for now: email and phone notifications, time tracking, performance scor
 - [x] Step 1: page, tests, real browser check, docs
 - [x] Step 2: rule and API, then the pages
 - [x] Step 5, first part: tasks linked to PRD sections, on every surface
-- [ ] Step 3
+- [x] Step 3: the rules, then the pages
 - [ ] Step 6, with the task changes a new commit suggests (step 5's last part)
 - [ ] Step 4

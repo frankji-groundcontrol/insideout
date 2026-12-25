@@ -47,21 +47,29 @@ class _MyWorkSectionState extends State<MyWorkSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                spacing: Cobalt.space2,
+                runSpacing: Cobalt.space2,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      l10n.t('home.myWork'),
-                      style: Theme.of(context).textTheme.titleLarge,
+                  Text(
+                    l10n.t('home.myWork'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  for (final (label, icon, path) in const [
+                    ('deadline.title', Icons.event_outlined, '/deadlines'),
+                    ('myWork.open', Icons.account_tree_outlined, '/my-work'),
+                  ])
+                    IntrinsicWidth(
+                      child: BlockButton(
+                        label: l10n.t(label),
+                        icon: icon,
+                        expand: true, // its own width, cut short on a phone
+                        size: BlockButtonSize.sm,
+                        variant: BlockButtonVariant.secondary,
+                        onPressed: () => context.go(path),
+                      ),
                     ),
-                  ),
-                  BlockButton(
-                    label: l10n.t('myWork.open'),
-                    icon: Icons.account_tree_outlined,
-                    size: BlockButtonSize.sm,
-                    variant: BlockButtonVariant.secondary,
-                    onPressed: () => context.go('/my-work'),
-                  ),
                 ],
               ),
               for (final root in roots) ...[

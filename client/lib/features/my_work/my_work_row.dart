@@ -3,11 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
-import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../access/page_access_person.dart';
+import '../deadlines/deadline_answer.dart';
+import '../deadlines/due.dart';
 import '../project/roadmap_prd_link.dart';
 import 'my_work_data.dart';
 
@@ -123,6 +124,7 @@ class MyWorkRow extends StatelessWidget {
                 ),
                 if (node.restricted) const RestrictedMark(),
                 if (node.prd case final link?) PrdLinkMark(link),
+                DeadlineMark(node.agreement),
                 if (!phone)
                   for (final chip in chips) ...[
                     const SizedBox(width: Cobalt.space2),
@@ -156,21 +158,8 @@ class MyWorkRow extends StatelessWidget {
           label: t('myWork.lateInside', {'n': inside}),
           tone: ShadeTone.danger,
         ),
-      if (group != DueGroup.none)
-        ShadeChip(
-          label: _due(t),
-          tone: group == DueGroup.late || group == DueGroup.soon
-              ? ShadeTone.danger
-              : ShadeTone.neutral,
-        ),
+      if (work.daysLeft(node) case final days?)
+        DueChip(daysLeft: days, date: node.deadline!),
     ];
   }
-
-  String _due(TFn t) => switch (work.daysLeft(node)!) {
-    -1 => t('myWork.lateOne'),
-    final d when d < 0 => t('myWork.late', {'n': -d}),
-    0 => t('myWork.dueToday'),
-    1 => t('myWork.dueTomorrow'),
-    _ => t('myWork.due', {'date': isoDate(node.deadline!)}),
-  };
 }

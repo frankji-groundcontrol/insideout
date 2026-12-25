@@ -8,6 +8,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import '../access/page_access_person.dart';
+import '../deadlines/deadline_answer.dart';
 import 'roadmap_node_detail.dart';
 import 'roadmap_prd_link.dart';
 import 'roadmap_window_layer.dart';
@@ -82,6 +83,7 @@ class RoadmapStepBox extends StatelessWidget {
                   const SizedBox(width: Cobalt.space2),
                   PrdLinkMark(link),
                 ],
+                DeadlineMark(node.agreement),
                 const Spacer(),
                 SizedBox.square(
                   dimension: Cobalt.controlHeightDense,

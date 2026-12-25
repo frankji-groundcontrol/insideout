@@ -29,6 +29,9 @@ func stands(n roadmapNodeView) string {
 	if a.Agreed {
 		s += " agreed"
 	}
+	if a.Waits {
+		s += " waits"
+	}
 	if a.First != nil {
 		s += " first " + *a.First
 	}
@@ -69,9 +72,9 @@ func TestTwoSidesAgreeOnADate(t *testing.T) {
 
 	set(w.member, "2026-12-28", "", http.StatusOK, "")
 	set(w.member, "2026-12-29", "", http.StatusOK, "") // their own date so far
-	see("in charge gave it", "2026-12-29 → agree", "2026-12-29")
+	see("in charge gave it", "2026-12-29 waits → agree", "2026-12-29 waits")
 	set(w.owner, "2026-12-30", "", http.StatusOK, "")
-	see("given from above", "2026-12-30", "2026-12-30 → agree")
+	see("given from above", "2026-12-30 waits", "2026-12-30 waits → agree")
 	set(w.member, "2027-01-04", "", http.StatusConflict, "deadline_suggest")
 	set(w.member, "2026-12-30", "", http.StatusOK, "") // the same day moves nothing
 	answer(w.member, "agree", "2026-12-29", "", http.StatusConflict)
@@ -79,6 +82,9 @@ func TestTwoSidesAgreeOnADate(t *testing.T) {
 	answer(w.member, "agree", "2026-12-30", "", http.StatusOK)
 	see("agreed", "2026-12-30 agreed first 2026-12-30", "2026-12-30 agreed first 2026-12-30")
 
+	if o, m := w.node(t, w.owner, id).Agreement, w.node(t, w.member, id).Agreement; !o.MaySet || m.MaySet {
+		t.Fatalf("agreed: the owner may set it %v, the member %v; want only the owner", o.MaySet, m.MaySet)
+	}
 	set(w.owner, "2027-01-02", "", http.StatusBadRequest, "deadline_reason")
 	set(w.member, "", "tired", http.StatusConflict, "deadline_suggest")
 	answer(w.member, "suggest", "2027-01-04", "", http.StatusBadRequest)
@@ -93,7 +99,7 @@ func TestTwoSidesAgreeOnADate(t *testing.T) {
 	see("accepted", "2027-01-05 agreed first 2026-12-30", "2027-01-05 agreed first 2026-12-30")
 
 	set(w.owner, "2027-01-03", "the launch moved", http.StatusOK, "")
-	see("moved", "2027-01-03 first 2026-12-30", "2027-01-03 first 2026-12-30 → agree")
+	see("moved", "2027-01-03 waits first 2026-12-30", "2027-01-03 waits first 2026-12-30 → agree")
 	if a := w.node(t, w.member, id).Agreement; a.Note != "the launch moved" || a.By != w.owner.Username {
 		t.Fatalf("the move says %q by %q, want the reason by the owner", a.Note, a.By)
 	}
@@ -102,7 +108,7 @@ func TestTwoSidesAgreeOnADate(t *testing.T) {
 	// once the owner accepts it.
 	answer(agent, "suggest", "2027-01-06", "two tasks wait on this", http.StatusOK)
 	answer(w.owner, "accept", "2027-01-06", "", http.StatusOK)
-	see("the agent's date", "2027-01-06 first 2026-12-30", "2027-01-06 first 2026-12-30 → agree")
+	see("the agent's date", "2027-01-06 waits first 2026-12-30", "2027-01-06 waits first 2026-12-30 → agree")
 	answer(w.member, "agree", "2027-01-06", "", http.StatusOK)
 
 	// A new person in charge has agreed to nothing yet.

@@ -44,6 +44,9 @@ const _codeKeys = <String, String>{
   'dependency_self': 'error.dependencySelf',
   'dependency_cycle': 'error.dependencyCycle',
   'dependency_in_tree': 'error.dependencyInTree',
+  'deadline_suggest': 'error.deadlineSuggest',
+  'deadline_reason': 'error.deadlineReason',
+  'deadline_changed': 'error.deadlineChanged',
   'restricted_tasks': 'error.restrictedTasks',
 };
 

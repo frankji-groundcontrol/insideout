@@ -29,6 +29,8 @@ type DeadlineAgreement struct {
 	By     *uuid.UUID // who gave the date; nil for one from before agreements
 	ByName string
 	Agreed bool
+	Waits  bool // for the other side to agree
+	MaySet bool // the reader moves the date themselves; else they suggest
 	// First is the first date the sides agreed on, kept through every move.
 	First           *time.Time
 	Suggested       *time.Time
@@ -43,13 +45,13 @@ type DeadlineAgreement struct {
 // deadlineState is one task's agreement with the sides it is between.
 type deadlineState struct {
 	DeadlineAgreement
-	projectID           uuid.UUID
-	title, status       string
-	deadline            *time.Time
-	agreedBy            *uuid.UUID
-	inCharge            *uuid.UUID
-	inChargeName        string
-	chargeAbove, above_ bool // is the person in charge, and the actor, above the task
+	projectID                uuid.UUID
+	title, status            string
+	deadline                 *time.Time
+	agreedBy                 *uuid.UUID
+	inCharge                 *uuid.UUID
+	inChargeName             string
+	chargeAbove, callerAbove bool // above the task: the person in charge, the reader
 }
 
 func (d *deadlineState) isInCharge(id *uuid.UUID) bool {
@@ -75,31 +77,36 @@ func deadlineStatesTx(ctx context.Context, tx pgx.Tx, actorID uuid.UUID, ids []u
 		var d deadlineState
 		if err := rows.Scan(&id, &d.projectID, &d.title, &d.status, &d.deadline, &d.By, &d.ByName, &d.agreedBy,
 			&d.First, &d.Suggested, &d.SuggestedBy, &d.SuggestedByName, &d.Note,
-			&d.inCharge, &d.inChargeName, &d.chargeAbove, &d.above_); err != nil {
+			&d.inCharge, &d.inChargeName, &d.chargeAbove, &d.callerAbove); err != nil {
 			return nil, err
 		}
 		d.Agreed = d.deadline != nil && d.isInCharge(d.agreedBy)
+		d.Waits, d.MaySet = d.waits(), d.maySet(actorID)
 		d.Answer = d.answerFor(actorID)
 		out[id] = d
 	}
 	return out, rows.Err()
 }
 
+// waits is whether the side that did not give the date has yet to agree.
+// Someone who is both sides has nobody to ask.
+func (d *deadlineState) waits() bool {
+	return d.deadline != nil && !d.Agreed && d.By != nil && d.inCharge != nil && d.Suggested == nil &&
+		!roadmaptime.Finished(d.status) && !(d.isInCharge(d.By) && d.chargeAbove)
+}
+
+// maySet is whether a person moves the date themselves; else they suggest.
+func (d *deadlineState) maySet(actor uuid.UUID) bool {
+	return d.callerAbove || (!d.Agreed && (d.By == nil || *d.By == actor))
+}
+
 // answerFor is what the date waits for from a person: the side that did not
-// give it agrees, and a suggestion is for the side above. Someone who is both
-// sides has nobody to ask.
+// give it agrees, and a suggestion is for the side above.
 func (d *deadlineState) answerFor(actor uuid.UUID) string {
 	switch {
-	case roadmaptime.Finished(d.status):
-		return ""
-	case d.Suggested != nil:
-		if d.above_ {
-			return "decide"
-		}
-		return ""
-	case d.deadline == nil || d.Agreed || d.By == nil || *d.By == actor:
-		return ""
-	case d.isInCharge(&actor), d.above_ && d.isInCharge(d.By) && !d.chargeAbove:
+	case d.Suggested != nil && d.callerAbove && !roadmaptime.Finished(d.status):
+		return "decide"
+	case d.Waits && *d.By != actor && (d.isInCharge(&actor) || (d.callerAbove && d.isInCharge(d.By))):
 		return "agree"
 	}
 	return ""
@@ -174,7 +181,7 @@ func setDeadlineTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID, f 
 	if sameDay(d.deadline, to) {
 		return nil
 	}
-	if !d.above_ && (d.Agreed || (d.By != nil && *d.By != actorID)) {
+	if !d.callerAbove && (d.Agreed || (d.By != nil && *d.By != actorID)) {
 		return ErrDeadlineSuggest
 	}
 	if d.Agreed && f.DeadlineReason == "" {
@@ -261,7 +268,7 @@ func (d *deadlineState) applyTx(ctx context.Context, tx pgx.Tx, actorID, nodeID 
 	switch a.Action {
 	case "agree":
 		gave := d.By != nil && *d.By == actorID
-		if d.Agreed || gave || d.inCharge == nil || !(d.isInCharge(&actorID) || (d.above_ && d.isInCharge(d.By))) {
+		if d.Agreed || gave || d.inCharge == nil || !(d.isInCharge(&actorID) || (d.callerAbove && d.isInCharge(d.By))) {
 			return "", ErrForbidden
 		}
 		return fmt.Sprintf("Agreed on %s for %q", dayText(about), d.title),
@@ -273,7 +280,7 @@ func (d *deadlineState) applyTx(ctx context.Context, tx pgx.Tx, actorID, nodeID 
 		return fmt.Sprintf("Suggested %s for %q instead of %s: %s", dayText(&a.Date), d.title, dayText(d.deadline), a.Note),
 			writeDeadlineTx(ctx, tx, `deadline_suggested = $2, deadline_suggested_by = $3, deadline_note = $4`, nodeID, a.Date, actorID, a.Note)
 	case "accept":
-		if !d.above_ {
+		if !d.callerAbove {
 			return "", ErrForbidden
 		}
 		// It binds the person in charge only when it was their date, or their
@@ -289,7 +296,7 @@ func (d *deadlineState) applyTx(ctx context.Context, tx pgx.Tx, actorID, nodeID 
 				first_deadline = CASE WHEN $4::uuid IS NULL THEN first_deadline ELSE COALESCE(first_deadline, $2) END, `+clearSuggestion,
 				nodeID, about, by, agreed)
 	case "decline":
-		if !d.above_ && (d.SuggestedBy == nil || *d.SuggestedBy != actorID) {
+		if !d.callerAbove && (d.SuggestedBy == nil || *d.SuggestedBy != actorID) {
 			return "", ErrForbidden
 		}
 		return fmt.Sprintf("Kept %s for %q, not %s", dayText(d.deadline), d.title, dayText(about)),

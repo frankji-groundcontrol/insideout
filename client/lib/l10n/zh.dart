@@ -1,5 +1,6 @@
 import 'zh_access.dart';
 import 'zh_account.dart';
+import 'zh_deadlines.dart';
 import 'zh_prd.dart';
 import 'zh_shell.dart';
 import 'zh_workspace.dart';
@@ -8,6 +9,7 @@ const zhCN = <String, String>{
   ...zhShell,
   ...zhAccess,
   ...zhAccount,
+  ...zhDeadlines,
   ...zhWorkspace,
   ...zhPrd,
 };

@@ -21,6 +21,10 @@ type agreementView struct {
 	ByID   *string `json:"byId,omitempty"`
 	By     string  `json:"by,omitempty"`
 	Agreed bool    `json:"agreed"`
+	// Waits: the other side has yet to agree. MaySet: the caller, who may edit
+	// the node, moves the date themselves; else they suggest another.
+	Waits  bool `json:"waits"`
+	MaySet bool `json:"maySet"`
 	// First is the first date the sides agreed on.
 	First         *string `json:"first,omitempty"`
 	Suggested     *string `json:"suggested,omitempty"`
@@ -51,7 +55,7 @@ func agreementResponse(a *store.DeadlineAgreement) *agreementView {
 	if a == nil {
 		return nil
 	}
-	return &agreementView{ByID: idString(a.By), By: a.ByName, Agreed: a.Agreed, First: dayString(a.First),
+	return &agreementView{ByID: idString(a.By), By: a.ByName, Agreed: a.Agreed, Waits: a.Waits, MaySet: a.MaySet, First: dayString(a.First),
 		Suggested: dayString(a.Suggested), SuggestedByID: idString(a.SuggestedBy), SuggestedBy: a.SuggestedByName,
 		Note: a.Note, Answer: a.Answer}
 }

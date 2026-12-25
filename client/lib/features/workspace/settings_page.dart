@@ -17,6 +17,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
+import 'time_zone_card.dart';
 
 /// A settings form reads as a document, not a dashboard — the column stays
 /// narrower than the content cap.
@@ -163,6 +164,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       children: [
                         ..._about(context, snap.data!.ws),
                         const SizedBox(height: Cobalt.space8),
+                        TimeZoneCard(
+                          workspace: snap.data!.ws,
+                          onChanged: _reload,
+                        ),
+                        const SizedBox(height: Cobalt.space3),
                         _inviteCard(context, snap.data!.ws),
                         const SizedBox(height: Cobalt.space8),
                         Text(

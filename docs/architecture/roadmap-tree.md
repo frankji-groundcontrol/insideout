@@ -283,14 +283,20 @@ above it, else the project owner) and whoever has Edit on what the node hangs fr
 - Dates from before the migration have no `deadline_by`, so nobody is asked about them.
 - Moving an agreed date and every answer write a `node_deadline` feed row.
 
-A node view carries `agreement {byId, by, agreed, first, suggested, suggestedById, suggestedBy,
+A node view carries `agreement {byId, by, agreed, waits, maySet, first, suggested, suggestedById, suggestedBy,
 note, answer}` once someone is on record for its date; `answer` is what waits for the caller:
-`agree`, or `decide` on a suggested date. `GET /deadlines` lists what the caller has Manage on:
+`agree`, or `decide` on a suggested date. `waits`: the other side has yet to agree. `maySet`:
+the caller moves the date with a `PATCH`; else they suggest. `GET /deadlines` lists what the caller has Manage on:
 a branch when it has a date of its own, an undated task when nothing hangs below it.
 
 The Go client has `Deadlines` and `AnswerDeadline`, the CLI `deadlines` and `roadmap deadline`,
 MCP `deadlines`, `roadmap_deadline_suggest` and `roadmap_update(deadline, deadline_reason)`.
 The time zone is set with `workspace update --time-zone` (MCP `workspace_update`).
+
+On the web, `client/lib/features/deadlines/`: the `/deadlines` page (`deadlines_page.dart`, its
+grouping and filter in the address), the answers and the mark that asks for one
+(`deadline_answer.dart`), and how close a day is (`due.dart`, from `daysLeft`, also for My Work).
+A new workspace gets the browser's zone; `features/workspace/time_zone_card.dart` switches it.
 
 ### People in charge
 

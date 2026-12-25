@@ -76,6 +76,7 @@ void main() {
       '/magic-link',
       '/dashboard',
       '/my-work',
+      '/deadlines',
       '/profile',
       '/workspace/:id',
       '/workspace/:id/ideas',

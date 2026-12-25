@@ -1,7 +1,7 @@
 # 2026-12-26 — Dates two sides agree on: the rules and their API
 
-First part of step 3 of [task management](../plans/2026-12-26-task-management.md). The pages
-follow. How it works: [Deadlines](../architecture/roadmap-tree.md#deadlines).
+First part of step 3 of [task management](../plans/2026-12-26-task-management.md);
+[the pages](./2026-12-26-deadline-pages.md) are the second. How it works: [Deadlines](../architecture/roadmap-tree.md#deadlines).
 
 ## What changed
 
@@ -28,6 +28,4 @@ follow. How it works: [Deadlines](../architecture/roadmap-tree.md#deadlines).
 
 ## Limits
 
-- The web shows none of this yet. Someone who moves a date that is not theirs alone to move
-  sees the server's refusal.
 - A new workspace starts in UTC until its time zone is set.

@@ -7,6 +7,7 @@ import 'features/auth/magic_link_page.dart';
 import 'features/auth/register_page.dart';
 import 'features/auth/reset_password_page.dart';
 import 'features/dashboard/dashboard_page.dart';
+import 'features/deadlines/deadlines_page.dart';
 import 'features/landing/landing_page.dart';
 import 'features/my_work/my_work_page.dart';
 import 'features/prd/export_page.dart';
@@ -39,6 +40,10 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
   '/my-work': (c, s) => MyWorkPage(
     view: s.uri.queryParameters['view'],
     taskId: s.uri.queryParameters['task'],
+  ),
+  '/deadlines': (c, s) => DeadlinesPage(
+    by: s.uri.queryParameters['by'],
+    due: s.uri.queryParameters['due'],
   ),
   '/profile': (c, s) => const ProfilePage(),
   '/workspace/:id': (c, s) => WorkspacePage(id: s.pathParameters['id']!),

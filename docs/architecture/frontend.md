@@ -52,6 +52,7 @@ client/lib/
                       my_work (`/my-work`: the caller's tasks across projects;
                       my_work_data.dart holds the rules, the page three angles
                       over it, the open task sits in `?task=`);
+                      deadlines (`/deadlines`, and how a date is answered);
                       project (project page and the roadmap: page, its
                       controller (nodes, progress, presence, cursors, stream
                       retries), header, breadcrumb, bands, the canvas (one
