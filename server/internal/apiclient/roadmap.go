@@ -109,6 +109,8 @@ type RoadmapPatch struct {
 	Acceptance       *string `json:"acceptance,omitempty"`
 	OwnerID          *string `json:"ownerId,omitempty"`
 	CompletionReason *string `json:"completionReason,omitempty"`
+	PrdSection       *string `json:"prdSection,omitempty"`
+	PrdID            *string `json:"prdId,omitempty"`
 }
 
 // RoadmapUpdate sends patch to PATCH /roadmap/{id}.

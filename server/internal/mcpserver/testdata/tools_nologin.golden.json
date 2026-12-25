@@ -603,6 +603,28 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "The tasks linked to a PRD's sections: section, status, owner, deadline, and changed when a commit has changed the section since the task was linked. A section with no task here has no work planned for it",
+    "inputSchema": {
+      "properties": {
+        "prd_id": {
+          "description": "PRD id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prd_id"
+      ],
+      "type": "object"
+    },
+    "name": "prd_tasks"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "Edit PRD sections/title directly (section keys: background, users, goals, nonGoals, stories, requirements, constraints, risks); optional status transition applies after edits",
     "inputSchema": {
       "properties": {
@@ -1215,6 +1237,28 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "The PRD text a node comes from: the section as last committed, and as it was when the task was linked if a commit has changed it since (changed)",
+    "inputSchema": {
+      "properties": {
+        "node_id": {
+          "description": "roadmap node id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_prd"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "One level of a project's roadmap in order: the steps under root (default: your token's root, else the project's one root), each with its stage, its loop group, the steps it comes after with link counts, how many items it holds and what its work waits on outside the level. Open a step by passing its id as root",
     "inputSchema": {
       "properties": {
@@ -1241,7 +1285,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Partially update a node: title, description, status, deadline, acceptance. An owner change or a completion reason is a human's: file a proposal (propose) for an owner, and move a node to done on evidence",
+    "description": "Partially update a node: title, description, status, deadline, acceptance, the PRD section it comes from. An owner change or a completion reason is a human's: file a proposal (propose) for an owner, and move a node to done on evidence",
     "inputSchema": {
       "properties": {
         "acceptance": {
@@ -1258,6 +1302,14 @@
         },
         "node_id": {
           "description": "node id",
+          "type": "string"
+        },
+        "prd_id": {
+          "description": "the PRD of prd_section; default: the linked one, else the one the project was built from",
+          "type": "string"
+        },
+        "prd_section": {
+          "description": "the PRD section this task comes from (background, users, goals, nonGoals, stories, requirements, constraints, risks), or \"clear\"; send the same one again once the task matches its changed text",
           "type": "string"
         },
         "status": {

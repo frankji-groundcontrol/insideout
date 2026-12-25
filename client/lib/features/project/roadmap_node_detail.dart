@@ -8,18 +8,24 @@ import '../../session/session.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
+import 'roadmap_prd_link.dart';
 
-/// The read-only node detail: what the node is, who holds it, how far its
-/// leaves are, its evidence and who handed it to whom. Every member may read
-/// it; nothing here writes.
+/// The node detail: what the node is, the PRD text it comes from, who holds
+/// it, how far its leaves are, its evidence and who handed it to whom. The one
+/// write is marking a changed PRD text as checked.
 Future<void> showRoadmapNodeDetail(
   BuildContext context,
   RoadmapNode node, {
   ({String name, String via})? inheritedOwner,
+  Future<void> Function()? onReload,
 }) => showBlockModal<void>(
   context: context,
   title: node.title,
-  body: RoadmapNodeDetailBody(node: node, inheritedOwner: inheritedOwner),
+  body: RoadmapNodeDetailBody(
+    node: node,
+    inheritedOwner: inheritedOwner,
+    onReload: onReload,
+  ),
 );
 
 /// Who holds [node]: its own owner, else the one it inherits and the
@@ -43,10 +49,12 @@ class RoadmapNodeDetailBody extends StatefulWidget {
     super.key,
     required this.node,
     this.inheritedOwner,
+    this.onReload,
   });
 
   final RoadmapNode node;
   final ({String name, String via})? inheritedOwner;
+  final Future<void> Function()? onReload;
 
   @override
   State<RoadmapNodeDetailBody> createState() => _RoadmapNodeDetailBodyState();
@@ -93,6 +101,10 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
         if (node.acceptance.isNotEmpty) ...[
           heading('roadmap.acceptance'),
           line(node.acceptance),
+        ],
+        if (node.prd case final link?) ...[
+          heading('roadmap.prdFrom'),
+          PrdLinkDetail(node: node, link: link, onReload: widget.onReload),
         ],
         heading('roadmap.owner'),
         line(

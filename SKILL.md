@@ -79,6 +79,12 @@ invitee yourself. Join an existing workspace with `workspace_join` /
    pressure, `progress <project>` for the time-first view. `expand` grows
    a node via the planner. `roadmap mine <ws-id>` lists the nodes you own
    (your tree); `roadmap show <node-id>` reads one with its ancestors.
+   Link each task to the PRD section it comes from (`roadmap update
+   --prd-section goals <node-id>`, `roadmap_update` with `prd_section`), and
+   read that text before working on it (`roadmap prd`, `roadmap_prd`). When
+   it says `changed`, make the task fit the new text first, then send the
+   same section again. `roadmap prd-tasks <prd-id>` (`prd_tasks`) lists the
+   linked tasks: a section with none has no work planned.
 5. **Track the repo**: `repo_set <project> <repo-url>` → commit the
    generated `guide` (`insideout.yaml`) at the repo root → `sync` on
    demand → **`evidence <node-id>`** to read what actually attached.

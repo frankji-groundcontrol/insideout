@@ -108,6 +108,28 @@ mixin _RoadmapVerbs on _ApiCore {
     return _parse(res, (d) => RoadmapNode.fromJson(d as Map<String, dynamic>));
   }
 
+  Future<RoadmapNode> linkNodePrd(
+    String nodeId, {
+    required String section,
+    String? prdId,
+  }) async => _parse(
+    await _exec(req.patchNodePrd(nodeId, section, prdId)),
+    (d) => RoadmapNode.fromJson(d as Map<String, dynamic>),
+  );
+
+  Future<PrdLinkText> nodePrdText(String nodeId) async => _parse(
+    await _dio.get('/roadmap/$nodeId/prd'),
+    (d) => PrdLinkText.fromJson(d as Map<String, dynamic>),
+  );
+
+  /// The tasks linked to a PRD that the caller can open.
+  Future<List<PrdTask>> listPrdTasks(String prdId) async => _parse(
+    await _dio.get('/prds/$prdId/tasks'),
+    (d) => [
+      for (final e in d as List) PrdTask.fromJson(e as Map<String, dynamic>),
+    ],
+  );
+
   /// The server keys a cursor by [clientId], as it keys the presence stream
   /// opened with the same id: send that one, or the two never meet.
   Future<void> cursor(

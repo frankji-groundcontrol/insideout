@@ -64,8 +64,9 @@ func readNodeViewTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID) (
 	return &out[0], nil
 }
 
-// attachBelowTx sets what each node takes from tasks it leads to: Rollup and
-// Leaf from those below it, HiddenWaits from those it waits on.
+// attachBelowTx sets what each node takes from the pages it leads to: Rollup
+// and Leaf from the tasks below it, HiddenWaits from those it waits on, Prd
+// from the PRD it is linked to.
 func attachBelowTx(ctx context.Context, tx pgx.Tx, nodes []RoadmapNode) error {
 	if len(nodes) == 0 {
 		return nil
@@ -111,5 +112,5 @@ func attachBelowTx(ctx context.Context, tx pgx.Tx, nodes []RoadmapNode) error {
 		id := nodes[i].ID
 		nodes[i].Rollup, nodes[i].Leaf, nodes[i].HiddenWaits = r[id.String()], !parents[id.String()], hidden[id]
 	}
-	return nil
+	return attachPrdLinksTx(ctx, tx, nodes)
 }

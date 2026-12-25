@@ -110,7 +110,11 @@ class _MyWorkDetailState extends State<MyWorkDetail> {
           const SizedBox(height: Cobalt.space1),
           Text(node.title, style: theme.textTheme.titleLarge),
           const SizedBox(height: Cobalt.space2),
-          RoadmapNodeDetailBody(node: node, inheritedOwner: inherited),
+          RoadmapNodeDetailBody(
+            node: node,
+            inheritedOwner: inherited,
+            onReload: widget.onReload,
+          ),
         ],
       ),
     );

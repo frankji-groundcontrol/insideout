@@ -18,6 +18,8 @@ func (s *Server) registerRoadmapRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/projects/{pid}/roadmap/steps", s.requireAuth(s.handleRoadmapSteps))
 	mux.HandleFunc("GET /api/v1/roadmap/{nid}", s.requireAuth(s.handleReadRoadmapNode))
 	mux.HandleFunc("GET /api/v1/roadmap/{nid}/glance", s.requireAuth(s.handleRoadmapGlance))
+	mux.HandleFunc("GET /api/v1/roadmap/{nid}/prd", s.requireAuth(s.handleNodePrd))
+	mux.HandleFunc("GET /api/v1/prds/{id}/tasks", s.requireAuth(s.handlePrdTasks))
 	mux.HandleFunc("GET /api/v1/workspaces/{id}/roadmap/mine", s.requireAuth(s.handleMyRoadmap))
 	mux.HandleFunc("GET /api/v1/roadmap/mine", s.requireAuth(s.handleAllMyRoadmap))
 	mux.HandleFunc("POST /api/v1/projects/{pid}/roadmap", s.requireAuth(s.handleCreateRoadmapNode))
@@ -76,6 +78,8 @@ type roadmapNodeView struct {
 	// RestrictedWaits: the unfinished nodes in DependsOn that the caller cannot
 	// open.
 	RestrictedWaits []restrictedTaskView `json:"restrictedWaits,omitempty"`
+	// Prd: the PRD section this node comes from, when the caller can open the PRD.
+	Prd *prdLinkView `json:"prd,omitempty"`
 }
 
 // restrictedTaskView is a node the caller may know of but not open: whom to
@@ -127,6 +131,7 @@ func roadmapNodeResponse(n store.RoadmapNode, now time.Time) roadmapNodeView {
 	for _, h := range n.HiddenWaits {
 		v.RestrictedWaits = append(v.RestrictedWaits, restrictedTaskView{ID: h.ID.String(), OwnerName: h.OwnerName, Deadline: rfc3339(h.Deadline)})
 	}
+	v.Prd = prdLinkResponse(n.Prd)
 	v.Rollup = nodeRollupView{Leaves: n.Rollup.Leaves, Done: n.Rollup.Done, Validated: n.Rollup.Validated}
 	if d := n.Rollup.EarliestDeadline; d != nil {
 		s := d.Format(time.RFC3339)
@@ -200,6 +205,11 @@ type updateRoadmapNodeRequest struct {
 	// CompletionReason: one sentence, required when status moves
 	// in_progress → done and the node has no evidence. Absent leaves it.
 	CompletionReason *string `json:"completionReason"`
+	// PrdSection links the node to a section of prdId, by default the PRD it is
+	// linked to or its project was built from; "" unlinks. Sending the section
+	// again marks its current text as checked.
+	PrdSection *string `json:"prdSection"`
+	PrdID      *string `json:"prdId"`
 }
 
 func (s *Server) handleUpdateRoadmapNode(w http.ResponseWriter, r *http.Request) {
@@ -215,8 +225,8 @@ func (s *Server) handleUpdateRoadmapNode(w http.ResponseWriter, r *http.Request)
 	}
 	// Partial update: at least one field must be present. Only present fields
 	// are validated and written; absent fields are left untouched (D1/D9).
-	if req.Title == nil && req.Description == nil && req.Status == nil && req.Deadline == nil && req.Acceptance == nil && req.OwnerID == nil && req.CompletionReason == nil {
-		httpx.WriteError(w, http.StatusBadRequest, "at least one of title, description, status, deadline, acceptance, ownerId, or completionReason is required", "", nil)
+	if req == (updateRoadmapNodeRequest{}) {
+		httpx.WriteError(w, http.StatusBadRequest, "at least one of title, description, status, deadline, acceptance, ownerId, completionReason, or prdSection is required", "", nil)
 		return
 	}
 	if req.Title != nil {
@@ -293,7 +303,7 @@ func roadmapNodeFields(w http.ResponseWriter, r *http.Request, req updateRoadmap
 			fields.Deadline = &dl
 		}
 	}
-	return fields, true
+	return fields, prdLinkFields(w, req, &fields)
 }
 
 func (s *Server) handleDeleteRoadmapNode(w http.ResponseWriter, r *http.Request) {

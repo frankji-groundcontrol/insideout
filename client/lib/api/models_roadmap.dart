@@ -1,4 +1,5 @@
 import 'models_my_roadmap.dart';
+import 'models_prd_link.dart';
 
 class RoadmapNode {
   RoadmapNode({
@@ -24,6 +25,7 @@ class RoadmapNode {
     this.access = 'view',
     this.restricted = false,
     this.restrictedWaits = const [],
+    this.prd,
   });
 
   final String id;
@@ -72,6 +74,9 @@ class RoadmapNode {
   /// The unfinished nodes in [dependsOn] the caller cannot open.
   final List<RoadmapLink> restrictedWaits;
 
+  /// The PRD section this node comes from, when the caller can open the PRD.
+  final PrdLink? prd;
+
   factory RoadmapNode.fromJson(Map<String, dynamic> j) => RoadmapNode(
     id: j['id'] as String,
     projectId: j['projectId'] as String,
@@ -99,6 +104,7 @@ class RoadmapNode {
     access: (j['access'] as String?) ?? 'view',
     restricted: (j['restricted'] as bool?) ?? false,
     restrictedWaits: roadmapLinks(j['restrictedWaits']),
+    prd: PrdLink.maybe(j['prd']),
   );
 }
 

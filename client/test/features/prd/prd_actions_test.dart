@@ -53,6 +53,9 @@ class _RecordingApi extends ApiClient {
   );
 
   @override
+  Future<List<PrdTask>> listPrdTasks(String prdId) async => const [];
+
+  @override
   Future<Prd> getPrd(String id) async => _prd();
 
   @override

@@ -100,19 +100,48 @@ can restrict anything, so the first changes nothing a person sees, except ideas 
 ## Step 6 — The coach as project manager
 
 Asked for by the owner on 2026-12-26: "the coach will serve as PM during roadmap and
-trees". Design to be approved before it is built. What is settled by the steps before it:
+trees", and "api cli mcp skills should be designed in roadmap and trees". **Approved
+on 2026-12-26.** It takes the place of slice 3 of the
+[browser coach](./2026-12-24-coach-browser-agent.md).
 
-- The same coach bubble, on the roadmap, an opened tree and My Work, not only on a PRD.
-- It works within the rights of the person asking (step 2) and from facts the server
-  holds: dates and their moves (step 3), blockers, requests (step 4), the PRD (step 5).
-- It suggests splits, owners, dates and next steps; a person confirms each change.
-- One design for every way in (owner, same day: "api cli mcp skills should be designed in
-  roadmap and trees"): each PM action is an API route first, then a CLI command, an MCP
-  tool and a line in the skill, so the coach and a person's own agent do the same work
-  under the same rights. Steps 3 to 5 add their CLI and MCP reads as they land.
+**Four jobs**, on the roadmap, an opened tree and My Work, in the same bubble:
+
+| Job | What the person gets |
+| --- | --- |
+| Plan | Tasks drafted from the committed PRD, each linked to its section |
+| Break down | A task split into sub-tasks, with "done when", order and dates |
+| Check | What is late, undated, in nobody's charge, blocked, or behind a changed PRD |
+| Report | Where the work stands, for a manager, each line linked to its task |
+
+- **The server finds, the coach explains.** The Check list is plain rules over stored facts,
+  the same with or without a model, so nothing in it can be invented.
+- **One change list.** The coach never edits a tree. It hands in a list of changes (add, edit,
+  move, split, link, date, person in charge), each with its reason and its source: a PRD
+  section, a task, or what the person said. The person ticks what to accept. The accepted
+  ones are saved together under that person's rights, recorded, and can be undone.
+- **Refused by the server, not by the prompt:** a change without a source, one on a task
+  that changed meanwhile, one the person could not make themselves.
+- **It works only while the page is open.** Alerts (step 4) reach people who are away.
+
+**One design for every way in.** Each action is an API route first; the rest call it.
+
+| Action | API | CLI | MCP |
+| --- | --- | --- | --- |
+| Check a project or a branch | `GET /projects/{id}/check` | `roadmap check` | `roadmap_check` |
+| Hand in a change list | `POST /projects/{id}/changes` | `roadmap propose` | `roadmap_propose` |
+| Read change lists | `GET /projects/{id}/changes` | `roadmap changes` | `roadmap_changes` |
+| Accept, reject, undo | `POST /changes/{id}/decision`, `/undo` | person only | none |
+| Link a task to a PRD section | `PATCH /roadmap/{id}` | `roadmap update` | `roadmap_update` |
+
+The skill (`SKILL.md`) gains one part, "Working as project manager": check, read the PRD
+section, hand in a change list, report. The web coach's own instructions say the same.
+
+A person's own agent still changes tasks directly, as today: it acts with that person's
+rights (owner, 2026-12-26). The change list is the web coach's only way to write.
 
 ## Owner decisions, 2026-12-26
 
+- Order from here: PRD links, deadlines, the coach as project manager, alerts last.
 - Ideas stay private from the workspace owner until they are shared.
 - Managers see restricted projects too.
 - A new project can be viewed by the whole workspace until its owner restricts it.
@@ -125,7 +154,7 @@ Left out for now: email and phone notifications, time tracking, performance scor
 
 - [x] Step 1: page, tests, real browser check, docs
 - [x] Step 2: rule and API, then the pages
+- [x] Step 5, first part: tasks linked to PRD sections, on every surface
 - [ ] Step 3
+- [ ] Step 6, with the task changes a new commit suggests (step 5's last part)
 - [ ] Step 4
-- [ ] Step 5
-- [ ] Step 6: design approved, then built

@@ -127,10 +127,12 @@ var sweep = []sweepCase{
 	{"RoadmapSteps", "GET", "/projects/{h}/roadmap/steps?root={h}", func(c *Client, h string) error { return drop(c.RoadmapSteps(h, h)) }},
 	{"RoadmapAdd", "POST", "/projects/{h}/roadmap", func(c *Client, h string) error { return drop(c.RoadmapAdd(h, h, h, &h)) }},
 	{"RoadmapUpdate", "PATCH", "/roadmap/{h}", func(c *Client, h string) error {
-		return drop(c.RoadmapUpdate(h, RoadmapPatch{Title: &h, Description: &h, Status: &h, Acceptance: &h, CompletionReason: &h, Deadline: &h, OwnerID: &h}))
+		return drop(c.RoadmapUpdate(h, RoadmapPatch{Title: &h, Description: &h, Status: &h, Acceptance: &h, CompletionReason: &h, Deadline: &h, OwnerID: &h, PrdSection: &h, PrdID: &h}))
 	}},
 	{"RoadmapNode", "GET", "/roadmap/{h}", func(c *Client, h string) error { return drop(c.RoadmapNode(h)) }},
 	{"RoadmapGlance", "GET", "/roadmap/{h}/glance", func(c *Client, h string) error { return drop(c.RoadmapGlance(h)) }},
+	{"RoadmapPrd", "GET", "/roadmap/{h}/prd", func(c *Client, h string) error { return drop(c.RoadmapPrd(h)) }},
+	{"PrdTasks", "GET", "/prds/{h}/tasks", func(c *Client, h string) error { return drop(c.PrdTasks(h)) }},
 	{"RoadmapMine", "GET", "/workspaces/{h}/roadmap/mine", func(c *Client, h string) error { return drop(c.RoadmapMine(h)) }},
 	{"RoadmapDelegate", "POST", "/roadmap/{h}/delegate", func(c *Client, h string) error { return drop(c.RoadmapDelegate(h, h, h)) }},
 	{"RoadmapHandBack", "POST", "/roadmap/{h}/handback", func(c *Client, h string) error { return drop(c.RoadmapHandBack(h, h)) }},

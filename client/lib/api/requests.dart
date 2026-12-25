@@ -122,6 +122,14 @@ ApiCall patchRoadmapNode(
   });
 }
 
+/// An empty [section] drops the link; without [prdId] the server keeps the
+/// linked PRD.
+ApiCall patchNodePrd(String nodeId, String section, [String? prdId]) => ApiCall(
+  'PATCH',
+  '/roadmap/$nodeId',
+  {'prdSection': section, 'prdId': ?prdId},
+);
+
 ApiCall moveRoadmapNode(
   String nodeId, {
   String? parentId,

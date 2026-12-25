@@ -32,6 +32,8 @@ const zhPrd = <String, String>{
   'prd.buildMVP': '起草路线图',
   'prd.buildReplaceConfirm':
       '这个项目的路线图已有 {nodes}和 {evidence}。用审阅过的草稿替换吗？当前树及其证据会丢失。',
+  'prd.sectionTasks': '来自本章节的任务（{n}）',
+  'prd.sectionTaskBehind': '之后本章节有改动',
   'prd.nodeCount': '{n} 个节点',
   'prd.nodeCountOne': '{n} 个节点',
   'prd.evidenceCount': '{n} 条证据记录',

@@ -70,6 +70,8 @@ var agentAllowedRoutes = []string{
 	"GET /api/v1/prds/{id}/readiness",
 	"GET /api/v1/prds/{id}/export",
 	"GET /api/v1/prds/{id}/commits",
+	"GET /api/v1/prds/{id}/tasks",
+	"GET /api/v1/roadmap/{nid}/prd",
 	"GET /api/v1/prds/{id}/revisions",
 	"POST /api/v1/prds/{id}/revisions",
 	"POST /api/v1/prds/{id}/status", // only to draft or reviewing, see agent_scope_status_test.go

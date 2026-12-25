@@ -41,17 +41,30 @@ func addRoadmapTreeTools(ts toolSet) {
 		})
 	// No owner or completion reason: the server refuses both to the agent-scope
 	// token every MCP call carries.
-	ts.add("roadmap_update", "Partially update a node: title, description, status, deadline, acceptance. An owner change or a completion reason is a human's: file a proposal (propose) for an owner, and move a node to done on evidence",
+	ts.add("roadmap_update", "Partially update a node: title, description, status, deadline, acceptance, the PRD section it comes from. An owner change or a completion reason is a human's: file a proposal (propose) for an owner, and move a node to done on evidence",
 		[]mcp.ToolOption{strReq("node_id", "node id"), strOpt("title", "new title"),
 			strOpt("description", `new description, or "clear"`), strOpt("status", "locked|pending|in_progress|done"),
 			strOpt("deadline", `RFC3339 deadline, or "clear"`),
-			strOpt("acceptance", `what done means for this node, or "clear"`)},
+			strOpt("acceptance", `what done means for this node, or "clear"`),
+			strOpt("prd_section", `the PRD section this task comes from (background, users, goals, nonGoals, stories, requirements, constraints, risks), or "clear"; send the same one again once the task matches its changed text`),
+			strOpt("prd_id", "the PRD of prd_section; default: the linked one, else the one the project was built from")},
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			// An omitted or empty argument leaves its field alone (apiclient.PatchText).
 			patch := apiclient.RoadmapPatch{Title: apiclient.NonEmpty(optStr(req, "title")),
 				Description: apiclient.PatchText(optStr(req, "description")), Status: apiclient.NonEmpty(optStr(req, "status")),
-				Deadline: apiclient.PatchText(optStr(req, "deadline")), Acceptance: apiclient.PatchText(optStr(req, "acceptance"))}
+				Deadline: apiclient.PatchText(optStr(req, "deadline")), Acceptance: apiclient.PatchText(optStr(req, "acceptance")),
+				PrdSection: apiclient.PatchText(optStr(req, "prd_section")), PrdID: apiclient.NonEmpty(optStr(req, "prd_id"))}
 			return call(c.RoadmapUpdate(reqStr(req, "node_id"), patch))
+		})
+	ts.add("roadmap_prd", "The PRD text a node comes from: the section as last committed, and as it was when the task was linked if a commit has changed it since (changed)",
+		nodeReq,
+		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
+			return call(c.RoadmapPrd(reqStr(req, "node_id")))
+		})
+	ts.add("prd_tasks", "The tasks linked to a PRD's sections: section, status, owner, deadline, and changed when a commit has changed the section since the task was linked. A section with no task here has no work planned for it",
+		[]mcp.ToolOption{strReq("prd_id", "PRD id")},
+		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
+			return call(c.PrdTasks(reqStr(req, "prd_id")))
 		})
 	ts.add("roadmap_dependency_add", "Make a node wait on another node of its project (across branches, never its own ancestor or descendant, never around a cycle). Answers the node with dependsOn; adding an existing link is no change",
 		[]mcp.ToolOption{strReq("node_id", "the node that waits"), strReq("depends_on_id", "the node it waits on")},

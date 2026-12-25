@@ -194,16 +194,20 @@ Future<void> pumpPrdPage(
   Size size = const Size(1400, 900),
   String locale = 'en-US',
   bool openCoach = true,
+  String? section,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final router = GoRouter(
-    initialLocation: '/prd/prd-1',
+    initialLocation: '/prd/prd-1${section == null ? '' : '?section=$section'}',
     routes: [
       GoRoute(
         path: '/prd/:id',
-        builder: (_, s) => PrdPage(id: s.pathParameters['id']!),
+        builder: (_, s) => PrdPage(
+          id: s.pathParameters['id']!,
+          section: s.uri.queryParameters['section'],
+        ),
       ),
     ],
   );
