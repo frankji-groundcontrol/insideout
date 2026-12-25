@@ -151,6 +151,8 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `GET /api/v1/roadmap/{nid}/glance` | One node as its person in charge sees it: `{node, inCharge, now, waitsOn, blocking}` (see People in charge below); 404 when not visible, 400 for a bad id; agent tokens may call it | `server/internal/api/roadmap_glance.go`, `server/internal/store/roadmap_glance.go` |
 | `GET /api/v1/projects/{pid}/roadmap/progress` and `/stream` | Progress view and its live ping; `?root={nid}` restricts it to one subtree, and a root-scoped agent token defaults to its root as the list does (`requestRoot`, `server/internal/api/roadmap_steps.go`); Next ranks ready items first (see People in charge below) | `server/internal/api/roadmap_progress.go` |
 | `GET /api/v1/projects/{pid}/check` | What needs attention in the plan, `{unfinished, findings}`; `?root=` as for Progress (see Check below) | `server/internal/api/roadmap_check.go` |
+| `GET`, `POST /api/v1/projects/{pid}/changes` | The caller's change lists, newest first; hand one in `{summary, changes}` (see Change lists below) | `server/internal/api/roadmap_changes.go`, `server/internal/store/roadmap_changes.go` |
+| `POST /api/v1/changes/{id}/decision` and `/undo` | Make the ticked changes `{accept: [0, 2]}`, or take them back; human-only | `server/internal/api/roadmap_changes.go` |
 | `GET`, `POST /api/v1/roadmap/{nid}/evidence` | Read evidence, add an observation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/roadmap/{nid}/validate` | Human validation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
@@ -315,6 +317,41 @@ deadline, daysLeft}`; one task may have several. Finished tasks have none.
 
 A task under one the caller cannot see is never `undated` or `no_owner`: the answer may sit in
 the hidden part. CLI `roadmap check [--root]`, MCP `roadmap_check`.
+
+### Change lists
+
+The coach never edits a plan. It hands in a **change list**; the person it is for ticks what
+to accept, and the accepted changes land together under that person's rights. A list is one row
+of `insideout.roadmap_change_lists`, which only its person can read, so it may name what they
+alone can open (`server/internal/store/roadmap_changes.go`, `roadmap_changes_apply.go`).
+
+| Action | What it does |
+| --- | --- |
+| `add` | A new task under `parentId` (none: the top), with any of the fields of an edit. `ref` names it for later changes of the list, so a list can add a branch |
+| `edit` | `title`, `description`, `acceptance`, `deadline`, `ownerId`, `prdSection` (with `prdId`) |
+| `move` | Puts `taskId` last under `parentId` |
+| `wait`, `unwait` | `taskId` waits on `onId`, or no longer does |
+
+Each carries a `reason` and a `source`: `{kind: "prd", section, quote}` (`prdId` when it is not
+the one the project was built from), `{kind: "task", taskId}` or `{kind: "said", quote}`.
+
+- **Refused when handed in** (409 `changes_refused`, with every problem as `{change, code,
+  error}`, places from 0). The server makes the whole list in a transaction, as the person, and
+  rolls it back. What they could not do themselves fails there, as does a change that changes
+  nothing (`change_nothing`). `change_source`: the source cannot be read, or the quote is not in
+  that PRD section, as committed or as written now. The server cannot check a `said` quote; the
+  person sees it beside the change.
+- **Decided once**, all accepted changes or none of them. `change_stale`: a task was changed since
+  the list was made. `change_ref`: the change needs an added task that was not accepted.
+- **Undone** last change first, while no touched task has changed and no work has gathered on an
+  added one (`change_stale`). An edit's undo brings back where the date stood, agreement included.
+- An accepted reason is the reason an agreed date moves. Decisions and undos leave a note in
+  the feed that counts the changes and names nothing.
+- Undoing an added task deletes it, which takes Edit on what it hangs from.
+- There is no `remove`, and no status change: finished is a matter of evidence.
+
+The CLI has `roadmap propose`, `changes`, `decide` and `undo`; MCP has `roadmap_propose` and
+`roadmap_changes`, and no tool to decide. A person's own agent may still change tasks directly.
 
 ### People in charge
 

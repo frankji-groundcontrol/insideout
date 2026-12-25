@@ -102,6 +102,22 @@ invitee yourself. Join an existing workspace with `workspace_join` /
 6. **Report like an agent, decide like a human** (the vocabulary — see
    below).
 
+## Working as project manager
+
+When your human asks you to plan, break down, review or report on a project:
+
+1. **Check.** `roadmap check <project>` (`roadmap_check`). Its findings are the facts; add none.
+2. **Read the source.** The PRD section a task comes from (`roadmap_prd`, `prd`), before you
+   plan or change anything because of it.
+3. **Hand in a change list** (`roadmap_propose`, `roadmap propose`). Each change says why, and
+   quotes its source: words copied from a PRD section, a task, or what your human said. Never
+   make a quote up. If you have no source for a date or a person, ask. When the
+   server refuses the list, fix every problem it names and send the whole list again.
+4. **Report** where the work stands, naming the task behind each statement.
+
+Your human accepts the list (`roadmap decide`, `roadmap undo`): never run those for them unless
+they ask you to in this conversation. Change a task directly only when they told you to.
+
 ## The agent vocabulary (non-negotiable)
 
 - `checkpoint <project> "<what was done>"` — record agent work; never
@@ -133,7 +149,7 @@ is held). The deliberate exceptions:
 - **MCP has no tool for a human-only route**, because every MCP tool acts
   through an agent-scope token: Commit, the proposal decision, account
   deletion, validation (`evidence add`, `roadmap validate`), every delete,
-  delegation, hand-back, the member list, and the admin writes
+  delegation, hand-back, accepting or undoing a change list, the member list, and the admin writes
   (invitations, setting the signup mode). Changing a node's or a
   project's owner is also refused to an agent token, so `roadmap_update` and `project_update` take no owner; file a
   `propose` instead. Ask the human to run these from the CLI or web.

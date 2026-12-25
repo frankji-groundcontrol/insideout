@@ -10,8 +10,8 @@ path and current warnings, never history.
 
 ## What to do next
 
-**2026-12-26: page access, PRD links on tasks and deadlines are built** ([access](architecture/page-access.md), [links](architecture/roadmap-tree.md#prd-links), [deadlines](architecture/roadmap-tree.md#deadlines)): run
-`insideout migrate` before starting a server with this code. Next are the change lists of the coach as project manager, in [task management](plans/2026-12-26-task-management.md).
+**2026-12-26: page access, PRD links on tasks, deadlines and change lists are built** ([access](architecture/page-access.md), [links](architecture/roadmap-tree.md#prd-links), [deadlines](architecture/roadmap-tree.md#deadlines)): run
+`insideout migrate` before starting a server with this code. Next is the coach on the roadmap, in [task management](plans/2026-12-26-task-management.md).
 
 **2026-12-25: the web coach is an agent in the browser**
 ([changelog](changelogs/2026-12-25-browser-coach-panel.md)). Run

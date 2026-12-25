@@ -52,6 +52,7 @@ var rlsTables = map[string]bool{
 	"projects":                 false,
 	"proposal_decisions":       false,
 	"proposal_items":           false,
+	"roadmap_change_lists":     false,
 	"roadmap_dependencies":     false,
 	"roadmap_evidence":         false,
 	"roadmap_node_assignments": false,
@@ -143,6 +144,9 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("second roadmap node", err)
 	_, err = st.AddRoadmapDependency(ctx, member.ID, node.ID, waited.ID)
 	must("roadmap dependency", err)
+	walkTitle := "Walk change"
+	_, err = st.ProposeRoadmapChanges(ctx, member.ID, proj.ID, "", []RoadmapChange{{Action: "add", Title: &walkTitle, Source: ChangeSource{Kind: "said", Quote: "walk"}}})
+	must("change list", err)
 	must("page grant", st.SharePage(ctx, member.ID, PageProject, proj.ID, admin.ID, PageGrant{Level: AccessView}))
 	idea, err := st.CreateIdea(ctx, member.ID, ws.ID, "Walk idea", "")
 	must("idea", err)

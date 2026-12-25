@@ -31,25 +31,13 @@ const dependsOnColumn = `ARRAY(SELECT d.depends_on_id FROM insideout.roadmap_dep
 // of nodeID. An existing link is no change. Both nodes must be visible and in
 // one project (else ErrNotFound); the actor must write nodeID.
 func (s *Store) AddRoadmapDependency(ctx context.Context, actorID, nodeID, dependsOnID uuid.UUID) (*RoadmapNode, error) {
-	if nodeID == dependsOnID {
-		return nil, ErrDependencySelf
-	}
 	var n *RoadmapNode
 	changed := false
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		if _, err := lockDependencyTx(ctx, tx, actorID, nodeID, &dependsOnID); err != nil {
+		var err error
+		if changed, err = addDependencyTx(ctx, tx, actorID, nodeID, dependsOnID); err != nil {
 			return err
 		}
-		if err := checkDependencyTx(ctx, tx, nodeID, dependsOnID); err != nil {
-			return err
-		}
-		tag, err := tx.Exec(ctx, `
-			INSERT INTO insideout.roadmap_dependencies (node_id, depends_on_id, created_by)
-			VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, nodeID, dependsOnID, actorID)
-		if err != nil {
-			return err
-		}
-		changed = tag.RowsAffected() > 0
 		n, err = readNodeViewTx(ctx, tx, actorID, nodeID)
 		return err
 	})
@@ -62,20 +50,31 @@ func (s *Store) AddRoadmapDependency(ctx context.Context, actorID, nodeID, depen
 	return n, nil
 }
 
+// addDependencyTx is AddRoadmapDependency inside the caller's transaction,
+// answering whether the link is new.
+func addDependencyTx(ctx context.Context, tx pgx.Tx, actorID, nodeID, dependsOnID uuid.UUID) (bool, error) {
+	if nodeID == dependsOnID {
+		return false, ErrDependencySelf
+	}
+	if _, err := lockDependencyTx(ctx, tx, actorID, nodeID, &dependsOnID); err != nil {
+		return false, err
+	}
+	if err := checkDependencyTx(ctx, tx, nodeID, dependsOnID); err != nil {
+		return false, err
+	}
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO insideout.roadmap_dependencies (node_id, depends_on_id, created_by)
+		VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, nodeID, dependsOnID, actorID)
+	return tag.RowsAffected() > 0, err
+}
+
 // RemoveRoadmapDependency drops the link nodeID → dependsOnID; ErrNotFound
 // when there is none.
 func (s *Store) RemoveRoadmapDependency(ctx context.Context, actorID, nodeID, dependsOnID uuid.UUID) error {
 	var projectID uuid.UUID
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		var err error
-		if projectID, err = lockDependencyTx(ctx, tx, actorID, nodeID, nil); err != nil {
-			return err
-		}
-		tag, err := tx.Exec(ctx, `DELETE FROM insideout.roadmap_dependencies WHERE node_id = $1 AND depends_on_id = $2`,
-			nodeID, dependsOnID)
-		if err == nil && tag.RowsAffected() == 0 {
-			return ErrNotFound
-		}
+		projectID, err = removeDependencyTx(ctx, tx, actorID, nodeID, dependsOnID)
 		return err
 	})
 	if err != nil {
@@ -83,6 +82,21 @@ func (s *Store) RemoveRoadmapDependency(ctx context.Context, actorID, nodeID, de
 	}
 	s.noteRoadmapChange(projectID)
 	return nil
+}
+
+// removeDependencyTx is RemoveRoadmapDependency inside the caller's
+// transaction; it returns the project.
+func removeDependencyTx(ctx context.Context, tx pgx.Tx, actorID, nodeID, dependsOnID uuid.UUID) (uuid.UUID, error) {
+	projectID, err := lockDependencyTx(ctx, tx, actorID, nodeID, nil)
+	if err != nil {
+		return projectID, err
+	}
+	tag, err := tx.Exec(ctx, `DELETE FROM insideout.roadmap_dependencies WHERE node_id = $1 AND depends_on_id = $2`,
+		nodeID, dependsOnID)
+	if err == nil && tag.RowsAffected() == 0 {
+		return projectID, ErrNotFound
+	}
+	return projectID, err
 }
 
 // lockDependencyTx checks the actor writes nodeID and, when given, that

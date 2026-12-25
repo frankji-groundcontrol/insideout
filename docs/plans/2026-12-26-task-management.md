@@ -186,6 +186,6 @@ Left out for now: email and phone notifications, time tracking, performance scor
 - [x] Step 5, first part: tasks linked to PRD sections, on every surface
 - [x] Step 3: the rules, then the pages
 - [x] Step 6, the check on every surface
-- [ ] Step 6, the change lists
+- [x] Step 6, the change lists on API, CLI and MCP
 - [ ] Step 6, the coach on the roadmap, with the task changes a new commit suggests (step 5's last part)
 - [ ] Step 4
