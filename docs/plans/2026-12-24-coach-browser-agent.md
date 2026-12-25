@@ -1,7 +1,7 @@
 # 2026-12-24 — The coach runs as a Pi agent in the user's browser
 
 **Status:** approved by the owner on 2026-12-25. Slice 1 is merged
-(#54). Slice 2 is built on `feat/coach-browser-panel`; slices 3 and 4 are not
+(#54). Slice 2 is merged (#55); slices 3 and 4 are not
 started.
 
 **Goal:** the web coach is a real agent with its own small workspace, needs no

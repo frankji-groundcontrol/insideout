@@ -59,7 +59,6 @@ b       x.com  # server/internal/api/auth_throttle_test.go
 new     x.com  # server/internal/api/auth_throttle_test.go
 user3   x.com  # server/internal/api/auth_throttle_test.go
 victim  x.com  # server/internal/api/auth_throttle_test.go
-security vercel.com  # client/web/coach/worker.js: just-bash's own public contact
 FIXTURES
 }
 # One ERE alternation of local@domain, dots escaped, for the rule below.
@@ -80,7 +79,8 @@ report "the production host is in a live surface; write <prod-domain>" \
     ':!server/internal/apiclient/default_base.go' ':!server/internal/apiclient/default_base_test.go' \
     docs/usage docs/architecture README.md client/README.md)"
 # (c): git grep -o prints path:line:match, so each allow rule below is a grep
-# -v pattern anchored on the match itself; sed keeps only path:line.
+# -v pattern anchored on the match itself; sed keeps only path:line. The built
+# coach worker holds the public contact of just-bash, a package bundled in it.
 report "an e-mail address that is not a placeholder is in a tracked file (value not printed); write <admin-email> or <owner-email>, or in a Go test a reserved name such as @example.test" \
   "$(git grep -n -I -o -i -E -e '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}' -- |
     grep -v -i -E \
@@ -89,6 +89,7 @@ report "an e-mail address that is not a placeholder is in a tracked file (value 
       -e '@[^@]*\.(example|test|invalid|localhost|local)$' \
       -e '@([a-z0-9-]+\.)*resend\.dev$' \
       -e "^server/[^:]*_test\\.go:[0-9]+:($fixtures)\$" \
+      -e '^client/web/coach/worker\.js:[0-9]+:security@vercel\.com$' \
       -e '@[a-z0-9-]+\.(png|jpe?g|gif|webp|svg|ico)$' |
     sed -E 's/^([^:]+:[0-9]+):.*/\1/' | uniq)"
 exit "$status"
