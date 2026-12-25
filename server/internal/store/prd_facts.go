@@ -33,6 +33,7 @@ type PrdFact struct {
 // PrdWords is what a quote about a PRD may come from.
 type PrdWords struct {
 	Messages []string // the person's own, from every chat they had about it
+	Before   []string // what the coach had said just before each of them, "" at the start
 	Title    string
 	Sections map[string]string
 	Coach    []string // text the browser coach put in the sections
@@ -47,12 +48,18 @@ func (s *Store) PrdWords(ctx context.Context, actorID, prdID uuid.UUID) (*PrdWor
 	w := &PrdWords{Title: prd.Title, Sections: prd.Sections}
 	err = s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `
-			SELECT COALESCE((SELECT array_agg(m.content ORDER BY m.created_at) FROM insideout.agent_messages m
+			SELECT COALESCE((SELECT array_agg(m.content ORDER BY m.created_at, m.id) FROM insideout.agent_messages m
+			                 JOIN insideout.agent_conversations c ON c.id = m.conversation_id
+			                 WHERE c.prd_id = $1 AND c.user_id = $2 AND m.role = 'user'), '{}'),
+			       COALESCE((SELECT array_agg(COALESCE((
+			                     SELECT b.content FROM insideout.agent_messages b
+			                     WHERE b.conversation_id = m.conversation_id AND b.role = 'assistant' AND b.created_at < m.created_at AND b.content <> ''
+			                     ORDER BY b.created_at DESC LIMIT 1), '') ORDER BY m.created_at, m.id) FROM insideout.agent_messages m
 			                 JOIN insideout.agent_conversations c ON c.id = m.conversation_id
 			                 WHERE c.prd_id = $1 AND c.user_id = $2 AND m.role = 'user'), '{}'),
 			       COALESCE((SELECT array_agg(w.new_text) FROM insideout.agent_prd_writes w
 			                 JOIN insideout.agent_conversations c ON c.id = w.conversation_id
-			                 WHERE c.prd_id = $1), '{}')`, prdID, actorID).Scan(&w.Messages, &w.Coach)
+			                 WHERE c.prd_id = $1), '{}')`, prdID, actorID).Scan(&w.Messages, &w.Before, &w.Coach)
 	})
 	return w, err
 }

@@ -47,6 +47,8 @@ func (p *deadlineProbe) HandleMessage(w http.ResponseWriter, r *http.Request, _,
 }
 
 func (*deadlineProbe) HandleSummaryStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID) {}
+func (*deadlineProbe) HandleCheckStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID)   {}
+func (*deadlineProbe) HandleWeb(http.ResponseWriter, *http.Request, *store.AgentConversation)       {}
 func (*deadlineProbe) HandleReviewStream(http.ResponseWriter, *http.Request, *store.AgentConversation) {
 }
 

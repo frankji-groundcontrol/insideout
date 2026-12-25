@@ -56,3 +56,31 @@ func TestSummaryStream_IsNotChargedButBounded(t *testing.T) {
 		t.Fatal("a finished message was reopened")
 	}
 }
+
+func TestCheckStream_KeepsTheToolAndIsNotCharged(t *testing.T) {
+	b := newBrowserWorld(t, func(_ string, _ func(string)) (llm.Turn, error) {
+		return llm.Turn{ToolCall: &llm.ToolCallRequest{ID: "t", Name: "report", Arguments: `{"lines":[]}`}}, nil
+	})
+	check := func() *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		body := fmt.Sprintf(`{"context":{"messages":[%s,%s]}}`, piSystem, piUser)
+		b.c.HandleCheckStream(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), b.conv, b.user)
+		return rec
+	}
+	if rec := check(); rec.Code != http.StatusConflict {
+		t.Fatalf("a check before any message: %d %s", rec.Code, rec.Body)
+	}
+	b.post(piUser)
+	if _, last := piEvents(t, check()); last["reason"] != "toolUse" {
+		t.Fatalf("last event %v", last)
+	}
+	for range maxCheckCallsPerMessage - 1 {
+		check()
+	}
+	if rec := check(); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("call %d: %d, want a refusal", maxCheckCallsPerMessage+1, rec.Code)
+	}
+	if n := b.messagesCharged(t); n != 1 {
+		t.Fatalf("%d messages charged, want 1", n)
+	}
+}

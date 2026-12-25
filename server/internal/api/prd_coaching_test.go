@@ -38,6 +38,12 @@ func TestPrdCoachingRoutes(t *testing.T) {
 	if len(got.Facts) != 1 {
 		t.Fatalf("the corrected fact stayed: %+v", got.Facts)
 	}
+	for _, m := range [][2]string{{"assistant", "Shall we say 8 of 10 swaps are settled within one hour?"}, {"user", "Yes, exactly"}} {
+		if _, err := w.st.InsertAgentMessage(t.Context(), w.owner.ID, conv.ID, m[0], m[1], nil, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("a yes to the coach's proposal", `{"kind":"said","topic":"goal","text":"8 of 10 swaps are settled within one hour","quote":"Yes, exactly"}`, http.StatusOK)
 	add("words nobody said", `{"kind":"said","topic":"goal","text":"Half as many gaps","quote":"Half as many gaps by June"}`, http.StatusUnprocessableEntity)
 	add("a bad topic", `{"kind":"said","topic":"a b","text":"x","quote":"x"}`, http.StatusBadRequest)
 
@@ -63,6 +69,16 @@ func TestPrdCoachingRoutes(t *testing.T) {
 	expect(t, "an unknown answer", code, body, http.StatusBadRequest)
 	code, body = w.call(w.owner, http.MethodPost, answer, `{"status":"kept"}`)
 	expect(t, "keep it", code, body, http.StatusOK)
+	if err := w.st.StartPrdReview(t.Context(), w.owner.ID, prd.ID, conv.ID, 2); err != nil {
+		t.Fatal(err)
+	}
+	code, body = w.call(w.owner, http.MethodPost, review, `{"findings":[
+		{"section":"goals","severity":"major","quote":"Make it better.","issue":"no measure"},
+		{"section":"risks","severity":"minor","issue":"No risk."}]}`)
+	expect(t, "the next review", code, body, http.StatusOK)
+	if got = decodeAs[coachingView](t, body); len(got.Findings) != 1 || got.Findings[0].Section != "goals" {
+		t.Fatalf("a kept point came back, or another was lost: %s", body)
+	}
 	if _, err := w.st.UpdateSections(t.Context(), w.owner.ID, prd.ID, nil, map[string]string{"goals": "Under 5 gaps a month."}, nil); err != nil {
 		t.Fatal(err)
 	}

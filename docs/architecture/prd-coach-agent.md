@@ -140,7 +140,8 @@ asks, and shows what it reports.
   good by code, not by the coach's goodwill:
   - *Facts.* The coach notes what the person said with their exact words.
     `POST /conversations/{id}/facts` refuses a quote that is in none of their
-    messages on this PRD (`agent/browser_facts.go`). `prd_facts` belongs to one
+    messages on this PRD (`agent/browser_facts.go`). A "yes" counts as the
+    person's word only for what the coach's message before it proposed. `prd_facts` belongs to one
     person and one PRD; `GET /prds/{id}/coaching` reads it.
   - *Status.* Before every model call the worker adds what is known, unknown and
     still missing (`src/harness.js`).
@@ -148,20 +149,54 @@ asks, and shows what it reports.
     they are answered, the person does not know, they say to write, or they have
     sent five messages. What stays open must stand in the text, marked.
   - *Industries.* No draft before the coach picks the product's fields.
-    `src/fields.js` holds what 12 of them must settle; those topics count like
+    `src/fields.js` holds what 13 of them must settle; those topics count like
     the general ones in `src/guide.js`.
   - *Checks* (`src/checks.js`): numbers nobody gave, "everyone" as the user, goals
-    without a measure, vague words. The last is refused once only, and so are
-    numbers when the chat has pictures.
+    without a measure, vague words, links nobody gave or found. Vague words are
+    refused once only, and so are numbers when the chat has pictures.
+  - *Proof* (`src/proof.js`). Before a draft is written, a second Pi agent gets
+    each plain line and the material: the person's messages, the PRD so far and
+    the cited web pages. It must copy the words that carry the line and name what
+    they do not say; the worker looks up that the copied words exist. A line
+    without them sends the draft back once. After that the worker itself puts
+    `[ASSUMPTION]` before it. When the check fails, nothing is written. The
+    drafts of one command are checked together, in up to four parts at once, over
+    `POST /conversations/{id}/check/api/stream` (60 calls per message, not charged).
+    The agent thinks a little (`llm.WithEffort`): without thinking it is five times
+    faster but doubts every second true line. Neither a second opinion nor a vote
+    of several quick ones was better than one that thinks.
+  - *Your words.* The quotes travel with the draft (`agent_prd_writes.proof`).
+    `agent.CheckProof` keeps one as the person's only when it stands in their
+    messages. The page lists them under each change, so that the person can judge
+    what no program can: whether the words really mean the line.
+  - *Replies* (`src/reply.js`). An answer is held back until it has been checked
+    the same way, against the talk, the PRD, the cited pages and what the coach
+    did. The worker marks a made-up fact, an unknown link or a claim of work not
+    done; advice, proposals and open questions pass. When the check fails, the
+    answer says so. A half answer that was stopped is not shown.
   - *Reviewer* (`src/reviewer.js`): a second Pi agent sees only the PRD and the
     facts and answers fixed questions. It starts by itself once, when every
-    section is filled. `POST /conversations/{id}/review/api/stream` allows 10
+    section is filled, and the page says when it starts, ends or fails. A point
+    the person answered is not raised again. `POST /conversations/{id}/review/api/stream` allows 10
     reviews a day, outside the message limit. `POST /conversations/{id}/review`
     drops findings whose quote is not in the PRD and keeps the worst five in
-    `prd_reviews`. The page shows them one at a time; only the person answers
+    `prd_reviews`; their text goes when the chat they came from is deleted. The page shows them one at a time; only the person answers
     them (`POST /prds/{id}/findings/{fid}`).
   - The gate and the checks run in the browser: a person who changes them there
     only weakens their own PRD.
+- **Web search.** `insideout search` and `insideout open` call
+  `POST /conversations/{id}/web`, which `internal/llm/web.go` answers with
+  DeepSeek's Search and Fetch API and the key the coach already uses. With another
+  provider the route answers `web_off` and the coach says it cannot search.
+  - Only while a message is being answered, 10 calls each. They are not charged as
+    messages.
+  - The worker opens only a page that a search found or the person typed. A page
+    could otherwise make the coach carry the chat's text out in an address.
+  - What comes back is marked as material to read, not as instructions. A number
+    from the web passes the draft check only with the link of the page it was read
+    on, in the same line.
+  - Queries go to DeepSeek. The prompt, not code, keeps names and confidential
+    details out of them.
 
 It uses neither the ledger, the stages nor the critic described below, which are
 the server coach's.

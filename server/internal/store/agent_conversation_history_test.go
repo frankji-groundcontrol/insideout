@@ -97,7 +97,7 @@ func TestChats_DeleteTakesTheTextAndKeepsTheDailyCount(t *testing.T) {
 	if err := st.SaveAgentState(ctx, u.ID, conv.ID, 0, coachStep("reply"), map[string]*string{"a.md": &note}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.DraftSection(ctx, u.ID, conv.ID, conv.PrdID, "goals", "goal", ""); err != nil {
+	if _, err := st.DraftSection(ctx, u.ID, conv.ID, conv.PrdID, "goals", "goal", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	mkRun := func() uuid.UUID {
@@ -162,6 +162,7 @@ func TestChats_ErasureAndRetentionTakeTheWriteRecords(t *testing.T) {
 	ctx := context.Background()
 	for name, remove := range map[string]func(u *User, conv *AgentConversation) error{
 		"account erasure": func(u *User, _ *AgentConversation) error { return st.EraseUser(ctx, u.ID) },
+		"deleting it":     func(u *User, conv *AgentConversation) error { return st.DeleteConversation(ctx, u.ID, conv.ID) },
 		"one-year purge": func(u *User, conv *AgentConversation) error {
 			ageConversation(t, st, u.ID, conv.ID, 400, true)
 			_, err := st.ReapStaleAIRuns(ctx, 10*time.Minute)
@@ -172,7 +173,13 @@ func TestChats_ErasureAndRetentionTakeTheWriteRecords(t *testing.T) {
 		if err := st.SaveAgentState(ctx, u.ID, conv.ID, 0, coachStep("reply"), nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := st.DraftSection(ctx, u.ID, conv.ID, conv.PrdID, "goals", "goal", ""); err != nil {
+		if _, err := st.DraftSection(ctx, u.ID, conv.ID, conv.PrdID, "goals", "goal", "", nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.StartPrdReview(ctx, u.ID, conv.PrdID, conv.ID, 1); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.FinishPrdReview(ctx, u.ID, conv.ID, []ReviewFinding{{ID: "f1", Section: "goals", Issue: "secret"}}); err != nil {
 			t.Fatal(err)
 		}
 		if n := chatRowsLeft(t, conv.ID); n != 3 { // the control: chat, step, write
@@ -183,6 +190,9 @@ func TestChats_ErasureAndRetentionTakeTheWriteRecords(t *testing.T) {
 		}
 		if n := chatRowsLeft(t, conv.ID); n != 0 {
 			t.Errorf("%s left %d rows of the chat", name, n)
+		}
+		if n := ownerCount(t, rvStoreDbOwnerStore(t), `SELECT count(*) FROM insideout.prd_reviews WHERE user_id = $1 AND findings IS NOT NULL`, u.ID); n != 0 {
+			t.Errorf("%s left the text of %d reviews", name, n)
 		}
 	}
 }

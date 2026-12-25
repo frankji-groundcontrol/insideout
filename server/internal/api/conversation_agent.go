@@ -23,7 +23,9 @@ func (s *Server) registerConversationAgentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/conversations/{id}/state", s.requireAuth(s.handleGetAgentState))
 	mux.HandleFunc("POST /api/v1/conversations/{id}/state", s.requireAuth(s.handleSaveAgentState))
 	mux.HandleFunc("POST /api/v1/conversations/{id}/summary/api/stream", s.requireAuth(s.handleSummaryStream))
+	mux.HandleFunc("POST /api/v1/conversations/{id}/check/api/stream", s.requireAuth(s.handleCheckStream))
 	mux.HandleFunc("POST /api/v1/conversations/{id}/summary", s.requireAuth(s.handleSaveSummary))
+	mux.HandleFunc("POST /api/v1/conversations/{id}/web", s.requireAuth(s.handleWeb))
 }
 
 // ownConversation loads the caller's conversation; on nil it has answered.
@@ -65,6 +67,18 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSummaryStream(w http.ResponseWriter, r *http.Request) {
 	if conv := s.coachable(w, r); conv != nil {
 		s.coach.HandleSummaryStream(w, r, conv.ID, conv.UserID)
+	}
+}
+
+func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
+	if conv := s.coachable(w, r); conv != nil {
+		s.coach.HandleCheckStream(w, r, conv.ID, conv.UserID)
+	}
+}
+
+func (s *Server) handleWeb(w http.ResponseWriter, r *http.Request) {
+	if conv := s.coachable(w, r); conv != nil {
+		s.coach.HandleWeb(w, r, conv)
 	}
 }
 

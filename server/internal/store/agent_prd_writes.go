@@ -13,13 +13,21 @@ type PrdWrite struct {
 	ID      uuid.UUID `json:"id"`
 	Section string    `json:"section"`
 	Undone  bool      `json:"undone"`
+	Proof   []Proof   `json:"proof,omitempty"`
+}
+
+// Proof is what a plain line of the coach rests on.
+type Proof struct {
+	Line  string `json:"line"`
+	Quote string `json:"quote"`
+	From  string `json:"from"` // "you" is the person's own message; else "prd" or "page"
 }
 
 // DraftSection writes one section for the browser coach and records the change
 // on the coach's last saved step. ErrConflict means the section no longer says
 // `was`; ErrNotFound means the last saved step is not the coach's, so the person
-// would never see the change.
-func (s *Store) DraftSection(ctx context.Context, actorID, conversationID, prdID uuid.UUID, section, markdown, was string) (*Prd, error) {
+// would never see the change. `proof` is kept for the person to look at.
+func (s *Store) DraftSection(ctx context.Context, actorID, conversationID, prdID uuid.UUID, section, markdown, was string, proof []Proof) (*Prd, error) {
 	var prd *Prd
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		var err error
@@ -37,7 +45,7 @@ func (s *Store) DraftSection(ctx context.Context, actorID, conversationID, prdID
 		if err != nil {
 			return err
 		}
-		return recordPrdWrite(ctx, tx, conversationID, section, was, markdown)
+		return recordPrdWrite(ctx, tx, conversationID, section, was, markdown, append([]Proof{}, proof...))
 	})
 	if err != nil {
 		return nil, err
@@ -48,7 +56,7 @@ func (s *Store) DraftSection(ctx context.Context, actorID, conversationID, prdID
 // recordPrdWrite extends this turn's own change of the section when nobody
 // touched the text in between, so one undo takes the whole turn back; otherwise
 // it adds a record.
-func recordPrdWrite(ctx context.Context, tx pgx.Tx, conversationID uuid.UUID, section, oldText, newText string) error {
+func recordPrdWrite(ctx context.Context, tx pgx.Tx, conversationID uuid.UUID, section, oldText, newText string, proof []Proof) error {
 	var messageID uuid.UUID
 	var role string
 	err := tx.QueryRow(ctx, `
@@ -61,7 +69,7 @@ func recordPrdWrite(ctx context.Context, tx pgx.Tx, conversationID uuid.UUID, se
 		return err
 	}
 	tag, err := tx.Exec(ctx, `
-		UPDATE insideout.agent_prd_writes SET new_text = $4
+		UPDATE insideout.agent_prd_writes SET new_text = $4, proof = proof || $5
 		WHERE id = (
 			SELECT w.id FROM insideout.agent_prd_writes w
 			JOIN insideout.agent_messages m ON m.id = w.message_id
@@ -69,13 +77,13 @@ func recordPrdWrite(ctx context.Context, tx pgx.Tx, conversationID uuid.UUID, se
 			  AND m.step > COALESCE((SELECT max(u.step) FROM insideout.agent_messages u
 			                         WHERE u.conversation_id = $1 AND u.role = 'user'), -1)
 			ORDER BY w.created_at DESC LIMIT 1)`,
-		conversationID, section, oldText, newText)
+		conversationID, section, oldText, newText, proof)
 	if err != nil || tag.RowsAffected() > 0 {
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-		INSERT INTO insideout.agent_prd_writes (conversation_id, message_id, section, old_text, new_text)
-		VALUES ($1, $2, $3, $4, $5)`, conversationID, messageID, section, oldText, newText)
+		INSERT INTO insideout.agent_prd_writes (conversation_id, message_id, section, old_text, new_text, proof)
+		VALUES ($1, $2, $3, $4, $5, $6)`, conversationID, messageID, section, oldText, newText, proof)
 	return err
 }
 

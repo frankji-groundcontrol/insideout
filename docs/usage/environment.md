@@ -130,7 +130,7 @@ offline coach, not an error.
 
 | Variable | Required | Default | Meaning |
 |----------|----------|---------|---------|
-| `INSIDEOUT_LLM_BASE_URL` | no | `https://api.anthropic.com/v1` | Provider base URL. Include `/v1` yourself; the server only appends `/messages` or `/responses`. |
+| `INSIDEOUT_LLM_BASE_URL` | no | `https://api.anthropic.com/v1` | Provider base URL. Include `/v1` yourself; the server only appends `/messages` or `/responses`. With DeepSeek's address the web coach can also search the web, with the same key; DeepSeek bills each search. With any other provider it says that it cannot. |
 | `INSIDEOUT_LLM_API_KEY` | no | — | Provider API key. **Empty = offline template-reply coach** (see [Recipes](#recipes)). |
 | `INSIDEOUT_LLM_MODEL` | no | `claude-sonnet-4-20250514` | Model id passed to the streamer. |
 | `INSIDEOUT_LLM_SCHEMA` | no | `messages` | Wire format: `messages` (Anthropic Messages at `{base}/messages`) or `responses` (OpenAI Responses at `{base}/responses`). |

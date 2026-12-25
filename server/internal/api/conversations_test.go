@@ -69,6 +69,8 @@ func (c stubCoach) ConfirmStage(ctx context.Context, actorID, conversationID uui
 }
 
 func (stubCoach) HandleSummaryStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID)    {}
+func (stubCoach) HandleCheckStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID)      {}
+func (stubCoach) HandleWeb(http.ResponseWriter, *http.Request, *store.AgentConversation)          {}
 func (stubCoach) HandleReviewStream(http.ResponseWriter, *http.Request, *store.AgentConversation) {}
 
 func (c stubCoach) HandleBrowserStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID, uuid.UUID) {

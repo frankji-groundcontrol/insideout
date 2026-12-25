@@ -86,6 +86,9 @@ type Coach struct {
 	// SeesImages is whether the model can look at pictures. Off, it is told that
 	// there are some. Set it before the coach is used.
 	SeesImages bool
+	// Web searches the web for the agent in the browser; nil where the provider
+	// cannot. Set it before the coach is used.
+	Web *llm.Web
 
 	store        *store.Store
 	streamer     llm.ChatStreamer

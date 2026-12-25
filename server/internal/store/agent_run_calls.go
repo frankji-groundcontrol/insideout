@@ -49,3 +49,13 @@ func (s *Store) spareAIRun(ctx context.Context, actorID, conversationID uuid.UUI
 func (s *Store) ReviewAIRun(ctx context.Context, actorID, conversationID uuid.UUID, maxCalls int) (uuid.UUID, error) {
 	return s.spareAIRun(ctx, actorID, conversationID, "review", maxCalls, false)
 }
+
+// CheckAIRun is SummaryAIRun for the calls that compare a draft with what the person said.
+func (s *Store) CheckAIRun(ctx context.Context, actorID, conversationID uuid.UUID, maxCalls int) (uuid.UUID, error) {
+	return s.spareAIRun(ctx, actorID, conversationID, "check", maxCalls, false)
+}
+
+// WebAIRun is ContinueAIRun for the message's web searches.
+func (s *Store) WebAIRun(ctx context.Context, actorID, conversationID uuid.UUID, maxCalls int) (uuid.UUID, error) {
+	return s.spareAIRun(ctx, actorID, conversationID, "web", maxCalls, true)
+}

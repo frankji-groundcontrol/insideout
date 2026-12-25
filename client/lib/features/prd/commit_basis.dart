@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
+import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
 
@@ -13,18 +15,18 @@ const coachTopics = [
   'who',
   'problem',
   'today',
-  'whyNow',
   'goal',
-  'notNow',
   'risk',
   'limit',
+  'notNow',
+  'whyNow',
 ];
 
-final _gap = RegExp('OPEN QUESTION|ASSUMPTION', caseSensitive: false);
+/// The marks of client/coach_agent/src/checks.js.
+final _gap = RegExp('OPEN QUESTION|ASSUMPTION|待确认|假设|待定', caseSensitive: false);
 
-/// What the version about to be committed rests on: what the person told the
-/// coach, what they never settled, and the gaps marked in the text. It informs
-/// and never blocks; without coach facts there is nothing to show.
+/// What the version about to be committed rests on: what is still open, and
+/// folded below it what the person told the coach. It informs and never blocks.
 class CommitBasis extends StatefulWidget {
   const CommitBasis({super.key, required this.prdId});
 
@@ -35,8 +37,9 @@ class CommitBasis extends StatefulWidget {
 }
 
 class _CommitBasisState extends State<CommitBasis> {
-  List<PrdFact> facts = const [];
+  PrdCoaching coaching = const PrdCoaching();
   int gaps = 0;
+  bool shown = false;
 
   @override
   void initState() {
@@ -47,13 +50,13 @@ class _CommitBasisState extends State<CommitBasis> {
   Future<void> _load() async {
     final api = context.read<Session>().api;
     try {
-      final (coaching, prd) = await (
+      final (told, prd) = await (
         api.prdCoaching(widget.prdId),
         api.getPrd(widget.prdId),
       ).wait;
       if (!mounted) return;
       setState(() {
-        facts = coaching.facts;
+        coaching = told;
         gaps = prd.sections.values
             .expand((text) => text.split('\n'))
             .where(_gap.hasMatch)
@@ -64,43 +67,72 @@ class _CommitBasisState extends State<CommitBasis> {
     }
   }
 
+  /// What is still open, one line each.
+  List<String> _open(TFn t, Set<String> settled) {
+    final topics = coachTopics.where((x) => !settled.contains(x));
+    final unknown = {
+      for (final f in coaching.facts)
+        if (f.kind == 'unknown' &&
+            !settled.contains(f.topic) &&
+            !coachTopics.contains(f.topic))
+          f.topic,
+    };
+    return [
+      if (settled.isNotEmpty && topics.isNotEmpty)
+        t('versions.basisOpen', {
+          'topics': topics.map((x) => t('coach.topic.$x')).join(', '),
+        }),
+      if (unknown.isNotEmpty) t('versions.basisUnknown', {'n': unknown.length}),
+      if (gaps > 0) t('versions.basisGaps', {'n': gaps}),
+      if (coaching.findings.isNotEmpty)
+        t('versions.basisFindings', {'n': coaching.findings.length}),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final said = facts.where((f) => f.kind == 'said').toList();
-    if (said.isEmpty) return const SizedBox.shrink();
+    final said = coaching.facts.where((f) => f.kind == 'said').toList();
     final t = context.watch<Appearance>().t;
-    final settled = {for (final f in said) f.topic};
-    final open = coachTopics.where((x) => !settled.contains(x));
+    final open = _open(t, {for (final f in said) f.topic});
+    if (said.isEmpty && open.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: Cobalt.space4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            t('versions.basis'),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          for (final topic in coachTopics)
-            for (final f in said.where((f) => f.topic == topic))
-              Padding(
-                padding: const EdgeInsets.only(top: Cobalt.space2),
-                child: Text('${t('coach.topic.$topic')}: ${f.text}'),
+          if (open.isNotEmpty)
+            BlockBanner(tone: BlockTone.info, message: open.join('\n')),
+          if (said.isNotEmpty) ...[
+            const SizedBox(height: Cobalt.space2),
+            Semantics(
+              expanded: shown,
+              child: BlockButton(
+                label: t('versions.basis'),
+                variant: BlockButtonVariant.ghost,
+                size: BlockButtonSize.sm,
+                trailingIcon: shown ? Icons.expand_less : Icons.expand_more,
+                onPressed: () => setState(() => shown = !shown),
               ),
-          if (open.isNotEmpty || gaps > 0) ...[
-            const SizedBox(height: Cobalt.space3),
-            BlockBanner(
-              tone: BlockTone.info,
-              message: [
-                if (open.isNotEmpty)
-                  t('versions.basisOpen', {
-                    'topics': open.map((x) => t('coach.topic.$x')).join(', '),
-                  }),
-                if (gaps > 0) t('versions.basisGaps', {'n': gaps}),
-              ].join('\n'),
             ),
           ],
+          if (shown)
+            for (final f in _inOrder(said))
+              Padding(
+                padding: const EdgeInsets.only(top: Cobalt.space2),
+                child: Text(
+                  coachTopics.contains(f.topic)
+                      ? '${t('coach.topic.${f.topic}')}: ${f.text}'
+                      : f.text,
+                ),
+              ),
         ],
       ),
     );
   }
+
+  /// The common topics first, then what this kind of product adds.
+  static List<PrdFact> _inOrder(List<PrdFact> said) => [
+    for (final topic in coachTopics) ...said.where((f) => f.topic == topic),
+    ...said.where((f) => !coachTopics.contains(f.topic)),
+  ];
 }

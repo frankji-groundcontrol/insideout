@@ -39,6 +39,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
   String? myRole;
   Object? error;
   bool loading = true;
+  int findings = 0; // open points of the last review: news for the bubble too
   final editors = PrdEditors();
   late final HasEdits _hasEdits = editors.holdsEdits;
 
@@ -214,7 +215,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
   Widget _coachWindow() {
     final chat = conversation;
     return CoachWindow(
-      replies: messages.where((m) => m.role != 'user').length,
+      replies: messages.where((m) => m.role != 'user').length + findings,
       chatTitle: chat?.title,
       onNewChat: _canStartCoach && chat != null && messages.isNotEmpty
           ? newChat
@@ -244,6 +245,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
         onBeforeSend: _saveForCoach,
         onBusy: setCoachBusy,
         onUndoWrite: undoWrite,
+        onFindings: (n) => mounted ? setState(() => findings = n) : null,
         classic: _classicCoach,
       ),
     );

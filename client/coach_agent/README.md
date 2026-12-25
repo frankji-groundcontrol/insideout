@@ -26,20 +26,22 @@ npm run check    # fails when they do not match the source
 | `src/context.js` | how much history one model call carries, and the notes on the rest |
 | `src/harness.js` | facts, missing topics, and the gate every draft passes |
 | `src/guide.js`, `src/fields.js` | how to write each section, and what single industries must settle |
-| `src/checks.js` | checks on a draft that need no model |
+| `src/checks.js`, `src/numbers.js` | checks on a draft that need no model |
+| `src/proof.js` | the second agent that finds the person's words behind each line of a draft |
+| `src/reply.js` | which sentences of an answer are checked, and the mark behind one without backing |
 | `src/reviewer.js` | the second agent, which reads the finished PRD |
 | `src/prompt.js` | what the agent is told |
 
 ## Measuring the coach
 
-`eval/` plays 16 invented people who tell a fact only when asked, against a real
+`eval/` plays 18 invented people who tell a fact only when asked, against a real
 server and model, and grades the PRDs. Use a test database that allows sign-up:
 
 ```bash
 API=http://127.0.0.1:PORT node eval/run.mjs OUT_DIR [scenario ...]
 ```
 
-It takes about ten minutes. Run it before and after changing the prompt, the
+`GRADE_ONLY=1` grades the chats already in `OUT_DIR` again. A run takes 10 to 20 minutes. Run it before and after changing the prompt, the
 guides or the harness: the results vary a little from run to run.
 
 Versions are pinned exactly. Upgrade one at a time: Pi's stream format is

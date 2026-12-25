@@ -5,7 +5,7 @@ const all = ["requirements", "constraints", "risks"];
 
 export const FIELDS = {
   health: {
-    label: "medicine, patients, care, fitness for people who are ill",
+    label: "products that inform, treat or monitor patients or ill people (rosters and other staff tools of a hospital: business)",
     topics: [
       ["intendedUse", "What may the product tell or decide, and what stays with a clinician? Advice to a patient, or in an emergency, is judged much more strictly than showing a record.", ["requirements", "constraints", "nonGoals"]],
       ["harm", "What happens to a person when it is wrong, late or unavailable, and who notices?", ["risks", "requirements"]],
@@ -20,7 +20,7 @@ Bad: "Warns users about allergies." Good: "Shows only what the chef confirmed fo
     topics: [
       ["moneyErrors", "What happens to a payment that fails halfway, arrives twice or is disputed, and who sorts it out?", ["requirements", "risks"]],
       ["approval", "Which decisions or amounts need a person, and what must be recorded about them?", ["requirements", "constraints"]],
-      ["customerHarm", "Which customers could lose out or misunderstand it, such as people in debt, and how do they get help?", ["users", "risks", "requirements"]],
+      ["customerHarm", "Who loses out when it is wrong or misunderstood (a customer, a supplier, someone in debt), and how is it put right?", ["users", "risks", "requirements"]],
     ],
     good: `Describe the customers finely enough to say for whom the product is NOT meant.
 Each money movement has one record that is never changed, only corrected by a new one; the daily totals are compared with the bank; the same request sent twice pays once.
@@ -36,7 +36,7 @@ Bad: "Fast loan decisions." Good: "The officer sees the three reasons behind a s
     ],
     good: `Shoppers leave mostly over extra costs, slow delivery, being made to open an account, a long checkout and an unclear returns policy: say which of these the product changes.
 Measure a step people finish (orders completed, days to refund), not visits.
-Selling to consumers in the EU means the pages must be usable with a keyboard and a screen reader.
+Selling online to consumers in the EU: most goods can be sent back within 14 days, and since June 2026 the shop needs a clearly visible function to withdraw from the contract. Its pages must work with a keyboard and a screen reader (very small firms are exempt).
 Bad: "Make returns easy." Good: "The shopper sees the refund date before sending the parcel; refunds arrive within 4 days for 9 of 10 returns."`,
   },
   biotech: {
@@ -78,11 +78,11 @@ Bad: "Real-time monitoring of all machines." Good: "Reads the stop signal of the
     label: "schools, universities, learning, anything for children",
     topics: [
       ["minors", "Are any users children, how young, and who agrees on their behalf?", ["users", "constraints"]],
-      ["learningGain", "How would a teacher see that someone learned more, and not only used it more?", ["goals", "requirements"]],
+      ["learningGain", "What gets better for pupils or teachers, and how would a teacher see it, not only that it is used more?", ["goals", "requirements"]],
       ["classroom", "What does it fit into: lesson length, shared devices, weak internet, the school's own systems?", ["constraints", "stories"]],
     ],
     good: `The buyer (school), the user (pupil) and the one who worries (parent) are different people: say what each gets.
-For young children a parent has to agree before data is collected (under 13 in the USA, under 14 in China); collect little and say when it is deleted.
+For young children a parent has to agree before data is collected (under 13 in the USA, under 14 in China, under 13 to 16 in the EU depending on the country); collect little and say when it is deleted.
 Software that grades people or decides on admission counts as high-risk in the EU: a person must decide.
 Bad: "Boost engagement." Good: "After four weeks, 7 of 10 pupils solve the fraction tasks they failed at the start."`,
   },
@@ -98,7 +98,7 @@ Measure how many finish, how long it takes, what it costs and how many need to p
 Bad: "Digitise the application." Good: "8 of 10 applicants finish without calling; the others can apply at the counter with the same result."`,
   },
   business: {
-    label: "software for companies: sales, HR, support, internal tools, office work",
+    label: "software for companies and their staff in any industry: rosters, sales, HR, support, internal tools",
     topics: [
       ["buyer", "Who pays, who uses it, and who can say no (IT, legal, works council)?", ["users", "risks"]],
       ["roles", "Who may see and change what, and what happens when someone leaves?", ["requirements", "constraints"]],
@@ -131,15 +131,26 @@ Bad: "Connect tutors and students." Good: "In one district, 8 of 10 requests for
 Say what is kept on the device, for how long, and what the office sees as "not sent yet".
 Bad: "Mobile reporting app." Good: "The foreman finishes the daily report in 10 minutes on site without a signal; it is sent when there is one."`,
   },
+  consumer: {
+    label: "free time and everyday life: games, media, social apps, travel, hobbies, habits",
+    topics: [
+      ["comeBack", "What brings someone back a second time without being pushed, and when is it fine that they stop?", ["goals", "stories"]],
+      ["firstMinute", "What does a new person get out of the first minute, before they sign up or invite anyone?", ["stories", "requirements"]],
+      ["amongUsers", "What can people do to each other in it (photos, messages, strangers, children), and who can stop it?", ["risks", "requirements"]],
+    ],
+    good: `Nobody has to use it, and it competes with everything else on the phone: name the moment in the day when someone reaches for it.
+Measure what people get done or come back for, not downloads. Say how it earns money, or that this is open.
+Bad: "A fun social app for travellers." Good: "Eight of ten trips have photos from every traveller a week after coming home."`,
+  },
   ai: {
-    label: "any product in which AI writes, suggests, ranks, recognises or decides",
+    label: "added to the product's own field whenever AI writes, suggests, ranks, decides, or recognises something in photos or speech, even if the person never says AI",
     topics: [
       ["wrongAnswer", "What does a wrong answer cost, how often is it acceptable, and how would the person notice?", ["requirements", "risks", "goals"]],
       ["humanCheck", "What may it do alone, and where must a person check or undo it?", ["requirements", "constraints"]],
       ["aiData", "Which data does it read or learn from, and may it be used for that?", ["constraints", "risks"]],
     ],
     good: `Say what the AI does in one plain verb and what it never does. Describe how its answers will be checked: a set of real examples with the right answer, and how many it must get right before launch.
-Say what the person sees when it is unsure. In hiring, credit, schooling and care, the EU treats it as high-risk: a person decides.
+Say what the person sees when it is unsure. People must be told when they talk to an AI, and AI-made content may have to be marked (EU, China). AI that judges applicants, pupils, borrowers, benefit claims or health insurance is high-risk in the EU: name the person who oversees it and can overrule it.
 Bad: "AI-powered summaries." Good: "Lists promises made in the call, each with the sentence it came from; the manager confirms before anything is sent."`,
   },
 };

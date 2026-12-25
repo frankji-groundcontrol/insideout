@@ -30,7 +30,8 @@ class CoachWindow extends StatefulWidget {
     this.busy = false,
   });
 
-  /// How many replies there are: a new one while closed marks the bubble.
+  /// How many replies and review points there are: a new one while closed
+  /// marks the bubble.
   final int replies;
 
   /// The coach. Built at the first opening and kept from then on, so a reply

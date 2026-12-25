@@ -142,7 +142,16 @@ func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, "get prd", err, nil)
 		return
 	}
-	if err := s.store.FinishPrdReview(r.Context(), conv.UserID, conv.ID, agent.CheckReview(req.Findings, prd.Sections)); err != nil {
+	last, err := s.store.LatestPrdReview(r.Context(), conv.UserID, conv.PrdID)
+	if err != nil {
+		s.writeStoreError(w, "latest review", err, nil)
+		return
+	}
+	var before []store.ReviewFinding
+	if last != nil {
+		before = last.Findings
+	}
+	if err := s.store.FinishPrdReview(r.Context(), conv.UserID, conv.ID, agent.CheckReview(req.Findings, prd.Sections, before)); err != nil {
 		s.writeStoreError(w, "finish review", err, errMsgs{store.ErrNotFound: "no review is under way"})
 		return
 	}
@@ -159,7 +168,7 @@ func (s *Server) handleAnswerFinding(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Status string `json:"status"`
 	}
-	if err := httpx.DecodeJSON(r, &req); err != nil || (req.Status != "fixing" && req.Status != "kept") {
+	if err := httpx.DecodeJSON(r, &req); err != nil || (req.Status != "fixing" && req.Status != agent.FindingKept) {
 		httpx.WriteError(w, http.StatusBadRequest, "status must be fixing or kept", "", nil)
 		return
 	}

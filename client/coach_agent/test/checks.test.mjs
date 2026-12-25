@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkDraft, markedLines, strangeNumbers } from "../src/checks.js";
+import { checkDraft, claims, markedLines, markLine, strangeNumbers, unmarked as unmarkedOf } from "../src/checks.js";
 import { SECTIONS } from "../src/commands.js";
 import { FIELDS } from "../src/fields.js";
 import { GUIDES, TOPICS } from "../src/guide.js";
@@ -23,6 +23,42 @@ test("a goal needs a measure, users a group, and vague words are said once", () 
   assert.equal(markedLines("Proposed: x\nFine\nOPEN QUESTION: who pays?\n\n[ASSUMPTION] x"), 2);
 });
 
+test("a number counts however the person put it", () => {
+  const ok = (draft, ...said) => assert.deepEqual(strangeNumbers(draft, said), [], `${draft} | ${said}`);
+  ok("50% of them, 30 minutes", "half of them, half an hour");
+  ok("30%", "三成");
+  ok("25000 元", "两万五");
+  ok("150 people, 24 eggs", "a hundred and fifty people, two dozen eggs");
+  ok("2,000,000 users, 300000000", "2 million users, 3亿");
+  ok("closes at 18:00", "until 6 pm");
+  ok(`by ${new Date().getFullYear() + 1}`, "");
+  ok("| 7 | swap |\nsee story 3，故事 4\nTLS1.3", "");
+  assert.deepEqual(strangeNumbers("Twenty nurses, a hundred beds\n十二天内，三成员工，十分重要，万一", ["none"]), ["Twenty", "hundred", "十二", "三"]);
+});
+
+test("a mark covers what follows it and the list below it, no more", () => {
+  assert.equal(markedLines("- Must: a nurse can offer a shift. OPEN QUESTION: who approves?"), 1);
+  assert.deepEqual(strangeNumbers("Must: 40 swaps a day. Check: try 41", []), ["40"]);
+  assert.deepEqual(strangeNumbers("Open:\nOPEN QUESTIONS:\n- 41?\n  - 42?\n\n43 nurses\n- OPEN QUESTION, who pays:\n  - 44\n- 45", []), ["43", "45"]);
+  assert.deepEqual(unmarkedOf("建议：先问三位护士长。\n护士换班。待确认：谁批准？"), ["护士换班。"]);
+});
+
+test("a goal is measured by more than a list number, one or very", () => {
+  const must = (text) => checkDraft("goals", text, []).must.length;
+  assert.deepEqual([must("1. Better care"), must("One app for every nurse"), must("一个十分好的应用"), must("No ward has a gap"), must("全部班次有人")], [1, 1, 1, 0, 0]);
+});
+
+test("a number or link from the web needs a page that was read and says so", () => {
+  const pages = new Map([["https://a.example/law", "Goods can be sent back within 14 days."]]);
+  const must = (text, options) => checkDraft("constraints", text, ["the shop"], { pages, ...options }).must.length;
+  assert.equal(must("Returns within 14 days ([law](https://a.example/law/#art9))."), 0);
+  assert.equal(must("Returns within 30 days ([law](https://a.example/law))."), 1);
+  assert.equal(must("Returns within 14 days."), 1);
+  assert.equal(must("Returns are free ([law](https://a.example/other))."), 1);
+  assert.equal(must("OPEN QUESTION: does https://made.example/up hold?"), 1);
+  assert.equal(must("Returns are free (https://b.example/x).", { linked: ["see https://b.example/x"] }), 0);
+});
+
 test("notes give a topic, a fact and the words behind it", () => {
   assert.deepEqual(parseNotes("- who: Nurses\n  on wards\n> \"only nurses\"\nrisk：?\n> 不知道\ngo:\n> write it\nwho #3f2a: Head nurses\n> the head: she decides"), [
     { topic: "who", id: undefined, body: "Nurses on wards", quote: "only nurses" },
@@ -30,6 +66,7 @@ test("notes give a topic, a fact and the words behind it", () => {
     { topic: "go", id: undefined, body: "", quote: "write it" },
     { topic: "who", id: "3f2a", body: "Head nurses", quote: "the head: she decides" },
   ]);
+  assert.deepEqual(parseNotes("who #: Nurses\n> x\nwho #a1: Doctors\n> y").map((n) => n.id), [undefined, "a1"]);
 });
 
 test("every section has a guide, and every topic a name the server takes and real sections", () => {
@@ -38,4 +75,14 @@ test("every section has a guide, and every topic a name the server takes and rea
     assert.match(name, /^[a-zA-Z]{1,40}$/);
     assert.ok(sections.length && sections.every((s) => SECTIONS.includes(s)), name);
   }
+});
+
+test("every kind of line can be marked, and then counts as marked", () => {
+  for (const text of ["- **Must:** a mail", "1. Someone waits", "| Nurse | waits |", "Plain. OPEN QUESTION: when?", "  * deeper", "> quoted"]) {
+    const [line, ...more] = claims(text);
+    assert.ok(line && !more.length, text);
+    assert.deepEqual(claims(markLine(text, line)), [], text);
+  }
+  assert.equal(markLine("- 护士顶班", "- 护士顶班"), "- [假设] 护士顶班");
+  assert.deepEqual(claims("# Title\n**Head**\nMust:\n|---|---|\n2. Proposed: a mail"), []);
 });

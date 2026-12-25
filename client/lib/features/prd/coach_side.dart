@@ -26,6 +26,7 @@ class CoachSide extends StatelessWidget {
     this.onBeforeSend,
     this.onBusy,
     this.onUndoWrite,
+    this.onFindings,
     this.openWorker = platform.openAgentWorker,
     this.openPictures = pictures.openPictureInput,
   });
@@ -41,6 +42,7 @@ class CoachSide extends StatelessWidget {
   final Future<bool> Function()? onBeforeSend;
   final ValueChanged<bool>? onBusy;
   final Future<void> Function(String writeId)? onUndoWrite;
+  final ValueChanged<int>? onFindings;
 
   /// Null where no agent can run.
   final OpenAgentWorker? openWorker;
@@ -66,6 +68,7 @@ class CoachSide extends StatelessWidget {
       onBeforeSend: onBeforeSend,
       onBusy: onBusy,
       onUndoWrite: onUndoWrite,
+      onFindings: onFindings,
     );
   }
 }

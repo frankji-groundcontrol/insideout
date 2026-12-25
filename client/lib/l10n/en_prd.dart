@@ -174,6 +174,11 @@ const enPrd = <String, String>{
   'coach.chatGone': 'That chat was deleted.',
   'coach.changed': 'Changed: {section}',
   'coach.undo': 'Undo',
+  'coach.proof.show': 'Your words',
+  'coach.proof.hide': 'Hide',
+  'coach.proof.you': 'You said: “{quote}”',
+  'coach.proof.prd': 'The PRD said: “{quote}”',
+  'coach.proof.page': 'A web page says: “{quote}”',
   'coach.undone': 'Undone',
   'coach.doing.prd': 'Reading this PRD',
   'coach.doing.find': 'Looking through your other PRDs',
@@ -220,8 +225,13 @@ const enPrd = <String, String>{
   'coach.review.hide': 'Hide',
   'coach.review.fix': 'Fix it',
   'coach.review.keep': 'Keep as is',
-  'coach.review.ask':
-      'Please fix this in "{section}": {issue} {suggestion} Ask me if you need a fact from me.',
+  'coach.review.ask': 'Please fix the first point about "{section}".',
+  'coach.review.clean':
+      'I read your PRD again from start to end and found nothing to mend.',
+  'coach.review.failed':
+      'I could not read your PRD again just now. Ask me to review it.',
+  'coach.doing.check': 'Checking that it only says what you said',
+  'coach.doing.web': 'Searching the web',
   'coach.topic.who': 'For whom',
   'coach.topic.problem': 'Problem',
   'coach.topic.today': 'Today',
@@ -232,5 +242,8 @@ const enPrd = <String, String>{
   'coach.topic.limit': 'Fixed limits',
   'versions.basis': 'What you told the coach',
   'versions.basisOpen': 'Not settled: {topics}.',
+  'versions.basisUnknown':
+      'Questions about this kind of product without an answer yet: {n}.',
+  'versions.basisFindings': 'Open points from the last review: {n}.',
   'versions.basisGaps': 'Lines marked as an assumption or open question: {n}.',
 };
