@@ -18,6 +18,7 @@ type omission struct {
 var omissions = []omission{
 	// Decisions stay with the signed-in human.
 	{"POST /api/v1/agent/proposals/{uid}/decision", "*", "mcp", true, "a decision under the proposer's own id would be the author deciding its own proposal"},
+	{"POST /api/v1/changes/{id}/decision", "*", "mcp", true, "accepting a change list is a person's decision"},
 	{"POST /api/v1/prds/{id}/commit", "*", "mcp", true, "Commit is a human's decision"},
 	{"POST /api/v1/agent/token", "*", "client,cli,mcp", true, "an agent token never mints another; the client trades for one itself (AgentScopedTo), no verb sets rootNodeId"},
 

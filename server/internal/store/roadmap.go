@@ -247,74 +247,20 @@ func statusTransitionAllowed(from, to string) bool {
 // were handed, not that node. The assigned owner, when set, must be a member;
 // status moves only through the legal transitions.
 func (s *Store) UpdateRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID, f RoadmapNodeFields) (*RoadmapNode, error) {
+	return s.writeNode(ctx, actorID, nodeID, func(tx pgx.Tx) error {
+		return updateRoadmapNodeTx(ctx, tx, actorID, nodeID, f)
+	})
+}
+
+// writeNode runs one write of a node, reads its view back and announces the
+// change.
+func (s *Store) writeNode(ctx context.Context, actorID, nodeID uuid.UUID, write func(tx pgx.Tx) error) (*RoadmapNode, error) {
 	var n *RoadmapNode
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		if err := requireNodeWriter(ctx, tx, nodeID, actorID); err != nil {
+		if err := write(tx); err != nil {
 			return err
 		}
-		wsID, err := nodeWorkspace(ctx, tx, nodeID)
-		if err != nil {
-			return err
-		}
-		var current string
-		var owner *uuid.UUID
-		if err := tx.QueryRow(ctx, `SELECT status, owner_user_id FROM insideout.roadmap_nodes WHERE id = $1`, nodeID).Scan(&current, &owner); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
-			return err
-		}
-		// The web's Edit form sends the owner it shows on every save: only a
-		// real change is an owner change.
-		if (f.ClearOwner && owner != nil) || (f.OwnerID != nil && (owner == nil || *owner != *f.OwnerID)) {
-			if err := requireNodeManager(ctx, tx, nodeID, actorID); err != nil {
-				return err
-			}
-			if err := requireNodeSharer(ctx, tx, nodeID, actorID); err != nil {
-				return err
-			}
-			if err := keepSightTx(ctx, tx, actorID, nodeID, f.OwnerID); err != nil {
-				return err
-			}
-		}
-		if f.OwnerID != nil && *f.OwnerID != uuid.Nil {
-			if _, err := requireMember(ctx, tx, wsID, *f.OwnerID); err != nil {
-				return ErrOwnerNotMember
-			}
-		}
-		if f.Status != nil && !statusTransitionAllowed(current, *f.Status) {
-			return fmt.Errorf("%w: status %q cannot move to %q", ErrInvalidTransition, current, *f.Status)
-		}
-		if err := requireDoneEvidenceOrReason(ctx, tx, nodeID, current, &f); err != nil {
-			return err
-		}
-		if err := claimStartedLeaf(ctx, tx, nodeID, actorID, current, owner, &f); err != nil {
-			return err
-		}
-
-		row := tx.QueryRow(ctx, `
-			UPDATE insideout.roadmap_nodes
-			SET title = COALESCE($2, title),
-			    description = COALESCE($3, description),
-			    status = COALESCE($4, status),
-			    acceptance = COALESCE($6, acceptance),
-			    owner_user_id = CASE WHEN $7 THEN NULL ELSE COALESCE($8, owner_user_id) END,
-			    completion_reason = COALESCE($9, completion_reason),
-			    updated_by = $5
-			WHERE id = $1
-			RETURNING `+roadmapNodeColumns,
-			nodeID, f.Title, f.Description, f.Status, actorID, f.Acceptance, f.ClearOwner, f.OwnerID, f.CompletionReason,
-		)
-		written, err := scanRoadmapNode(row)
-		if err != nil {
-			return err
-		}
-		if err := errors.Join(setDeadlineTx(ctx, tx, actorID, nodeID, f), linkPrdTx(ctx, tx, nodeID, f.PrdID, f.PrdSection)); err != nil {
-			return err
-		}
-		if err := recordNodeUpdateTx(ctx, tx, actorID, written, current, owner); err != nil {
-			return err
-		}
+		var err error
 		n, err = readNodeViewTx(ctx, tx, actorID, nodeID)
 		return err
 	})
@@ -323,4 +269,72 @@ func (s *Store) UpdateRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID
 	}
 	s.noteRoadmapChange(n.ProjectID)
 	return n, nil
+}
+
+// updateRoadmapNodeTx is UpdateRoadmapNode inside the caller's transaction.
+func updateRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID, f RoadmapNodeFields) error {
+	if err := requireNodeWriter(ctx, tx, nodeID, actorID); err != nil {
+		return err
+	}
+	wsID, err := nodeWorkspace(ctx, tx, nodeID)
+	if err != nil {
+		return err
+	}
+	var current string
+	var owner *uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT status, owner_user_id FROM insideout.roadmap_nodes WHERE id = $1`, nodeID).Scan(&current, &owner); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	// The web's Edit form sends the owner it shows on every save: only a
+	// real change is an owner change.
+	if (f.ClearOwner && owner != nil) || (f.OwnerID != nil && (owner == nil || *owner != *f.OwnerID)) {
+		if err := requireNodeManager(ctx, tx, nodeID, actorID); err != nil {
+			return err
+		}
+		if err := requireNodeSharer(ctx, tx, nodeID, actorID); err != nil {
+			return err
+		}
+		if err := keepSightTx(ctx, tx, actorID, nodeID, f.OwnerID); err != nil {
+			return err
+		}
+	}
+	if f.OwnerID != nil && *f.OwnerID != uuid.Nil {
+		if _, err := requireMember(ctx, tx, wsID, *f.OwnerID); err != nil {
+			return ErrOwnerNotMember
+		}
+	}
+	if f.Status != nil && !statusTransitionAllowed(current, *f.Status) {
+		return fmt.Errorf("%w: status %q cannot move to %q", ErrInvalidTransition, current, *f.Status)
+	}
+	if err := requireDoneEvidenceOrReason(ctx, tx, nodeID, current, &f); err != nil {
+		return err
+	}
+	if err := claimStartedLeaf(ctx, tx, nodeID, actorID, current, owner, &f); err != nil {
+		return err
+	}
+
+	row := tx.QueryRow(ctx, `
+		UPDATE insideout.roadmap_nodes
+		SET title = COALESCE($2, title),
+		    description = COALESCE($3, description),
+		    status = COALESCE($4, status),
+		    acceptance = COALESCE($6, acceptance),
+		    owner_user_id = CASE WHEN $7 THEN NULL ELSE COALESCE($8, owner_user_id) END,
+		    completion_reason = COALESCE($9, completion_reason),
+		    updated_by = $5
+		WHERE id = $1
+		RETURNING `+roadmapNodeColumns,
+		nodeID, f.Title, f.Description, f.Status, actorID, f.Acceptance, f.ClearOwner, f.OwnerID, f.CompletionReason,
+	)
+	written, err := scanRoadmapNode(row)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(setDeadlineTx(ctx, tx, actorID, nodeID, f), linkPrdTx(ctx, tx, nodeID, f.PrdID, f.PrdSection)); err != nil {
+		return err
+	}
+	return recordNodeUpdateTx(ctx, tx, actorID, written, current, owner)
 }

@@ -21,6 +21,10 @@ var treeUsage = map[string]string{
 	"list":        "insideout roadmap list [--root node-id] <project-id>",
 	"progress":    "insideout roadmap progress [--root node-id] <project-id>",
 	"check":       "insideout roadmap check [--root node-id] <project-id>",
+	"propose":     "insideout roadmap propose [--summary S] [--file changes.json|-] <project-id>",
+	"changes":     "insideout roadmap changes <project-id>",
+	"decide":      "insideout roadmap decide --accept 1,3|none <list-id>",
+	"undo":        "insideout roadmap undo <list-id>",
 	"show":        "insideout roadmap show <node-id>",
 	"glance":      "insideout roadmap glance <node-id>",
 	"prd":         "insideout roadmap prd <node-id>",
@@ -58,6 +62,10 @@ func runRoadmapTreeCommand(sub string, args []string) (handled bool, exitCode in
 		on = fs.String("on", "", "id of the node it waits on, in the same project")
 	case "update":
 		return runRoadmapUpdate(fs, api, args)
+	case "propose":
+		return runRoadmapPropose(fs, api, args)
+	case "decide":
+		return runRoadmapDecide(fs, api, args)
 	case "deadline":
 		return runRoadmapDeadline(fs, api, args)
 	}
@@ -75,6 +83,10 @@ func runRoadmapTreeCommand(sub string, args []string) (handled bool, exitCode in
 		return printJSON(c.RoadmapProgress(id, *root))
 	case "check":
 		return printJSON(c.RoadmapCheck(id, *root))
+	case "changes":
+		return printJSON(c.RoadmapChanges(id))
+	case "undo":
+		return printJSON(c.UndoChanges(id))
 	case "show":
 		return printJSON(c.RoadmapNode(id))
 	case "glance":

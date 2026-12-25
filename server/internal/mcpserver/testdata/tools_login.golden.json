@@ -893,6 +893,28 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "The user's change lists for a project, newest first, with what they accepted. state is open, accepted, rejected or undone",
+    "inputSchema": {
+      "properties": {
+        "project_id": {
+          "description": "project id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_changes"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "What needs attention in a project's plan, by plain rules over stored facts: findings of kind late, blocked (in progress while waiting on waitsOn, or waiting on something late or due after it), prd_changed (the PRD text it comes from changed: read roadmap_prd), undated (no date on it or above it) and no_owner. Report these as they are; with root, only that branch",
     "inputSchema": {
       "properties": {
@@ -1160,6 +1182,139 @@
       "type": "object"
     },
     "name": "roadmap_prd"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Hand in a list of changes to a project's plan for the user to accept one by one, instead of making them yourself. Nothing changes until they do. The list is refused, with every problem named, when a change has no source, or is one the user could not make",
+    "inputSchema": {
+      "properties": {
+        "changes": {
+          "description": "1 to 40 changes, made in this order",
+          "items": {
+            "properties": {
+              "acceptance": {
+                "description": "the sentence that says what done means",
+                "type": "string"
+              },
+              "action": {
+                "description": "wait: taskId waits on onId; unwait drops that",
+                "enum": [
+                  "add",
+                  "edit",
+                  "move",
+                  "wait",
+                  "unwait"
+                ],
+                "type": "string"
+              },
+              "deadline": {
+                "description": "YYYY-MM-DD; empty clears it",
+                "type": "string"
+              },
+              "description": {
+                "description": "what the task is",
+                "type": "string"
+              },
+              "onId": {
+                "description": "wait, unwait: the task it waits on (an id or a ref)",
+                "type": "string"
+              },
+              "ownerId": {
+                "description": "the person in charge, a user id; empty for nobody",
+                "type": "string"
+              },
+              "parentId": {
+                "description": "add, move: what it goes under (an id or a ref); leave out for the top of the plan",
+                "type": "string"
+              },
+              "prdId": {
+                "description": "with prdSection, when it is not the PRD the project was built from",
+                "type": "string"
+              },
+              "prdSection": {
+                "description": "the PRD section it comes from: background, users, goals, nonGoals, stories, requirements, constraints or risks",
+                "type": "string"
+              },
+              "reason": {
+                "description": "why, in a sentence the person can judge",
+                "type": "string"
+              },
+              "ref": {
+                "description": "add only: a short name later changes in the list use for this new task",
+                "type": "string"
+              },
+              "source": {
+                "description": "what the change rests on; one the server cannot find is refused",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "prd",
+                      "task",
+                      "said"
+                    ],
+                    "type": "string"
+                  },
+                  "prdId": {
+                    "description": "prd: the PRD, when it is not the one the project was built from",
+                    "type": "string"
+                  },
+                  "quote": {
+                    "description": "prd: words copied from that section; said: the person's own words",
+                    "type": "string"
+                  },
+                  "section": {
+                    "description": "prd: the section quoted",
+                    "type": "string"
+                  },
+                  "taskId": {
+                    "description": "task: the task it follows from",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "taskId": {
+                "description": "the task to change: its id, or the ref of one added earlier in the list",
+                "type": "string"
+              },
+              "title": {
+                "description": "at most 200 characters",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "reason",
+              "source"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "project_id": {
+          "description": "project id",
+          "type": "string"
+        },
+        "summary": {
+          "description": "what the list is for, in a sentence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "changes"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_propose"
   },
   {
     "annotations": {

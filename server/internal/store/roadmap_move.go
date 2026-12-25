@@ -14,47 +14,41 @@ import (
 // (requireNodeManager) who may also write under the new parent: a delegate moves
 // what lies below their node, within what they own.
 func (s *Store) MoveRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID, newParentID *uuid.UUID, position int) (*RoadmapNode, error) {
-	var n *RoadmapNode
-	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		projectID, err := authorizeMove(ctx, tx, actorID, nodeID, newParentID)
-		if err != nil {
-			return err
-		}
-
-		// Serialize all structural writes within the project so two opposing
-		// moves can't both pass the cycle guard and forge a cycle under
-		// READ COMMITTED (same advisory-lock idiom as ReplaceRoadmapTree).
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, projectID.String()); err != nil {
-			return err
-		}
-
-		if newParentID != nil {
-			if err := checkMoveTarget(ctx, tx, nodeID, *newParentID); err != nil {
-				return err
-			}
-		}
-		if err := shiftSiblingsForMove(ctx, tx, projectID, nodeID, newParentID, position); err != nil {
-			return err
-		}
-		row := tx.QueryRow(ctx, `
-				UPDATE insideout.roadmap_nodes
-				SET parent_id = $2, position = $3, updated_by = $4
-				WHERE id = $1
-				RETURNING `+roadmapNodeColumns,
-			nodeID, newParentID, position, actorID,
-		)
-		written, err := scanRoadmapNode(row)
-		if err != nil {
-			return err
-		}
-		n, err = readNodeViewTx(ctx, tx, actorID, written.ID)
-		return err
+	return s.writeNode(ctx, actorID, nodeID, func(tx pgx.Tx) error {
+		return moveRoadmapNodeTx(ctx, tx, actorID, nodeID, newParentID, position)
 	})
+}
+
+// moveRoadmapNodeTx is MoveRoadmapNode inside the caller's transaction.
+func moveRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID, newParentID *uuid.UUID, position int) error {
+	projectID, err := authorizeMove(ctx, tx, actorID, nodeID, newParentID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	s.noteRoadmapChange(n.ProjectID)
-	return n, nil
+
+	// Serialize all structural writes within the project so two opposing
+	// moves can't both pass the cycle guard and forge a cycle under
+	// READ COMMITTED (same advisory-lock idiom as ReplaceRoadmapTree).
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, projectID.String()); err != nil {
+		return err
+	}
+
+	if newParentID != nil {
+		if err := checkMoveTarget(ctx, tx, nodeID, *newParentID); err != nil {
+			return err
+		}
+	}
+	if err := shiftSiblingsForMove(ctx, tx, projectID, nodeID, newParentID, position); err != nil {
+		return err
+	}
+	_, err = scanRoadmapNode(tx.QueryRow(ctx, `
+		UPDATE insideout.roadmap_nodes
+		SET parent_id = $2, position = $3, updated_by = $4
+		WHERE id = $1
+		RETURNING `+roadmapNodeColumns,
+		nodeID, newParentID, position, actorID,
+	))
+	return err
 }
 
 // authorizeMove finds the node's project and checks the actor manages the node

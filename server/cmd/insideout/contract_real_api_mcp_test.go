@@ -97,6 +97,8 @@ func (w *contractWorld) mcpTools(t *testing.T, r ids) {
 		for name, args := range map[string]kv{ // the rest answer without error
 			"readiness": {"prd_id": r.prd}, "versions": {"prd_id": r.prd}, "view": {"prd_id": r.prd},
 			"prd_export": {"prd_id": r.prd}, "progress": {"project_id": r.project}, "roadmap_check": {"project_id": r.project},
+			"roadmap_changes": {"project_id": r.project}, "roadmap_propose": {"project_id": r.project, "changes": []kv{
+				{"action": "add", "title": "Proposed", "reason": "asked for", "source": kv{"kind": "said", "quote": "please"}}}},
 			"presence": {"project_id": r.project}, "guide": {"project_id": r.project}, "roadmap_evidence": {"node_id": r.node},
 			"roadmap_node": {"node_id": r.node}, "roadmap_mine": {"workspace_id": r.workspace},
 			"roadmap_assignments": {"node_id": r.node}, "roadmap_steps": {"project_id": r.project},

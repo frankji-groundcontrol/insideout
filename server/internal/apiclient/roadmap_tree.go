@@ -108,3 +108,25 @@ func (c *Client) Deadlines(q DeadlineQuery) (json.RawMessage, error) {
 func (c *Client) AnswerDeadline(nodeID, action, date, note string) (json.RawMessage, error) {
 	return c.requestJSON(http.MethodPost, apiPath("roadmap", nodeID, "deadline"), map[string]any{"action": action, "date": date, "note": note})
 }
+
+// ProposeChanges hands in a list of roadmap changes for the caller to decide on
+// (POST /projects/{id}/changes); changes is a JSON array as the API reads it.
+func (c *Client) ProposeChanges(projectID, summary string, changes json.RawMessage) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("projects", projectID, "changes"), map[string]any{"summary": summary, "changes": changes})
+}
+
+// RoadmapChanges lists the caller's own change lists for a project, newest first.
+func (c *Client) RoadmapChanges(projectID string) (json.RawMessage, error) {
+	return c.get(apiPath("projects", projectID, "changes"))
+}
+
+// DecideChanges makes the accepted changes of a list, by place from 0; none
+// turns the list down.
+func (c *Client) DecideChanges(listID string, accept []int) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("changes", listID, "decision"), map[string]any{"accept": accept})
+}
+
+// UndoChanges takes an accepted list back.
+func (c *Client) UndoChanges(listID string) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("changes", listID, "undo"), nil)
+}
