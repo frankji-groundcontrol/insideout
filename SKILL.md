@@ -85,6 +85,9 @@ invitee yourself. Join an existing workspace with `workspace_join` /
    it says `changed`, make the task fit the new text first, then send the
    same section again. `roadmap prd-tasks <prd-id>` (`prd_tasks`) lists the
    linked tasks: a section with none has no work planned.
+   `roadmap check <project>` (`roadmap_check`) lists what needs attention: late,
+   blocked, behind a changed PRD, undated, nobody's. Start a review from it and
+   report its findings as they are; do not add ones it did not find.
    A date is agreed between the person in charge and whoever manages what
    the task hangs from. `deadlines` lists what is late or due soon, and
    `answer` on a date says what waits for your human. When an edit answers

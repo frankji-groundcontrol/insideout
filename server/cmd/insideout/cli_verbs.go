@@ -60,7 +60,7 @@ var cliVerbs = []cliVerb{
 	{groupPRD, "revisions", "list a PRD's revisions"},
 	{groupPRD, "snapshot", "snapshot a PRD's current revision (--note)"},
 
-	{groupRoadmap, "roadmap", "list, show, add, update, move or delete nodes; glance; mine; delegate, handback; depend, undepend; deadline; validate; progress; steps"},
+	{groupRoadmap, "roadmap", "list, show, add, update, move or delete nodes; glance; mine; delegate, handback; depend, undepend; deadline; validate; progress; check (what needs attention); steps"},
 	{groupRoadmap, "deadlines", "list the unfinished tasks you manage by due date (--due late, --person, --project)"},
 	{groupRoadmap, "members", "list a workspace's members and their user ids (for delegate and --owner)"},
 	{groupRoadmap, "member", "member role --role admin|member <ws> <user>; member remove <ws> <user>"},

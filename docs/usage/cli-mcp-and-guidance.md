@@ -120,6 +120,7 @@ Where a CLI verb and its MCP tool are named differently:
 | `roadmap depend`, `roadmap undepend` | `roadmap_dependency_add`, `roadmap_dependency_remove` |
 | `roadmap progress`, `roadmap presence`, `roadmap steps`, `roadmap glance` | `progress`, `presence`, `roadmap_steps`, `roadmap_glance` |
 | `roadmap prd`, `roadmap prd-tasks` | `roadmap_prd`, `prd_tasks` |
+| `roadmap check [--root node-id] <project>` | `roadmap_check` (what needs attention, by rule) |
 | `deadlines`, `roadmap deadline --answer suggest` | `deadlines`, `roadmap_deadline_suggest` (the other answers are a person's word) |
 | `repo set <proj> <url>` | `repo_set` |
 | `agent-context`, `build-confirm`, `expand-confirm` | `agent_context`, `build_confirm`, `expand_confirm` |

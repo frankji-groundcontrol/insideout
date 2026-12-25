@@ -19,6 +19,11 @@ func addRoadmapTreeTools(ts toolSet) {
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			return call(c.RoadmapList(reqStr(req, "project_id"), optStr(req, "root")))
 		})
+	ts.add("roadmap_check", "What needs attention in a project's plan, by plain rules over stored facts: findings of kind late, blocked (in progress while waiting on waitsOn, or waiting on something late or due after it), prd_changed (the PRD text it comes from changed: read roadmap_prd), undated (no date on it or above it) and no_owner. Report these as they are; with root, only that branch",
+		[]mcp.ToolOption{strReq("project_id", "project id"), strOpt("root", "a node id: check that branch alone")},
+		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
+			return call(c.RoadmapCheck(reqStr(req, "project_id"), optStr(req, "root")))
+		})
 	ts.add("progress", "Time-first Progress view: Now (deadlined work only), at most three Next, Done count, plus in-progress items missing a deadline; with root, only that subtree",
 		[]mcp.ToolOption{strReq("project_id", "project id"), strOpt("root", "node id: Progress of this subtree only")},
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {

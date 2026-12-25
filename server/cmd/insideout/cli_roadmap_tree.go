@@ -20,6 +20,7 @@ import (
 var treeUsage = map[string]string{
 	"list":        "insideout roadmap list [--root node-id] <project-id>",
 	"progress":    "insideout roadmap progress [--root node-id] <project-id>",
+	"check":       "insideout roadmap check [--root node-id] <project-id>",
 	"show":        "insideout roadmap show <node-id>",
 	"glance":      "insideout roadmap glance <node-id>",
 	"prd":         "insideout roadmap prd <node-id>",
@@ -46,7 +47,7 @@ func runRoadmapTreeCommand(sub string, args []string) (handled bool, exitCode in
 	api := apiFlag(fs)
 	var root, to, note, on *string
 	switch sub {
-	case "list", "progress":
+	case "list", "progress", "check":
 		root = fs.String("root", "", "limit to this node and the nodes below it")
 	case "delegate":
 		to = fs.String("to", "", "user id of the workspace member who takes the node (see `insideout members`)")
@@ -72,6 +73,8 @@ func runRoadmapTreeCommand(sub string, args []string) (handled bool, exitCode in
 		return printJSON(c.RoadmapList(id, *root))
 	case "progress":
 		return printJSON(c.RoadmapProgress(id, *root))
+	case "check":
+		return printJSON(c.RoadmapCheck(id, *root))
 	case "show":
 		return printJSON(c.RoadmapNode(id))
 	case "glance":
