@@ -89,7 +89,7 @@ func TestAuthz_WorkspaceMembershipLifecycle(t *testing.T) {
 
 	// Deny: a plain member (not admin, not creator) cannot update the
 	// workspace.
-	if _, err := st.UpdateWorkspace(ctx, member.ID, ws.ID, "renamed", "desc", nil); !errors.Is(err, ErrForbidden) {
+	if _, err := st.UpdateWorkspace(ctx, member.ID, ws.ID, "renamed", "desc", nil, nil); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("member UpdateWorkspace: want ErrForbidden, got %v", err)
 	}
 

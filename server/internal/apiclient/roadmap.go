@@ -99,13 +99,15 @@ func (c *Client) RoadmapAdd(projectID, title, description string, parentID *stri
 
 // RoadmapPatch is the node edit the CLI and MCP both fill (PATCH /roadmap/{id})
 // and the request body itself: nil leaves a field alone, a pointer to "" clears
-// it (fill the clearable fields with PatchText). Deadline is RFC3339; OwnerID is
+// it (fill the clearable fields with PatchText). Deadline is a day, YYYY-MM-DD
+// or RFC3339; OwnerID is
 // a member's user id, which the server refuses to change for an agent token.
 type RoadmapPatch struct {
 	Title            *string `json:"title,omitempty"`
 	Description      *string `json:"description,omitempty"`
 	Status           *string `json:"status,omitempty"`
 	Deadline         *string `json:"deadline,omitempty"`
+	DeadlineReason   *string `json:"deadlineReason,omitempty"` // why an agreed date moves
 	Acceptance       *string `json:"acceptance,omitempty"`
 	OwnerID          *string `json:"ownerId,omitempty"`
 	CompletionReason *string `json:"completionReason,omitempty"`

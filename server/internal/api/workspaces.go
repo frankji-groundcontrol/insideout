@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
@@ -29,9 +30,11 @@ type workspaceView struct {
 	Description string  `json:"description"`
 	CoverURL    *string `json:"coverUrl"`
 	Code        string  `json:"code"`
-	Status      string  `json:"status"`
-	MemberCount int     `json:"memberCount"`
-	MyRole      string  `json:"myRole"`
+	// TimeZone (an IANA name) is where a due day ends.
+	TimeZone    string `json:"timeZone"`
+	Status      string `json:"status"`
+	MemberCount int    `json:"memberCount"`
+	MyRole      string `json:"myRole"`
 	// CanEdit and CanDelete mirror UpdateWorkspace's and DeleteWorkspace's
 	// checks for the viewer, so a client hides what would be refused (rv5-FE-05).
 	CanEdit   bool   `json:"canEdit"`
@@ -44,7 +47,7 @@ func workspaceResponse(w store.WorkspaceSummary, viewerID uuid.UUID) workspaceVi
 	creator := w.CreatorID == viewerID
 	return workspaceView{
 		ID: w.ID.String(), Title: w.Title, Description: w.Description, CoverURL: w.CoverURL,
-		Code: w.Code, Status: w.Status, MemberCount: w.MemberCount, MyRole: w.MyRole,
+		Code: w.Code, TimeZone: w.TimeZone, Status: w.Status, MemberCount: w.MemberCount, MyRole: w.MyRole,
 		CanEdit: creator || w.MyRole == "admin", CanDelete: creator,
 		CreatedAt: w.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}
@@ -67,6 +70,20 @@ func (s *Server) handleListWorkspaces(w http.ResponseWriter, r *http.Request) {
 type createWorkspaceRequest struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
+	// TimeZone is an IANA name; absent is UTC.
+	TimeZone *string `json:"timeZone"`
+}
+
+// validTimeZone answers a name that is no time zone. A nil one is left alone.
+func validTimeZone(w http.ResponseWriter, name *string) bool {
+	if name == nil {
+		return true
+	}
+	if _, err := time.LoadLocation(*name); err != nil || *name == "" || *name == "Local" {
+		httpx.WriteError(w, http.StatusBadRequest, "timeZone must be a time zone name such as Asia/Shanghai", "", nil)
+		return false
+	}
+	return true
 }
 
 func (s *Server) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -81,8 +98,14 @@ func (s *Server) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "title is required (max 200 characters)", "", nil)
 		return
 	}
+	if !validTimeZone(w, req.TimeZone) {
+		return
+	}
 
 	ws, err := s.store.CreateWorkspace(r.Context(), userID, req.Title, req.Description)
+	if err == nil && req.TimeZone != nil {
+		_, err = s.store.UpdateWorkspace(r.Context(), userID, ws.ID, ws.Title, ws.Description, nil, req.TimeZone)
+	}
 	if err != nil {
 		s.writeStoreError(w, "create workspace", err, nil)
 		return
@@ -150,6 +173,8 @@ type updateWorkspaceRequest struct {
 	Description string `json:"description"`
 	// CoverURL: absent keeps the stored cover; null or "" clears it.
 	CoverURL json.RawMessage `json:"coverUrl"`
+	// TimeZone: absent keeps the stored one.
+	TimeZone *string `json:"timeZone"`
 }
 
 func (s *Server) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -169,11 +194,11 @@ func (s *Server) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cover, ok := storedURLPatch(w, "coverUrl", req.CoverURL)
-	if !ok {
+	if !ok || !validTimeZone(w, req.TimeZone) {
 		return
 	}
 
-	_, err := s.store.UpdateWorkspace(r.Context(), userID, wsID, req.Title, req.Description, cover)
+	_, err := s.store.UpdateWorkspace(r.Context(), userID, wsID, req.Title, req.Description, cover, req.TimeZone)
 	if err != nil {
 		s.writeStoreError(w, "update workspace", err, errMsgs{
 			store.ErrNotFound:  "workspace not found",

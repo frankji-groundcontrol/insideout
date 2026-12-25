@@ -26,18 +26,18 @@ func NodePressure(status string, deadline, now time.Time) string {
 	return Pressure(deadline, now)
 }
 
-// Pressure classifies a deadline against now.
+// Pressure classifies a deadline by the days left where now's location is:
+// overdue once its day is over, high risk today and tomorrow, near within a week.
 func Pressure(deadline, now time.Time) string {
 	if deadline.IsZero() {
 		return ""
 	}
-	d := deadline.Sub(now)
-	switch {
+	switch d := DaysLeft(deadline, now); {
 	case d < 0:
 		return Overdue
-	case d <= 48*time.Hour:
+	case d <= 1:
 		return HighRisk
-	case d <= 7*24*time.Hour:
+	case d <= 7:
 		return Near
 	default:
 		return Normal

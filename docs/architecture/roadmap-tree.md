@@ -25,6 +25,7 @@ later migrations:
 | `status` | `locked`, `pending`, `in_progress`, `done`, `validated` | `20261011140000_roadmap_validation.sql:17-19` |
 | `created_by`, `updated_by` | Attribution, `ON DELETE SET NULL` | `20260726100000_roadmap_attribution.sql:9-11` |
 | `deadline` | Explicit deadline | `20260822120000_roadmap_deadlines.sql:4` |
+| `deadline_by`, `deadline_agreed_by`, `first_deadline`, `deadline_suggested`, `deadline_suggested_by`, `deadline_note` | Where the two sides of the date stand (see Deadlines below) | `20261230100000_deadline_agreements.sql` |
 | `acceptance` | The sentence that says what done means | `20261005120000_roadmap_acceptance_owner.sql:7` |
 | `owner_user_id` | The one human owner, nullable, `ON DELETE SET NULL` | `20261005120000_roadmap_acceptance_owner.sql:8` |
 | `validation_reason`, `validated_by`, `validated_at` | The human validation milestone | `20261011140000_roadmap_validation.sql:24-29` |
@@ -37,7 +38,8 @@ change of `owner_user_id` appends a row to the append-only
 `insideout.roadmap_node_assignments` (node, from, to, assigned by, kind
 `delegate`, `handback` or `cleared`, note, time), and `project_updates` carries
 a nullable `node_id` with the kinds `node_delegated`, `node_handed_back` and
-`node_done` (`20261121110000_roadmap_node_assignments.sql`).
+`node_done` (`20261121110000_roadmap_node_assignments.sql`), and `node_deadline`
+(`20261230100000_deadline_agreements.sql`).
 
 ### The owner column
 
@@ -142,6 +144,8 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `POST /api/v1/roadmap/{nid}/dependencies`, `DELETE .../dependencies/{did}` | Make a node wait on another, or stop it (see Dependencies below) | `server/internal/api/roadmap_dependencies.go` |
 | `GET /api/v1/roadmap/{nid}/prd` | The PRD text behind a node (see PRD links below); 404 with no link, or when the caller cannot open the PRD | `server/internal/api/roadmap_prd_link.go` |
 | `GET /api/v1/prds/{id}/tasks` | The nodes linked to a PRD that the caller can open: `{id, projectId, projectName, title, status, section, ownerName?, deadline?, changed}` | `server/internal/api/roadmap_prd_link.go` |
+| `POST /api/v1/roadmap/{nid}/deadline` | One side's answer on a date: `{action: agree\|suggest\|accept\|decline, date, note}` (see Deadlines below); an agent token may only suggest | `server/internal/api/roadmap_deadline.go`, `server/internal/store/roadmap_deadline.go` |
+| `GET /api/v1/deadlines` | The unfinished tasks the caller manages, over every workspace of theirs; `?workspace=`, `?project=`, `?person={id\|me}`, `?due=late\|soon\|week\|later\|none` | `server/internal/api/roadmap_deadline.go`, `server/internal/store/roadmap_deadline_list.go` |
 | `GET /api/v1/workspaces/{id}/roadmap/mine` | The topmost nodes the caller is in charge of in the workspace, each `{node, projectId, workspaceId, projectName, ancestors, now, waitsOn, blocking}`, by project then position (see People in charge below) | `server/internal/api/roadmap_mine.go`, `server/internal/store/roadmap_mine.go`, `roadmap_first_glance.go` |
 | `GET /api/v1/roadmap/mine` | The same across every workspace the caller is a member of | `server/internal/api/roadmap_mine.go` |
 | `GET /api/v1/roadmap/{nid}/glance` | One node as its person in charge sees it: `{node, inCharge, now, waitsOn, blocking}` (see People in charge below); 404 when not visible, 400 for a bad id; agent tokens may call it | `server/internal/api/roadmap_glance.go`, `server/internal/store/roadmap_glance.go` |
@@ -248,6 +252,45 @@ A node can name the PRD section it comes from (`prd_id`, `prd_section`,
 The Go client has `RoadmapPrd` and `PrdTasks`, the CLI `roadmap prd <node-id>`,
 `roadmap prd-tasks <prd-id>` and `roadmap update --prd-section KEY|clear [--prd <prd-id>]`,
 MCP `roadmap_prd`, `prd_tasks` and `roadmap_update(prd_section, prd_id)`.
+
+### Deadlines
+
+A due date is a calendar day, stored as an instant whose UTC date is that day. An RFC3339
+date with an offset means the day it was written with. A task is **late once that day is over
+in its workspace's time zone** (`workspaces.time_zone`, an IANA name, `UTC` until an admin
+sets it). `server/internal/roadmaptime/day.go` counts the days; every node view carries them
+as `daysLeft`, and `pressure` follows: overdue below 0, high risk today and tomorrow, near
+within seven days.
+
+Two sides agree on a date: the **person in charge** (the node's owner, else the nearest one
+above it, else the project owner) and whoever has Edit on what the node hangs from
+(**above**; `insideout._deadline_sides`). Someone who is both has nobody to ask.
+
+| Where it stands | Who may do what |
+| --- | --- |
+| No date, or only your own so far | Set or change it freely |
+| The other side gave it | In charge: agree, or suggest another. A `PATCH` is refused with 409 `deadline_suggest` |
+| Agreed | Above: move it with `deadlineReason` (else 400 `deadline_reason`), and it has to be agreed again. In charge: suggest another |
+| Another date suggested | Above: accept it, or decline. Whoever suggested it may take it back |
+
+- The date in force stays in force while a suggestion waits.
+- An answer names the day it answers; 409 `deadline_changed` when that is no longer the date.
+- Accepting the date the person in charge suggested agrees it. Accepting anyone else's makes
+  it a new date for them to agree to.
+- `deadline_agreed_by` names the person in charge the agreement binds, so a new person in
+  charge has agreed to nothing. `first_deadline` is the first agreed date, kept through every move.
+- Agreeing, accepting and declining are a person's word: an agent token may set and suggest.
+- Dates from before the migration have no `deadline_by`, so nobody is asked about them.
+- Moving an agreed date and every answer write a `node_deadline` feed row.
+
+A node view carries `agreement {byId, by, agreed, first, suggested, suggestedById, suggestedBy,
+note, answer}` once someone is on record for its date; `answer` is what waits for the caller:
+`agree`, or `decide` on a suggested date. `GET /deadlines` lists what the caller has Manage on:
+a branch when it has a date of its own, an undated task when nothing hangs below it.
+
+The Go client has `Deadlines` and `AnswerDeadline`, the CLI `deadlines` and `roadmap deadline`,
+MCP `deadlines`, `roadmap_deadline_suggest` and `roadmap_update(deadline, deadline_reason)`.
+The time zone is set with `workspace update --time-zone` (MCP `workspace_update`).
 
 ### People in charge
 

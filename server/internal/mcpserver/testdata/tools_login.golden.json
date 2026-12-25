@@ -168,6 +168,37 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "The unfinished tasks the user manages, over every workspace of theirs, earliest date first. Each has due (late, soon: today or tomorrow, week, later, none: no date), daysLeft, who is inCharge, and agreement: who gave the date, whether both sides agreed, the first agreed date, a suggested one, and answer when it waits for the user (agree, or decide on the suggested date)",
+    "inputSchema": {
+      "properties": {
+        "due": {
+          "description": "late|soon|week|later|none",
+          "type": "string"
+        },
+        "person": {
+          "description": "only what this person is in charge of: a user id, or me",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "only this project",
+          "type": "string"
+        },
+        "workspace_id": {
+          "description": "only this workspace",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "deadlines"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "Agent: draft subtasks for one node. Writes nothing until expand_confirm.",
     "inputSchema": {
       "properties": {
@@ -862,6 +893,38 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "Suggest another date for a node, with the reason. The date in force stays until a person who manages what the node hangs from accepts; agreeing to a date is a person's word, so there is no tool for it",
+    "inputSchema": {
+      "properties": {
+        "date": {
+          "description": "the suggested day, YYYY-MM-DD",
+          "type": "string"
+        },
+        "node_id": {
+          "description": "node id",
+          "type": "string"
+        },
+        "note": {
+          "description": "why, in a sentence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "date",
+        "note"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_deadline_suggest"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "Make a node wait on another node of its project (across branches, never its own ancestor or descendant, never around a cycle). Answers the node with dependsOn; adding an existing link is no change",
     "inputSchema": {
       "properties": {
@@ -1113,7 +1176,11 @@
           "type": "string"
         },
         "deadline": {
-          "description": "RFC3339 deadline, or \"clear\"",
+          "description": "the day it is due (YYYY-MM-DD), or \"clear\"; refused with deadline_suggest when the date is not the user's alone to move: use roadmap_deadline_suggest",
+          "type": "string"
+        },
+        "deadline_reason": {
+          "description": "why an agreed date moves; needed when agreement.agreed is true",
           "type": "string"
         },
         "description": {
@@ -1408,7 +1475,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Edit a workspace's title, description or cover image; a field left out keeps its value, the word clear clears the description or cover",
+    "description": "Edit a workspace's title, description, cover image or time zone; a field left out keeps its value, the word clear clears the description or cover",
     "inputSchema": {
       "properties": {
         "cover_url": {
@@ -1417,6 +1484,10 @@
         },
         "description": {
           "description": "new description, or clear",
+          "type": "string"
+        },
+        "time_zone": {
+          "description": "where a due day ends: a time zone name such as Asia/Shanghai",
           "type": "string"
         },
         "title": {

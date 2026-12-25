@@ -20,7 +20,7 @@ var projectUsage = map[string]string{
 	"updates":          "insideout updates [--before cursor] [--limit n] [--node node-id] [--pending] <project-id>",
 	"update add":       "insideout update add --kind progress|blocker|note --content C <project-id>",
 	"workspace":        "insideout workspace <workspace-id>",
-	"workspace update": "insideout workspace update [--title T] [--description D|clear] [--cover URL|clear] <workspace-id>",
+	"workspace update": "insideout workspace update [--title T] [--description D|clear] [--cover URL|clear] [--time-zone NAME] <workspace-id>",
 	"prds":             "insideout prds <workspace-id>",
 }
 
@@ -32,7 +32,7 @@ func runProjectCommand(verb string, args []string) (bool, int) {
 	}
 	fs := flag.NewFlagSet(verb, flag.ContinueOnError)
 	api := apiFlag(fs)
-	var title, desc, status, owner, cover, before, node, kind, content *string
+	var title, desc, status, owner, cover, zone, before, node, kind, content *string
 	var limit *int
 	var pending *bool
 	switch verb {
@@ -44,6 +44,7 @@ func runProjectCommand(verb string, args []string) (bool, int) {
 			owner = fs.String("owner", "", "owner: a member's user id, me, or clear")
 		} else {
 			cover = fs.String("cover", "", "cover image URL, or clear")
+			zone = fs.String("time-zone", "", "where a due day ends, such as Asia/Shanghai")
 		}
 	case "updates":
 		before = fs.String("before", "", "the nextCursor of the page before")
@@ -89,7 +90,7 @@ func runProjectCommand(verb string, args []string) (bool, int) {
 	}
 	// workspace update
 	patch := apiclient.WorkspacePatch{Title: apiclient.NonEmpty(*title), Description: apiclient.PatchText(*desc),
-		CoverURL: apiclient.PatchText(*cover)}
+		CoverURL: apiclient.PatchText(*cover), TimeZone: apiclient.NonEmpty(*zone)}
 	if patch == (apiclient.WorkspacePatch{}) {
 		fmt.Fprintln(os.Stderr, "usage: "+usage)
 		return true, 2

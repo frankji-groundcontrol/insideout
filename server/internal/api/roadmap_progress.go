@@ -133,7 +133,11 @@ func (s *Server) roadmapProgress(r *http.Request, userID, pid uuid.UUID, root *u
 	for _, n := range nodes {
 		in = append(in, roadmaptime.Node{ID: n.ID.String(), Title: n.Title, Status: n.Status, Deadline: n.Deadline, Leaf: n.Leaf, Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: waits[n.ID.String()]})
 	}
-	return roadmaptime.Assemble(in, s.now()), nil
+	now := s.now()
+	if len(nodes) > 0 {
+		now = now.In(roadmaptime.Zone(nodes[0].Zone))
+	}
+	return roadmaptime.Assemble(in, now), nil
 }
 
 func (s *Server) writeRoadmapProgressError(w http.ResponseWriter, err error) {

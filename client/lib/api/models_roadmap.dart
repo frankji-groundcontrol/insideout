@@ -1,3 +1,4 @@
+import 'models_deadline.dart';
 import 'models_my_roadmap.dart';
 import 'models_prd_link.dart';
 
@@ -11,6 +12,8 @@ class RoadmapNode {
     required this.position,
     this.deadline,
     this.pressure,
+    this.daysLeft,
+    this.agreement,
     this.parentId,
     this.creatorName,
     this.editorName,
@@ -37,6 +40,8 @@ class RoadmapNode {
   final int position;
   final String? deadline;
   final String? pressure;
+  final int? daysLeft; // to the day it is due, below 0 once late
+  final DeadlineAgreement? agreement;
   final String? creatorName;
   final String? editorName;
 
@@ -87,6 +92,8 @@ class RoadmapNode {
     position: (j['position'] as num?)?.toInt() ?? 0,
     deadline: j['deadline'] as String?,
     pressure: j['pressure'] as String?,
+    daysLeft: j['daysLeft'] as int?,
+    agreement: DeadlineAgreement.maybe(j['agreement']),
     creatorName: j['creatorName'] as String?,
     editorName: j['editorName'] as String?,
     acceptance: (j['acceptance'] as String?) ?? '',

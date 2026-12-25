@@ -40,7 +40,7 @@ func rfc3339(t *time.Time) *string {
 	if t == nil {
 		return nil
 	}
-	s := t.Format(time.RFC3339)
+	s := t.UTC().Format(time.RFC3339)
 	return &s
 }
 
@@ -59,7 +59,7 @@ func myRoadmapResponse(roots []store.MyRoadmapRoot, now time.Time) []myRoadmapRo
 			Node: roadmapNodeResponse(root.Node, now), ProjectID: root.Node.ProjectID.String(),
 			WorkspaceID: root.WorkspaceID.String(), ProjectName: root.ProjectName,
 			Ancestors: make([]nodeRefView, len(root.Ancestors)),
-			Now:       roadmaptime.Assemble(root.Subtree, now).Now,
+			Now:       roadmaptime.Assemble(root.Subtree, now.In(roadmaptime.Zone(root.Node.Zone))).Now,
 			WaitsOn:   linkViews(root.WaitsOn), Blocking: linkViews(root.Blocking),
 		}
 		for j, a := range root.Ancestors {

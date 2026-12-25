@@ -56,6 +56,7 @@ const zhWorkspace = <String, String>{
   'project.updateKind.blocker': '阻塞',
   'project.updateKind.note': '备注',
   'project.updateKind.node_done': '任务完成',
+  'project.updateKind.node_deadline': '截止日期',
   'project.updateKind.node_delegated': '已委派',
   'project.updateKind.node_handed_back': '已交回',
   'project.updatePlaceholder': '有什么新进展？',

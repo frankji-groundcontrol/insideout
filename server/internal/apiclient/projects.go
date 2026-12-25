@@ -127,6 +127,7 @@ type WorkspacePatch struct {
 	Title       *string `json:"title,omitempty"`
 	Description *string `json:"description,omitempty"`
 	CoverURL    *string `json:"coverUrl,omitempty"`
+	TimeZone    *string `json:"timeZone,omitempty"` // IANA name: where a due day ends
 }
 
 // Over fills title and description, which PATCH /workspaces/{id} rewrites on

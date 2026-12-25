@@ -19,6 +19,7 @@ type Workspace struct {
 	Description string
 	CoverURL    *string
 	Code        string
+	TimeZone    string // where a due day ends
 	CreatorID   uuid.UUID
 	Status      string
 	CreatedAt   time.Time
@@ -76,9 +77,9 @@ func createWorkspaceTx(ctx context.Context, tx pgx.Tx, creatorID uuid.UUID, titl
 		err = tx.QueryRow(ctx, `
 			INSERT INTO insideout.workspaces (title, description, code, creator_id)
 			VALUES ($1, $2, $3, $4)
-			RETURNING id, title, description, cover_url, code, creator_id, status, created_at, updated_at`,
+			RETURNING id, title, description, cover_url, code, time_zone, creator_id, status, created_at, updated_at`,
 			title, description, code, creatorID,
-		).Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt)
+		).Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.TimeZone, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt)
 
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -115,9 +116,9 @@ func (s *Store) JoinWorkspace(ctx context.Context, userID uuid.UUID, code string
 		}
 
 		err := tx.QueryRow(ctx, `
-			SELECT id, title, description, cover_url, code, creator_id, status, created_at, updated_at
+			SELECT id, title, description, cover_url, code, time_zone, creator_id, status, created_at, updated_at
 			FROM insideout.workspaces WHERE code = $1 AND status = 'active'`, code,
-		).Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt)
+		).Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.TimeZone, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -148,14 +149,14 @@ func (s *Store) GetWorkspaceForMember(ctx context.Context, workspaceID, viewerID
 	var ws WorkspaceSummary
 	err := s.withUserContext(ctx, viewerID, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `
-			SELECT w.id, w.title, w.description, w.cover_url, w.code, w.creator_id, w.status, w.created_at, w.updated_at,
+			SELECT w.id, w.title, w.description, w.cover_url, w.code, w.time_zone, w.creator_id, w.status, w.created_at, w.updated_at,
 			       (SELECT count(*) FROM insideout.workspace_memberships m2 WHERE m2.workspace_id = w.id),
 			       m.role
 			FROM insideout.workspaces w
 			JOIN insideout.workspace_memberships m ON m.workspace_id = w.id AND m.user_id = $2
 			WHERE w.id = $1`,
 			workspaceID, viewerID,
-		).Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt,
+		).Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.TimeZone, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt,
 			&ws.MemberCount, &ws.MyRole)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -171,7 +172,7 @@ func (s *Store) ListWorkspacesForUser(ctx context.Context, userID uuid.UUID) ([]
 	var out []WorkspaceSummary
 	err := s.withUserContext(ctx, userID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT w.id, w.title, w.description, w.cover_url, w.code, w.creator_id, w.status, w.created_at, w.updated_at,
+			SELECT w.id, w.title, w.description, w.cover_url, w.code, w.time_zone, w.creator_id, w.status, w.created_at, w.updated_at,
 			       (SELECT count(*) FROM insideout.workspace_memberships m2 WHERE m2.workspace_id = w.id),
 			       m.role
 			FROM insideout.workspaces w
@@ -186,7 +187,7 @@ func (s *Store) ListWorkspacesForUser(ctx context.Context, userID uuid.UUID) ([]
 
 		for rows.Next() {
 			var ws WorkspaceSummary
-			if err := rows.Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt,
+			if err := rows.Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.TimeZone, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt,
 				&ws.MemberCount, &ws.MyRole); err != nil {
 				return err
 			}
@@ -203,8 +204,9 @@ func (s *Store) ListWorkspacesForUser(ctx context.Context, userID uuid.UUID) ([]
 // UpdateWorkspace requires actorID to be the creator or a workspace admin,
 // re-checked inside the same transaction as the write per the TOCTOU
 // lesson in docs/plans/2026-07-20-go-rewrite/01-database.md §5. A nil
-// coverURL keeps the stored one and "" clears it (rv5-PARA-09).
-func (s *Store) UpdateWorkspace(ctx context.Context, actorID, workspaceID uuid.UUID, title, description string, coverURL *string) (*Workspace, error) {
+// coverURL keeps the stored one and "" clears it (rv5-PARA-09); a nil
+// timeZone keeps the stored one.
+func (s *Store) UpdateWorkspace(ctx context.Context, actorID, workspaceID uuid.UUID, title, description string, coverURL, timeZone *string) (*Workspace, error) {
 	var ws Workspace
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		if err := requireCreatorOrAdmin(ctx, tx, workspaceID, actorID); err != nil {
@@ -212,11 +214,12 @@ func (s *Store) UpdateWorkspace(ctx context.Context, actorID, workspaceID uuid.U
 		}
 		return tx.QueryRow(ctx, `
 			UPDATE insideout.workspaces
-			SET title = $2, description = $3, cover_url = CASE WHEN $4::text IS NULL THEN cover_url ELSE NULLIF($4, '') END
+			SET title = $2, description = $3, cover_url = CASE WHEN $4::text IS NULL THEN cover_url ELSE NULLIF($4, '') END,
+			    time_zone = COALESCE($5, time_zone)
 			WHERE id = $1
-			RETURNING id, title, description, cover_url, code, creator_id, status, created_at, updated_at`,
-			workspaceID, title, description, coverURL,
-		).Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt)
+			RETURNING id, title, description, cover_url, code, time_zone, creator_id, status, created_at, updated_at`,
+			workspaceID, title, description, coverURL, timeZone,
+		).Scan(&ws.ID, &ws.Title, &ws.Description, &ws.CoverURL, &ws.Code, &ws.TimeZone, &ws.CreatorID, &ws.Status, &ws.CreatedAt, &ws.UpdatedAt)
 	})
 	if err != nil {
 		return nil, err

@@ -77,8 +77,8 @@ var pressureAt = []struct {
 }{
 	{"a month out is normal", -30 * 24 * time.Hour, roadmaptime.Normal},
 	{"seven days out is near", -7 * 24 * time.Hour, roadmaptime.Near},
-	{"two days out is high risk", -48 * time.Hour, roadmaptime.HighRisk},
-	{"a second past is overdue", time.Second, roadmaptime.Overdue},
+	{"the day before is high risk", -24 * time.Hour, roadmaptime.HighRisk},
+	{"the day after is overdue", 24 * time.Hour, roadmaptime.Overdue},
 }
 
 // roadmapNode creates a root node over the API as the owner, then applies the

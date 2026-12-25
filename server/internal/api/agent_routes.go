@@ -8,6 +8,7 @@ import (
 	"github.com/frankji-groundcontrol/insideout/server/internal/agentcontext"
 	"github.com/frankji-groundcontrol/insideout/server/internal/auth"
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
+	"github.com/frankji-groundcontrol/insideout/server/internal/roadmaptime"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
 	"github.com/google/uuid"
 )
@@ -65,6 +66,10 @@ func (s *Server) handleAgentContext(w http.ResponseWriter, r *http.Request) {
 		FocusNodeID:    focus,
 		Nodes:          nodesIn,
 		EvidenceCounts: evidence,
+		Now:            s.now(),
+	}
+	if len(nodes) > 0 {
+		in.Now = in.Now.In(roadmaptime.Zone(nodes[0].Zone))
 	}
 	if focus == "" && RootOf(r.Context()) == nil && mode == "implementation" {
 		briefInCharge(&in, nodes, userID, project.CanWritePlan)
