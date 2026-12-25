@@ -37,7 +37,7 @@ func responsesStreamServer(t *testing.T, finalStatus string) (*httptest.Server, 
 // AIDEV-06: the Responses streamer sent no max_output_tokens, so per-call
 // output cost was uncapped by us — a verbose or looping model could stream
 // an unbounded answer once per iteration for up to 12 iterations in a turn.
-// Like the Anthropic streamer (maxTokens 4096), the request must carry an
+// Like the Anthropic streamer (maxOutputTokens), the request must carry an
 // output cap so a runaway answer is cut off and reported as truncated.
 func TestResponsesStreamer_RequestCapsOutputTokens(t *testing.T) {
 	srv, reqs := responsesStreamServer(t, "completed")
@@ -50,8 +50,8 @@ func TestResponsesStreamer_RequestCapsOutputTokens(t *testing.T) {
 	}
 	body := <-reqs
 	got, ok := body["max_output_tokens"].(float64)
-	if !ok || int(got) != 4096 {
-		t.Fatalf("max_output_tokens = %v (present: %v), want 4096 to match the Anthropic streamer's cap", body["max_output_tokens"], ok)
+	if !ok || int(got) != maxOutputTokens {
+		t.Fatalf("max_output_tokens = %v (present: %v), want maxOutputTokens to match the Anthropic streamer's cap", body["max_output_tokens"], ok)
 	}
 }
 

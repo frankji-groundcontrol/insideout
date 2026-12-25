@@ -4,15 +4,19 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, beforeEach, test } from "node:test";
 import { createApi } from "../src/api.js";
+import { SECTIONS } from "../src/commands.js";
 import { createCoach } from "../src/coach.js";
+import { TOPICS } from "../src/guide.js";
 
 const OTHER = "11111111-1111-4111-8111-111111111111";
 const PAST = "22222222-2222-4222-8222-222222222222";
+const GUIDE = { run: "insideout field none" }; // shows the guide that a draft waits for
 const OLD_GOAL = "Teachers edit their lesson notes offline.";
-let script, saved, files, prd, calls, events, saves, onCheck, notes, summaries, asked, sent;
+let reviews, script, saved, files, prd, calls, events, saves, onCheck, notes, summaries, asked, sent, coaching;
 const realFetch = globalThis.fetch; // each coach wraps it
 
 const server = createServer(async (req, res) => {
+  res.setHeader("Connection", "close"); // one test cuts all connections: the next must not reuse a dead one
   let raw = "";
   for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : undefined;
@@ -41,13 +45,23 @@ const server = createServer(async (req, res) => {
     notes = { summary: body.summary, summarySteps: body.summarySteps };
     return res.writeHead(204).end();
   }
+  if (path === "/prds/p/coaching") return json(200, coaching);
+  if (path === "/conversations/c/messages") return json(200, []);
+  if (path === "/conversations/c/facts") {
+    coaching.facts.push({ id: `${coaching.facts.length}abc-1`, ...body });
+    return json(200, coaching);
+  }
+  if (path === "/conversations/c/review") {
+    coaching = { ...coaching, reviewed: true, findings: body.findings };
+    return json(200, coaching);
+  }
   if (path === "/prds/p") return json(200, prd);
   if (path === "/prds/p/conversations") return json(200, [{ id: "c", title: "This one", lastMessageAt: "2026-12-25T00:00:00Z" }, { id: PAST, title: "Maple Hill", lastMessageAt: "2026-12-20T10:00:00Z" }]);
   if (path === `/conversations/${PAST}/messages`) return json(200, [{ role: "user", content: "Bells ring late." }]);
   if (path === `/conversations/c/prds/${OTHER}/read`) return json(200, { ...prd, id: OTHER, title: "Old plan", sections: { goals: OLD_GOAL } });
   if (path.endsWith("/api/stream")) {
     const forNotes = path === "/conversations/c/summary/api/stream";
-    const step = (forNotes ? summaries : script).shift();
+    const step = (forNotes ? summaries : path.includes("/review/") ? reviews : script).shift();
     if (forNotes) asked.push(JSON.stringify(body.context.messages));
     else sent = body.context.messages;
     if (!step) return json(502, { error: "nothing scripted" });
@@ -67,6 +81,10 @@ const server = createServer(async (req, res) => {
     if (step.hang) return;
     if (step.error) {
       send({ type: "error", reason: "error", errorMessage: step.error, usage });
+    } else if (step.report) {
+      send({ type: "toolcall_start", contentIndex: 0, id: `t${calls.length}`, toolName: "report" });
+      send({ type: "toolcall_end", contentIndex: 0, toolCall: { type: "toolCall", id: `t${calls.length}`, name: "report", arguments: { answers: step.report } } });
+      send({ type: "done", reason: "toolUse", usage });
     } else if (step.run) {
       send({ type: "toolcall_start", contentIndex: 0, id: `t${calls.length}`, toolName: "bash" });
       send({ type: "toolcall_end", contentIndex: 0, toolCall: { type: "toolCall", id: `t${calls.length}`, name: "bash", arguments: { command: step.run } } });
@@ -88,6 +106,8 @@ beforeEach(() => {
   [script, saved, files, calls, events, saves, onCheck] = [[], [], {}, [], [], [], null];
   globalThis.fetch = realFetch;
   [notes, summaries, asked, sent] = [{ summary: "", summarySteps: 0 }, [], [], null];
+  reviews = [];
+  coaching = { reviewed: false, findings: [], facts: [{ id: "aaaa-1", kind: "field", topic: "field", text: "none", quote: "" }, ...TOPICS.map(([topic], i) => ({ id: `${i}ccc-1`, kind: "said", topic, text: topic, quote: topic }))] };
   prd = { id: "p", title: "Open", status: "draft", updatedAt: "2026-12-25T00:00:00Z", sections: { goals: "" } };
 });
 
@@ -100,15 +120,16 @@ const output = () => events.filter((e) => e.type !== "delta" && e.type !== "acti
 
 test("drafts in Chinese, keeps a note and restores both", async () => {
   script = [
+    GUIDE,
     { run: "insideout prd > /tmp/prd.md; echo 用户是老师 > notes.md; echo hi > /tmp/x" },
-    { run: "insideout draft goals <<'EOF'\n让老师按时收到通知\nEOF" },
+    { run: "insideout draft goals <<'EOF'\n每天让老师按时收到通知\nEOF" },
     { text: "写好了目标。" },
   ];
   await (await start()).prompt("写目标");
-  assert.equal(prd.sections.goals, "让老师按时收到通知");
+  assert.equal(prd.sections.goals, "每天让老师按时收到通知");
   assert.deepEqual(files, { "notes.md": "用户是老师\n" });
   assert.deepEqual(output(), [{ type: "drafted", section: "goals" }, { type: "message", text: "写好了目标。" }]);
-  assert.deepEqual(saved.map((m) => m.role), ["user", "assistant", "toolResult", "assistant", "toolResult", "assistant"]);
+  assert.deepEqual(saved.map((m) => m.role), ["user", "assistant", "toolResult", "assistant", "toolResult", "assistant", "toolResult", "assistant"]);
 
   script = [{ run: "cat notes.md" }, { text: "好" }];
   await (await start()).prompt("笔记里有什么？");
@@ -119,7 +140,7 @@ test("a read is asked for only after the reply it belongs to is saved, and is sh
   script = [{ run: `insideout read ${OTHER}` }, { text: "Found it." }];
   const images = [{ id: PAST, width: 4, height: 3 }];
   await (await start()).prompt("Did we try this?", images);
-  assert.deepEqual([sent.find((m) => m.role === "user").images, saved[0].images], [images, images]);
+  assert.deepEqual([sent.findLast((m) => m.role === "user").images, saved[0].images], [images, images]);
   const read = calls.indexOf(`POST /conversations/c/prds/${OTHER}/read`);
   assert.equal(calls[read - 1], "POST /conversations/c/state");
   assert.deepEqual(output()[0], { type: "source", id: OTHER, title: "Old plan" });
@@ -127,19 +148,21 @@ test("a read is asked for only after the reply it belongs to is saved, and is sh
 
 test("never overwrites text it has not read", async () => {
   prd.sections.goals = "Mine";
-  script = [{ run: "echo x | insideout draft goals" }, { run: "insideout prd goals" }, { text: "ok" }];
+  script = [GUIDE, { run: "echo x twice | insideout draft goals" }, { run: "insideout prd goals" }, { text: "ok" }];
   const coach = await start();
   await coach.prompt("go");
   assert.equal(prd.sections.goals, "Mine");
   prd.sections.goals = "Mine, edited";
-  script = [{ run: "echo x | insideout draft goals" }, { run: "echo x | insideout draft goals" }, { text: "ok" }];
+  script = [{ run: "echo x twice | insideout draft goals" }, { run: "echo x twice | insideout draft goals" }, { text: "ok" }];
   await coach.prompt("go");
   assert.equal(prd.sections.goals, "Mine, edited");
 });
 
 test("text counts as read only once the model has been shown it", async () => {
-  const draft = "insideout draft goals <<'EOF'\nx\nEOF";
+  const draft = "insideout draft goals <<'EOF'\nx twice\nEOF";
   const coach = await start();
+  script = [GUIDE, { text: "ok" }];
+  await coach.prompt("go");
   for (const run of [`insideout prd goals && ${draft}`, `insideout prd > /dev/null; ${draft}`, "insideout prd | head -2"]) {
     prd.sections.goals = `Newer than ${run.length}`;
     script = [{ run }, { text: "ok" }];
@@ -152,7 +175,7 @@ test("text counts as read only once the model has been shown it", async () => {
   assert.equal(prd.sections.goals, "Past the cut");
   script = [{ run: draft }, { text: "ok" }]; // now it has read it
   await coach.prompt("go");
-  assert.equal(prd.sections.goals, "x");
+  assert.equal(prd.sections.goals, "x twice");
 });
 
 test("another PRD's text is not kept, and a broken link does no harm", async () => {
@@ -259,11 +282,47 @@ test("a silent reply ends as a lost connection; pings and slow text keep it goin
 });
 
 test("the page hears what each command does and when it ends", async () => {
-  script = [{ run: "echo x | insideout draft goals" }, { run: "echo x | insideout draft users" }, { run: "insideout draft nonsense; insideout find x" }, { text: "ok" }];
+  script = [GUIDE, { run: "echo x twice | insideout draft goals" }, { run: "echo x twice | insideout draft users" }, { run: "insideout draft nonsense; insideout find x" }, { text: "ok" }];
   await (await start()).prompt("go"); // here users is not what the shell read, and find has no route: both fail
   const seen = events.filter((e) => e.type === "activity" || e.type === "drafted").map((e) => `${e.what ?? e.type} ${e.section ?? ""}`.trim());
-  assert.deepEqual(seen, ["write goals", "drafted goals", "activity", "write users", "activity", "write", "activity", "find", "activity"]);
+  assert.deepEqual(seen, ["think", "activity", "write goals", "drafted goals", "activity", "write users", "activity", "write", "activity", "find", "activity"]);
   assert.deepEqual(events.findLast((e) => e.type === "activity"), { type: "activity", what: null });
+});
+
+test("a draft waits for its topics and passes the checks; the coach sees what is missing", async () => {
+  coaching.facts = [];
+  prd.sections = { background: "", goals: "" };
+  const draft = (text) => ({ run: `insideout draft goals <<'EOF'\n${text}\nEOF` });
+  const refused = () => JSON.stringify(sent.filter((m) => m.role === "toolResult").at(-1));
+  const coach = await start();
+  const tryOut = async (...steps) => {
+    script = [...steps, { text: "ok" }];
+    await coach.prompt("Fewer gaps: under five a month");
+    return refused();
+  };
+  assert.match(await tryOut(draft("Under 5 gaps a month")), /which fields/);
+  assert.match(await tryOut({ run: "insideout field health" }, draft("Under 5 gaps a month")), /too early to write goals.*goal: /);
+  assert.match(JSON.stringify(sent), /Field: health.*Not settled yet.*intendedUse/);
+  assert.match(await tryOut({ run: "insideout note <<'EOF'\ngoal: Under five gaps a month\n> under five a month\nEOF" }, draft("Under 5 gaps a month, 30% cheaper")), /never gave these numbers: 30/);
+  assert.match(await tryOut({ run: "insideout note <<'EOF'\nrisk: ?\n> under five a month\nEOF" }), /did not say that they do not know/);
+  assert.match(await tryOut(draft("Under 5 gaps a month, and easy")), /wrote goals/);
+  assert.equal(prd.sections.goals, "Under 5 gaps a month, and easy");
+});
+
+test("the first full version is reviewed once, by an agent that has to answer everything", async () => {
+  prd.sections = Object.fromEntries(SECTIONS.map((s) => [s, `Text of ${s}.`]));
+  const coach = await start();
+  const answers = Array.from({ length: 10 }, (_, i) => ({ question: i + 1, pass: i !== 2, quote: "Text of goals" }));
+  const bad = { question: 3, pass: false, section: "goals", severity: "major", quote: "Not there", issue: "No measure", suggestion: "Name one" };
+  reviews = [{ error: "model: said nothing" }, { report: answers }, { report: answers.with(2, { ...bad, quote: "Text of goals" }) }];
+  await coach.reviewFirst();
+  assert.deepEqual(coaching.findings.map((f) => [f.section, f.quote]), [["goals", "Text of goals"]]);
+  assert.deepEqual(events.at(-1), { type: "review" });
+  await coach.reviewFirst();
+  assert.equal(calls.filter((c) => c.endsWith("/review/api/stream")).length, 3);
+  script = [{ text: "ok" }];
+  await coach.prompt("go");
+  assert.match(JSON.stringify(sent), /reviewer's open points.*No measure/);
 });
 
 test("earlier chats can be listed and read", async () => {
@@ -277,7 +336,7 @@ test("earlier chats can be listed and read", async () => {
   script = [{ run: "insideout chat ../prds" }, { text: "ok" }];
   await coach.prompt("go");
   assert.match(JSON.stringify(sent.at(-1)), /usage: insideout chat/);
-  assert.ok(!calls.slice(before).some((c) => c.includes("messages") || c.includes("prds")));
+  assert.ok(!calls.slice(before).some((c) => c.includes("messages") || (c.includes("prds") && !c.endsWith("/coaching"))));
 });
 
 const say = (role, text) => ({ role, content: [{ type: "text", text }], timestamp: 0, ...(role === "assistant" && { stopReason: "stop", usage }) });

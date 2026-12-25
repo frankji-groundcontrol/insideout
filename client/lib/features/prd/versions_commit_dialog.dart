@@ -7,6 +7,7 @@ import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/cobalt.dart';
+import 'commit_basis.dart';
 
 const versionAudiences = ['validation', 'decision', 'management', 'delivery'];
 
@@ -26,10 +27,12 @@ class CommitFormResult {
 class VersionsCommitForm extends StatefulWidget {
   const VersionsCommitForm({
     super.key,
+    required this.prdId,
     required this.initialAudience,
     required this.carryCounts,
   });
 
+  final String prdId;
   final String initialAudience;
 
   /// The open items a commit would carry, per audience: the notice follows the
@@ -86,6 +89,7 @@ class VersionsCommitFormState extends State<VersionsCommitForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        CommitBasis(prdId: widget.prdId),
         BlockField(
           label: l10n.t('versions.nameLabel'),
           controller: _name,
@@ -138,6 +142,7 @@ class VersionsCommitFormState extends State<VersionsCommitForm> {
 /// or null when dismissed.
 Future<CommitFormResult?> showVersionsCommit({
   required BuildContext context,
+  required String prdId,
   required String initialAudience,
   required Map<String, int> carryCounts,
 }) {
@@ -149,6 +154,7 @@ Future<CommitFormResult?> showVersionsCommit({
     title: t('versions.commitTitle'),
     body: VersionsCommitForm(
       key: formKey,
+      prdId: prdId,
       initialAudience: initialAudience,
       carryCounts: carryCounts,
     ),

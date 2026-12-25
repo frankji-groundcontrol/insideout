@@ -214,4 +214,23 @@ const enPrd = <String, String>{
   'error.pictureGone':
       'A picture is no longer stored. Remove it and add it again.',
   'error.pictureTooMany': 'A message can carry 4 pictures.',
+  'coach.doing.review': 'Having the PRD read with fresh eyes',
+  'coach.review.left': 'A fresh read of your PRD found points to look at: {n}',
+  'coach.review.show': 'Show',
+  'coach.review.hide': 'Hide',
+  'coach.review.fix': 'Fix it',
+  'coach.review.keep': 'Keep as is',
+  'coach.review.ask':
+      'Please fix this in "{section}": {issue} {suggestion} Ask me if you need a fact from me.',
+  'coach.topic.who': 'For whom',
+  'coach.topic.problem': 'Problem',
+  'coach.topic.today': 'Today',
+  'coach.topic.whyNow': 'Why now',
+  'coach.topic.goal': 'Goal',
+  'coach.topic.notNow': 'Not in this version',
+  'coach.topic.risk': 'Biggest risk',
+  'coach.topic.limit': 'Fixed limits',
+  'versions.basis': 'What you told the coach',
+  'versions.basisOpen': 'Not settled: {topics}.',
+  'versions.basisGaps': 'Lines marked as an assumption or open question: {n}.',
 };

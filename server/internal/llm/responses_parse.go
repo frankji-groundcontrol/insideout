@@ -140,7 +140,7 @@ func (st *responsesStream) turn() (Turn, error) {
 		}
 		return Turn{ToolCall: &ToolCallRequest{ID: call.id, Name: call.name, Arguments: args, Reasoning: st.reasoning.String()}, Usage: st.usage}, nil
 	}
-	if st.text.Len() == 0 {
+	if st.text.Len() == 0 && !st.truncated { // at the cap, thinking used it all up
 		return Turn{}, fmt.Errorf("%w: empty text response", ErrContentRefusal)
 	}
 	return Turn{Text: st.text.String(), Usage: st.usage, Truncated: st.truncated}, nil

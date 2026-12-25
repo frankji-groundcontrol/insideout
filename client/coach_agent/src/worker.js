@@ -40,7 +40,8 @@ onmessage = async ({ data }) => {
       case "prompt":
         await coach.prompt(message.text, message.images);
         emit({ type: "done" });
-        return void coach.compact();
+        void coach.compact();
+        return void coach.reviewFirst().catch(() => {}); // unasked, so nobody waits for it
       case "stop":
         return coach.stop();
     }

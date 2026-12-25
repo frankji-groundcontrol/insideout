@@ -183,7 +183,7 @@ func (st *anthropicStream) turn() (Turn, error) {
 	if len(st.order) == 0 {
 		return Turn{}, fmt.Errorf("agent: empty response from provider")
 	}
-	if text.Len() == 0 {
+	if text.Len() == 0 && stopReason != "max_tokens" { // at the cap, thinking used it all up
 		return Turn{}, fmt.Errorf("%w: empty text response", ErrContentRefusal)
 	}
 	// stop_reason=max_tokens means the provider hit its output cap and cut

@@ -17,7 +17,7 @@ var (
 	quickDeadline = 20 * time.Second
 
 	// aiDeadline is for a call whose handler waits on the planner's model. A
-	// draft is one forced-tool call capped at 4096 output tokens, retried once
+	// draft is one forced-tool call capped at 16,000 output tokens, retried once
 	// when the provider hiccups, with a 90 s idle watchdog on the stream (see
 	// llm/taxonomy.go): on a slow provider it ends in minutes, not seconds.
 	aiDeadline = 5 * time.Minute

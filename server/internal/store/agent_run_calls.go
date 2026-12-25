@@ -44,3 +44,8 @@ func (s *Store) spareAIRun(ctx context.Context, actorID, conversationID uuid.UUI
 	}
 	return runID, nil
 }
+
+// ReviewAIRun is SummaryAIRun for the calls of the PRD's reviewer.
+func (s *Store) ReviewAIRun(ctx context.Context, actorID, conversationID uuid.UUID, maxCalls int) (uuid.UUID, error) {
+	return s.spareAIRun(ctx, actorID, conversationID, "review", maxCalls, false)
+}

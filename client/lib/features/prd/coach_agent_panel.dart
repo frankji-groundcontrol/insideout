@@ -14,7 +14,9 @@ import 'coach_chat.dart';
 import 'coach_draft.dart';
 import 'coach_live_reply.dart';
 import 'coach_picture_row.dart';
+import 'coach_phase.dart';
 import 'coach_pictures.dart';
+import 'coach_review.dart';
 import 'coach_transcript.dart';
 
 /// The coach as an agent that runs in this browser
@@ -63,8 +65,6 @@ class CoachAgentPanel extends StatefulWidget {
   State<CoachAgentPanel> createState() => _CoachAgentPanelState();
 }
 
-enum _Phase { loading, broken, idle, working }
-
 class _CoachAgentPanelState extends State<CoachAgentPanel>
     with CoachBackoff<CoachAgentPanel> {
   late final pictures = CoachPictures(
@@ -80,8 +80,9 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     messages: widget.messages,
     pictures: pictures..addListener(() => setState(() {})),
   );
+  late final review = CoachReview.of(context, widget.conversation.prdId);
   AgentWorker? worker;
-  _Phase phase = _Phase.loading;
+  CoachPhase phase = CoachPhase.loading;
   final reply = LiveReply();
   Object? error;
 
@@ -96,6 +97,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     super.initState();
     draft; // reads what was typed before
     input; // listens for paste and drop
+    review.load();
     _load();
   }
 
@@ -104,6 +106,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     worker?.close();
     input?.close();
     draft.dispose();
+    review.dispose();
     super.dispose();
   }
 
@@ -113,15 +116,11 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     // A closed worker may still have a message on its way.
     bool current() => mounted && identical(worker, opened);
     opened = widget.openWorker(
-      onMessage: (m) {
-        if (current()) _onMessage(m);
-      },
-      onBroken: () {
-        if (current()) unawaited(_onBroken());
-      },
+      onMessage: (m) => current() ? _onMessage(m) : null,
+      onBroken: () => current() ? unawaited(_onBroken()) : null,
     );
     worker = opened;
-    phase = _Phase.loading;
+    phase = CoachPhase.loading;
     reply.clear();
     opened.send(
       agentInit(
@@ -132,12 +131,17 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     );
   }
 
+  void _reload() => setState(() {
+    error = null;
+    _load();
+  });
+
   /// The worker crashed. The message may have been stored before that, so the
   /// transcript is read again before the text goes back to the composer.
   Future<void> _onBroken() async {
     final message = sent;
     setState(() {
-      phase = _Phase.broken;
+      phase = CoachPhase.broken;
       sent = null;
       reply.clear();
     });
@@ -158,7 +162,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
         unawaited(sendAgentToken(context.read<Session>().api, worker));
       case 'ready':
         // A message still under way waited for this fresh start.
-        sent == null ? setState(() => phase = _Phase.idle) : _prompt();
+        sent == null ? setState(() => phase = CoachPhase.idle) : _prompt();
       case 'delta' || 'source' || 'activity':
         setState(() => reply.add(m));
       case 'message':
@@ -167,6 +171,8 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
         _keepReply();
       case 'drafted':
         unawaited(widget.onPrdDrafted());
+      case 'review':
+        review.load();
       case 'done':
         if (replied) announceReply(context);
         unawaited(_finish());
@@ -188,8 +194,8 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
         ? TimeoutException('coach')
         : toApiError(status, m);
     if (m['code'] != 'stopped') setState(() => error = failure);
-    if (phase == _Phase.loading) {
-      setState(() => phase = _Phase.broken);
+    if (phase == CoachPhase.loading) {
+      setState(() => phase = CoachPhase.broken);
       if (message == null) return;
       _takeBack();
       _rest();
@@ -208,7 +214,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
   Future<void> _startOver(ChatMessage message) async {
     setState(() {
       resent = true;
-      phase = _Phase.loading;
+      phase = CoachPhase.loading;
       reply.clear();
     });
     widget.onMessageDropped(message);
@@ -241,6 +247,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     _keepReply();
     draft.settle();
     sent = null;
+    review.load(); // a changed section may settle a finding
     await widget.onTurnDone();
     _rest();
   }
@@ -250,7 +257,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     if (!mounted || sent != null) return;
     setState(() {
       reply.clear();
-      if (phase == _Phase.working) phase = _Phase.idle;
+      if (phase == CoachPhase.working) phase = CoachPhase.idle;
     });
     widget.onBusy?.call(false);
   }
@@ -269,7 +276,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
       images: images,
     );
     setState(() {
-      phase = _Phase.working;
+      phase = CoachPhase.working;
       error = null;
       sent = message;
       stoppable = resent = replied = false;
@@ -286,14 +293,17 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
 
   void _prompt() {
     setState(() {
-      phase = _Phase.working;
+      phase = CoachPhase.working;
       stoppable = true;
     });
     worker!.send(agentPrompt(sent!));
   }
 
   bool get _canSend =>
-      phase == _Phase.idle && retry == 0 && !draft.isSending && pictures.ready;
+      phase == CoachPhase.idle &&
+      retry == 0 &&
+      !draft.isSending &&
+      pictures.ready;
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +317,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
           Expanded(
             child: CoachTranscript(
               messages: shown,
-              busy: sent != null || phase == _Phase.working,
+              busy: sent != null || phase == CoachPhase.working,
               shelf: pictures.shelf,
               onUndoWrite: widget.onUndoWrite,
               tail: [
@@ -321,23 +331,13 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
             ),
           ),
           CoachNotices(error: error, retry: retry),
-          switch (phase) {
-            _Phase.loading => CoachLine(t('coach.loading')),
-            _Phase.broken => CoachLine(
-              t('coach.loadFailed'),
-              label: t('coach.loadAgain'),
-              onTap: () => setState(() {
-                error = null;
-                _load();
-              }),
-            ),
-            _Phase.working => CoachLine(
-              reply.doing(t),
-              label: stoppable ? t('coach.stop') : null,
-              onTap: () => worker?.send({'type': 'stop'}),
-            ),
-            _Phase.idle => const SizedBox.shrink(),
-          },
+          CoachReviewCard(review: review, onFix: _canSend ? _send : null),
+          CoachPhaseLine(
+            phase: phase,
+            doing: reply.doing(t),
+            onReload: _reload,
+            onStop: stoppable ? () => worker?.send({'type': 'stop'}) : null,
+          ),
           CoachComposerBar(
             controller: draft.box,
             onSend: _canSend ? _send : null,

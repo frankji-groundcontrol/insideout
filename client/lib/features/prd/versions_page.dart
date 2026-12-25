@@ -62,6 +62,7 @@ class _VersionsPageState extends State<VersionsPage> {
     if (!mounted) return;
     final result = await showVersionsCommit(
       context: context,
+      prdId: widget.prdId,
       initialAudience: audience,
       carryCounts: {for (final a in versionAudiences) a: carry(a).length},
     );
