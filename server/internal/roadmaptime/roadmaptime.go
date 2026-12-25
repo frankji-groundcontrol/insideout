@@ -61,6 +61,10 @@ type Node struct {
 type Ref struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// Restricted: the reader cannot open the node, so Title is empty and
+	// OwnerName says whom to ask.
+	Restricted bool   `json:"restricted,omitempty"`
+	OwnerName  string `json:"ownerName,omitempty"`
 }
 
 // ProgressItem is one entry in the Progress view.

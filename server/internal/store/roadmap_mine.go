@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -32,6 +33,9 @@ type RoadmapLink struct {
 	Title     string
 	Status    string
 	OwnerName string
+	// Restricted: the actor cannot open it, so Title is empty.
+	Restricted bool
+	Deadline   *time.Time
 }
 
 // inCharge is true for node n of project p when $2 owns n, or n is an unowned
@@ -125,22 +129,14 @@ func (s *Store) listMyRoadmapRoots(ctx context.Context, actorID uuid.UUID, works
 }
 
 // ancestorsTx returns each node's ancestors from the root down to its parent,
-// in one query; a root maps to an empty path.
+// in one query; a root maps to an empty path. The path shows where a node sits,
+// so it names nodes the actor cannot open too.
 func ancestorsTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID][]RoadmapNodeRef, error) {
 	out := make(map[uuid.UUID][]RoadmapNodeRef, len(ids))
 	for _, id := range ids {
 		out[id] = []RoadmapNodeRef{}
 	}
-	rows, err := tx.Query(ctx, `
-		WITH RECURSIVE up AS (
-			SELECT n.id AS start, n.parent_id AS id, 1 AS depth FROM insideout.roadmap_nodes n
-			WHERE n.id = ANY($1) AND n.parent_id IS NOT NULL
-			UNION ALL
-			SELECT up.start, a.parent_id, up.depth + 1 FROM up JOIN insideout.roadmap_nodes a ON a.id = up.id
-			WHERE a.parent_id IS NOT NULL
-		)
-		SELECT up.start, a.id, a.title, a.owner_user_id FROM up JOIN insideout.roadmap_nodes a ON a.id = up.id
-		ORDER BY up.start, up.depth DESC`, ids)
+	rows, err := tx.Query(ctx, `SELECT start, id, title, owner_id FROM insideout._node_path($1)`, ids)
 	if err != nil {
 		return nil, err
 	}

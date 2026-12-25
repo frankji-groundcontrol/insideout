@@ -69,6 +69,21 @@ type roadmapNodeView struct {
 	// DependsOn: the ids of the nodes this one waits on, oldest link first;
 	// always present, [] when none.
 	DependsOn []string `json:"dependsOn"`
+	// Access is the caller's level: view, edit or manage. Restricted: the node
+	// does not follow what it hangs from.
+	Access     string `json:"access"`
+	Restricted bool   `json:"restricted"`
+	// RestrictedWaits: the unfinished nodes in DependsOn that the caller cannot
+	// open.
+	RestrictedWaits []restrictedTaskView `json:"restrictedWaits,omitempty"`
+}
+
+// restrictedTaskView is a node the caller may know of but not open: whom to
+// ask, and its date.
+type restrictedTaskView struct {
+	ID        string  `json:"id"`
+	OwnerName string  `json:"ownerName,omitempty"`
+	Deadline  *string `json:"deadline,omitempty"`
 }
 
 type nodeRollupView struct {
@@ -108,6 +123,10 @@ func roadmapNodeResponse(n store.RoadmapNode, now time.Time) roadmapNodeView {
 	v.CompletionReason = n.CompletionReason
 	v.CanWrite = n.CanWrite
 	v.DependsOn = uuidStrings(n.DependsOn)
+	v.Access, v.Restricted = n.Access.String(), n.Restricted
+	for _, h := range n.HiddenWaits {
+		v.RestrictedWaits = append(v.RestrictedWaits, restrictedTaskView{ID: h.ID.String(), OwnerName: h.OwnerName, Deadline: rfc3339(h.Deadline)})
+	}
 	v.Rollup = nodeRollupView{Leaves: n.Rollup.Leaves, Done: n.Rollup.Done, Validated: n.Rollup.Validated}
 	if d := n.Rollup.EarliestDeadline; d != nil {
 		s := d.Format(time.RFC3339)
@@ -117,7 +136,7 @@ func roadmapNodeResponse(n store.RoadmapNode, now time.Time) roadmapNodeView {
 }
 
 // nodeWriteDenied answers a node write refused by the tree's write rule.
-const nodeWriteDenied = "only the project owner, a workspace admin, or the owner of this branch can change this node"
+const nodeWriteDenied = "you need Edit access to this node, or to what it hangs from, to do this"
 
 // validRoadmapStatuses admits 'validated' so an already-validated node's
 // fields stay editable, but the store refuses every transition INTO it —

@@ -56,24 +56,24 @@ func TestIdeaPrivacy_AuthorScoped(t *testing.T) {
 	}
 
 	// Direct fetch by ID hides it from a fellow member (existence not
-	// disclosed) but not from the author or the workspace admin.
+	// disclosed) and from the workspace admin, not from the author.
 	if _, err := st.GetIdeaForMember(ctx, idea.ID, other.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("fellow member GetIdeaForMember: want ErrNotFound, got %v", err)
 	}
 	if _, err := st.GetIdeaForMember(ctx, idea.ID, author.ID); err != nil {
 		t.Fatalf("author GetIdeaForMember: %v", err)
 	}
-	if _, err := st.GetIdeaForMember(ctx, idea.ID, admin.ID); err != nil {
-		t.Fatalf("admin GetIdeaForMember: %v", err)
+	if _, err := st.GetIdeaForMember(ctx, idea.ID, admin.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("admin GetIdeaForMember: want ErrNotFound, got %v", err)
 	}
 
 	// The RLS policy itself (not just the query filters): a member's
-	// actor-context SELECT sees zero rows; the admin's sees the row.
+	// or an admin's actor-context SELECT sees zero rows.
 	for _, tc := range []struct {
 		name string
 		user *User
 		want int
-	}{{"fellow member", other, 0}, {"workspace admin", admin, 1}} {
+	}{{"fellow member", other, 0}, {"workspace admin", admin, 0}, {"author", author, 1}} {
 		var count int
 		if err := st.withUserContext(ctx, tc.user.ID, func(tx pgx.Tx) error {
 			return tx.QueryRow(ctx, `SELECT COUNT(*) FROM insideout.ideas WHERE id = $1`, idea.ID).Scan(&count)
@@ -85,8 +85,8 @@ func TestIdeaPrivacy_AuthorScoped(t *testing.T) {
 		}
 	}
 
-	// The admin's drop authority still works on an idea they cannot author.
-	if err := st.DropIdea(ctx, admin.ID, idea.ID); err != nil {
-		t.Fatalf("admin DropIdea: %v", err)
+	// Nor may the admin drop it.
+	if err := st.DropIdea(ctx, admin.ID, idea.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("admin DropIdea: want ErrNotFound, got %v", err)
 	}
 }

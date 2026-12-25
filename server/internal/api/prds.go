@@ -38,13 +38,15 @@ type prdView struct {
 	Status          string            `json:"status"`
 	CurrentRevision int               `json:"currentRevision"`
 	UpdatedAt       string            `json:"updatedAt"`
+	Access          string            `json:"access"` // view, edit or manage
+	Restricted      bool              `json:"restricted"`
 }
 
 func prdResponse(p store.Prd) prdView {
 	v := prdView{
 		ID: p.ID.String(), WorkspaceID: p.WorkspaceID.String(), AuthorID: p.AuthorID.String(),
 		Title: p.Title, Sections: p.Sections, Status: p.Status, CurrentRevision: p.CurrentRevision,
-		UpdatedAt: p.UpdatedAt.Format(timeLayout),
+		UpdatedAt: p.UpdatedAt.Format(timeLayout), Access: p.Access.String(), Restricted: p.Restricted,
 	}
 	if p.IdeaID != nil {
 		id := p.IdeaID.String()

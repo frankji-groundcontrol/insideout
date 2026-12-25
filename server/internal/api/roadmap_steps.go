@@ -19,6 +19,9 @@ import (
 type nodeTitleView struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// Restricted: the caller cannot open it, so title is empty.
+	Restricted bool   `json:"restricted,omitempty"`
+	OwnerName  string `json:"ownerName,omitempty"`
 }
 
 type roadmapStepView struct {
@@ -83,7 +86,13 @@ func roadmapStepsResponse(nodes []store.RoadmapNode, root *uuid.UUID, now time.T
 	for _, n := range nodes {
 		byID[n.ID.String()] = n
 	}
-	in := stepNodes(nodes)
+	hidden := map[string]store.HiddenTask{}
+	for _, n := range nodes {
+		for _, h := range n.HiddenWaits {
+			hidden[h.ID.String()] = h
+		}
+	}
+	in := stepNodes(nodes, byID)
 	rootID := ""
 	if root != nil {
 		rootID = root.String()
@@ -101,18 +110,27 @@ func roadmapStepsResponse(nodes []store.RoadmapNode, root *uuid.UUID, now time.T
 		v := roadmapStepView{Node: roadmapNodeResponse(byID[st.ID], now), Stage: st.Stage, Loop: st.Loop,
 			After: st.After, Links: st.Links, ItemsInside: st.ItemsInside, WaitsOutside: []nodeTitleView{}}
 		for _, id := range st.WaitsOutside {
-			v.WaitsOutside = append(v.WaitsOutside, nodeTitleView{ID: id, Title: byID[id].Title})
+			if n, seen := byID[id]; seen {
+				v.WaitsOutside = append(v.WaitsOutside, nodeTitleView{ID: id, Title: n.Title})
+			} else if h, waits := hidden[id]; waits { // else it is finished
+				v.WaitsOutside = append(v.WaitsOutside, nodeTitleView{ID: id, Restricted: true, OwnerName: h.OwnerName})
+			}
 		}
 		out.Steps = append(out.Steps, v)
 	}
 	return out
 }
 
-// stepNodes reduces store nodes to what roadmaptime.Steps reads, in list order.
-func stepNodes(nodes []store.RoadmapNode) []roadmaptime.StepNode {
+// stepNodes reduces store nodes to what roadmaptime.Steps reads, in list
+// order. A node whose parent the caller cannot open is a root to them.
+func stepNodes(nodes []store.RoadmapNode, byID map[string]store.RoadmapNode) []roadmaptime.StepNode {
 	out := make([]roadmaptime.StepNode, len(nodes))
 	for i, n := range nodes {
-		out[i] = roadmaptime.StepNode{ID: n.ID.String(), ParentID: parentString(n), Position: n.Position, DependsOn: uuidStrings(n.DependsOn)}
+		parent := parentString(n)
+		if _, seen := byID[parent]; !seen {
+			parent = ""
+		}
+		out[i] = roadmaptime.StepNode{ID: n.ID.String(), ParentID: parent, Position: n.Position, DependsOn: uuidStrings(n.DependsOn)}
 	}
 	return out
 }

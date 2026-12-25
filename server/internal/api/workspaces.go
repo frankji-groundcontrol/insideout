@@ -17,6 +17,7 @@ func (s *Server) registerWorkspaceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/workspaces/{id}", s.requireAuth(s.handleGetWorkspace))
 	mux.HandleFunc("PATCH /api/v1/workspaces/{id}", s.requireAuth(s.handleUpdateWorkspace))
 	mux.HandleFunc("DELETE /api/v1/workspaces/{id}", s.requireAuth(s.handleDeleteWorkspace))
+	mux.HandleFunc("POST /api/v1/workspaces/{id}/transfer", s.requireAuth(s.handleTransferWorkspace))
 	mux.HandleFunc("GET /api/v1/workspaces/{id}/members", s.requireAuth(s.handleListMembers))
 	mux.HandleFunc("PATCH /api/v1/workspaces/{id}/members/{userId}", s.requireAuth(s.handleUpdateMemberRole))
 	mux.HandleFunc("DELETE /api/v1/workspaces/{id}/members/{userId}", s.requireAuth(s.handleRemoveMember))

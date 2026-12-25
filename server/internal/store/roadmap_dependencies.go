@@ -116,35 +116,17 @@ func lockDependencyTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID,
 
 // checkDependencyTx refuses a link between a node and its own ancestor or
 // descendant, and one that closes a cycle: dependsOnID already waits on
-// nodeID through other links. An existing link passes, so a re-add is no
-// change.
+// nodeID through other links, ones the actor cannot see included. An existing
+// link passes, so a re-add is no change.
 func checkDependencyTx(ctx context.Context, tx pgx.Tx, nodeID, dependsOnID uuid.UUID) error {
-	var exists, inTree, cycle bool
-	err := tx.QueryRow(ctx, `
-		WITH RECURSIVE up1 AS (
-			SELECT id, parent_id FROM insideout.roadmap_nodes WHERE id = $1
-			UNION
-			SELECT n.id, n.parent_id FROM insideout.roadmap_nodes n JOIN up1 ON n.id = up1.parent_id
-		), up2 AS (
-			SELECT id, parent_id FROM insideout.roadmap_nodes WHERE id = $2
-			UNION
-			SELECT n.id, n.parent_id FROM insideout.roadmap_nodes n JOIN up2 ON n.id = up2.parent_id
-		), reach AS (
-			SELECT depends_on_id AS id FROM insideout.roadmap_dependencies WHERE node_id = $2
-			UNION
-			SELECT d.depends_on_id FROM insideout.roadmap_dependencies d JOIN reach r ON d.node_id = r.id
-		)
-		SELECT EXISTS (SELECT 1 FROM insideout.roadmap_dependencies WHERE node_id = $1 AND depends_on_id = $2),
-		       EXISTS (SELECT 1 FROM up1 WHERE id = $2) OR EXISTS (SELECT 1 FROM up2 WHERE id = $1),
-		       EXISTS (SELECT 1 FROM reach WHERE id = $1)`, nodeID, dependsOnID).Scan(&exists, &inTree, &cycle)
-	switch {
-	case err != nil:
+	var problem string
+	if err := tx.QueryRow(ctx, `SELECT insideout._dependency_problem($1, $2)`, nodeID, dependsOnID).Scan(&problem); err != nil {
 		return err
-	case exists:
-		return nil
-	case inTree:
+	}
+	switch problem {
+	case "in_tree":
 		return ErrDependencyInTree
-	case cycle:
+	case "cycle":
 		return ErrDependencyCycle
 	}
 	return nil

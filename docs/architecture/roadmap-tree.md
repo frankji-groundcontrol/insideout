@@ -78,23 +78,20 @@ token (see the MCP paragraph below).
 
 ### One write rule
 
-The tree has one write rule, in SQL:
-`insideout._can_write_node(node, user)`
-(`server/db/migrations/20261121100000_roadmap_node_writer.sql`) is true for the
-project owner, a workspace admin of the node's workspace
-(`insideout._is_plan_writer`), or a current workspace member who owns the node
-or any ancestor of it. The store calls it through `requireNodeWriter` and the
-row-level security policies call it directly, so the two cannot drift. The
+A write to a node takes Edit on it, by the rule of [page access](./page-access.md):
+the project owner, a workspace admin, whoever is in charge of the node or one above
+it, or someone it is shared with. `insideout._can_write_node(node, user)` answers it,
+to the store (`requireNodeWriter`) and to the row-level security policies alike. The
 store's predicates live in `server/internal/store/authz.go`:
 
 | Write | Rule |
 | --- | --- |
 | Edit a node (title, description, status, deadline, acceptance, completion reason) | `requireNodeWriter` on the node |
-| Change a node's owner (`PATCH ownerId`, delegate) | `requireNodeManager`: a plan writer, or a writer of the node's parent |
+| Change a node's owner (`PATCH ownerId`, delegate) | `requireNodeManager`: Edit on the node and on what it hangs from; `requireNodeSharer`: Manage, when the node is not open to the whole workspace |
 | Hand a node back | its current owner only |
-| Create a node | a root: `requirePlanWriter`; a child: `requireNodeWriter` on the parent |
-| Move a node | `requireNodeManager` on the node, and `requireNodeWriter` on the new parent (a new root: `requirePlanWriter`) |
-| Delete a node and its subtree | `requireNodeManager`; a subtree with evidence or done or validated nodes only with `?force=true`, which leaves a note in the feed |
+| Create a node | `requireWriterUnder`: Edit on the parent (a root: the project) that reaches below |
+| Move a node | `requireNodeManager`; for a new parent also `requireNodeSharer` on the node and `requireWriterUnder` there |
+| Delete a node and its subtree | `requireNodeManager`; a subtree with evidence or done or validated nodes only with `?force=true`, which leaves a note in the feed; never when it holds a task the actor cannot see |
 | Break a node down (expand and its confirm) | `requireNodeWriter` on the node; the draft route refuses before the planner runs |
 | Add a validation observation | `requireNodeWriter` on the node |
 | Validate a node | `requirePlanWriter` |
@@ -114,12 +111,10 @@ Plan writers keep every right. Pinned on PostgreSQL by
 
 `roadmap_nodes_update` and `roadmap_nodes_delete` call
 `_can_write_node(id, current_user_id())`; `roadmap_nodes_insert` pins
-`created_by` to the caller and calls it on the parent, with
-`_is_plan_writer` for a root; `evidence_owner_insert` on `roadmap_evidence`
+`created_by` to the caller and calls `_can_write_under` on the parent; `evidence_owner_insert` on `roadmap_evidence`
 calls it on the node. A child's `project_id` must equal its parent's
 (`_node_project`), on insert and on update, so a writable parent never links
-a row into another project, and an update may not change `project_id`. `roadmap_nodes_select` stays workspace-wide, so
-every member reads the whole project (owner decision 2). The functions are
+a row into another project, and an update may not change `project_id`. `roadmap_nodes_select` shows the nodes the caller may view. The functions are
 `SECURITY DEFINER`, owned by `insideout_owner`, so a policy on
 `roadmap_nodes` never queries the table it guards (BUG-007).
 
@@ -135,7 +130,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 
 | Route | Effect | Code |
 | --- | --- | --- |
-| `GET /api/v1/projects/{pid}/roadmap` | Whole tree as a flat list, any member; `?root={nid}` restricts it to that node and its descendants, root first (404 for a node outside the project); with no `?root`, a root-scoped agent token reads its root's subtree when the root is a node of the project | `server/internal/api/roadmap_read.go`, `server/internal/store/roadmap_read.go` |
+| `GET /api/v1/projects/{pid}/roadmap` | Whole tree as a flat list, the nodes the caller may view (one can name a parent that is not in the list); `?root={nid}` restricts it to that node and its descendants, root first (404 for a node outside the project); with no `?root`, a root-scoped agent token reads its root's subtree when the root is a node of the project | `server/internal/api/roadmap_read.go`, `server/internal/store/roadmap_read.go` |
 | `GET /api/v1/projects/{pid}/roadmap/steps` | One level in dependency order (see Steps below); `?root={nid}` opens that node | `server/internal/api/roadmap_steps.go`, `server/internal/roadmaptime/steps.go` |
 | `GET /api/v1/roadmap/{nid}` | One node: `{node, ancestors: [{id, title, ownerId}] root first, projectId, projectName}` (`ownerId` is a user id or null, so a client sees that the caller owns the opened tree through an ancestor; `mine` ancestors carry it too); 404 when not visible | `server/internal/api/roadmap_read.go` |
 | `POST /api/v1/projects/{pid}/roadmap` | Create a node | `server/internal/api/roadmap.go` |
@@ -159,9 +154,8 @@ Every node view carries `dependsOn` (see Dependencies below), `canWrite`, the
 caller's right under `_can_write_node`, and `rollup {leaves, done, validated, earliestDeadline}`
 over the leaves at or below it (a leaf counts itself; `done` counts done and
 validated, the Progress rule; `earliestDeadline` is the earliest deadline among
-the unfinished leaves). A list computes both in its one query plus Go
-(`roadmaptime.Rollups`); a single read, `mine` and every write's response
-re-read the node with one more query for the nodes below
+the unfinished leaves). Every read adds one query for the nodes below, hidden ones included
+(`roadmaptime.Rollups`)
 (`server/internal/store/roadmap_views.go`), so a write that leaves the caller
 without authority (handing back their own node) answers `canWrite: false`.
 Project views carry `canWritePlan`, the caller's plan-writer right. An agent
@@ -193,7 +187,7 @@ created_by, created_at)` holds one row per link: `node_id` waits on
 `roadmap_nodes` with `ON DELETE CASCADE` (deleting either node, or replacing
 the whole tree, drops the link), and a check refuses a node waiting on itself
 (`server/db/migrations/20261122100000_roadmap_dependencies.sql`). RLS follows
-the node's project: every member of its workspace reads the links; an insert
+the waiting node: whoever sees it reads its links; an insert
 needs `created_by` to be the caller, `_can_write_node` on `node_id`, and both
 ends in one project; a delete needs `_can_write_node` on `node_id`.
 

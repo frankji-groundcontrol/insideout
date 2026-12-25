@@ -79,47 +79,104 @@ func requirePlanWriter(ctx context.Context, tx pgx.Tx, projectID, userID uuid.UU
 	return nil
 }
 
-// requireNodeWriter allows a write to one roadmap node under the tree's one
-// rule, insideout._can_write_node (the function the roadmap_nodes policies
-// call too): the project owner, a workspace admin, or a current member who
-// owns the node or an ancestor of it. ErrNotFound when the node is not visible.
-func requireNodeWriter(ctx context.Context, tx pgx.Tx, nodeID, userID uuid.UUID) error {
-	var ok bool
-	err := tx.QueryRow(ctx,
-		`SELECT insideout._can_write_node(id, $2) FROM insideout.roadmap_nodes WHERE id = $1`,
-		nodeID, userID).Scan(&ok)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
+// Access is a person's level on a page: a project, a PRD or a roadmap task.
+// The database computes it (insideout._page_level, 20261228100000), and the
+// read policies ask the same rule.
+type Access int
+
+const (
+	AccessNone Access = iota
+	AccessView
+	AccessEdit
+	AccessManage
+)
+
+func (a Access) String() string { return [...]string{"none", "view", "edit", "manage"}[a] }
+
+// PageKind names the three kinds of page as the database does.
+type PageKind string
+
+const (
+	PageProject PageKind = "project"
+	PagePrd     PageKind = "prd"
+	PageTask    PageKind = "task"
+)
+
+func pageLevel(ctx context.Context, tx pgx.Tx, kind PageKind, id, userID uuid.UUID) (Access, error) {
+	var a Access
+	err := tx.QueryRow(ctx, `SELECT insideout._page_level($1, $2, $3)`, kind, id, userID).Scan(&a)
+	return a, err
+}
+
+// requirePage allows userID at the given level or above. A page they cannot
+// open answers ErrNotFound: its existence is not disclosed.
+func requirePage(ctx context.Context, tx pgx.Tx, kind PageKind, id, userID uuid.UUID, need Access) error {
+	has, err := pageLevel(ctx, tx, kind, id, userID)
+	switch {
+	case err != nil:
 		return err
-	}
-	if !ok {
+	case has == AccessNone:
+		return ErrNotFound
+	case has < need:
 		return ErrForbidden
 	}
 	return nil
 }
 
-// requireNodeManager allows moving, deleting or reassigning a node: a plan
-// writer, or a writer of the node's parent. A delegate therefore manages what
-// lies strictly below the node they were handed, never that node itself
-// (owner decision 3, 2026-11-21).
-func requireNodeManager(ctx context.Context, tx pgx.Tx, nodeID, userID uuid.UUID) error {
-	var projectID uuid.UUID
-	var parentID *uuid.UUID
-	err := tx.QueryRow(ctx, `SELECT project_id, parent_id FROM insideout.roadmap_nodes WHERE id = $1`, nodeID).
-		Scan(&projectID, &parentID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
+// requireNodeWriter allows a write to one roadmap node: Edit on it.
+func requireNodeWriter(ctx context.Context, tx pgx.Tx, nodeID, userID uuid.UUID) error {
+	return requirePage(ctx, tx, PageTask, nodeID, userID, AccessEdit)
+}
+
+// requireWriterUnder allows a new task under parentID (nil: a root): Edit
+// there that reaches the pages below it.
+func requireWriterUnder(ctx context.Context, tx pgx.Tx, projectID uuid.UUID, parentID *uuid.UUID, userID uuid.UUID) error {
+	kind, id := PageProject, projectID
+	if parentID != nil {
+		kind, id = PageTask, *parentID
 	}
-	if err != nil {
+	if err := requirePage(ctx, tx, kind, id, userID, AccessEdit); err != nil {
 		return err
 	}
-	if err := requirePlanWriter(ctx, tx, projectID, userID); !errors.Is(err, ErrForbidden) {
-		return err
-	}
-	if parentID == nil {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT insideout._can_write_under($1, $2, $3)`, projectID, parentID, userID).Scan(&ok)
+	if err == nil && !ok {
 		return ErrForbidden
 	}
-	return requireNodeWriter(ctx, tx, *parentID, userID)
+	return err
+}
+
+// requireNodeManager allows moving, deleting or reassigning a node: Edit on it
+// and on what it hangs from. A delegate therefore manages what lies strictly
+// below the node they were handed, never that node itself (owner decision 3,
+// 2026-11-21).
+func requireNodeManager(ctx context.Context, tx pgx.Tx, nodeID, userID uuid.UUID) error {
+	if err := requireNodeWriter(ctx, tx, nodeID, userID); err != nil {
+		return err
+	}
+	var above uuid.UUID
+	var kind PageKind
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE(parent_id, project_id), CASE WHEN parent_id IS NULL THEN 'project' ELSE 'task' END
+		FROM insideout.roadmap_nodes WHERE id = $1`, nodeID).Scan(&above, &kind); err != nil {
+		return err
+	}
+	err := requirePage(ctx, tx, kind, above, userID, AccessEdit)
+	if errors.Is(err, ErrNotFound) {
+		return ErrForbidden // they see the node, not what it hangs from
+	}
+	return err
+}
+
+// requireNodeSharer allows a change of who can open a node: a new person in
+// charge, or a new parent to follow. Where everyone in the workspace can open
+// it anyway the caller's Edit will do; a restricted one takes Manage.
+func requireNodeSharer(ctx context.Context, tx pgx.Tx, nodeID, userID uuid.UUID) error {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT insideout._page_open('task', $1) OR insideout._page_level('task', $1, $2) = 3`,
+		nodeID, userID).Scan(&ok)
+	if err == nil && !ok {
+		return ErrForbidden
+	}
+	return err
 }

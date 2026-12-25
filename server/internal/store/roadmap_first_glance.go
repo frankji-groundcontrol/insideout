@@ -44,7 +44,7 @@ func firstGlanceTx(ctx context.Context, tx pgx.Tx, roots []MyRoadmapRoot) error 
 func subtreesTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, at map[uuid.UUID]*MyRoadmapRoot) error {
 	rows, err := tx.Query(ctx, `WITH RECURSIVE `+subtreesOf+`
 		SELECT sub.root, n.id, n.title, n.status, n.deadline, n.acceptance, COALESCE(u.username, ''),
-		       NOT EXISTS (SELECT 1 FROM insideout.roadmap_nodes c WHERE c.parent_id = n.id)
+		       NOT insideout._has_children(n.id)
 		FROM sub JOIN insideout.roadmap_nodes n ON n.id = sub.id
 		LEFT JOIN insideout.users u ON u.id = n.owner_user_id
 		ORDER BY sub.root, n.deadline NULLS LAST, n.created_at, n.id`, ids)
@@ -66,7 +66,7 @@ func subtreesTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, at map[uuid.UUI
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	waits, err := waitsTx(ctx, tx, `d.node_id = ANY($1)`, all)
+	waits, err := waitsTx(ctx, tx, all)
 	if err != nil {
 		return err
 	}
@@ -79,24 +79,25 @@ func subtreesTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, at map[uuid.UUI
 }
 
 // crossLinksTx reads the links with one unfinished end inside a root and the
-// other unfinished end outside it.
+// other unfinished end outside it. A node outside that the actor cannot open
+// shows as Restricted when the root waits on it, and not at all when it waits
+// on the root.
 func crossLinksTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, at map[uuid.UUID]*MyRoadmapRoot) error {
 	rows, err := tx.Query(ctx, `WITH RECURSIVE `+subtreesOf+`,
 		links AS (
-			SELECT sub.root, true AS waits, d.depends_on_id AS other, d.node_id AS inner_id
-			FROM sub JOIN insideout.roadmap_dependencies d ON d.node_id = sub.id
+			SELECT sub.root, true AS waits, w.id, w.title, w.status, w.owner_name, w.restricted, w.deadline, w.node_id AS inner_id
+			FROM insideout._waits_on(ARRAY(SELECT DISTINCT id FROM sub)) w JOIN sub ON sub.id = w.node_id
 			UNION ALL
-			SELECT sub.root, false, d.node_id, d.depends_on_id
+			SELECT sub.root, false, o.id, o.title, o.status, COALESCE(u.username, ''), false, o.deadline, d.depends_on_id
 			FROM sub JOIN insideout.roadmap_dependencies d ON d.depends_on_id = sub.id
+			JOIN insideout.roadmap_nodes o ON o.id = d.node_id
+			LEFT JOIN insideout.users u ON u.id = o.owner_user_id
 		)
-		SELECT DISTINCT l.root, l.waits, o.id, o.title, o.status, COALESCE(u.username, '')
-		FROM links l
-		JOIN insideout.roadmap_nodes o ON o.id = l.other
-		JOIN insideout.roadmap_nodes i ON i.id = l.inner_id
-		LEFT JOIN insideout.users u ON u.id = o.owner_user_id
-		WHERE o.status `+unfinished+` AND i.status `+unfinished+`
-		  AND NOT EXISTS (SELECT 1 FROM sub s2 WHERE s2.root = l.root AND s2.id = o.id)
-		ORDER BY l.root, l.waits, o.title, o.id`, ids)
+		SELECT DISTINCT l.root, l.waits, l.id, l.title, l.status, l.owner_name, l.restricted, l.deadline
+		FROM links l JOIN insideout.roadmap_nodes i ON i.id = l.inner_id
+		WHERE l.status `+unfinished+` AND i.status `+unfinished+`
+		  AND NOT EXISTS (SELECT 1 FROM sub s2 WHERE s2.root = l.root AND s2.id = l.id)
+		ORDER BY l.root, l.waits, l.title, l.id`, ids)
 	if err != nil {
 		return err
 	}
@@ -105,7 +106,7 @@ func crossLinksTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, at map[uuid.U
 		var root uuid.UUID
 		var waits bool
 		var l RoadmapLink
-		if err := rows.Scan(&root, &waits, &l.ID, &l.Title, &l.Status, &l.OwnerName); err != nil {
+		if err := rows.Scan(&root, &waits, &l.ID, &l.Title, &l.Status, &l.OwnerName, &l.Restricted, &l.Deadline); err != nil {
 			return err
 		}
 		if waits {
@@ -117,39 +118,39 @@ func crossLinksTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, at map[uuid.U
 	return rows.Err()
 }
 
-// waitsTx maps each waiting node d.node_id that matches where ($1 is arg) to
-// the unfinished nodes it waits on, oldest link first; a node that waits on
-// nothing unfinished is absent.
-func waitsTx(ctx context.Context, tx pgx.Tx, where string, arg any) (map[string][]roadmaptime.Ref, error) {
-	rows, err := tx.Query(ctx, `
-		SELECT d.node_id, t.id, t.title FROM insideout.roadmap_dependencies d
-		JOIN insideout.roadmap_nodes t ON t.id = d.depends_on_id
-		WHERE `+where+` AND t.status `+unfinished+`
-		ORDER BY d.node_id, d.created_at, d.depends_on_id`, arg)
+// waitsTx maps each of the given nodes to the unfinished nodes it waits on,
+// oldest link first; a node that waits on nothing unfinished is absent.
+func waitsTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[string][]roadmaptime.Ref, error) {
+	rows, err := tx.Query(ctx, `SELECT node_id, id, title, restricted, owner_name FROM insideout._waits_on($1)`, ids)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := map[string][]roadmaptime.Ref{}
-	for rows.Next() {
-		var node, id uuid.UUID
-		var title string
-		if err := rows.Scan(&node, &id, &title); err != nil {
-			return nil, err
+	var node, id uuid.UUID
+	var title, owner string
+	var restricted bool
+	_, err = pgx.ForEachRow(rows, []any{&node, &id, &title, &restricted, &owner}, func() error {
+		ref := roadmaptime.Ref{ID: id.String(), Title: title, Restricted: restricted}
+		if restricted {
+			ref.OwnerName = owner
 		}
-		out[node.String()] = append(out[node.String()], roadmaptime.Ref{ID: id.String(), Title: title})
-	}
-	return out, rows.Err()
+		out[node.String()] = append(out[node.String()], ref)
+		return nil
+	})
+	return out, err
 }
 
-// RoadmapWaits maps each node of the project to the unfinished nodes it waits
-// on, for Progress to rank Next. The caller has read the project's nodes, so
-// membership is checked; RLS keeps the read inside it.
-func (s *Store) RoadmapWaits(ctx context.Context, actorID, projectID uuid.UUID) (map[string][]roadmaptime.Ref, error) {
+// RoadmapWaits maps the nodes, which the caller has read, to the unfinished
+// ones they wait on, for Progress to rank Next.
+func (s *Store) RoadmapWaits(ctx context.Context, actorID uuid.UUID, nodes []RoadmapNode) (map[string][]roadmaptime.Ref, error) {
+	ids := make([]uuid.UUID, len(nodes))
+	for i, n := range nodes {
+		ids[i] = n.ID
+	}
 	var out map[string][]roadmaptime.Ref
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		var err error
-		out, err = waitsTx(ctx, tx, `t.project_id = $1`, projectID)
+		out, err = waitsTx(ctx, tx, ids)
 		return err
 	})
 	return out, err

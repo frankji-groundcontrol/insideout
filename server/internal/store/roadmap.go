@@ -61,6 +61,22 @@ type RoadmapNode struct {
 	// DependsOn lists the nodes this one waits on, oldest link first; set by
 	// every node view (roadmap_dependencies.go).
 	DependsOn []uuid.UUID
+	// Restricted: the node does not follow what it hangs from. Access is the
+	// reading actor's level on it.
+	Restricted bool
+	Access     Access
+	// HiddenWaits are the unfinished nodes this one waits on that the actor
+	// cannot open: no title, only whom to ask.
+	HiddenWaits []HiddenTask
+	// Leaf: nothing hangs below it, tasks the actor cannot see included.
+	Leaf bool
+}
+
+// HiddenTask is a node the reader may know of but not open.
+type HiddenTask struct {
+	ID        uuid.UUID
+	OwnerName string
+	Deadline  *time.Time
 }
 
 // RoadmapNodeFields are the mutable fields of a node (status transitions and
@@ -88,13 +104,13 @@ type RoadmapNodeFields struct {
 	CompletionReason *string
 }
 
-const roadmapNodeColumns = `id, project_id, parent_id, title, description, status, position, deadline, created_at, updated_at, created_by, updated_by, acceptance, owner_user_id, validation_reason, validated_by, validated_at, completion_reason`
+const roadmapNodeColumns = `id, project_id, parent_id, title, description, status, position, deadline, created_at, updated_at, created_by, updated_by, acceptance, owner_user_id, validation_reason, validated_by, validated_at, completion_reason, restricted`
 
 // scanRoadmapNode reads the RETURNING row of a write: the bare columns. What
 // a caller is shown comes from readNodeViewTx after the write.
 func scanRoadmapNode(row pgx.Row) (*RoadmapNode, error) {
 	var n RoadmapNode
-	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason)
+	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason, &n.Restricted)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -126,8 +142,7 @@ func nodeWorkspace(ctx context.Context, tx pgx.Tx, nodeID uuid.UUID) (uuid.UUID,
 }
 
 // CreateRoadmapNode appends a node under parentID (nil = root) at the next
-// sibling position. A root takes a plan writer; a child takes a writer of
-// its parent (requireNodeWriter), so a delegate adds inside their subtree.
+// sibling position, for a writer of what it goes under (requireWriterUnder).
 func (s *Store) CreateRoadmapNode(ctx context.Context, actorID, projectID uuid.UUID, parentID *uuid.UUID, title, description string) (*RoadmapNode, error) {
 	var n *RoadmapNode
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
@@ -150,12 +165,7 @@ func (s *Store) CreateRoadmapNode(ctx context.Context, actorID, projectID uuid.U
 // proposal — can make them all land or none. The caller announces the change
 // with noteRoadmapChange once its transaction has committed.
 func createRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID, parentID *uuid.UUID, title, description string) (*RoadmapNode, error) {
-	if parentID == nil {
-		// A new root is a plan write; a child is a write to its parent.
-		if err := requirePlanWriter(ctx, tx, projectID, actorID); err != nil {
-			return nil, err
-		}
-	} else {
+	if parentID != nil {
 		// The parent must live in the same project, else the tree could
 		// silently span projects.
 		var parentProject uuid.UUID
@@ -169,9 +179,9 @@ func createRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, projectID uuid
 		if parentProject != projectID {
 			return nil, ErrConflict
 		}
-		if err := requireNodeWriter(ctx, tx, *parentID, actorID); err != nil {
-			return nil, err
-		}
+	}
+	if err := requireWriterUnder(ctx, tx, projectID, parentID, actorID); err != nil {
+		return nil, err
 	}
 
 	// Same per-project advisory lock as MoveRoadmapNode: serializes the
@@ -245,6 +255,12 @@ func (s *Store) UpdateRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID
 		// real change is an owner change.
 		if (f.ClearOwner && owner != nil) || (f.OwnerID != nil && (owner == nil || *owner != *f.OwnerID)) {
 			if err := requireNodeManager(ctx, tx, nodeID, actorID); err != nil {
+				return err
+			}
+			if err := requireNodeSharer(ctx, tx, nodeID, actorID); err != nil {
+				return err
+			}
+			if err := keepSightTx(ctx, tx, actorID, nodeID, f.OwnerID); err != nil {
 				return err
 			}
 		}

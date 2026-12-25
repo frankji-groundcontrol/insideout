@@ -42,6 +42,7 @@ var rlsTables = map[string]bool{
 	"agent_prd_writes":         false,
 	"ai_runs":                  true,
 	"ideas":                    false,
+	"page_grants":              false,
 	"prd_commits":              false,
 	"prd_facts":                false,
 	"prd_reviews":              false,
@@ -142,6 +143,7 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("second roadmap node", err)
 	_, err = st.AddRoadmapDependency(ctx, member.ID, node.ID, waited.ID)
 	must("roadmap dependency", err)
+	must("page grant", st.SharePage(ctx, member.ID, PageProject, proj.ID, admin.ID, PageGrant{Level: AccessView}))
 	idea, err := st.CreateIdea(ctx, member.ID, ws.ID, "Walk idea", "")
 	must("idea", err)
 	prd, conv, err := st.ConvertIdea(ctx, member.ID, idea.ID)

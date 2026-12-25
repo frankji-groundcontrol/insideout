@@ -5,6 +5,7 @@
 package agentcontext
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"time"
@@ -77,6 +78,9 @@ type NodeIn struct {
 	OwnerName  string
 	// DependsOn: the ids of the nodes this one waits on.
 	DependsOn []string
+	// RestrictedWaits counts the unfinished ones among them the person cannot
+	// open, which are not in Nodes.
+	RestrictedWaits int
 	// Position orders siblings, for the focus's steps.
 	Position int
 }
@@ -214,6 +218,9 @@ func putWaitsOn(ctx map[string]any, n *NodeIn, in Inputs) {
 		if d := findNode(in.Nodes, id); d != nil && d.Status != "done" && d.Status != "validated" {
 			titles = append(titles, d.Title)
 		}
+	}
+	if n.RestrictedWaits > 0 {
+		titles = append(titles, fmt.Sprintf("%d restricted task(s) you cannot open", n.RestrictedWaits))
 	}
 	if titles != nil {
 		ctx["waitsOn"] = titles

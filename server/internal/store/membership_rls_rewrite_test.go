@@ -203,6 +203,13 @@ func TestRvStoreDbCreatorTrust_RemovedCreatorCannotReAdmin(t *testing.T) {
 	for _, way := range []string{"removed by the other admin", "leaves on their own"} {
 		t.Run(way, func(t *testing.T) {
 			c := rvStoreDbNewCrew(t, st)
+			// The owner cannot go before they hand the workspace over.
+			if err := st.RemoveMember(ctx, c.creator.ID, c.ws.ID, c.creator.ID); !errors.Is(err, ErrWorkspaceOwner) {
+				t.Fatalf("the owner leaving: want ErrWorkspaceOwner, got %v", err)
+			}
+			if err := st.TransferWorkspace(ctx, c.creator.ID, c.ws.ID, c.second.ID); err != nil {
+				t.Fatalf("hand over: %v", err)
+			}
 			actor := c.second.ID
 			if way == "leaves on their own" {
 				actor = c.creator.ID

@@ -11,22 +11,8 @@ import (
 )
 
 // Node views as a reader gets them: display names, the actor's CanWrite and
-// the roll-up over the leaves below (rv5-TREEB-03, TREEB-08). A list read
-// computes roll-ups from the list itself; any other read fetches the nodes
-// below with one query, however many nodes it returns.
-
-// setRollups fills Rollup on every node of a list that holds each node
-// together with everything below it.
-func setRollups(nodes []RoadmapNode) {
-	tree := make([]roadmaptime.TreeNode, len(nodes))
-	for i, n := range nodes {
-		tree[i] = treeNode(n.ID, n.ParentID, n.Status, n.Deadline)
-	}
-	r := roadmaptime.Rollups(tree)
-	for i := range nodes {
-		nodes[i].Rollup = r[nodes[i].ID.String()]
-	}
-}
+// the roll-up over the leaves below (rv5-TREEB-03, TREEB-08), which one query
+// reads however many nodes there are, tasks the actor cannot see included.
 
 func treeNode(id uuid.UUID, parentID *uuid.UUID, status string, deadline *time.Time) roadmaptime.TreeNode {
 	t := roadmaptime.TreeNode{ID: id.String(), Status: status, Deadline: deadline}
@@ -66,7 +52,7 @@ func readNodeViewsTx(ctx context.Context, tx pgx.Tx, actorID uuid.UUID, ids []uu
 		}
 		out[i] = n
 	}
-	return out, attachRollupsTx(ctx, tx, out)
+	return out, attachBelowTx(ctx, tx, out)
 }
 
 // readNodeViewTx is readNodeViewsTx for one node.
@@ -78,41 +64,52 @@ func readNodeViewTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID) (
 	return &out[0], nil
 }
 
-// attachRollupsTx sets Rollup on each node from the nodes below it, read in
-// one recursive query.
-func attachRollupsTx(ctx context.Context, tx pgx.Tx, nodes []RoadmapNode) error {
+// attachBelowTx sets what each node takes from tasks it leads to: Rollup and
+// Leaf from those below it, HiddenWaits from those it waits on.
+func attachBelowTx(ctx context.Context, tx pgx.Tx, nodes []RoadmapNode) error {
 	if len(nodes) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(nodes))
+	ids, waiting := make([]uuid.UUID, len(nodes)), []uuid.UUID{}
 	for i, n := range nodes {
 		ids[i] = n.ID
+		if len(n.DependsOn) > 0 {
+			waiting = append(waiting, n.ID)
+		}
 	}
-	rows, err := tx.Query(ctx, `
-		WITH RECURSIVE d AS (
-			SELECT id, parent_id, status, deadline FROM insideout.roadmap_nodes WHERE id = ANY($1)
-			UNION
-			SELECT n.id, n.parent_id, n.status, n.deadline FROM insideout.roadmap_nodes n JOIN d ON n.parent_id = d.id
-		)
-		SELECT id, parent_id, status, deadline FROM d`, ids)
+	rows, err := tx.Query(ctx, `SELECT id, parent_id, status, deadline FROM insideout._rollup_nodes($1)`, ids)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
 	var tree []roadmaptime.TreeNode
-	for rows.Next() {
-		var n RoadmapNode
-		if err := rows.Scan(&n.ID, &n.ParentID, &n.Status, &n.Deadline); err != nil {
+	parents := map[string]bool{}
+	var n RoadmapNode
+	if _, err := pgx.ForEachRow(rows, []any{&n.ID, &n.ParentID, &n.Status, &n.Deadline}, func() error {
+		t := treeNode(n.ID, n.ParentID, n.Status, n.Deadline)
+		tree, parents[t.ParentID] = append(tree, t), true
+		return nil
+	}); err != nil {
+		return err
+	}
+	hidden := map[uuid.UUID][]HiddenTask{}
+	if len(waiting) > 0 {
+		rows, err := tx.Query(ctx, `SELECT node_id, id, owner_name, deadline FROM insideout._waits_on($1) WHERE restricted`, waiting)
+		if err != nil {
 			return err
 		}
-		tree = append(tree, treeNode(n.ID, n.ParentID, n.Status, n.Deadline))
-	}
-	if err := rows.Err(); err != nil {
-		return err
+		var node uuid.UUID
+		var h HiddenTask
+		if _, err := pgx.ForEachRow(rows, []any{&node, &h.ID, &h.OwnerName, &h.Deadline}, func() error {
+			hidden[node] = append(hidden[node], h)
+			return nil
+		}); err != nil {
+			return err
+		}
 	}
 	r := roadmaptime.Rollups(tree)
 	for i := range nodes {
-		nodes[i].Rollup = r[nodes[i].ID.String()]
+		id := nodes[i].ID
+		nodes[i].Rollup, nodes[i].Leaf, nodes[i].HiddenWaits = r[id.String()], !parents[id.String()], hidden[id]
 	}
 	return nil
 }

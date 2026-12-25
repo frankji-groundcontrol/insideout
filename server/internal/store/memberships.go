@@ -10,12 +10,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ErrLastAdmin refuses a change that would leave a workspace without an admin.
-// Role changes, PRD approval and invites run on admins, JoinWorkspace writes
-// members only and the membership INSERT rule allows an admin row only for the
-// first member of a workspace, so an admin-less workspace can never be
-// administered again. It matches ErrConflict: handlers answer 409.
-var ErrLastAdmin = fmt.Errorf("%w: a workspace needs at least one admin", ErrConflict)
+// ErrWorkspaceOwner refuses to demote or remove the workspace's owner, or to
+// let them leave: they hand the workspace over first (TransferWorkspace), or
+// delete it. The owner is always an admin, so a workspace always has one. It
+// matches ErrConflict: handlers answer 409.
+var ErrWorkspaceOwner = fmt.Errorf("%w: the workspace owner hands the workspace over first", ErrConflict)
 
 type Membership struct {
 	ID          uuid.UUID
@@ -30,6 +29,7 @@ type MemberWithUser struct {
 	Membership
 	Username string
 	Email    string
+	Owner    bool // of the workspace
 }
 
 // GetMembership is always called with userID as both the RLS actor and
@@ -69,7 +69,8 @@ func (s *Store) ListMembers(ctx context.Context, actorID, workspaceID uuid.UUID)
 		}
 
 		rows, err := tx.Query(ctx, `
-			SELECT m.id, m.workspace_id, m.user_id, m.role, m.created_at, m.updated_at, u.username, u.email
+			SELECT m.id, m.workspace_id, m.user_id, m.role, m.created_at, m.updated_at, u.username, u.email,
+			       insideout._is_workspace_owner(m.workspace_id, m.user_id)
 			FROM insideout.workspace_memberships m
 			JOIN insideout.users u ON u.id = m.user_id
 			WHERE m.workspace_id = $1
@@ -82,7 +83,7 @@ func (s *Store) ListMembers(ctx context.Context, actorID, workspaceID uuid.UUID)
 
 		for rows.Next() {
 			var m MemberWithUser
-			if err := rows.Scan(&m.ID, &m.WorkspaceID, &m.UserID, &m.Role, &m.CreatedAt, &m.UpdatedAt, &m.Username, &m.Email); err != nil {
+			if err := rows.Scan(&m.ID, &m.WorkspaceID, &m.UserID, &m.Role, &m.CreatedAt, &m.UpdatedAt, &m.Username, &m.Email, &m.Owner); err != nil {
 				return err
 			}
 			out = append(out, m)
@@ -96,8 +97,8 @@ func (s *Store) ListMembers(ctx context.Context, actorID, workspaceID uuid.UUID)
 }
 
 // UpdateMemberRole requires actorID to be a workspace admin, re-checked in
-// the same transaction as the write (TOCTOU-safe), and refuses (ErrLastAdmin)
-// to take the role away from the workspace's only admin.
+// the same transaction as the write (TOCTOU-safe), and refuses
+// (ErrWorkspaceOwner) to take the role away from the workspace's owner.
 func (s *Store) UpdateMemberRole(ctx context.Context, actorID, workspaceID, targetUserID uuid.UUID, newRole string) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		if err := lockWorkspaceAdmins(ctx, tx, workspaceID); err != nil {
@@ -106,10 +107,15 @@ func (s *Store) UpdateMemberRole(ctx context.Context, actorID, workspaceID, targ
 		if err := requireAdminMember(ctx, tx, workspaceID, actorID); err != nil {
 			return err
 		}
-		if newRole != "admin" {
-			if err := requireAnotherAdmin(ctx, tx, workspaceID, targetUserID); err != nil {
-				return err
+		owner, err := isWorkspaceOwner(ctx, tx, workspaceID, targetUserID)
+		if err != nil {
+			return err
+		}
+		if owner {
+			if newRole == "admin" {
+				return nil // as they are
 			}
+			return ErrWorkspaceOwner
 		}
 
 		tag, err := tx.Exec(ctx, `
@@ -128,9 +134,8 @@ func (s *Store) UpdateMemberRole(ctx context.Context, actorID, workspaceID, targ
 }
 
 // RemoveMember allows a workspace admin to remove anyone, or a member to
-// remove themselves (self-leave). The workspace's only admin cannot leave or
-// be removed (ErrLastAdmin): they promote someone first, or delete the
-// workspace.
+// remove themselves (self-leave), but not the workspace's owner
+// (ErrWorkspaceOwner).
 func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUserID uuid.UUID) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		if err := lockWorkspaceAdmins(ctx, tx, workspaceID); err != nil {
@@ -141,8 +146,12 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUs
 				return err
 			}
 		}
-		if err := requireAnotherAdmin(ctx, tx, workspaceID, targetUserID); err != nil {
+		owner, err := isWorkspaceOwner(ctx, tx, workspaceID, targetUserID)
+		if err != nil {
 			return err
+		}
+		if owner {
+			return ErrWorkspaceOwner
 		}
 		// Owning a node is write authority over its subtree, and authority needs
 		// membership: a member who leaves stops owning the workspace's nodes
@@ -150,6 +159,12 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUs
 		// still passes the roadmap_nodes update policy. Each node gets a
 		// 'cleared' history row and a node_handed_back feed row by the remover.
 		if err := clearOwnershipTx(ctx, tx, actorID, workspaceID, targetUserID); err != nil {
+			return err
+		}
+
+		// What pages were shared with them goes too: coming back is a new start.
+		if _, err := tx.Exec(ctx, `DELETE FROM insideout.page_grants WHERE workspace_id = $1 AND user_id = $2`,
+			workspaceID, targetUserID); err != nil {
 			return err
 		}
 
@@ -167,35 +182,47 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUs
 	})
 }
 
-// lockWorkspaceAdmins serialises the changes that can shrink a workspace's set
-// of admins, for the rest of the transaction. Two admins demoting each other
-// would otherwise each read "two admins" and both write. It is an advisory
-// lock and not FOR UPDATE on the rows: row locks under FORCE RLS silently
-// return zero rows when a policy calls another table (BUG-007), and the lock
-// must come before the actor check so a loser re-reads who is still an admin.
-// The key is per workspace, so unrelated workspaces never wait for each other.
+// TransferWorkspace gives the workspace to another member, who becomes an
+// admin; the old owner stays one. Only the owner may (ErrForbidden); a new
+// owner who is no member is ErrNotFound.
+func (s *Store) TransferWorkspace(ctx context.Context, actorID, workspaceID, toUserID uuid.UUID) error {
+	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
+		if err := lockWorkspaceAdmins(ctx, tx, workspaceID); err != nil {
+			return err
+		}
+		if _, err := requireMember(ctx, tx, workspaceID, actorID); err != nil {
+			return ErrNotFound
+		}
+		owner, err := isWorkspaceOwner(ctx, tx, workspaceID, actorID)
+		if err != nil {
+			return err
+		}
+		if !owner {
+			return ErrForbidden
+		}
+		var moved bool
+		err = tx.QueryRow(ctx, `SELECT insideout.transfer_workspace($1, $2)`, workspaceID, toUserID).Scan(&moved)
+		if err == nil && !moved {
+			return ErrNotFound
+		}
+		return err
+	})
+}
+
+// lockWorkspaceAdmins serialises role changes, removals and hand-overs of one
+// workspace for the rest of the transaction, so an admin cannot demote someone
+// while the owner hands them the workspace. It is an advisory lock and not FOR
+// UPDATE on the rows: row locks under FORCE RLS silently return zero rows when
+// a policy calls another table (BUG-007), and the lock must come before the
+// actor check so a loser re-reads who is still an admin.
 func lockWorkspaceAdmins(ctx context.Context, tx pgx.Tx, workspaceID uuid.UUID) error {
 	_, err := tx.Exec(ctx,
 		`SELECT pg_advisory_xact_lock(hashtext('insideout.workspace_admins'), hashtext($1))`, workspaceID.String())
 	return err
 }
 
-// requireAnotherAdmin returns ErrLastAdmin when targetUserID is an admin of the
-// workspace and nobody else is. Call it with the admin lock held, before the
-// write that takes the target's admin role (or membership) away.
-func requireAnotherAdmin(ctx context.Context, tx pgx.Tx, workspaceID, targetUserID uuid.UUID) error {
-	var targetIsAdmin bool
-	var others int
-	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(bool_or(user_id = $2), false), count(*) FILTER (WHERE user_id <> $2)
-		FROM insideout.workspace_memberships
-		WHERE workspace_id = $1 AND role = 'admin'`,
-		workspaceID, targetUserID,
-	).Scan(&targetIsAdmin, &others); err != nil {
-		return err
-	}
-	if targetIsAdmin && others == 0 {
-		return ErrLastAdmin
-	}
-	return nil
+func isWorkspaceOwner(ctx context.Context, tx pgx.Tx, workspaceID, userID uuid.UUID) (bool, error) {
+	var owner bool
+	err := tx.QueryRow(ctx, `SELECT insideout._is_workspace_owner($1, $2)`, workspaceID, userID).Scan(&owner)
+	return owner, err
 }

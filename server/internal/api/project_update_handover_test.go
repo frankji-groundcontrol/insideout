@@ -120,8 +120,8 @@ func TestRvHandoverTheRefusalSaysAnAdminIsNeeded(t *testing.T) {
 
 	// A member who owns nothing here is told the older, plainer thing.
 	msg := refusal(t, other, rvHandoverPatch("Sneaked", "active", rvHandoverOwner(other.ID.String())))
-	if strings.Contains(msg, "someone else") || !strings.Contains(msg, "project owner or a workspace admin") {
-		t.Fatalf("refusal for a member who is not the owner = %q, want the plain owner-or-admin answer", msg)
+	if strings.Contains(msg, "someone else") || !strings.Contains(msg, "Edit access") {
+		t.Fatalf("refusal for a member who is not the owner = %q, want the plain access answer", msg)
 	}
 	if _, title := rvHandoverOwnerOf(t, w); title != "Handed down" {
 		t.Fatalf("title = %q after the refused edits, want it untouched", title)
