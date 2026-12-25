@@ -9,18 +9,26 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// ErrHiddenTasks refuses a delete that would take along tasks the actor cannot
+// see. It matches ErrConflict.
+var ErrHiddenTasks = fmt.Errorf("%w: this branch holds restricted tasks", ErrConflict)
+
 // DeleteRoadmapNode removes a node; its subtree cascades via the parent_id
 // FK's ON DELETE CASCADE, evidence with it. It takes a manager of the node
 // (requireNodeManager): a delegate deletes below the node they were handed,
 // never that node. A subtree holding evidence or done or validated nodes is
 // deleted only with force, else ReplaceConflictError with History and the
 // counts; a forced discard of history leaves a note in the project feed
-// (rv5-TREEB-10).
+// (rv5-TREEB-10). One that holds a task the actor cannot see is refused
+// (ErrHiddenTasks), forced or not.
 func (s *Store) DeleteRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID, force bool) error {
 	var projectID uuid.UUID
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		var title string
-		if err := tx.QueryRow(ctx, `SELECT project_id, title FROM insideout.roadmap_nodes WHERE id = $1`, nodeID).Scan(&projectID, &title); err != nil {
+		var parentID *uuid.UUID
+		var open bool
+		if err := tx.QueryRow(ctx, `SELECT project_id, parent_id, title, insideout._page_open('task', id)
+			FROM insideout.roadmap_nodes WHERE id = $1`, nodeID).Scan(&projectID, &parentID, &title, &open); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -28,6 +36,13 @@ func (s *Store) DeleteRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID
 		}
 		if err := requireNodeManager(ctx, tx, nodeID, actorID); err != nil {
 			return err
+		}
+		var hidden int
+		if err := tx.QueryRow(ctx, `SELECT insideout._hidden_nodes($1)`, nodeID).Scan(&hidden); err != nil {
+			return err
+		}
+		if hidden > 0 {
+			return ErrHiddenTasks
 		}
 		var c ReplaceConflictError
 		if err := tx.QueryRow(ctx, `WITH RECURSIVE `+descendantsOf("$1")+`
@@ -48,8 +63,14 @@ func (s *Store) DeleteRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID
 		if !history {
 			return nil
 		}
+		// About the parent, so the note reaches those who see where the node was,
+		// a restricted one unnamed.
+		what := fmt.Sprintf("%q", title)
+		if !open {
+			what = "a restricted task"
+		}
 		_, err := addProjectUpdateTx(ctx, tx, actorID, projectID, "note",
-			fmt.Sprintf("Deleted %q (%d nodes), discarding %s", title, c.LiveCount, discardedHistory(&c)), nil)
+			fmt.Sprintf("Deleted %s (%d nodes), discarding %s", what, c.LiveCount, discardedHistory(&c)), parentID)
 		return err
 	})
 	if err != nil {

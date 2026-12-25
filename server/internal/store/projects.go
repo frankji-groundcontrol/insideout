@@ -29,6 +29,11 @@ type Project struct {
 	// PrdID is the PRD the project was built from, nil for a project made
 	// by hand (rv5-PARB-03). Reads compute it.
 	PrdID *uuid.UUID
+	// Restricted: only named people open the project, not the whole workspace.
+	Restricted bool
+	// Access is the reading actor's level. AccessNone is someone who holds a
+	// task or PRD inside: they get the project's name and nothing else of it.
+	Access Access
 }
 
 // ProjectWithLatest is a project annotated with its most recent update (if
@@ -40,11 +45,11 @@ type ProjectWithLatest struct {
 	LatestUpdateAt      *time.Time
 }
 
-const projectColumns = `id, workspace_id, title, description, owner_id, created_by, status, repo_url, created_at, updated_at`
+const projectColumns = `id, workspace_id, title, description, owner_id, created_by, status, repo_url, created_at, updated_at, restricted`
 
 func scanProject(row pgx.Row) (*Project, error) {
 	var p Project
-	err := row.Scan(&p.ID, &p.WorkspaceID, &p.Title, &p.Description, &p.OwnerID, &p.CreatedBy, &p.Status, &p.RepoURL, &p.CreatedAt, &p.UpdatedAt)
+	err := row.Scan(&p.ID, &p.WorkspaceID, &p.Title, &p.Description, &p.OwnerID, &p.CreatedBy, &p.Status, &p.RepoURL, &p.CreatedAt, &p.UpdatedAt, &p.Restricted)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -57,10 +62,19 @@ const prdOfProject = `(SELECT id FROM insideout.prds WHERE project_id = p.id ORD
 
 // markViewerFields computes the read-only fields of p inside the caller's
 // transaction: CanWritePlan, from the same SQL rule the roadmap policies use,
-// and PrdID.
+// PrdID and Access.
 func markViewerFields(ctx context.Context, tx pgx.Tx, p *Project, actorID uuid.UUID) error {
-	return tx.QueryRow(ctx, `SELECT insideout._is_plan_writer(p.id, $2), `+prdOfProject+`
-		FROM (SELECT $1::uuid AS id) p`, p.ID, actorID).Scan(&p.CanWritePlan, &p.PrdID)
+	err := tx.QueryRow(ctx, `SELECT insideout._is_plan_writer(p.id, $2), `+prdOfProject+`, insideout._page_level('project', p.id, $2)
+		FROM (SELECT $1::uuid AS id) p`, p.ID, actorID).Scan(&p.CanWritePlan, &p.PrdID, &p.Access)
+	p.withhold()
+	return err
+}
+
+// withhold leaves a reader without access the project's name and dates.
+func (p *Project) withhold() {
+	if p.Access == AccessNone {
+		p.Description, p.Status, p.RepoURL, p.OwnerID = "", "", "", nil
+	}
 }
 
 // CreateProject requires actorID to currently be a workspace member,
@@ -103,7 +117,8 @@ func (s *Store) ListProjectsForWorkspace(ctx context.Context, actorID, workspace
 
 		rows, err := tx.Query(ctx, `
 			SELECT `+qualifyColumns("p", projectColumns)+`,
-			       lu.kind, lu.content, lu.created_at, insideout._is_plan_writer(p.id, $2), `+prdOfProject+`
+			       lu.kind, lu.content, lu.created_at, insideout._is_plan_writer(p.id, $2), `+prdOfProject+`,
+			       insideout._project_level(p.id, p.workspace_id, p.owner_id, p.restricted, $2)
 			FROM insideout.projects p
 			LEFT JOIN LATERAL (
 				SELECT kind, content, created_at
@@ -123,10 +138,11 @@ func (s *Store) ListProjectsForWorkspace(ctx context.Context, actorID, workspace
 
 		for rows.Next() {
 			var pw ProjectWithLatest
-			if err := rows.Scan(&pw.ID, &pw.WorkspaceID, &pw.Title, &pw.Description, &pw.OwnerID, &pw.CreatedBy, &pw.Status, &pw.RepoURL, &pw.CreatedAt, &pw.UpdatedAt,
-				&pw.LatestUpdateKind, &pw.LatestUpdateContent, &pw.LatestUpdateAt, &pw.CanWritePlan, &pw.PrdID); err != nil {
+			if err := rows.Scan(&pw.ID, &pw.WorkspaceID, &pw.Title, &pw.Description, &pw.OwnerID, &pw.CreatedBy, &pw.Status, &pw.RepoURL, &pw.CreatedAt, &pw.UpdatedAt, &pw.Restricted,
+				&pw.LatestUpdateKind, &pw.LatestUpdateContent, &pw.LatestUpdateAt, &pw.CanWritePlan, &pw.PrdID, &pw.Access); err != nil {
 				return err
 			}
+			pw.withhold()
 			out = append(out, pw)
 		}
 		return rows.Err()
@@ -137,8 +153,8 @@ func (s *Store) ListProjectsForWorkspace(ctx context.Context, actorID, workspace
 	return out, nil
 }
 
-// GetProjectForMember returns the project only if viewerID is a member of
-// its workspace.
+// GetProjectForMember returns the project only if viewerID may know of it:
+// AccessNone means its name alone.
 func (s *Store) GetProjectForMember(ctx context.Context, projectID, viewerID uuid.UUID) (*Project, error) {
 	var p *Project
 	err := s.withUserContext(ctx, viewerID, func(tx pgx.Tx) error {
@@ -173,17 +189,16 @@ type ProjectUpdateFields struct {
 	ClearOwner bool
 }
 
-// ErrHandoverNeedsAdmin is the ErrForbidden a project's owner gets for one thing
+// ErrHandoverNeedsAdmin is the ErrForbidden a project's editor gets for one thing
 // only: asking to give the project to someone else, or to nobody, without being
 // a workspace admin. errors.Is(err, ErrForbidden) holds for it too.
 var ErrHandoverNeedsAdmin = fmt.Errorf("%w: giving a project to someone else needs a workspace admin", ErrForbidden)
 
-// UpdateProject requires actorID to be the project's owner or the
-// workspace's admin, re-checked transactionally. Changing the owner is
-// narrower: an owner who is not a workspace admin may edit the project but
-// not give it away, and gets ErrHandoverNeedsAdmin before the UPDATE is tried.
+// UpdateProject takes Edit on the project. Changing the owner is narrower:
+// someone who is not a workspace admin may edit the project but not give it
+// away, and gets ErrHandoverNeedsAdmin before the UPDATE is tried.
 // Omitting the owner (OwnerID nil, ClearOwner false) keeps the current one,
-// so that edit is still the owner's. ClearOwner, or a different OwnerID, is
+// so that edit stays an edit. ClearOwner, or a different OwnerID, is
 // a hand-over. A new owner who is not a member of the workspace is
 // ErrValidation. No explicit row lock (FOR UPDATE) — see the comment on
 // requireCreatorOrAdmin in workspaces.go for why: this table's SELECT policy
@@ -203,22 +218,21 @@ func (s *Store) UpdateProject(ctx context.Context, actorID, projectID uuid.UUID,
 			return err
 		}
 
-		// The owner needs no other standing for an edit that keeps the owner,
-		// including one that leaves the owner out. Any hand-over needs an admin.
-		isOwner := ownerID != nil && *ownerID == actorID
+		// Edit does for a change that keeps the owner, including one that leaves
+		// the owner out. Any hand-over needs an admin.
+		if err := requirePage(ctx, tx, PageProject, projectID, actorID, AccessEdit); err != nil {
+			return err
+		}
 		omitted := !f.ClearOwner && f.OwnerID == nil
 		sameOwner := !f.ClearOwner && f.OwnerID != nil && ownerID != nil && *f.OwnerID == *ownerID
 		keepsOwner := omitted || sameOwner
-		if !isOwner || !keepsOwner {
-			role, err := requireMember(ctx, tx, workspaceID, actorID)
+		if !keepsOwner {
+			err := requireAdminMember(ctx, tx, workspaceID, actorID)
+			if errors.Is(err, ErrForbidden) {
+				return ErrHandoverNeedsAdmin
+			}
 			if err != nil {
 				return err
-			}
-			if role != "admin" {
-				if isOwner {
-					return ErrHandoverNeedsAdmin
-				}
-				return ErrForbidden
 			}
 		}
 
@@ -262,11 +276,8 @@ func (s *Store) UpdateProject(ctx context.Context, actorID, projectID uuid.UUID,
 }
 
 // updateProjectRow is the one UPDATE of a project's editable fields. Who may
-// call it is decided by UpdateProject before it gets here. The projects_update
-// policy has a USING clause and no WITH CHECK, so Postgres judges the new row
-// by USING too and refuses an owner who is not an admin and changes owner_id
-// with 42501; UpdateProject spares the caller that, and this maps it to
-// ErrForbidden for a caller whose standing changed after the check.
+// call it is decided by UpdateProject before it gets here. The database refuses
+// a caller whose standing changed since (42501): that is ErrForbidden.
 func updateProjectRow(ctx context.Context, tx pgx.Tx, projectID uuid.UUID, f ProjectUpdateFields) (*Project, error) {
 	p, err := scanProject(tx.QueryRow(ctx, `
 		UPDATE insideout.projects

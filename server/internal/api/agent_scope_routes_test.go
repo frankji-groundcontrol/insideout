@@ -104,6 +104,19 @@ var agentAllowedRoutes = []string{
 // (proposal decision, Commit, approve or reject), the instance (admin), every
 // delete, and anything no agent tool calls.
 var humanOnlyRoutes = []string{
+	"GET /api/v1/projects/{pid}/access",
+	"PATCH /api/v1/projects/{pid}/access",
+	"PUT /api/v1/projects/{pid}/access/{userId}",
+	"DELETE /api/v1/projects/{pid}/access/{userId}",
+	"GET /api/v1/prds/{pid}/access",
+	"PATCH /api/v1/prds/{pid}/access",
+	"PUT /api/v1/prds/{pid}/access/{userId}",
+	"DELETE /api/v1/prds/{pid}/access/{userId}",
+	"GET /api/v1/roadmap/{pid}/access",
+	"PATCH /api/v1/roadmap/{pid}/access",
+	"PUT /api/v1/roadmap/{pid}/access/{userId}",
+	"DELETE /api/v1/roadmap/{pid}/access/{userId}",
+	"POST /api/v1/workspaces/{id}/transfer",
 	"POST /api/v1/agent/proposals/{uid}/decision",
 	"POST /api/v1/prds/{id}/commit",
 	"POST /api/v1/agent/token",

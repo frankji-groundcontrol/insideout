@@ -1,7 +1,8 @@
 # 2026-12-26 — Task management: My Work, permissions, deadlines, alerts
 
-**Status:** step 1 built and verified on a branch
-([changelog](../changelogs/2026-12-26-my-work-page.md)); steps 2 to 5 not started. The owner approved the design on 2026-12-26.
+**Status:** step 1 merged (#62,
+[changelog](../changelogs/2026-12-26-my-work-page.md)); step 2's
+server half built ([changelog](../changelogs/2026-12-26-page-access.md)), its pages next. The owner approved the design on 2026-12-26.
 
 **Goal:** each person works from one tree of their own tasks. Managers see
 whether agreed dates are met. Urgent requests cannot be missed. A page's owner
@@ -38,6 +39,36 @@ A page at `/my-work` with every task the person is in charge of, across projects
 - A hidden task still counts in totals. Where it blocks someone it reads
   "Restricted task" with its owner, its due date and "Ask for access".
 - The coach, search, exports, CLI and agents follow the person's rights.
+
+### How step 2 is built
+
+Two pull requests: the rule and its API, then the pages. Until the second lands nobody
+can restrict anything, so the first changes nothing a person sees, except ideas (below).
+
+- **One rule, in the database.** `_project_level`, `_prd_level` and `_node_level` give a
+  person's level on a page: 0 none, 1 view, 2 edit, 3 manage. Every read policy asks them,
+  so the API, the coach, search, export, CLI and agents follow without a check of their own.
+- **Data:** `restricted` on projects, PRDs and tasks (the page does not follow its parent),
+  and `page_grants` (page, person, level, this page only or below too).
+- **Always 3:** workspace owner and managers, the project's owner, a PRD's author, whoever
+  is in charge of the task or one above it. Otherwise the highest grant that reaches the
+  page; with nothing restricted on the way up, at least 1 for every member.
+- **Edit** on a project covers its details and tasks. Replacing the plan, the repo link,
+  validation and proposal decisions stay with the project's owner and managers, as today.
+- **Restricting copies** the people who had access by name, so only "everyone in the
+  workspace" falls away and nobody shuts themselves out.
+- **Handing a task back** leaves the person a view of it if they would lose sight of it.
+- **A project you may not open** still shows its name when you hold a task or PRD in it,
+  and nothing else of it.
+- **Hidden tasks** count in totals and still block. Deleting or replacing a branch that
+  holds one is refused for someone who cannot see it.
+- **The feed** shows a line about a task only to those who see the task. A line about a
+  deleted task needs Edit on the project.
+- **Workspace owner** is `workspaces.creator_id`, made transferable; they cannot be demoted
+  or removed, and hand over before leaving.
+- **Ideas:** until now a workspace admin could open or drop another person's idea by its
+  address. That ends: only the author can.
+- **"Ask for access"** moves to step 4: a request nobody is told about helps no one.
 
 ## Step 3 — Deadlines
 

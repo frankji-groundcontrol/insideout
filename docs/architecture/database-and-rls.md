@@ -68,9 +68,9 @@ not the table owner, so RLS applies to the runtime login. DEFINER
 helpers run as `insideout_owner` (NOSUPERUSER, `BYPASSRLS`) so membership
 lookups do not recurse under FORCE RLS.
 
-21 tables carry RLS, every one of them `FORCE`d (`workspace_memberships` too,
+24 tables carry RLS, every one of them `FORCE`d (`workspace_memberships` too,
 since the 2026-08-19 role split): `agent_conversations`, `agent_files`, `agent_images`,
-`agent_messages`, `agent_prd_writes`, `ai_runs`, `ideas`, `prd_commits`, `prd_facts`, `prd_reviews`, `prd_revisions`, `prds`, `project_updates`,
+`agent_messages`, `agent_prd_writes`, `ai_runs`, `ideas`, `page_grants`, `prd_commits`, `prd_facts`, `prd_reviews`, `prd_revisions`, `prds`, `project_updates`,
 `projects`, `proposal_decisions`, `proposal_items`, `roadmap_dependencies`,
 `roadmap_evidence`,
 `roadmap_node_assignments`, `roadmap_nodes`, `users`, `workspace_memberships`
@@ -130,39 +130,26 @@ Authorship is not membership (SEC-11). The author branches of `ideas_select`,
 drop and convert over the ideas they wrote there, cannot insert a PRD into it,
 and can no longer edit or snapshot their PRDs or edit or delete their project
 updates. The admin branches need no change, since `_is_admin` implies
-membership.
+membership; those on ideas are gone since `20261228120000_private_ideas.sql`.
 
-Roadmap tree writes follow one rule in SQL (rv5 row 2.2, migration
-`20261121100000_roadmap_node_writer.sql`): `insideout._can_write_node(node,
-user)` is true for the project owner, a workspace admin of the node's
-workspace (`insideout._is_plan_writer(project, user)`), or a current member who
-owns the node or any ancestor of it. The functions are `SECURITY DEFINER`,
-owned by `insideout_owner`, `STABLE`, with `search_path = insideout, pg_temp`:
-a policy on `roadmap_nodes` that queried `roadmap_nodes` itself would recurse
-(42P17, BUG-007). The `roadmap_nodes` update and delete policies call it on
-the row; the insert policy calls it on the parent (a root takes
-`_is_plan_writer`) and still pins `created_by` to the caller; the
-`roadmap_evidence` insert policy calls it on the node. Insert and update also
-require a child's `project_id` to equal its parent's, read through the
-`SECURITY DEFINER` helper `insideout._node_project(node)`, so a writable
-parent cannot link a row into another tenant's project, and an update may
-not change `project_id`. Select stays
-workspace-wide. The policies hold less than the store: they judge the row
-where it stood when the statement started, so a raw `UPDATE` can still move
-a writable row anywhere inside its project, and the rules for a delegate's
-own root are not in SQL. The Go store calls the same function through
-`requireNodeWriter` (`server/internal/store/authz.go`) and adds what a policy
-cannot see: moving, deleting or reassigning a node takes `requireNodeManager`
-(a plan writer, or a writer of the node's parent), so a delegate never moves,
-deletes or reassigns the node they were handed. Validation, replacing the
-whole tree and proposals stay with `requirePlanWriter`. Pinned by
-`server/internal/store/roadmap_delegate_test.go`, raw SQL included.
+Who may read and change a project, a PRD or a roadmap node is one rule in SQL,
+described in [page access](./page-access.md). Its functions are `SECURITY DEFINER`,
+owned by `insideout_owner`, `STABLE`, with `search_path = insideout, pg_temp`: a policy
+on `roadmap_nodes` that queried `roadmap_nodes` itself would recurse (42P17, BUG-007).
+Insert and update on `roadmap_nodes` also require a child's `project_id` to equal its
+parent's (`insideout._node_project`), and an update may not change `project_id`.
+Triggers hold `restricted` to a manager of the page and `projects.owner_id` to a
+workspace admin. The policies hold less than the store: they judge a row where it stood
+when the statement started, so a raw `UPDATE` can still move a writable row anywhere
+inside its project; what a move, a delete or a new person in charge takes is in
+`server/internal/store/authz.go`. Pinned by `page_access_test.go` and
+`roadmap_delegate_test.go`, raw SQL included.
 
 Every change of a node's owner is recorded (rv5 row 2.6, migration
 `20261121110000_roadmap_node_assignments.sql`): the append-only
 `insideout.roadmap_node_assignments` (node, from user, to user, assigned by,
 kind `delegate`, `handback` or `cleared`, a note of at most 500 characters,
-time) is readable by every member of the node's workspace and insertable only
+time) is readable by whoever sees the node and insertable only
 by a current member in their own name (`assigned_by = current_user_id()`);
 it has no update or delete policy. Its policies reach the workspace through
 `_node_project` and `_project_workspace`, never through `roadmap_nodes` under
@@ -174,7 +161,7 @@ nullable `node_id` (`ON DELETE SET NULL`) and the kinds `node_delegated`,
 
 The Go store checks the same: `requireMember` in `UpdateIdea`, `DropIdea` and
 `ConvertIdea` (and the membership predicate of `GetIdeaForMember`), and ahead
-of the author-or-admin rule in `requirePrdAuthorOrAdmin` (so `UpdateSections`
+of the level check in `requirePrdEditor` (so `UpdateSections`
 and `EnsureConversationForPrd`), `UpdatePrdStatus`, `CreateRevision`,
 `CreatePrdCommit`, `UpdateProjectUpdate` and `DeleteProjectUpdate`. Through
 `insideout_app` a removed member therefore gets `ErrNotFound` (RLS hides the

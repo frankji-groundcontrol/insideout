@@ -181,7 +181,7 @@ func (s *Store) EnsureConversationForPrd(ctx context.Context, actorID, prdID uui
 // check-then-insert window: the table has no unique key on the pair, so
 // concurrent starts would each add a row.
 func lockPrdConversations(ctx context.Context, tx pgx.Tx, prdID, actorID uuid.UUID) (*Prd, error) {
-	prd, err := requirePrdAuthorOrAdmin(ctx, tx, prdID, actorID)
+	prd, err := requirePrdEditor(ctx, tx, prdID, actorID)
 	if err != nil {
 		return nil, err
 	}

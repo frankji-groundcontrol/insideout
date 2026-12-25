@@ -21,7 +21,9 @@
       "validated": 0,
       "earliestDeadline": null
     },
-    "dependsOn": []
+    "dependsOn": [],
+    "access": "manage",
+    "restricted": false
   },
   {
     "id": "04a92124-4aaa-4ee0-a956-491ed5d65083",
@@ -45,7 +47,9 @@
       "validated": 0,
       "earliestDeadline": null
     },
-    "dependsOn": []
+    "dependsOn": [],
+    "access": "manage",
+    "restricted": false
   },
   {
     "id": "937a598a-2006-4a45-a969-cf810e458646",
@@ -69,7 +73,9 @@
       "validated": 0,
       "earliestDeadline": null
     },
-    "dependsOn": []
+    "dependsOn": [],
+    "access": "manage",
+    "restricted": false
   },
   {
     "id": "3db03d88-3120-4e80-9e7e-9f42294237c8",
@@ -93,6 +99,8 @@
       "validated": 0,
       "earliestDeadline": null
     },
-    "dependsOn": []
+    "dependsOn": [],
+    "access": "manage",
+    "restricted": false
   }
 ]

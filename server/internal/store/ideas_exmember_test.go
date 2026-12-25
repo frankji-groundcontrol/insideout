@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -53,22 +54,22 @@ func (f *exMemberFixture) remove(t *testing.T, st *Store) {
 	}
 }
 
-// wantUntouched reports unless the admin still sees both ideas exactly as gone
-// created them: no edit, no drop, no conversion took effect.
-func (f *exMemberFixture) wantUntouched(t *testing.T, st *Store) {
+// wantUntouched reports unless both ideas are exactly as gone created them: no edit, no drop, no conversion took effect.
+func (f *exMemberFixture) wantUntouched(t *testing.T) {
 	t.Helper()
-	ctx := context.Background()
-	edit, err := st.GetIdeaForMember(ctx, f.edit.ID, f.admin.ID)
-	if err != nil {
-		t.Fatalf("admin GetIdeaForMember: %v", err)
+	owner := rvStoreDbOwnerStore(t)
+	read := func(id uuid.UUID) *Idea {
+		idea, err := scanIdea(owner.Pool.QueryRow(context.Background(), `SELECT `+ideaColumns+` FROM insideout.ideas WHERE id = $1`, id))
+		if err != nil {
+			t.Fatalf("read idea: %v", err)
+		}
+		return idea
 	}
+	edit := read(f.edit.ID)
 	if edit.Title != "Keep" || edit.Content != "original" || edit.Status != "inbox" {
 		t.Errorf("a removed member's attempt took effect: idea is now %q/%q/%s, want Keep/original/inbox", edit.Title, edit.Content, edit.Status)
 	}
-	conv, err := st.GetIdeaForMember(ctx, f.conv.ID, f.admin.ID)
-	if err != nil {
-		t.Fatalf("admin GetIdeaForMember: %v", err)
-	}
+	conv := read(f.conv.ID)
 	if conv.Status != "inbox" || conv.PrdID != nil {
 		t.Errorf("a removed member converted an idea: status %s, prd %v, want inbox with no PRD", conv.Status, conv.PrdID)
 	}
@@ -159,7 +160,7 @@ func TestIdeasExMember_StoreAnswersNotFound(t *testing.T) {
 	_, _, err = st.ConvertIdea(ctx, f.gone.ID, f.conv.ID)
 	wantNotFound("removed member ConvertIdea", err)
 
-	f.wantUntouched(t, st)
+	f.wantUntouched(t)
 
 	if _, err := st.JoinWorkspace(ctx, f.gone.ID, f.ws.Code); err != nil {
 		t.Fatalf("rejoin: %v", err)
@@ -205,5 +206,5 @@ func TestIdeasExMember_GoLayerDenies(t *testing.T) {
 		t.Errorf("removed member ConvertIdea: want ErrForbidden, got err=%v (minted PRD: %v)", err, prd != nil)
 	}
 
-	f.wantUntouched(t, owner)
+	f.wantUntouched(t)
 }

@@ -143,6 +143,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerConversationImageRoutes(mux)
 	s.registerRoadmapRoutes(mux)
 	s.registerDelegationRoutes(mux)
+	s.registerPageAccessRoutes(mux)
 	s.registerDependencyRoutes(mux)
 	s.registerGithubRoutes(mux)
 	s.registerRoadmapAIRoutes(mux)

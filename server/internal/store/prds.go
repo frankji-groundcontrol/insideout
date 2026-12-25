@@ -62,13 +62,17 @@ type Prd struct {
 	CurrentRevision int
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	// Restricted: the PRD does not follow its project (or the workspace).
+	Restricted bool
+	// Access is the reading actor's level; the calls that answer a PRD set it.
+	Access Access
 }
 
-const prdColumns = `id, workspace_id, idea_id, project_id, author_id, title, sections, status, current_revision, created_at, updated_at`
+const prdColumns = `id, workspace_id, idea_id, project_id, author_id, title, sections, status, current_revision, created_at, updated_at, restricted`
 
 func scanPrd(row pgx.Row) (*Prd, error) {
 	var p Prd
-	err := row.Scan(&p.ID, &p.WorkspaceID, &p.IdeaID, &p.ProjectID, &p.AuthorID, &p.Title, &p.Sections, &p.Status, &p.CurrentRevision, &p.CreatedAt, &p.UpdatedAt)
+	err := row.Scan(&p.ID, &p.WorkspaceID, &p.IdeaID, &p.ProjectID, &p.AuthorID, &p.Title, &p.Sections, &p.Status, &p.CurrentRevision, &p.CreatedAt, &p.UpdatedAt, &p.Restricted)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -117,7 +121,10 @@ func (s *Store) GetPrdForMember(ctx context.Context, prdID, viewerID uuid.UUID) 
 			prdID, viewerID,
 		)
 		var scanErr error
-		prd, scanErr = scanPrd(row)
+		if prd, scanErr = scanPrd(row); scanErr != nil {
+			return scanErr
+		}
+		prd.Access, scanErr = pageLevel(ctx, tx, PagePrd, prdID, viewerID)
 		return scanErr
 	})
 	if err != nil {
@@ -126,8 +133,7 @@ func (s *Store) GetPrdForMember(ctx context.Context, prdID, viewerID uuid.UUID) 
 	return prd, nil
 }
 
-// UpdateSections requires actorID to be the PRD's author or a workspace
-// admin, and still a member of it. Only keys present in patch are
+// UpdateSections takes Edit on the PRD. Only keys present in patch are
 // changed; unknown keys are the caller's responsibility to validate
 // against PrdSectionKeys before calling (kept here so store stays a
 // thin, honest persistence layer).
@@ -166,7 +172,7 @@ func (s *Store) UpdateSections(ctx context.Context, actorID, prdID uuid.UUID, ti
 
 // updateSections is UpdateSections inside an open transaction.
 func updateSections(ctx context.Context, tx pgx.Tx, actorID, prdID uuid.UUID, title *string, patch map[string]string, expectedUpdatedAt *time.Time) (*Prd, error) {
-	prd, err := requirePrdAuthorOrAdmin(ctx, tx, prdID, actorID)
+	prd, err := requirePrdEditor(ctx, tx, prdID, actorID)
 	if err != nil {
 		return nil, err
 	}
@@ -206,23 +212,24 @@ func writeSections(ctx context.Context, tx pgx.Tx, prdID uuid.UUID, title *strin
 	if expectedUpdatedAt != nil && errors.Is(err, ErrNotFound) {
 		return nil, ErrConflict // someone saved since the caller's read
 	}
+	if err != nil {
+		return nil, err
+	}
+	err = tx.QueryRow(ctx, `SELECT insideout._page_level('prd', $1, insideout.current_user_id())`, prdID).Scan(&updated.Access)
 	return updated, err
 }
 
-// requirePrdAuthorOrAdmin returns the PRD row, not locked, if actorID is its
-// author or the workspace's admin and still a member of the workspace (SEC-11:
-// authorship outlives membership); must run inside an open transaction.
-func requirePrdAuthorOrAdmin(ctx context.Context, tx pgx.Tx, prdID, actorID uuid.UUID) (*Prd, error) {
-	row := tx.QueryRow(ctx, `SELECT `+prdColumns+` FROM insideout.prds WHERE id = $1`, prdID)
-	prd, err := scanPrd(row)
+// requirePrdEditor returns the PRD row, not locked, if actorID has Edit on it;
+// must run inside an open transaction.
+func requirePrdEditor(ctx context.Context, tx pgx.Tx, prdID, actorID uuid.UUID) (*Prd, error) {
+	prd, err := scanPrd(tx.QueryRow(ctx, `SELECT `+prdColumns+` FROM insideout.prds WHERE id = $1`, prdID))
 	if err != nil {
 		return nil, err
 	}
-	role, err := requireMember(ctx, tx, prd.WorkspaceID, actorID)
-	if err != nil {
+	if prd.Access, err = pageLevel(ctx, tx, PagePrd, prdID, actorID); err != nil {
 		return nil, err
 	}
-	if prd.AuthorID != actorID && role != "admin" {
+	if prd.Access < AccessEdit {
 		return nil, ErrForbidden
 	}
 	return prd, nil
@@ -278,7 +285,10 @@ func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, n
 			RETURNING `+prdColumns, prdID, newStatus,
 		)
 		var scanErr error
-		updated, scanErr = scanPrd(updatedRow)
+		if updated, scanErr = scanPrd(updatedRow); scanErr != nil {
+			return scanErr
+		}
+		updated.Access, scanErr = pageLevel(ctx, tx, PagePrd, prdID, actorID)
 		return scanErr
 	})
 	if err != nil {

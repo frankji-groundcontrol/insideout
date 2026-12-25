@@ -10,6 +10,10 @@ path and current warnings, never history.
 
 ## What to do next
 
+**2026-12-26: page access is in the server** ([how it works](architecture/page-access.md)):
+run `insideout migrate` before starting a server with this code. Its pages are next, then
+deadlines, in [task management](plans/2026-12-26-task-management.md).
+
 **2026-12-25: the web coach is an agent in the browser**
 ([changelog](changelogs/2026-12-25-browser-coach-panel.md)). Run
 `insideout migrate` before starting a server with this code; the newest

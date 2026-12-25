@@ -56,7 +56,7 @@ func claimStartedLeaf(ctx context.Context, tx pgx.Tx, nodeID, actorID uuid.UUID,
 		return nil
 	}
 	var leaf bool
-	if err := tx.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM insideout.roadmap_nodes WHERE parent_id = $1)`,
+	if err := tx.QueryRow(ctx, `SELECT NOT insideout._has_children($1)`,
 		nodeID).Scan(&leaf); err != nil || !leaf {
 		return err
 	}

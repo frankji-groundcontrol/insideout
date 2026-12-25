@@ -63,7 +63,14 @@ func (s *Store) EraseUser(ctx context.Context, userID uuid.UUID) error {
 			`INSERT INTO insideout.roadmap_node_assignments (node_id, from_user_id, assigned_by, kind)
 			 SELECT n.id, $1, $1, 'cleared' FROM insideout.roadmap_nodes n
 			 WHERE n.owner_user_id = $1 AND insideout._is_member(insideout._project_workspace(n.project_id), $1)`,
+			// A task must stay visible to whoever lets go of it (the update is
+			// judged by the read policy too), so each gets a view grant first.
+			`INSERT INTO insideout.page_grants (workspace_id, node_id, user_id, level, created_by)
+			 SELECT insideout._project_workspace(n.project_id), n.id, $1, 1, $1 FROM insideout.roadmap_nodes n
+			 WHERE n.owner_user_id = $1 AND insideout._is_member(insideout._project_workspace(n.project_id), $1)
+			 ON CONFLICT DO NOTHING`,
 			`UPDATE insideout.roadmap_nodes SET owner_user_id = NULL WHERE owner_user_id = $1`,
+			`DELETE FROM insideout.page_grants WHERE user_id = $1`,
 			`DELETE FROM insideout.workspace_memberships WHERE user_id = $1`,
 		}
 		for _, q := range statements {

@@ -191,7 +191,7 @@ var expandFailAt int
 // ExpandRoadmapNode inserts all proposed children under parentID in one
 // transaction — either the whole AI expansion lands or none of it does.
 // Children append after any existing siblings. It takes a writer of the parent
-// (requireNodeWriter: a delegate breaks down inside their subtree), and each
+// (requireWriterUnder: a delegate breaks down inside their subtree), and each
 // child goes in through createRoadmapNodeTx, behind the same per-project lock
 // as a manual add.
 func (s *Store) ExpandRoadmapNode(ctx context.Context, actorID, parentID uuid.UUID, children []RoadmapPlanNode) ([]RoadmapNode, error) {
@@ -206,7 +206,7 @@ func (s *Store) ExpandRoadmapNode(ctx context.Context, actorID, parentID uuid.UU
 			return err
 		}
 		// Up front, so an expansion with nothing to add is refused too.
-		if err := requireNodeWriter(ctx, tx, parentID, actorID); err != nil {
+		if err := requireWriterUnder(ctx, tx, projectID, &parentID, actorID); err != nil {
 			return err
 		}
 		var ids []uuid.UUID
@@ -274,8 +274,9 @@ func (s *Store) EnsureProjectForPrd(ctx context.Context, actorID, prdID uuid.UUI
 		var linkedProject *uuid.UUID
 		var title string
 		var authorID uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT workspace_id, project_id, title, author_id FROM insideout.prds WHERE id = $1`, prdID).
-			Scan(&workspaceID, &linkedProject, &title, &authorID)
+		var restricted bool
+		err := tx.QueryRow(ctx, `SELECT workspace_id, project_id, title, author_id, restricted FROM insideout.prds WHERE id = $1`, prdID).
+			Scan(&workspaceID, &linkedProject, &title, &authorID, &restricted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -298,14 +299,23 @@ func (s *Store) EnsureProjectForPrd(ctx context.Context, actorID, prdID uuid.UUI
 		}
 
 		row := tx.QueryRow(ctx, `
-			INSERT INTO insideout.projects (workspace_id, title, description, owner_id, created_by)
-			VALUES ($1, $2, '', $3, $3)
+			INSERT INTO insideout.projects (workspace_id, title, description, owner_id, created_by, restricted)
+			VALUES ($1, $2, '', $3, $3, $4)
 			RETURNING `+projectColumns,
-			workspaceID, title, actorID,
+			workspaceID, title, actorID, restricted,
 		)
 		proj, err := scanProject(row)
 		if err != nil {
 			return err
+		}
+		// A restricted PRD builds a restricted project for the same people.
+		if restricted {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO insideout.page_grants (workspace_id, project_id, user_id, level, created_by)
+				SELECT workspace_id, $2, user_id, level, $3 FROM insideout.page_grants WHERE prd_id = $1`,
+				prdID, proj.ID, actorID); err != nil {
+				return err
+			}
 		}
 		tag, err := tx.Exec(ctx, `UPDATE insideout.prds SET project_id = $2 WHERE id = $1`, prdID, proj.ID)
 		if err != nil {

@@ -31,12 +31,23 @@ type nodeLinkView struct {
 	Title     string `json:"title"`
 	Status    string `json:"status"`
 	OwnerName string `json:"ownerName,omitempty"`
+	// Restricted: the caller cannot open it, so title is empty.
+	Restricted bool    `json:"restricted,omitempty"`
+	Deadline   *string `json:"deadline,omitempty"`
+}
+
+func rfc3339(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := t.Format(time.RFC3339)
+	return &s
 }
 
 func linkViews(links []store.RoadmapLink) []nodeLinkView {
 	out := make([]nodeLinkView, len(links))
 	for i, l := range links {
-		out[i] = nodeLinkView{ID: l.ID.String(), Title: l.Title, Status: l.Status, OwnerName: l.OwnerName}
+		out[i] = nodeLinkView{ID: l.ID.String(), Title: l.Title, Status: l.Status, OwnerName: l.OwnerName, Restricted: l.Restricted, Deadline: rfc3339(l.Deadline)}
 	}
 	return out
 }

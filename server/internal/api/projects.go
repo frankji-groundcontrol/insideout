@@ -43,6 +43,11 @@ type projectView struct {
 	// PrdID is the PRD the project was built from, null for a project made
 	// by hand (rv5-PARB-03).
 	PrdID *string `json:"prdId"`
+	// Access is the caller's level: view, edit or manage, or none when they
+	// only hold a task or PRD inside, and the title is all they get.
+	// Restricted: only named people open it, not the whole workspace.
+	Access     string `json:"access"`
+	Restricted bool   `json:"restricted"`
 }
 
 // quietAfter is the board's quiet-project threshold (FEAT-01): an active
@@ -96,6 +101,8 @@ func projectResponse(p store.ProjectWithLatest, now time.Time) projectView {
 		LatestUpdateContent: previewRunes(p.LatestUpdateContent),
 		CanWritePlan:        p.CanWritePlan,
 		PrdID:               uuidString(p.PrdID),
+		Access:              p.Access.String(),
+		Restricted:          p.Restricted,
 	}
 	if p.OwnerID != nil {
 		id := p.OwnerID.String()
@@ -249,7 +256,7 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 			store.ErrNotFound:           "project not found",
 			store.ErrValidation:         "ownerId must be a member of this workspace",
 			store.ErrHandoverNeedsAdmin: "only a workspace admin can give the project to someone else or leave it without an owner",
-			store.ErrForbidden:          "only the project owner or a workspace admin can do this",
+			store.ErrForbidden:          "you need Edit access to this project",
 		})
 		return
 	}

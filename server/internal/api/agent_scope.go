@@ -163,6 +163,20 @@ var agentRoutePolicy = map[string]agentAccess{
 	// Ownership is write authority: a human decision (owner decision 4).
 	"POST /api/v1/roadmap/{nid}/delegate": humanOnly,
 	"POST /api/v1/roadmap/{nid}/handback": humanOnly,
+	// So are who can open a page and whose workspace it is.
+	"GET /api/v1/projects/{pid}/access":             humanOnly,
+	"PATCH /api/v1/projects/{pid}/access":           humanOnly,
+	"PUT /api/v1/projects/{pid}/access/{userId}":    humanOnly,
+	"DELETE /api/v1/projects/{pid}/access/{userId}": humanOnly,
+	"GET /api/v1/prds/{pid}/access":                 humanOnly,
+	"PATCH /api/v1/prds/{pid}/access":               humanOnly,
+	"PUT /api/v1/prds/{pid}/access/{userId}":        humanOnly,
+	"DELETE /api/v1/prds/{pid}/access/{userId}":     humanOnly,
+	"GET /api/v1/roadmap/{pid}/access":              humanOnly,
+	"PATCH /api/v1/roadmap/{pid}/access":            humanOnly,
+	"PUT /api/v1/roadmap/{pid}/access/{userId}":     humanOnly,
+	"DELETE /api/v1/roadmap/{pid}/access/{userId}":  humanOnly,
+	"POST /api/v1/workspaces/{id}/transfer":         humanOnly,
 }
 
 // agentMayCall reports whether an agent-scope token may call the route the mux

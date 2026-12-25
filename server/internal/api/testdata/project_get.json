@@ -10,6 +10,8 @@
   "flagged": false,
   "canWritePlan": true,
   "prdId": null,
+  "access": "manage",
+  "restricted": false,
   "updates": [
     {
       "id": "32ef2c1b-20a2-470a-adc5-6e5f5bf30731",

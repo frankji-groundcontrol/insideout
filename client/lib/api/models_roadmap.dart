@@ -1,3 +1,5 @@
+import 'models_access.dart';
+
 class RoadmapNode {
   RoadmapNode({
     required this.id,
@@ -19,6 +21,9 @@ class RoadmapNode {
     this.canWrite = false,
     this.rollup = const RoadmapRollup(),
     this.dependsOn = const [],
+    this.access = 'view',
+    this.restricted = false,
+    this.restrictedWaits = const [],
   });
 
   final String id;
@@ -58,6 +63,15 @@ class RoadmapNode {
   /// tree cannot draw. Oldest link first.
   final List<String> dependsOn;
 
+  /// The caller's level on this node: view, edit or manage.
+  final String access;
+
+  /// Only named people open the node: it does not follow what it hangs from.
+  final bool restricted;
+
+  /// The unfinished nodes in [dependsOn] the caller cannot open.
+  final List<RestrictedTask> restrictedWaits;
+
   factory RoadmapNode.fromJson(Map<String, dynamic> j) => RoadmapNode(
     id: j['id'] as String,
     projectId: j['projectId'] as String,
@@ -81,6 +95,12 @@ class RoadmapNode {
         : const RoadmapRollup(),
     dependsOn: [
       for (final id in (j['dependsOn'] as List?) ?? const []) id as String,
+    ],
+    access: (j['access'] as String?) ?? 'view',
+    restricted: (j['restricted'] as bool?) ?? false,
+    restrictedWaits: [
+      for (final t in (j['restrictedWaits'] as List?) ?? const [])
+        RestrictedTask.fromJson(t as Map<String, dynamic>),
     ],
   );
 }
