@@ -9,6 +9,7 @@ import '../../chrome/loop_focus.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
+import '../../session/time_zone.dart';
 import '../../theme/block_action_card.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
@@ -23,6 +24,7 @@ import 'block_refresh.dart';
 import '../project/project_header.dart';
 import 'board_project_card.dart';
 import 'quick_capture_fab.dart';
+import 'time_zone_card.dart';
 import 'workspace_prd_list.dart';
 
 // N1: the square quick-capture FAB floats over the dock's top-right corner.
@@ -223,6 +225,12 @@ class _WorkspacePageState extends State<WorkspacePage> {
               label: l10n.t('workspace.settings'),
               onTap: () => context.go('/workspace/${widget.id}/settings'),
             ),
+            if (data.ws.canEdit &&
+                data.ws.timeZone == 'UTC' &&
+                (deviceTimeZone() ?? 'UTC') != 'UTC') ...[
+              const SizedBox(height: Cobalt.space3),
+              TimeZoneCard(workspace: data.ws, onChanged: _reload),
+            ],
             // Only what the server would let this viewer do (rv5-FE-05).
             if (data.ws.canEdit || data.ws.canDelete) ...[
               const SizedBox(height: Cobalt.space4),

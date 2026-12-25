@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/models.dart';
+import 'package:insideout/features/project/roadmap_prd_link.dart';
 import 'package:insideout/features/project/roadmap_progress_view.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +18,7 @@ Future<void> _pump(WidgetTester tester, String locale) async {
         'id': 'me',
         'title': 'Match explanation copy',
         'status': 'pending',
+        'prd': {'prdId': 'x', 'title': 'Match', 'section': 'goals'},
       }),
       ProgressItem.fromJson({
         'id': 'dd',
@@ -46,6 +48,7 @@ void main() {
     await _pump(tester, 'en-US');
     expect(find.text('Waits on: Compatibility scoring'), findsOneWidget);
     expect(find.textContaining('Waits on'), findsOneWidget);
+    expect(find.byType(PrdLinkMark), findsOneWidget);
   });
 
   testWidgets('the waits-on line reads in Chinese', (tester) async {

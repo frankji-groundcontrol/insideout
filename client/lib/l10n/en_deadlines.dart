@@ -31,6 +31,9 @@ const enDeadlines = <String, String>{
   'deadline.mark': 'The due date waits for your answer',
   'workspace.timeZone': 'Time zone: {zone}',
   'workspace.timeZoneHint': 'A task is late once its due day ends here.',
+  'workspace.timeZoneOther': 'Choose a time zone',
+  'workspace.timeZoneSearch': 'City or region',
+  'workspace.timeZoneNone': 'No time zone with that name.',
   'workspace.timeZoneUse': 'Use {zone}',
   'error.deadlineSuggest':
       'This date is agreed with someone else. Suggest another instead.',

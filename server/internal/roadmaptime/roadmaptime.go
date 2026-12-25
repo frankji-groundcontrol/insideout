@@ -53,8 +53,18 @@ type Node struct {
 	Leaf       bool
 	Acceptance string
 	OwnerName  string
+	Prd        *Prd
 	// WaitsOn: the unfinished nodes this one waits on.
 	WaitsOn []Ref
+}
+
+// Prd is the PRD section a node comes from. Changed: a commit has changed its
+// text since the node was linked.
+type Prd struct {
+	PrdID   string `json:"prdId"`
+	Title   string `json:"title"`
+	Section string `json:"section"`
+	Changed bool   `json:"changed"`
 }
 
 // Ref names a node another waits on.
@@ -77,6 +87,7 @@ type ProgressItem struct {
 	Acceptance string     `json:"acceptance,omitempty"`
 	OwnerName  string     `json:"ownerName,omitempty"`
 	WaitsOn    []Ref      `json:"waitsOn,omitempty"`
+	Prd        *Prd       `json:"prd,omitempty"`
 }
 
 // Progress is PRODUCT.md's default Roadmap view: Now is dominant,
@@ -139,7 +150,7 @@ func Assemble(nodes []Node, now time.Time) Progress {
 func Finished(status string) bool { return status == "done" || status == "validated" }
 
 func item(n Node, now time.Time) ProgressItem {
-	it := ProgressItem{ID: n.ID, Title: n.Title, Status: n.Status, Deadline: n.Deadline, Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: n.WaitsOn}
+	it := ProgressItem{ID: n.ID, Title: n.Title, Status: n.Status, Deadline: n.Deadline, Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: n.WaitsOn, Prd: n.Prd}
 	if n.Deadline != nil {
 		// Readers take the date as written, which has to be the UTC one.
 		utc := n.Deadline.UTC()

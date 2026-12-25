@@ -10,6 +10,7 @@ import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import 'roadmap_band_scaffold.dart';
 import 'roadmap_glance_lines.dart';
+import 'roadmap_prd_link.dart';
 import 'roadmap_window_layer.dart';
 
 /// FEAT-05 — PRODUCT.md's default Progress view, rendered from
@@ -196,6 +197,7 @@ class _ProgressCard extends StatelessWidget {
             runSpacing: Cobalt.space1,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              if (item.prd case final prd?) PrdLinkMark(prd),
               if (item.deadline != null)
                 Text(isoDate(item.deadline!), style: theme.textTheme.bodySmall),
               // "normal" is the quiet default; the Bands cards hide it too.

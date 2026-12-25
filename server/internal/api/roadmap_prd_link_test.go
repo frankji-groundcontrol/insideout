@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -39,6 +40,18 @@ func TestALinkedTaskFollowsItsPrdSection(t *testing.T) {
 	if got := link(w.owner, goals, http.StatusOK); got == nil || got.PrdID != prd || got.Title != "Parser" || got.Section != "goals" || got.Changed {
 		t.Fatalf("link = %+v, want Parser's goals, unchanged", got)
 	}
+
+	// Its drafted steps come from the same section, and Progress carries the mark.
+	steps := decodeAs[[]roadmapNodeView](t, w.must(t, w.owner, "POST", node+"/expand/confirm", `{"children":[{"title":"Split lines"}]}`, http.StatusCreated))
+	if len(steps) != 1 || steps[0].Prd == nil || steps[0].Prd.Section != "goals" {
+		t.Fatalf("steps = %+v, want one from goals", steps)
+	}
+	w.must(t, w.owner, "PATCH", "/api/v1/roadmap/"+steps[0].ID, `{"status":"in_progress"}`, http.StatusOK)
+	progress := w.must(t, w.owner, "GET", w.proj()+"/roadmap/progress", "", http.StatusOK)
+	if !strings.Contains(string(progress), `"prd":{"prdId":"`+prd+`","title":"Parser","section":"goals","changed":false}`) {
+		t.Fatalf("progress = %s, want the PRD link", progress)
+	}
+	w.must(t, w.owner, "DELETE", "/api/v1/roadmap/"+steps[0].ID, "", http.StatusOK)
 
 	// Linked before any commit: the first one is what was seen, the next is a change.
 	w.commitGoals(t, prd, "Fast")

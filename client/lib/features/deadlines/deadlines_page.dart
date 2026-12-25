@@ -14,6 +14,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../widgets/guarded_action.dart';
 import '../project/roadmap_node_detail.dart';
+import '../project/roadmap_tree.dart';
 import 'deadline_answer.dart';
 import 'due.dart';
 
@@ -76,9 +77,16 @@ class _DeadlinesPageState extends State<DeadlinesPage> {
       read = await context.read<Session>().api.readRoadmapNode(item.id);
     });
     if (!done || !mounted) return;
+    final node = read!.node;
     await showRoadmapNodeDetail(
       context,
-      read!.node,
+      node,
+      inheritedOwner: roadmapInheritedOwner(
+        [node],
+        node,
+        above: read!.ancestors,
+        names: {?item.inChargeId: item.inCharge},
+      ),
       onReload: _load,
       onFocus: () => context.go(
         '/projects/${item.projectId}/roadmap/${item.id}?view=canvas',
@@ -104,7 +112,13 @@ class _DeadlinesPageState extends State<DeadlinesPage> {
     final items = _items;
     if (_error != null) return BlockError(error: _error, onRetry: _load);
     if (items == null) return const BlockLoading();
-    final asked = items.where((i) => i.answer.isNotEmpty).toList();
+    final shown = items.where((i) => _due == null || i.due == _due).toList();
+    final asked = shown.where((i) => i.answer.isNotEmpty).toList();
+    // By date, a task that waits for an answer stands on top only. A person's
+    // or a project's list stays whole.
+    final rest = _by == _By.date
+        ? shown.where((i) => i.answer.isEmpty).toList()
+        : shown;
     final rows = [
       _header(items, t),
       if (items.isEmpty)
@@ -117,7 +131,7 @@ class _DeadlinesPageState extends State<DeadlinesPage> {
         _heading(t('deadline.yourAnswer', {'n': asked.length})),
         for (final i in asked) _row(i, answer: true),
       ],
-      ..._groups(items, t),
+      ..._groups(rest, t),
     ];
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(
@@ -184,7 +198,7 @@ class _DeadlinesPageState extends State<DeadlinesPage> {
 
   List<Widget> _groups(List<DeadlineItem> all, TFn t) {
     final groups = <String, List<DeadlineItem>>{};
-    for (final i in all.where((i) => _due == null || i.due == _due)) {
+    for (final i in all) {
       final key = switch (_by) {
         _By.date => i.due.name,
         _By.person => i.inChargeId ?? '',

@@ -94,7 +94,7 @@ store's predicates live in `server/internal/store/authz.go`:
 | Create a node | `requireWriterUnder`: Edit on the parent (a root: the project) that reaches below |
 | Move a node | `requireNodeManager`; for a new parent also `requireNodeSharer` on the node and `requireWriterUnder` there |
 | Delete a node and its subtree | `requireNodeManager`; a subtree with evidence or done or validated nodes only with `?force=true`, which leaves a note in the feed; never when it holds a task the actor cannot see |
-| Break a node down (expand and its confirm) | `requireNodeWriter` on the node; the draft route refuses before the planner runs |
+| Break a node down (expand and its confirm) | `requireNodeWriter` on the node; the draft route refuses before the planner runs. The steps take over the node's PRD link |
 | Add a validation observation | `requireNodeWriter` on the node |
 | Validate a node | `requirePlanWriter` |
 | Replace the whole tree (Build) | `requirePlanWriter` |
@@ -295,7 +295,9 @@ a branch when it has a date of its own, an undated task when nothing hangs below
 
 The Go client has `Deadlines` and `AnswerDeadline`, the CLI `deadlines` and `roadmap deadline`,
 MCP `deadlines`, `roadmap_deadline_suggest` and `roadmap_update(deadline, deadline_reason)`.
-The time zone is set with `workspace update --time-zone` (MCP `workspace_update`).
+The time zone is set with `workspace update --time-zone` (MCP `workspace_update`), or on the web
+from the browser's list of zones (`client/lib/features/workspace/time_zone_card.dart`): in the
+settings, and on the workspace page while it is still `UTC` and the admin is elsewhere.
 
 On the web, `client/lib/features/deadlines/`: the `/deadlines` page (`deadlines_page.dart`, its
 grouping and filter in the address), the answers and the mark that asks for one
@@ -375,7 +377,8 @@ Each person sees what they are in charge of at the first glance (owner,
   `waitsOn`), `waitsOn` (unfinished nodes outside the root that unfinished
   work inside waits on) and `blocking` (unfinished nodes outside that wait on
   unfinished work inside), each `{id, title, status, ownerName}` by title,
-  `[]` when none. Unfinished means not done or validated, on the node's own
+  `[]` when none. One the caller may not open has no title and
+  `restricted: true`, in both lists (`_waits_on`, `_waited_by`). Unfinished means not done or validated, on the node's own
   status. These sit on the `mine` wrapper; the node view is unchanged
   (`server/internal/store/roadmap_first_glance.go`,
   `server/internal/api/roadmap_mine.go`).
@@ -393,12 +396,15 @@ Each person sees what they are in charge of at the first glance (owner,
   MVP answers Maya as project owner. The Go client's `RoadmapGlance`, the CLI
   `roadmap glance <node>` and MCP `roadmap_glance` read it
   (`server/internal/store/roadmap_glance.go`).
+- **Narrow first.** Lists across workspaces (`mine`, `/deadlines`) take only nodes of
+  `insideout._my_project_ids()`. The read policy cannot use an index: alone, it would weigh
+  every task in the database.
 - **Next order.** Every Progress item carries `waitsOn`, the unfinished nodes
   it waits on as `{id, title}`, omitted when none. Next puts the ready items
   (nothing unfinished to wait on) before the waiting ones, each group by
   deadline, then keeps the first three, so a ready item due later outranks a
   waiting one due sooner (`server/internal/roadmaptime/roadmaptime.go`). The
-  web Progress card shows "Waits on: <titles>"
+  web Progress card shows the PRD mark (`prd` on the item) and "Waits on: <titles>"
   (`client/lib/features/project/roadmap_progress_view.dart`).
 - **Feed.** `GET /api/v1/projects/{pid}/updates?node={nid}` keeps the updates
   about that node and the nodes below it. Only delegation, hand-back and done

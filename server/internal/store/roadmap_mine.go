@@ -73,7 +73,8 @@ func (s *Store) listMyRoadmapRoots(ctx context.Context, actorID uuid.UUID, works
 			WITH RECURSIVE owned AS (
 				SELECT n.id, n.parent_id, n.position, n.created_at, p.id AS project_id, p.title AS project_title, p.workspace_id
 				FROM insideout.roadmap_nodes n JOIN insideout.projects p ON p.id = n.project_id
-				WHERE ($1::uuid IS NULL OR p.workspace_id = $1) AND insideout._is_member(p.workspace_id, $2)
+				WHERE n.project_id = ANY(ARRAY(SELECT insideout._my_project_ids()))
+				  AND ($1::uuid IS NULL OR p.workspace_id = $1) AND insideout._is_member(p.workspace_id, $2)
 				  AND `+inCharge("n", "p.id")+`
 			), up AS (
 				SELECT o.id AS start, o.parent_id AS id FROM owned o WHERE o.parent_id IS NOT NULL

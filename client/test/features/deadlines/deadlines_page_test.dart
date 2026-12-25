@@ -132,7 +132,7 @@ void main() {
   ) async {
     final (router, _) = await _open(tester);
     expect(find.text('2 days late'), findsOneWidget);
-    expect(find.text('Due today'), findsNWidgets(2), reason: 'asked on top');
+    expect(find.text('Due today'), findsOneWidget, reason: 'asked, on top');
     expect(find.text('dana · Shop › Ship'), findsOneWidget);
 
     await tester.tap(find.text('Late · 1').first);
@@ -143,6 +143,11 @@ void main() {
     await tester.tap(find.text('By person'));
     await tester.pumpAndSettle();
     expect(find.text('dana · 1 · 1 late'), findsOneWidget);
+    await tester.tap(find.text('Late · 1').first);
+    await tester.pumpAndSettle();
+    expect(find.text('leo · 2'), findsOneWidget, reason: 'asked ones too');
+    await tester.tap(find.text('Late · 1').first);
+    await tester.pumpAndSettle();
     final query = router.routeInformationProvider.value.uri.queryParameters;
     expect(query, {'by': 'person', 'due': 'late'});
   });

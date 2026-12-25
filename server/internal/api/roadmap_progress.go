@@ -131,7 +131,11 @@ func (s *Server) roadmapProgress(r *http.Request, userID, pid uuid.UUID, root *u
 	}
 	in := make([]roadmaptime.Node, 0, len(nodes))
 	for _, n := range nodes {
-		in = append(in, roadmaptime.Node{ID: n.ID.String(), Title: n.Title, Status: n.Status, Deadline: n.Deadline, Leaf: n.Leaf, Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: waits[n.ID.String()]})
+		var prd *roadmaptime.Prd
+		if l := n.Prd; l != nil {
+			prd = &roadmaptime.Prd{PrdID: l.PrdID.String(), Title: l.Title, Section: l.Section, Changed: l.Changed}
+		}
+		in = append(in, roadmaptime.Node{ID: n.ID.String(), Title: n.Title, Status: n.Status, Deadline: n.Deadline, Leaf: n.Leaf, Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: waits[n.ID.String()], Prd: prd})
 	}
 	now := s.now()
 	if len(nodes) > 0 {

@@ -276,6 +276,11 @@ func TestHiddenTasksStillBlockAndCount(t *testing.T) {
 	if err != nil || len(g.WaitsOn) != 1 || !g.WaitsOn[0].Restricted || g.WaitsOn[0].Title != "" {
 		t.Errorf("glance waits on %+v (%v), want one restricted link without a title", g, err)
 	}
+	// The hidden Card waits on last: whoever holds it up is told.
+	g, err = st.ReadRoadmapGlance(ctx, other, last.ID)
+	if err != nil || len(g.Blocking) != 1 || !g.Blocking[0].Restricted || g.Blocking[0].Title != "" {
+		t.Errorf("glance blocks %+v (%v), want one restricted link without a title", g, err)
+	}
 	// The cycle runs through a task they cannot see.
 	_, err = st.AddRoadmapDependency(ctx, other, last.ID, w.shipLeaf.ID)
 	wantErr(t, "a cycle through a hidden task", err, ErrDependencyCycle)

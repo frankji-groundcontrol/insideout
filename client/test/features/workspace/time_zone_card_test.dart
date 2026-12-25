@@ -44,6 +44,7 @@ void main() {
                 'canEdit': canEdit,
               }),
               device: 'Asia/Shanghai',
+              zones: const ['America/New_York', 'Asia/Shanghai', 'UTC'],
               onChanged: () async {},
             ),
           ),
@@ -61,8 +62,23 @@ void main() {
     expect(api.zones, ['w1 Asia/Shanghai']);
   });
 
+  testWidgets('or looks for another one', (tester) async {
+    final api = await pump(tester, canEdit: true);
+    await tester.tap(find.text('Choose a time zone'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'mars');
+    await tester.pump();
+    expect(find.text('No time zone with that name.'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'new york');
+    await tester.pump();
+    await tester.tap(find.text('America/New York'));
+    await tester.pumpAndSettle();
+    expect(api.zones, ['w1 America/New_York']);
+  });
+
   testWidgets('anyone else only reads it', (tester) async {
     await pump(tester, canEdit: false);
     expect(find.text('Use Asia/Shanghai'), findsNothing);
+    expect(find.text('Choose a time zone'), findsNothing);
   });
 }
