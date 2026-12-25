@@ -13,6 +13,7 @@ import 'auth_divider.dart';
 import 'auth_form_errors.dart';
 import 'auth_sent_panels.dart';
 import 'mail_off_notice.dart';
+import 'remember_me_row.dart';
 
 /// Login variants offered alongside email+password: an emailed one-time
 /// link, or an emailed 6-digit code typed in here.
@@ -51,6 +52,7 @@ class _AuthFormState extends State<AuthForm> {
   String? signupMode; // from /auth/config; null until it answers
   bool mailOff = false;
   String? mailWord; // the last send's mail word (PARA-05)
+  bool _rememberMe = true;
   _LoginMode _mode = _LoginMode.password;
 
   @override
@@ -140,7 +142,11 @@ class _AuthFormState extends State<AuthForm> {
         );
         if (mounted) context.go('/dashboard');
       } else {
-        await session.login(email.text.trim(), password.text);
+        await session.login(
+          email.text.trim(),
+          password.text,
+          rememberMe: _rememberMe,
+        );
         if (mounted) context.go('/dashboard');
       }
     } catch (e) {
@@ -206,47 +212,61 @@ class _AuthFormState extends State<AuthForm> {
         onBack: _backToPassword,
       );
     }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        BlockField(
-          controller: email,
-          label: l10n.t(_register ? 'register.email' : 'login.username'),
-          autofillHints: const [AutofillHints.email],
-        ),
-        if (_register) ...[
-          const SizedBox(height: Cobalt.space3),
-          BlockField(controller: username, label: l10n.t('register.username')),
-          if (inviteRequired) ...[
-            const SizedBox(height: Cobalt.space3),
-            BlockField(controller: invite, label: l10n.t('register.invite')),
-          ],
-        ],
-        if (!_magic && !_code) ...[
-          const SizedBox(height: Cobalt.space3),
+    return AutofillGroup(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           BlockField(
-            controller: password,
-            label: l10n.t(_register ? 'register.password' : 'login.password'),
-            obscure: true,
-            helper: _register ? l10n.t('register.passwordHint') : null,
+            controller: email,
+            label: l10n.t(_register ? 'register.email' : 'login.username'),
+            autofillHints: const [AutofillHints.email],
           ),
-        ],
-        if (error != null) ...[
-          const SizedBox(height: Cobalt.space3),
-          BlockBanner(message: error!),
-        ],
-        const SizedBox(height: Cobalt.space6),
-        BlockButton(
-          label: l10n.t(switch (_mode) {
-            _LoginMode.magic => 'login.magicSubmit',
-            _LoginMode.code => 'login.codeSubmit',
-            _ => _register ? 'register.submit' : 'login.loginButton',
-          }),
-          expand: true,
-          busy: busy,
-          onPressed: _submit,
-        ),
+          if (_register) ...[
+            const SizedBox(height: Cobalt.space3),
+            BlockField(controller: username, label: l10n.t('register.username')),
+            if (inviteRequired) ...[
+              const SizedBox(height: Cobalt.space3),
+              BlockField(controller: invite, label: l10n.t('register.invite')),
+            ],
+          ],
+          if (!_magic && !_code) ...[
+            const SizedBox(height: Cobalt.space3),
+            BlockField(
+              controller: password,
+              label: l10n.t(_register ? 'register.password' : 'login.password'),
+              obscure: true,
+              revealLabel: l10n.t('login.showPassword'),
+              hideLabel: l10n.t('login.hidePassword'),
+              autofillHints: [
+                _register ? AutofillHints.newPassword : AutofillHints.password,
+              ],
+              helper: _register ? l10n.t('register.passwordHint') : null,
+            ),
+            if (!_register) ...[
+              const SizedBox(height: Cobalt.space3),
+              RememberMeRow(
+                value: _rememberMe,
+                label: l10n.t('login.rememberMe'),
+                onChanged: (v) => setState(() => _rememberMe = v),
+              ),
+            ],
+          ],
+          if (error != null) ...[
+            const SizedBox(height: Cobalt.space3),
+            BlockBanner(message: error!),
+          ],
+          const SizedBox(height: Cobalt.space6),
+          BlockButton(
+            label: l10n.t(switch (_mode) {
+              _LoginMode.magic => 'login.magicSubmit',
+              _LoginMode.code => 'login.codeSubmit',
+              _ => _register ? 'register.submit' : 'login.loginButton',
+            }),
+            expand: true,
+            busy: busy,
+            onPressed: _submit,
+          ),
         if (_magic || _code) ...[
           const SizedBox(height: Cobalt.space1),
           BlockButton(
@@ -315,7 +335,8 @@ class _AuthFormState extends State<AuthForm> {
             expand: true,
             onPressed: widget.onSwitch,
           ),
-      ],
+        ],
+      ),
     );
   }
 }

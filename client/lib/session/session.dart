@@ -56,8 +56,8 @@ class Session extends ChangeNotifier {
     checkApiBase(base, releaseMode: releaseMode);
     api = ApiClient(
       baseUrl: base,
-      readAccess: _store.readAccess,
-      readRefresh: _store.readRefresh,
+      readAccess: readAccessToken,
+      readRefresh: readRefreshToken,
       writeTokens: saveTokens,
       clearTokens: clear,
     );
@@ -71,8 +71,29 @@ class Session extends ChangeNotifier {
 
   UserProfile? user;
   bool ready = false;
+  bool _persistSession = true;
+  String? _memAccess;
+  String? _memRefresh;
 
   bool get isSignedIn => user != null;
+
+  Future<String?> readAccessToken() async {
+    if (_memAccess != null) return _memAccess;
+    try {
+      return await _store.readAccess();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> readRefreshToken() async {
+    if (_memRefresh != null) return _memRefresh;
+    try {
+      return await _store.readRefresh();
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<UserProfile> _me() => (_fetchMe ?? api.me)();
 
@@ -109,10 +130,27 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> saveTokens(String access, String refresh) async {
-    await _store.write(access, refresh);
+    _memAccess = access;
+    _memRefresh = refresh;
+    if (!_persistSession) {
+      try {
+        await _store.delete();
+      } catch (_) {}
+      return;
+    }
+    try {
+      await _store.write(access, refresh);
+    } catch (_) {
+      // On plain-HTTP non-localhost web origins, crypto.subtle is unavailable;
+      // keep the tokens in memory for this tab rather than failing login.
+    }
   }
 
-  Future<void> applyAuthProfile(UserProfile profile) async {
+  Future<void> applyAuthProfile(
+    UserProfile profile, {
+    bool rememberMe = true,
+  }) async {
+    _persistSession = rememberMe;
     final pair = tokensFromAuthBody({
       'accessToken': profile.accessToken,
       'refreshToken': profile.refreshToken,
@@ -140,8 +178,15 @@ class Session extends ChangeNotifier {
     );
   }
 
-  Future<void> login(String email, String password) async {
-    await applyAuthProfile(await api.login(email, password));
+  Future<void> login(
+    String email,
+    String password, {
+    bool rememberMe = true,
+  }) async {
+    await applyAuthProfile(
+      await api.login(email, password),
+      rememberMe: rememberMe,
+    );
   }
 
   /// Signs in from an emailed magic-link token — same session state as a
@@ -173,7 +218,12 @@ class Session extends ChangeNotifier {
 
   Future<void> clear() async {
     user = null;
-    await _store.delete();
+    _memAccess = null;
+    _memRefresh = null;
+    _persistSession = true;
+    try {
+      await _store.delete();
+    } catch (_) {}
     notifyListeners();
   }
 }
