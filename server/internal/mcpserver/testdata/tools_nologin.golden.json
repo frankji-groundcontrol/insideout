@@ -1073,6 +1073,32 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "What needs attention in a project's plan, by plain rules over stored facts: findings of kind late, blocked (in progress while waiting on waitsOn, or waiting on something late or due after it), prd_changed (the PRD text it comes from changed: read roadmap_prd), undated (no date on it or above it) and no_owner. Report these as they are; with root, only that branch",
+    "inputSchema": {
+      "properties": {
+        "project_id": {
+          "description": "project id",
+          "type": "string"
+        },
+        "root": {
+          "description": "a node id: check that branch alone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_check"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "Suggest another date for a node, with the reason. The date in force stays until a person who manages what the node hangs from accepts; agreeing to a date is a person's word, so there is no tool for it",
     "inputSchema": {
       "properties": {

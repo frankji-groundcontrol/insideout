@@ -150,6 +150,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `GET /api/v1/roadmap/mine` | The same across every workspace the caller is a member of | `server/internal/api/roadmap_mine.go` |
 | `GET /api/v1/roadmap/{nid}/glance` | One node as its person in charge sees it: `{node, inCharge, now, waitsOn, blocking}` (see People in charge below); 404 when not visible, 400 for a bad id; agent tokens may call it | `server/internal/api/roadmap_glance.go`, `server/internal/store/roadmap_glance.go` |
 | `GET /api/v1/projects/{pid}/roadmap/progress` and `/stream` | Progress view and its live ping; `?root={nid}` restricts it to one subtree, and a root-scoped agent token defaults to its root as the list does (`requestRoot`, `server/internal/api/roadmap_steps.go`); Next ranks ready items first (see People in charge below) | `server/internal/api/roadmap_progress.go` |
+| `GET /api/v1/projects/{pid}/check` | What needs attention in the plan, `{unfinished, findings}`; `?root=` as for Progress (see Check below) | `server/internal/api/roadmap_check.go` |
 | `GET`, `POST /api/v1/roadmap/{nid}/evidence` | Read evidence, add an observation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/roadmap/{nid}/validate` | Human validation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
@@ -297,6 +298,23 @@ On the web, `client/lib/features/deadlines/`: the `/deadlines` page (`deadlines_
 grouping and filter in the address), the answers and the mark that asks for one
 (`deadline_answer.dart`), and how close a day is (`due.dart`, from `daysLeft`, also for My Work).
 A new workspace gets the browser's zone; `features/workspace/time_zone_card.dart` switches it.
+
+### Check
+
+`GET /projects/{pid}/check` finds what needs attention in what the caller can see, by rule
+(`server/internal/api/roadmap_check.go`). A finding is `{kind, id, title, status, inCharge,
+deadline, daysLeft}`; one task may have several. Finished tasks have none.
+
+| Kind | Rule |
+| --- | --- |
+| `late` | Its due day is over; the latest first |
+| `blocked` | In progress while something it waits on is unfinished; or it waits on something late, or due after it. `waitsOn` names them |
+| `prd_changed` | The PRD text it comes from changed; `prdId`, `section` |
+| `undated` | Nothing below it, and no date on it or above it |
+| `no_owner` | Nothing below it, and no owner on it or above it, so it falls to the project owner |
+
+A task under one the caller cannot see is never `undated` or `no_owner`: the answer may sit in
+the hidden part. CLI `roadmap check [--root]`, MCP `roadmap_check`.
 
 ### People in charge
 

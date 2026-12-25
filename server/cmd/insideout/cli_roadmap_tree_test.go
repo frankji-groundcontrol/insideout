@@ -95,6 +95,7 @@ func TestRoadmapTreeVerbsSendTheirRequests(t *testing.T) {
 		{words("roadmap", "list", "--root", "r1", "p1"), []sent{{"GET /projects/p1/roadmap?root=r1", nil}}},
 		{words("roadmap", "list", "p1"), []sent{{"GET /projects/p1/roadmap", nil}}},
 		{words("roadmap", "progress", "--root", "r1", "p1"), []sent{{"GET /projects/p1/roadmap/progress?root=r1", nil}}},
+		{words("roadmap", "check", "--root", "r1", "p1"), []sent{{"GET /projects/p1/check?root=r1", nil}}},
 		{words("roadmap", "steps", "--root", "r1", "p1"), []sent{{"GET /projects/p1/roadmap/steps?root=r1", nil}}},
 		{words("roadmap", "steps", "p1"), []sent{{"GET /projects/p1/roadmap/steps", nil}}},
 		{words("deadlines", "--due", "late", "--person", "me"), []sent{{"GET /deadlines?person=me&due=late", nil}}},

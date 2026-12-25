@@ -64,6 +64,12 @@ func (c *Client) RoadmapProgress(projectID, root string) (json.RawMessage, error
 	return c.get(withRoot(apiPath("projects", projectID, "roadmap", "progress"), root))
 }
 
+// RoadmapCheck returns GET /projects/{id}/check: what needs attention in the
+// plan, by rule; a root other than "" checks that branch.
+func (c *Client) RoadmapCheck(projectID, root string) (json.RawMessage, error) {
+	return c.get(withRoot(apiPath("projects", projectID, "check"), root))
+}
+
 // RoadmapList returns GET /projects/{id}/roadmap; a root other than "" lists
 // that node and the nodes below it (?root=).
 func (c *Client) RoadmapList(projectID, root string) (json.RawMessage, error) {
