@@ -59,6 +59,7 @@ b       x.com  # server/internal/api/auth_throttle_test.go
 new     x.com  # server/internal/api/auth_throttle_test.go
 user3   x.com  # server/internal/api/auth_throttle_test.go
 victim  x.com  # server/internal/api/auth_throttle_test.go
+security vercel.com  # client/web/coach/worker.js: just-bash's own public contact
 FIXTURES
 }
 # One ERE alternation of local@domain, dots escaped, for the rule below.

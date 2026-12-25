@@ -46,6 +46,8 @@ func (p *deadlineProbe) HandleMessage(w http.ResponseWriter, r *http.Request, _,
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (*deadlineProbe) HandleSummaryStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID) {}
+
 func (p *deadlineProbe) HandleBrowserStream(w http.ResponseWriter, r *http.Request, _, _, _ uuid.UUID) {
 	p.note("browser", r.Context())
 	w.WriteHeader(http.StatusNoContent)

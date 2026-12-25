@@ -243,3 +243,39 @@ func TestLoadTrustedProxyHops(t *testing.T) {
 		})
 	}
 }
+
+func TestModelSeesImages(t *testing.T) {
+	for _, tc := range []struct {
+		setting, model string
+		want, bad      bool
+	}{
+		{"", "deepseek-flash", true, false},
+		{"", "claude-sonnet-4-20250514", true, false},
+		{"", "deepseek-v4-pro", false, false},
+		{"", "deepseek-flash-2", false, false},
+		{"1", "deepseek-v4-pro", true, false},
+		{"0", "deepseek-flash", false, false},
+		{"yes", "deepseek-flash", false, true},
+	} {
+		if got, err := modelSeesImages(tc.setting, tc.model); got != tc.want || (err != nil) != tc.bad {
+			t.Errorf("modelSeesImages(%q, %q) = %v, %v", tc.setting, tc.model, got, err)
+		}
+	}
+}
+
+func TestLoadImagesNeedAKeyAndAKnownValue(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://u:p@localhost/db")
+	t.Setenv("INSIDEOUT_JWT_SECRET", strings.Repeat("s", 32))
+	t.Setenv("INSIDEOUT_LLM_SCHEMA", "")
+	t.Setenv("INSIDEOUT_LLM_IMAGES", "1")
+	for key, want := range map[string]bool{"": false, "sk-test": true} {
+		t.Setenv("INSIDEOUT_LLM_API_KEY", key)
+		if cfg, err := Load(); err != nil || cfg.AIImages != want {
+			t.Errorf("key %q: %+v, %v; want AIImages %v", key, cfg, err, want)
+		}
+	}
+	t.Setenv("INSIDEOUT_LLM_IMAGES", "true")
+	if _, err := Load(); err == nil {
+		t.Error("an unknown INSIDEOUT_LLM_IMAGES was accepted")
+	}
+}

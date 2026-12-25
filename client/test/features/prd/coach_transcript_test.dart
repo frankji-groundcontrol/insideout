@@ -123,6 +123,9 @@ Future<_ChatApi> _pump(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
+  // The coach waits behind its bubble.
+  await tester.tap(find.byIcon(Icons.chat_bubble));
+  await tester.pumpAndSettle();
   return api;
 }
 
@@ -141,13 +144,14 @@ void main() {
     await _say(tester, 'First question');
     await _say(tester, 'Second question');
 
-    for (final line in [
-      'First question',
-      'Reply number 1',
-      'Second question',
-      'Reply number 2',
-    ]) {
-      expect(find.text('“$line”'), findsOneWidget, reason: line);
+    // It stands at the last question; the first turn is above it.
+    for (final line in ['Second question', 'Reply number 2']) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
+    await tester.drag(find.text('Second question'), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    for (final line in ['First question', 'Reply number 1']) {
+      expect(find.text(line), findsOneWidget, reason: line);
     }
   });
 
@@ -159,7 +163,8 @@ void main() {
 
     await _say(tester, 'Lost question');
 
-    expect(find.text('“Lost question”'), findsNothing);
+    // Only in the composer, not as a message.
+    expect(find.text('Lost question'), findsOneWidget);
     final composer = tester.widget<TextField>(find.byType(TextField).last);
     expect(composer.controller?.text, 'Lost question');
   });

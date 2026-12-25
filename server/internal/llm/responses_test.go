@@ -14,7 +14,7 @@ func TestToResponsesInputRoundTrip(t *testing.T) {
 		{Role: RoleUser, Content: "hi"},
 		{Role: RoleAssistant, ToolCall: &ToolCallRequest{ID: "c1", Name: "get_prd", Arguments: `{"id":"1"}`}},
 		{Role: RoleTool, ToolCallID: "c1", Content: "prd"},
-	})
+	}, "")
 	if in[0]["role"] != "user" || in[0]["content"] != "hi" {
 		t.Fatalf("user: %+v", in[0])
 	}

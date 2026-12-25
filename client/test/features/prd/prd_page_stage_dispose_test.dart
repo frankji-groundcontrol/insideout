@@ -92,6 +92,9 @@ Future<void> _pumpPage(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
+  // The coach waits behind its bubble.
+  await tester.tap(find.byIcon(Icons.chat_bubble));
+  await tester.pumpAndSettle();
 }
 
 /// The very closure the page hands its coach panel for stage changes.

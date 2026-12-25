@@ -21,6 +21,10 @@ English only.
 
 <!-- Entries are added here as QA threads accumulate; newest first. -->
 
+- [2026-12-25 — The coach as a bubble, its rendering, pictures and search](./2026-12-25-coach-bubble-and-rendering.md)
+  — "make the coach a bubble to be clicked to pop-up, move and resize, and
+  close".
+
 - [2026-11-22 — Adding, linking and laying out steps on the Canvas](./2026-11-22-canvas-add-link-and-layout.md)
 - [2026-11-22 — The full roadmap of a node inside its window](./2026-11-22-full-roadmap-in-node-windows.md)
   — "complete experiences like my own": the window holds the node's whole

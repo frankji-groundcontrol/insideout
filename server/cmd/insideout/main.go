@@ -132,6 +132,7 @@ func runServe(ctx context.Context, log *slog.Logger, st *store.Store, cfg *confi
 
 	streamer, planner := newModel(ctx, log, cfg)
 	coach := agent.New(st, streamer, log)
+	coach.SeesImages = cfg.AIImages
 
 	srv := api.NewServer(st, tokens, cfg, log, coach, planner)
 

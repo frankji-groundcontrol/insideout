@@ -11,6 +11,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
+import '../../widgets/rich_markdown.dart';
 import 'audience_selector.dart';
 import 'versions_gap_text.dart';
 
@@ -323,6 +324,6 @@ class _SectionBody extends StatelessWidget {
         style: theme.textTheme.bodySmall,
       );
     }
-    return Text(content, style: theme.textTheme.bodyMedium);
+    return RichMarkdown(content, style: theme.textTheme.bodyMedium!);
   }
 }

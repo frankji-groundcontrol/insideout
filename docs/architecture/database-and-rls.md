@@ -68,9 +68,9 @@ not the table owner, so RLS applies to the runtime login. DEFINER
 helpers run as `insideout_owner` (NOSUPERUSER, `BYPASSRLS`) so membership
 lookups do not recurse under FORCE RLS.
 
-19 tables carry RLS, every one of them `FORCE`d (`workspace_memberships` too,
-since the 2026-08-19 role split): `agent_conversations`, `agent_files`,
-`agent_messages`, `ai_runs`, `ideas`, `prd_commits`, `prd_revisions`, `prds`, `project_updates`,
+21 tables carry RLS, every one of them `FORCE`d (`workspace_memberships` too,
+since the 2026-08-19 role split): `agent_conversations`, `agent_files`, `agent_images`,
+`agent_messages`, `agent_prd_writes`, `ai_runs`, `ideas`, `prd_commits`, `prd_revisions`, `prds`, `project_updates`,
 `projects`, `proposal_decisions`, `proposal_items`, `roadmap_dependencies`,
 `roadmap_evidence`,
 `roadmap_node_assignments`, `roadmap_nodes`, `users`, `workspace_memberships`
@@ -325,7 +325,8 @@ policies needs to route around any of these again:
 - `jsonb` columns bound from Go `map`/`[]byte` values fail under
   `pgx.QueryExecModeSimpleProtocol` (required for PgBouncer/Supavisor
   transaction-pooling connections — see [deployment](./deployment.md)): Go
-  `map` types have no default encoder at all, and `[]byte` defaults to
+  `map` types had no default encoder at all (`nameParameterTypes` in `pool.go`
+  now names `map[string]string` and `[]uuid.UUID`), and `[]byte` defaults to
   `bytea` (hex-escaped) rather than plain text, which an `::jsonb` cast
   cannot parse. Fixed by `json.Marshal`-ing to a Go `string` explicitly and
   casting in SQL (`$N::jsonb`).

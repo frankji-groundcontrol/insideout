@@ -18,13 +18,13 @@ import (
 // ground a quote of it.
 const earlyAnswer = "our pottery studio keeps losing its kiln booking notes every monsoon"
 
-// seedLongClarify persists a clarify conversation longer than the replay window:
-// the first user turn is earlyAnswer, followed by exchanges of filler, all via
-// the real store.
+// seedLongClarify persists a clarify conversation that notes already cover, so
+// none of it is replayed: the first user turn is earlyAnswer, followed by
+// exchanges of filler, all via the real store.
 func seedLongClarify(t *testing.T, st *store.Store, ex *toolExecutor) {
 	t.Helper()
 	ctx := context.Background()
-	for i := 0; i < historyLimit+5; i++ {
+	for i := 0; i < 25; i++ {
 		text := fmt.Sprintf("reply %d", i)
 		if i == 0 {
 			text = earlyAnswer
@@ -35,6 +35,13 @@ func seedLongClarify(t *testing.T, st *store.Store, ex *toolExecutor) {
 		if _, err := st.InsertAgentMessage(ctx, ex.actorID, ex.conversationID, string(llm.RoleAssistant), fmt.Sprintf("noted %d", i), nil, nil, nil); err != nil {
 			t.Fatalf("insert assistant turn %d: %v", i, err)
 		}
+	}
+	msgs, err := st.ListAgentMessages(ctx, ex.actorID, ex.conversationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveChatSummary(ctx, ex.actorID, ex.conversationID, nil, msgs[len(msgs)-1].CreatedAt, "notes"); err != nil {
+		t.Fatal(err)
 	}
 }
 

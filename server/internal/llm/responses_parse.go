@@ -58,7 +58,7 @@ func parseResponsesStream(r io.Reader, tick func(), onDelta func(string)) (Turn,
 // responsesStream accumulates one Responses API turn across its events.
 type responsesStream struct {
 	onDelta             func(string)
-	text                strings.Builder
+	text, reasoning     strings.Builder
 	calls               respCalls
 	usage               Usage
 	truncated, finished bool
@@ -75,6 +75,10 @@ func (st *responsesStream) handle(ev map[string]any) error {
 			if st.onDelta != nil {
 				st.onDelta(d)
 			}
+		}
+	case "response.reasoning_text.delta":
+		if d, ok := ev["delta"].(string); ok {
+			st.reasoning.WriteString(d)
 		}
 	case "response.output_item.added":
 		if item, ok := ev["item"].(map[string]any); ok && item["type"] == "function_call" {
@@ -134,7 +138,7 @@ func (st *responsesStream) turn() (Turn, error) {
 		if args == "" {
 			args = "{}"
 		}
-		return Turn{ToolCall: &ToolCallRequest{ID: call.id, Name: call.name, Arguments: args}, Usage: st.usage}, nil
+		return Turn{ToolCall: &ToolCallRequest{ID: call.id, Name: call.name, Arguments: args, Reasoning: st.reasoning.String()}, Usage: st.usage}, nil
 	}
 	if st.text.Len() == 0 {
 		return Turn{}, fmt.Errorf("%w: empty text response", ErrContentRefusal)

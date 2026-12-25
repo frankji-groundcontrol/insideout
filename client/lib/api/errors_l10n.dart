@@ -24,6 +24,22 @@ const _codeKeys = <String, String>{
   'github_repo_already_linked': 'error.githubRepoAlreadyLinked',
   // A 409 that a refresh cannot fix: the PRD needs an admin's approval.
   'prd_not_approved': 'error.prdNotApproved',
+  // A 429 that waiting does not fix.
+  'too_many_steps': 'error.coachTooManySteps',
+  'coach_offline': 'error.coachOffline',
+  'message_too_long': 'error.messageTooLong',
+  'conversation_busy': 'error.conversationBusy',
+  'conversation_ended': 'error.conversationEnded',
+  'conversation_full': 'error.conversationFull',
+  'section_changed': 'error.sectionChanged',
+  'content_refusal': 'error.contentRefusal',
+  'upstream_stall': 'error.upstreamStall',
+  // About a picture for the coach. "too many" is this app's own.
+  'picture_unreadable': 'error.pictureUnreadable',
+  'picture_too_big': 'error.pictureTooBig',
+  'picture_quota': 'error.pictureQuota',
+  'picture_gone': 'error.pictureGone',
+  'picture_too_many': 'error.pictureTooMany',
   // A refused dependency link: the reason, since a refresh fixes nothing.
   'dependency_self': 'error.dependencySelf',
   'dependency_cycle': 'error.dependencyCycle',
@@ -32,11 +48,11 @@ const _codeKeys = <String, String>{
 
 String localizedError(Object error, TFn t) {
   if (error is ApiException) {
+    final byCode = _codeKeys[error.code];
+    if (byCode != null) return t(byCode);
     if (isCoachBackoff(error) || error.status == 429) {
       return t('error.throttled');
     }
-    final byCode = _codeKeys[error.code];
-    if (byCode != null) return t(byCode);
     switch (error.status) {
       case 400:
         return t('error.badRequest');

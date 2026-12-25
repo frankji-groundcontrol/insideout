@@ -191,6 +191,8 @@ lines are commented in the skeleton. For real coaching, set `INSIDEOUT_LLM_API_K
 `INSIDEOUT_LLM_BASE_URL` if your provider is not the default). Put any `/v1`
 on the base URL yourself. `INSIDEOUT_LLM_MODEL` defaults to
 `claude-sonnet-4-20250514`; `INSIDEOUT_LLM_SCHEMA` is `messages` or `responses`.
+`INSIDEOUT_LLM_IMAGES` can stay unset; see
+[usage/environment.md](./usage/environment.md) before setting it.
 Per-key detail:
 [usage/keys/llm/llm-api-key.md](./usage/keys/llm/llm-api-key.md),
 [usage/keys/llm/llm-base-url.md](./usage/keys/llm/llm-base-url.md),

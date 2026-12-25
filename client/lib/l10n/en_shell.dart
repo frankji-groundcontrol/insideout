@@ -67,6 +67,11 @@ const enShell = <String, String>{
       'That link would close a loop — an item would end up waiting on itself',
   'error.dependencyInTree':
       'One sits above the other in the tree, which already says that — no link needed',
+  'error.coachTooManySteps':
+      'That took too many steps. Ask for a smaller piece at a time',
+  'error.coachOffline': 'AI coaching is offline on this server',
+  'error.messageTooLong':
+      'That message is too long — keep it under 10,000 characters',
   'error.throttled': 'Too many attempts — take a breath and retry shortly',
   'error.server': 'Server hiccup — try again',
   'error.network': 'Network problem — check the connection',

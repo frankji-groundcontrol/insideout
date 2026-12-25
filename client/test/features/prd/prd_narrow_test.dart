@@ -140,23 +140,15 @@ void main() {
     expect(review.center.dy, lessThan(field.bottom));
   });
 
-  // The stacked layout put the PRD column in a fixed 640px box that scrolls on
-  // its own inside the page's list. A touch drag starting over the column was
-  // taken by the inner list and never moved the page, so the coach below it
-  // could be reached only by dragging from the coach's own area.
-  testWidgets('on a phone a drag over the PRD column scrolls the page', (
+  testWidgets('on a phone the coach opens over the page and closes again', (
     tester,
   ) async {
     await _pump(tester, size: _phone);
-
-    // Keep dragging up from inside the PRD column, as a reader would.
-    for (var i = 0; i < 8; i++) {
-      await tester.dragFrom(const Offset(200, 300), const Offset(0, -500));
-      await tester.pumpAndSettle();
-    }
-
-    // The page itself scrolled: the coach block is pulled up the screen
-    // (it sat at y=704 while the column's own list took every drag).
-    expect(tester.getTopLeft(find.text('PRD COACH')).dy, lessThan(400));
+    await tester.tap(find.byTooltip('Open the coach'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start coaching'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close the coach'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start coaching'), findsNothing);
   });
 }

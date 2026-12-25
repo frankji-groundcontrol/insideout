@@ -21,6 +21,13 @@ import (
 // loop runs in the user's browser, so this is the server's only hold on it.
 const maxCallsPerMessage = 30
 
+// browserPingEvery is well inside the 40 s of silence after which the browser
+// gives a reply up (client/coach_agent/src/coach.js). Tests shorten it.
+var browserPingEvery = 15 * time.Second
+
+// interruptedMarker ends a reply that was cut off, as in the saved transcript.
+const interruptedMarker = "\n\n[interrupted]"
+
 // browserRequest is the body Pi's streamProxy posts. It also names a model and
 // options; both are ignored, since the server decides those.
 type browserRequest struct {
@@ -36,20 +43,19 @@ type browserCall struct {
 	msgs   []llm.Message
 	prompt string // what the user just said; empty on a follow-up
 	isNew  bool   // it ends with something the user said
+	sent   sentPictures
 }
 
 // HandleBrowserStream makes one model call for the agent in the user's browser
 // and streams it back as Pi's proxy events. The browser runs the tools and the
 // loop; the server holds the key, the limits and the run record.
 func (c *Coach) HandleBrowserStream(w http.ResponseWriter, r *http.Request, conversationID, userID, workspaceID uuid.UUID) {
-	var req browserRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
+	if c.streamer.Model() == templateModelID { // it only echoes, which an agent cannot use
+		httpx.WriteError(w, http.StatusServiceUnavailable, "AI coaching is offline on this server", "coach_offline", nil)
 		return
 	}
-	call, err := browserMessages(req.Context.Messages)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid messages", "", nil)
+	call := readBrowserCall(w, r)
+	if call == nil {
 		return
 	}
 	unlock, ok := c.dispatch.tryLockConversation(conversationID)
@@ -66,6 +72,14 @@ func (c *Coach) HandleBrowserStream(w http.ResponseWriter, r *http.Request, conv
 		return
 	}
 	defer release()
+	if err := c.showPictures(r.Context(), userID, conversationID, call.msgs, call.sent); errors.Is(err, store.ErrPictureGone) {
+		httpx.WriteError(w, http.StatusBadRequest, "a picture is no longer there; attach it again", "picture_gone", nil)
+		return
+	} else if err != nil {
+		c.log.Error("load pictures", "error", err)
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error", "", nil)
+		return
+	}
 	runID, ok := c.browserRun(w, r, conversationID, userID, workspaceID, call)
 	if !ok {
 		return
@@ -75,7 +89,23 @@ func (c *Coach) HandleBrowserStream(w http.ResponseWriter, r *http.Request, conv
 		httpx.WriteError(w, http.StatusInternalServerError, "internal error", "", nil)
 		return
 	}
+	defer sse.keepAlive(browserPingEvery)()
 	c.streamBrowserCall(r.Context(), &piStream{sse: sse}, userID, runID, call)
+}
+
+// readBrowserCall reads the request; on nil it has answered.
+func readBrowserCall(w http.ResponseWriter, r *http.Request) *browserCall {
+	var req browserRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
+		return nil
+	}
+	call, err := browserMessages(req.Context.Messages)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid messages", "", nil)
+		return nil
+	}
+	return call
 }
 
 // browserRun opens the run of a new user message, or finds the one a follow-up
@@ -120,11 +150,7 @@ func (c *Coach) streamBrowserCall(ctx context.Context, out *piStream, userID, ru
 	c.recordTelemetry(ctx, runID, "browser", started, turn.Usage, err)
 	if err != nil {
 		c.recordFailure(ctx, userID, runID, err)
-		message, code := c.describeFailure(err)
-		if code != "" {
-			message = code + ": " + message
-		}
-		out.send("error", map[string]any{"reason": "error", "errorMessage": message, "usage": piUsage(turn.Usage)})
+		c.sendFailure(out, turn.Usage, err)
 		return
 	}
 	persistCtx, done := detachedContext(ctx)
@@ -134,6 +160,14 @@ func (c *Coach) streamBrowserCall(ctx context.Context, out *piStream, userID, ru
 		logErr(c.log, "MarkAIRunSucceeded", c.store.MarkAIRunSucceeded(persistCtx, userID, runID, turn.Text), "run_id", runID)
 	}
 	out.finish(turn)
+}
+
+func (c *Coach) sendFailure(out *piStream, usage llm.Usage, err error) {
+	message, code := c.describeFailure(err)
+	if code != "" {
+		message = code + ": " + message
+	}
+	out.send("error", map[string]any{"reason": "error", "errorMessage": message, "usage": piUsage(usage)})
 }
 
 // piStream writes the events streamProxy (pi-agent-core 1.11.0, proxy.js)
@@ -163,6 +197,9 @@ func (p *piStream) text(delta string) {
 }
 
 func (p *piStream) finish(turn llm.Turn) {
+	if turn.Truncated { // a cut-off tool call may have left no text at all
+		p.text(truncatedMarker)
+	}
 	index, reason := 0, "stop"
 	if p.open {
 		p.send("text_end", map[string]any{"contentIndex": 0})
@@ -170,6 +207,12 @@ func (p *piStream) finish(turn llm.Turn) {
 	}
 	if call := turn.ToolCall; call != nil {
 		reason = "toolUse"
+		if call.Reasoning != "" { // the browser sends it back with the result
+			p.send("thinking_start", map[string]any{"contentIndex": index})
+			p.send("thinking_delta", map[string]any{"contentIndex": index, "delta": call.Reasoning})
+			p.send("thinking_end", map[string]any{"contentIndex": index})
+			index++
+		}
 		args := json.RawMessage(call.Arguments)
 		if !strings.HasPrefix(strings.TrimSpace(call.Arguments), "{") || !json.Valid(args) {
 			args = json.RawMessage("{}") // the tool's own check then tells the model
@@ -194,7 +237,8 @@ func piUsage(u llm.Usage) map[string]any {
 
 // browserMessages reads the agent's history into one model call. A provider
 // refuses a tool call without its result and the reverse, and both happen after
-// a stop or an error, so only matching pairs are sent.
+// a stop or an error, so only matching pairs are sent. What a cut-off reply had
+// said is sent as such, so the model can go on from it.
 func browserMessages(raw []json.RawMessage) (*browserCall, error) {
 	parsed := make([]pimsg.Message, len(raw))
 	answered := map[string]bool{}
@@ -208,7 +252,7 @@ func browserMessages(raw []json.RawMessage) (*browserCall, error) {
 			answered[m.ToolCallID] = true
 		}
 	}
-	call, called := &browserCall{}, map[string]bool{}
+	call, called := &browserCall{sent: sentPictures{}}, map[string]bool{}
 	for _, m := range parsed {
 		switch {
 		case m.Role == pimsg.RoleSystem:
@@ -217,17 +261,23 @@ func browserMessages(raw []json.RawMessage) (*browserCall, error) {
 			if called[m.ToolCallID] {
 				call.msgs = append(call.msgs, llm.Message{Role: llm.RoleTool, Content: m.Text, ToolCallID: m.ToolCallID})
 			}
-		case m.Unfinished:
-		default:
+		case m.Unfinished: // its tool calls never ran
 			if m.Text != "" {
-				call.msgs = append(call.msgs, llm.Message{Role: llm.Role(m.Role), Content: m.Text})
+				call.msgs = append(call.msgs, llm.Message{Role: llm.RoleAssistant, Content: m.Text + interruptedMarker})
 			}
+		default:
+			text := m.Text
 			for _, t := range m.ToolCalls {
 				if answered[t.ID] {
 					called[t.ID] = true
-					call.msgs = append(call.msgs, llm.Message{Role: llm.RoleAssistant,
-						ToolCall: &llm.ToolCallRequest{ID: t.ID, Name: t.Name, Arguments: t.Arguments}})
+					call.msgs = append(call.msgs, llm.Message{Role: llm.RoleAssistant, Content: text,
+						ToolCall: &llm.ToolCallRequest{ID: t.ID, Name: t.Name, Arguments: t.Arguments, Reasoning: m.Thinking}})
+					text = "" // said once, with its first call
 				}
+			}
+			if text != "" || len(m.Images) > 0 {
+				call.sent[len(call.msgs)] = m.Images
+				call.msgs = append(call.msgs, llm.Message{Role: llm.Role(m.Role), Content: text})
 			}
 		}
 	}

@@ -1,0 +1,30 @@
+# The coach agent
+
+The PRD coach as an agent in a Web Worker: [Pi](https://github.com/earendil-works/pi)
+runs the loop, [just-bash](https://github.com/vercel-labs/just-bash) is its
+simulated shell. The design is in
+[the plan](../../docs/plans/2026-12-24-coach-browser-agent.md).
+
+The built worker is committed at `client/web/coach/worker.js`, so building or
+running the app needs no Node. After changing anything here:
+
+```bash
+npm ci
+npm test         # the real agent and shell against a small stand-in server
+npm run build    # writes ../web/coach/worker.js and LICENSES.txt; commit both
+npm run check    # fails when they do not match the source
+```
+
+| File | Holds |
+| --- | --- |
+| `src/worker.js` | messages to and from the page |
+| `src/coach.js` | one conversation: restore, check that this tab is current, run, save each step, undo a refused message |
+| `src/save.js` | saving again when the server is out of reach, without storing a step twice |
+| `src/silence.js` | ending a reply whose connection died |
+| `src/commands.js` | the `insideout` command, the only way out of the sandbox |
+| `src/workspace.js` | the shell and which files are kept |
+| `src/context.js` | how much history one model call carries, and the notes on the rest |
+| `src/prompt.js` | what the agent is told |
+
+Versions are pinned exactly. Upgrade one at a time: Pi's stream format is
+mirrored in `server/internal/agent/browser_stream.go`.

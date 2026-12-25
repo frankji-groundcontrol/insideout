@@ -128,6 +128,45 @@ mixin _PrdVerbs on _ApiCore {
     return _parse(res, (d) => Conversation.fromJson(d as Map<String, dynamic>));
   }
 
+  /// The caller's own chats on the PRD, last used first.
+  Future<List<Conversation>> listConversations(
+    String prdId, {
+    String search = '',
+  }) async {
+    final res = await _dio.get(
+      '/prds/$prdId/conversations',
+      queryParameters: {if (search.isNotEmpty) 'q': search},
+    );
+    return _parse(
+      res,
+      (d) => (d as List)
+          .map((e) => Conversation.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  /// Starts a new chat; the server returns the current one if it is still empty.
+  Future<Conversation> newConversation(String prdId, String locale) async {
+    final res = await _exec(req.postNewConversation(prdId, locale));
+    return _parse(res, (d) => Conversation.fromJson(d as Map<String, dynamic>));
+  }
+
+  /// Names the chat; an empty [title] returns to its first message.
+  Future<Conversation> renameConversation(String id, String title) async {
+    final res = await _exec(req.patchConversation(id, title));
+    return _parse(res, (d) => Conversation.fromJson(d as Map<String, dynamic>));
+  }
+
+  Future<void> deleteConversation(String id) async {
+    await _parse(await _exec(req.deleteConversation(id)), (d) => d);
+  }
+
+  /// Puts back the text the coach replaced; the answer is the PRD after it.
+  Future<Prd> undoPrdWrite(String conversationId, String writeId) async {
+    final res = await _exec(req.postUndoPrdWrite(conversationId, writeId));
+    return _parse(res, (d) => Prd.fromJson(d as Map<String, dynamic>));
+  }
+
   Future<List<ChatMessage>> listMessages(String conversationId) async {
     final res = await _dio.get('/conversations/$conversationId/messages');
     return _parse(
@@ -136,6 +175,27 @@ mixin _PrdVerbs on _ApiCore {
           .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
+  }
+
+  /// Stores a JPEG for a message still to be sent in the chat.
+  Future<MessageImage> uploadChatImage(
+    String conversationId,
+    Uint8List jpeg,
+  ) async {
+    final res = await _dio.post(
+      '/conversations/$conversationId/images',
+      data: jpeg,
+      options: Options(contentType: 'image/jpeg'),
+    );
+    return _parse(res, (d) => MessageImage.fromJson(d as Map<String, dynamic>));
+  }
+
+  Future<Uint8List> chatImage(String conversationId, String imageId) async {
+    final res = await _dio.get(
+      '/conversations/$conversationId/images/$imageId',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return _parse(res, (d) => d as Uint8List);
   }
 
   Future<Prd> updatePrdStatus(String id, String status) async {

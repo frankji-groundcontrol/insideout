@@ -23,6 +23,9 @@ type Coach interface {
 	HandleMessage(w http.ResponseWriter, r *http.Request, conversationID, userID, workspaceID, content string)
 	// HandleBrowserStream makes one model call for the agent in the browser.
 	HandleBrowserStream(w http.ResponseWriter, r *http.Request, conversationID, userID, workspaceID uuid.UUID)
+	// HandleSummaryStream makes one model call for the notes that agent keeps of
+	// a long conversation.
+	HandleSummaryStream(w http.ResponseWriter, r *http.Request, conversationID, userID uuid.UUID)
 	// ConfirmStage ratifies a proposed stage change: it advances the stage
 	// and, in the same transaction, applies whatever pending-confirm work
 	// the coach parked on the conversation (finding resolutions).
@@ -124,7 +127,10 @@ func (s *Server) Handler() http.Handler {
 	s.registerIdeaRoutes(mux)
 	s.registerPrdRoutes(mux)
 	s.registerConversationRoutes(mux)
+	s.registerConversationHistoryRoutes(mux)
 	s.registerConversationAgentRoutes(mux)
+	s.registerConversationPrdRoutes(mux)
+	s.registerConversationImageRoutes(mux)
 	s.registerRoadmapRoutes(mux)
 	s.registerDelegationRoutes(mux)
 	s.registerDependencyRoutes(mux)

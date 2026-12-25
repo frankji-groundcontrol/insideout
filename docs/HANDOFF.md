@@ -10,6 +10,13 @@ path and current warnings, never history.
 
 ## What to do next
 
+**2026-12-25: the web coach is an agent in the browser**
+([changelog](changelogs/2026-12-25-browser-coach-panel.md)). Run
+`insideout migrate` before starting a server with this code: it needs four new
+migrations. Next is slice 3 of the
+[plan](plans/2026-12-24-coach-browser-agent.md), roadmap changes the person
+confirms.
+
 **2026-11-22: the roadmap follows "people in charge" on every surface**
 ([changelog](changelogs/2026-11-22-roadmap-graph-and-dependencies.md)).
 Nodes can depend on each other. The Canvas shows one level of steps in

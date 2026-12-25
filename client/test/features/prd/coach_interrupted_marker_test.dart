@@ -22,7 +22,7 @@ class _HistoryApi extends ApiClient {
       );
 }
 
-CoachPanel _panel() => CoachPanel(
+CoachPanel _panel(String text) => CoachPanel(
   prdId: 'prd-1',
   conversation: Conversation(
     id: 'c1',
@@ -30,18 +30,22 @@ CoachPanel _panel() => CoachPanel(
     stage: 'critique',
     status: 'active',
   ),
-  messages: [
-    ChatMessage(
-      id: 'm1',
-      role: 'assistant',
-      content: 'partial answer\n\n[interrupted]',
-    ),
-  ],
+  messages: [ChatMessage(id: 'm1', role: 'assistant', content: text)],
   onPrdUpdated: () async {},
   onStageChanged: (_) {},
 );
 
-Future<void> _pump(WidgetTester tester, String locale) async {
+const _interrupted = 'partial answer\n\n[interrupted]';
+
+// truncatedMarker in server/internal/agent/coach_loop.go
+const _cutOff =
+    'partial answer\n\n[response truncated — hit the token limit; ask me to continue]';
+
+Future<void> _pump(
+  WidgetTester tester,
+  String locale, [
+  String text = _interrupted,
+]) async {
   await tester.binding.setSurfaceSize(const Size(800, 1000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final session = Session()
@@ -56,7 +60,7 @@ Future<void> _pump(WidgetTester tester, String locale) async {
               Appearance(store: MemorySettingsStore(), locale: locale),
         ),
       ],
-      child: MaterialApp(home: Scaffold(body: _panel())),
+      child: MaterialApp(home: Scaffold(body: _panel(text))),
     ),
   );
 }
@@ -75,4 +79,16 @@ void main() {
     expect(find.textContaining('[interrupted]'), findsNothing);
     expect(find.textContaining('已中断'), findsOneWidget);
   });
+
+  for (final (locale, words) in const [
+    ('en-US', 'The answer was too long'),
+    ('zh-CN', '回答太长'),
+  ]) {
+    testWidgets('a cut-off answer says so in words ($locale)', (tester) async {
+      await _pump(tester, locale, _cutOff);
+      expect(find.textContaining('response truncated'), findsNothing);
+      expect(find.textContaining('partial answer'), findsOneWidget);
+      expect(find.textContaining(words), findsOneWidget);
+    });
+  }
 }

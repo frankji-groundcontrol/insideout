@@ -68,6 +68,14 @@ type anthropicContentBlock struct {
 	Input     json.RawMessage `json:"input,omitempty"`
 	ToolUseID string          `json:"tool_use_id,omitempty"`
 	Content   string          `json:"content,omitempty"`
+	// Source is a picture's; encoding/json writes its bytes as base64.
+	Source *anthropicImageSource `json:"source,omitempty"`
+}
+
+type anthropicImageSource struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type"`
+	Data      []byte `json:"data"`
 }
 
 type anthropicMessage struct {
@@ -212,16 +220,28 @@ func toAnthropicMessages(msgs []Message) []anthropicMessage {
 	for _, m := range msgs {
 		switch m.Role {
 		case RoleUser:
-			out = append(out, anthropicMessage{Role: "user", Content: []anthropicContentBlock{{Type: "text", Text: m.Content}}})
+			var blocks []anthropicContentBlock
+			for _, jpeg := range m.Images {
+				blocks = append(blocks, anthropicContentBlock{Type: "image",
+					Source: &anthropicImageSource{Type: "base64", MediaType: "image/jpeg", Data: jpeg}})
+			}
+			if m.Content != "" || len(blocks) == 0 { // an empty text beside a picture is refused
+				blocks = append(blocks, anthropicContentBlock{Type: "text", Text: m.Content})
+			}
+			out = append(out, anthropicMessage{Role: "user", Content: blocks})
 		case RoleAssistant:
 			if m.ToolCall != nil {
 				input := json.RawMessage(m.ToolCall.Arguments)
 				if len(input) == 0 {
 					input = json.RawMessage("{}")
 				}
-				out = append(out, anthropicMessage{Role: "assistant", Content: []anthropicContentBlock{{
+				var blocks []anthropicContentBlock
+				if m.Content != "" {
+					blocks = append(blocks, anthropicContentBlock{Type: "text", Text: m.Content})
+				}
+				out = append(out, anthropicMessage{Role: "assistant", Content: append(blocks, anthropicContentBlock{
 					Type: "tool_use", ID: m.ToolCall.ID, Name: m.ToolCall.Name, Input: input,
-				}}})
+				})})
 			} else {
 				out = append(out, anthropicMessage{Role: "assistant", Content: []anthropicContentBlock{{Type: "text", Text: m.Content}}})
 			}

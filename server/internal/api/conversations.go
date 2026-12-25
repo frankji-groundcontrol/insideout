@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
@@ -34,6 +35,13 @@ type conversationView struct {
 	// at creation; the agent package selects its prompts from it.
 	Locale    string `json:"locale"`
 	UpdatedAt string `json:"updatedAt"`
+	// Title is the person's own name for the chat, else taken from its first message.
+	Title string `json:"title"`
+	// Match is where a search found its first word in the chat.
+	Match         string `json:"match,omitempty"`
+	LastMessageAt string `json:"lastMessageAt"`
+	// SeesImages is whether the coach can look at pictures; if not, the page says so.
+	SeesImages bool `json:"seesImages"`
 	// CriticSkipped is why a critic pass did not run, when one was skipped
 	// (contention, critic-output-failure); CriticRounds is how many did. A skip
 	// opens the finalize gate, so the confirm card reads these to say that no
@@ -46,10 +54,12 @@ type conversationView struct {
 	PendingResolutions []pendingResolutionView `json:"pendingResolutions,omitempty"`
 }
 
-func conversationResponse(c store.AgentConversation) conversationView {
+func (s *Server) conversationResponse(c store.AgentConversation) conversationView {
 	view := conversationView{
 		ID: c.ID.String(), WorkspaceID: c.WorkspaceID.String(), PrdID: c.PrdID.String(),
 		Stage: c.Stage, Status: c.Status, Locale: c.Locale, UpdatedAt: c.UpdatedAt.Format(timeLayout),
+		Title: chatTitle(c), Match: c.Match, LastMessageAt: c.LastMessageAt.Format(timeLayout),
+		SeesImages: s.cfg.AIImages,
 	}
 	applyConversationMeta(&view, c.Meta)
 	return view
@@ -66,7 +76,7 @@ func (s *Server) handleGetConversation(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, "get conversation", err, errMsgs{store.ErrNotFound: "conversation not found"})
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, conversationResponse(*conv))
+	httpx.WriteJSON(w, http.StatusOK, s.conversationResponse(*conv))
 }
 
 type startConversationRequest struct {
@@ -103,7 +113,7 @@ func (s *Server) handleStartPrdConversation(w http.ResponseWriter, r *http.Reque
 	if created {
 		status = http.StatusCreated
 	}
-	httpx.WriteJSON(w, status, conversationResponse(*conv))
+	httpx.WriteJSON(w, status, s.conversationResponse(*conv))
 }
 
 type messageView struct {
@@ -111,6 +121,12 @@ type messageView struct {
 	Role      string `json:"role"`
 	Content   string `json:"content"`
 	CreatedAt string `json:"createdAt"`
+	// Sources are the other PRDs the coach read for this reply.
+	Sources []store.MessageSource `json:"sources,omitempty"`
+	// Changes are what the coach wrote into the PRD for this reply.
+	Changes []store.PrdWrite `json:"changes,omitempty"`
+	// Images are the pictures the person sent with it.
+	Images []store.AgentImage `json:"images,omitempty"`
 }
 
 func (s *Server) handleListConversationMessages(w http.ResponseWriter, r *http.Request) {
@@ -129,21 +145,50 @@ func (s *Server) handleListConversationMessages(w http.ResponseWriter, r *http.R
 		s.writeStoreError(w, "list messages", err, nil)
 		return
 	}
+	httpx.WriteJSON(w, http.StatusOK, transcript(msgs))
+}
+
+// transcript is what the chat shows of the stored messages: no tool results,
+// and no assistant row that only carries a tool call, which would be an empty
+// bubble (F22). What such a step read or wrote is shown under the reply it led
+// to, or by itself when no reply followed: both are always shown.
+func transcript(msgs []store.AgentMessage) []messageView {
 	views := make([]messageView, 0, len(msgs))
+	var step *messageView // the last step that read or wrote something and said nothing
+	flush := func() {
+		if step != nil {
+			views = append(views, *step)
+			step = nil
+		}
+	}
 	for _, m := range msgs {
 		if m.Role == "tool" {
-			continue // internal tool-call bookkeeping, not shown in the chat UI / 内部工具调用记录，不在聊天界面展示
-		}
-		// A tool-call-only assistant turn is persisted with empty Content (the
-		// tool mechanics live in tool_calls, not shown). Rendering it would
-		// surface an empty chat bubble, so skip it here — the same filter
-		// loadHistory applies when rebuilding model context (coach.go) (F22).
-		if m.Role == "assistant" && m.Content == "" {
 			continue
 		}
-		views = append(views, messageView{ID: m.ID.String(), Role: m.Role, Content: m.Content, CreatedAt: m.CreatedAt.Format(timeLayout)})
+		v := messageView{ID: m.ID.String(), Role: m.Role, Content: m.Content, CreatedAt: m.CreatedAt.Format(timeLayout), Sources: m.Sources, Changes: m.Changes, Images: m.Images}
+		if m.Role != "assistant" {
+			flush()
+			views = append(views, v)
+			continue
+		}
+		if step != nil {
+			for _, src := range v.Sources {
+				if !slices.Contains(step.Sources, src) {
+					step.Sources = append(step.Sources, src)
+				}
+			}
+			v.Sources = step.Sources
+			v.Changes = append(step.Changes, v.Changes...)
+			step = nil
+		}
+		if v.Content != "" {
+			views = append(views, v)
+		} else if len(v.Sources)+len(v.Changes) > 0 {
+			step = &v
+		}
 	}
-	httpx.WriteJSON(w, http.StatusOK, views)
+	flush()
+	return views
 }
 
 type sendMessageRequest struct {
@@ -167,7 +212,7 @@ func (s *Server) handleSendConversationMessage(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if conv.Status != "active" {
-		httpx.WriteError(w, http.StatusConflict, "this conversation has ended", "", nil)
+		httpx.WriteError(w, http.StatusConflict, "this conversation has ended", "conversation_ended", nil)
 		return
 	}
 
@@ -182,7 +227,7 @@ func (s *Server) handleSendConversationMessage(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if tooLong(req.Content, 10_000) {
-		httpx.WriteError(w, http.StatusBadRequest, "message too long", "", map[string]interface{}{"maxLength": 10000})
+		httpx.WriteError(w, http.StatusBadRequest, "message too long", "message_too_long", map[string]interface{}{"maxLength": 10000})
 		return
 	}
 
@@ -248,5 +293,5 @@ func (s *Server) answerStage(w http.ResponseWriter, r *http.Request, verb string
 		s.writeStoreError(w, "get conversation after "+verb, err, nil)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, conversationResponse(*conv))
+	httpx.WriteJSON(w, http.StatusOK, s.conversationResponse(*conv))
 }

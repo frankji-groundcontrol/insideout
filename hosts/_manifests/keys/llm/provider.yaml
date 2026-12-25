@@ -25,3 +25,9 @@ secrets:
     optional: true
     note: config companion; blank = catalog default (fallback);
       messages (Anthropic wire) or responses (OpenAI wire)
+  llm-images:
+    var: INSIDEOUT_LLM_IMAGES
+    kind: value
+    optional: true
+    note: config companion; blank = the server decides by the model name;
+      1 = the model can look at pictures, 0 = it cannot

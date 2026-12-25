@@ -135,10 +135,11 @@ func TestBrowserStream_LimitsNewMessagesAndReportsFailures(t *testing.T) {
 func TestBrowserMessages_SendsOnlyMatchingToolPairs(t *testing.T) {
 	stopped := `{"role":"assistant","stopReason":"aborted","content":[{"type":"text","text":"half"},{"type":"toolCall","id":"c2","name":"bash","arguments":{}}]}`
 	orphan := `{"role":"toolResult","toolCallId":"c2","content":"late"}`
+	silent := `{"role":"assistant","stopReason":"error","content":[{"type":"text","text":""}]}`
 	noResult := `{"role":"assistant","stopReason":"toolUse","content":[{"type":"toolCall","id":"c3","name":"bash","arguments":{}}]}`
 	var raw []json.RawMessage
 	more := `{"role":"system","content":"more","toolsRemoved":[{"name":"bash"}],"toolsAdded":[{"name":"read"}]}`
-	for _, m := range []string{piSystem, more, piUser, piCall, piResult, stopped, orphan, noResult, `{"role":"user","content":"go on"}`} {
+	for _, m := range []string{piSystem, more, piUser, piCall, piResult, stopped, orphan, silent, noResult, `{"role":"user","content":"go on"}`} {
 		raw = append(raw, json.RawMessage(m))
 	}
 	call, err := browserMessages(raw)
@@ -152,12 +153,27 @@ func TestBrowserMessages_SendsOnlyMatchingToolPairs(t *testing.T) {
 	for _, m := range call.msgs {
 		got = append(got, string(m.Role)+":"+m.Content+m.ToolCallID)
 	}
-	if s := strings.Join(got, "|"); s != "user:find onboarding|assistant:Looking.|assistant:|tool:a.mdc1|user:go on" {
+	if s := strings.Join(got, "|"); s != "user:find onboarding|assistant:Looking.|tool:a.mdc1|assistant:half\n\n[interrupted]|user:go on" {
 		t.Fatalf("messages sent to the model: %s", s)
+	}
+	for _, m := range call.msgs {
+		if m.ToolCall != nil && m.ToolCall.ID != "c1" {
+			t.Fatalf("an unanswered tool call was sent: %+v", m)
+		}
 	}
 	for _, bad := range [][]json.RawMessage{nil, {json.RawMessage(piUser), json.RawMessage(`{"role":"assistant","content":"x"}`)}, {json.RawMessage(piResult)}} {
 		if _, err := browserMessages(bad); err == nil {
 			t.Errorf("%s was accepted", bad)
 		}
+	}
+}
+
+func TestBrowserStream_SaysWhenAnAnswerWasCutOff(t *testing.T) {
+	b := newBrowserWorld(t, func(string, func(string)) (llm.Turn, error) {
+		return llm.Turn{Truncated: true}, nil // a tool call over the cap leaves nothing else
+	})
+	rec := b.post(piUser)
+	if kinds, last := piEvents(t, rec); strings.Join(kinds, " ") != "start text_start text_delta text_end done" || last["reason"] != "length" || !strings.Contains(rec.Body.String(), "ask me to continue") {
+		t.Fatalf("a cut-off answer sent %s", rec.Body)
 	}
 }

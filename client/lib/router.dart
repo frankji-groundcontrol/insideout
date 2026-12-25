@@ -11,6 +11,7 @@ import 'features/landing/landing_page.dart';
 import 'features/prd/export_page.dart';
 import 'features/prd/prd_page.dart';
 import 'features/prd/revisions_page.dart';
+import 'features/prd/unsaved_edits.dart';
 import 'features/prd/audience_view_page.dart';
 import 'features/prd/versions_page.dart';
 import 'features/profile/profile_page.dart';
@@ -53,7 +54,12 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
     rootId: s.pathParameters['nodeId']!,
     view: s.uri.queryParameters['view'],
   ),
-  '/prd/:id': (c, s) => PrdPage(id: s.pathParameters['id']!),
+  // Keyed by PRD: the coach links one PRD to another, and an unkeyed page would
+  // keep showing the first.
+  '/prd/:id': (c, s) => PrdPage(
+    key: ValueKey(s.pathParameters['id']),
+    id: s.pathParameters['id']!,
+  ),
   '/prd/:id/revisions': (c, s) => RevisionsPage(prdId: s.pathParameters['id']!),
   '/prd/:id/versions': (c, s) => VersionsPage(prdId: s.pathParameters['id']!),
   '/prd/:id/view': (c, s) => AudienceViewPage(prdId: s.pathParameters['id']!),
@@ -73,7 +79,11 @@ GoRouter buildRouter(Session session) {
     ),
     routes: [
       for (final e in productRouteBuilders.entries)
-        GoRoute(path: e.key, builder: e.value),
+        GoRoute(
+          path: e.key,
+          builder: e.value,
+          onExit: e.key == '/prd/:id' ? (c, _) => mayLeaveEdits(c) : null,
+        ),
     ],
   );
 }

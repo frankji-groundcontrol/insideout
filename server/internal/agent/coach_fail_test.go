@@ -91,20 +91,20 @@ func TestRunLoop_OwnFailuresAreLoopInternal(t *testing.T) {
 }
 
 // loadHistory failing before the provider is ever called is the same class: a
-// store error, not provider health. LIMIT -1 makes the read fail for real.
+// store error, not provider health.
 func TestLoadHistory_StoreFailureIsLoopInternal(t *testing.T) {
 	st := newTestStore(t)
 	_, ex := seedConversation(t, st)
 	c := New(st, fakeStreamer{}, discardLog())
 
-	if _, err := c.loadHistory(context.Background(), ex.actorID, ex.conversationID, -1); !errors.Is(err, ErrLoopInternal) {
+	if _, err := c.loadHistory(context.Background(), ex.actorID, uuid.New(), historyMax); !errors.Is(err, ErrLoopInternal) {
 		t.Fatalf("loadHistory with a failing read = %v, want an ErrLoopInternal failure", err)
 	}
 
 	// A client that disconnects during the read must still read as a disconnect.
 	gone, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := c.loadHistory(gone, ex.actorID, ex.conversationID, historyLimit)
+	_, err := c.loadHistory(gone, ex.actorID, ex.conversationID, historyMax)
 	if !errors.Is(err, ErrLoopInternal) || !errors.Is(err, context.Canceled) {
 		t.Fatalf("loadHistory on a canceled request = %v, want both ErrLoopInternal and context.Canceled in the chain", err)
 	}

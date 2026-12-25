@@ -25,7 +25,10 @@ type Config struct {
 	// AISchema is "messages" (Anthropic Messages wire format at
 	// {base}/messages) or "responses" (OpenAI Responses at {base}/responses).
 	// The operator includes any /v1 prefix on AIBaseURL.
-	AISchema          string
+	AISchema string
+	// AIImages is whether the coach's model can look at pictures
+	// (modelSeesImages). False without an API key: the offline coach cannot.
+	AIImages          bool
 	DevPermissiveCORS bool
 	// CORSOrigins is an exact Origin allow-list for Flutter web (and any
 	// other browser client that is not same-origin). The token "localhost"
@@ -130,7 +133,28 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config: INSIDEOUT_LLM_SCHEMA must be messages or responses, got %q", c.AISchema)
 	}
 
+	sees, err := modelSeesImages(os.Getenv("INSIDEOUT_LLM_IMAGES"), c.AIModel)
+	if err != nil {
+		return nil, err
+	}
+	c.AIImages = sees && c.AIAuthToken != ""
+
 	return c, nil
+}
+
+// modelSeesImages reads INSIDEOUT_LLM_IMAGES. Unset, it is on for the models
+// known to see; a wrong "1" is not noticed at startup, since some text-only
+// models answer as usual and just never get the picture.
+func modelSeesImages(setting, model string) (bool, error) {
+	switch setting {
+	case "":
+		return model == "deepseek-flash" || strings.HasPrefix(model, "claude-"), nil
+	case "1":
+		return true, nil
+	case "0":
+		return false, nil
+	}
+	return false, fmt.Errorf("config: INSIDEOUT_LLM_IMAGES must be 1, 0 or empty, got %q", setting)
 }
 
 // loopbackURL reports whether raw names this machine: localhost, 127.0.0.1

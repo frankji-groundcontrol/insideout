@@ -3,19 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../api/errors_l10n.dart';
 import '../../api/errors.dart';
 import '../../api/models.dart';
 import '../../api/sse.dart';
-import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
+import 'coach_chat.dart';
 import 'coach_column.dart';
+import 'coach_draft.dart';
 import 'coach_finding.dart';
+import 'coach_pictures.dart';
 import 'coach_start.dart';
 import 'coach_suggestions.dart';
+import 'coach_transcript.dart';
 import 'coach_trust_notices.dart';
 import 'coach_trust_row.dart';
 
@@ -33,6 +35,9 @@ class CoachPanel extends StatefulWidget {
     this.onTurnDone,
     this.onMessage,
     this.onMessageDropped,
+    this.onBeforeSend,
+    this.onBusy,
+    this.onUndoWrite,
   });
 
   final String prdId;
@@ -62,135 +67,143 @@ class CoachPanel extends StatefulWidget {
   /// text returns to the composer, and a re-read shows it if it was stored.
   final void Function(ChatMessage message)? onMessageDropped;
 
+  /// Runs before a message is sent; false keeps the text and sends nothing.
+  final Future<bool> Function()? onBeforeSend;
+
+  /// True when a send starts, false once the panel is idle again.
+  final ValueChanged<bool>? onBusy;
+
+  /// Undoes one section the coach wrote.
+  final Future<void> Function(String writeId)? onUndoWrite;
+
   @override
   State<CoachPanel> createState() => _CoachPanelState();
 }
 
-class _CoachPanelState extends State<CoachPanel> {
-  /// The server persists a stable "[interrupted]" token on cut-off turns
-  /// (agent/coach.go); it is presentation, so it renders in the reader's
-  /// locale instead of verbatim English (USER-08).
-  String _displayText(String content) {
-    const marker = "\n\n[interrupted]";
-    if (!content.endsWith(marker)) return content;
-    return "${content.substring(0, content.length - marker.length)}"
-        "${context.read<Appearance>().t('coach.interruptedSuffix')}";
-  }
-
-  final draft = TextEditingController();
+class _CoachPanelState extends State<CoachPanel> with CoachBackoff<CoachPanel> {
+  late final draft = CoachDraft(
+    userId: context.read<Session>().user?.id,
+    prdId: widget.prdId,
+    messages: widget.messages,
+  );
+  // Read only once there is a conversation; the page gives each its own panel.
+  late final shelf = PictureShelf(
+    context.read<Session>().api,
+    widget.conversation!.id,
+  );
   String stream = '';
   Object? error;
   bool sending = false;
-  bool open = true;
-  int retry = 0;
-  Timer? retryTimer;
   List<Map<String, dynamic>> findings = const [];
   // The turn's message_start reported the template (offline) streamer; each
   // turn re-reports, so a later real streamer clears it again.
   bool coachOffline = false;
   // Completes when the panel is gone, so a turn still streaming has its
-  // connection (and the model call behind it) closed with it. Folding the
-  // panel shut is not leaving it: that reply keeps coming.
+  // connection (and the model call behind it) closed with it. Closing the
+  // window is not leaving it: that reply keeps coming.
   final gone = Completer<void>();
+
+  @override
+  void initState() {
+    super.initState();
+    draft; // reads what was typed before
+  }
 
   @override
   void dispose() {
     gone.complete();
-    retryTimer?.cancel();
     draft.dispose();
     super.dispose();
   }
 
-  void _startRetry(int seconds) {
-    retryTimer?.cancel();
-    setState(() => retry = seconds);
-    retryTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (retry <= 1) {
-        timer.cancel();
-        setState(() => retry = 0);
-      } else {
-        setState(() => retry -= 1);
-      }
-    });
-  }
-
+  /// Sends the box's text, or [preset]: a suggestion, which leaves the box alone.
   Future<void> _send([String? preset]) async {
     final conv = widget.conversation;
-    final text = (preset ?? draft.text).trim();
-    if (conv == null || text.isEmpty || sending || retry > 0) return;
+    final text = (preset ?? draft.box.text).trim();
+    if (conv == null || text.isEmpty || _busy) return;
+    if (preset == null) draft.take();
     setState(() {
       sending = true;
       stream = '';
       error = null;
     });
-    // A suggestion chip is not the member's text: leave the composer alone.
-    final fromDraft = preset == null;
-    if (fromDraft) draft.clear();
+    widget.onBusy?.call(true);
     final sent = ChatMessage(id: '', role: 'user', content: text);
     widget.onMessage?.call(sent);
-    var delivered = false;
+    final go = await widget.onBeforeSend?.call() ?? true;
+    if (!mounted) return;
+    final delivered = go && await _deliver(conv.id, text);
+    if (!mounted) return;
+    if (delivered) {
+      draft.settle();
+    } else {
+      draft.giveBack();
+      widget.onMessageDropped?.call(sent);
+    }
+    // The reply joins the transcript before the buffer empties, so it stays on
+    // screen even when the re-read below fails.
+    final reply = stream;
+    if (reply.isNotEmpty) {
+      widget.onMessage?.call(
+        ChatMessage(id: '', role: 'assistant', content: reply),
+      );
+      if (delivered) announceReply(context);
+    }
+    setState(() => stream = '');
+    // Refresh before the confirm button frees up (see CoachProposalRow).
+    if (go) await widget.onTurnDone?.call();
+    if (!mounted) return;
+    setState(() => sending = false);
+    widget.onBusy?.call(false);
+  }
+
+  /// One turn with the server; false when it failed, which [error] then shows.
+  Future<bool> _deliver(String conversationId, String text) async {
     try {
       await context.read<Session>().api.sendCoach(
-        conv.id,
+        conversationId,
         text,
-        CoachHandlers(
-          onMessageStart: (offline) {
-            if (mounted) setState(() => coachOffline = offline);
-          },
-          onDelta: (chunk) {
-            if (!mounted) return;
-            setState(() => stream += chunk);
-          },
-          onPrdUpdated: (_) => widget.onPrdUpdated(),
-          onStageChanged: (stage) {
-            // Findings belong to the stage they were raised in.
-            if (mounted) setState(() => findings = const []);
-            widget.onStageChanged(stage);
-          },
-          onFactRecorded: (fact) {
-            if (mounted) noticeFactRecorded(context, fact);
-          },
-          onCriticFindings: (next) {
-            if (!mounted) return;
-            setState(() => findings = next);
-          },
-          onCriticSkipped: (reason, rounds) {
-            if (mounted) noticeCriticSkipped(context, reason, rounds);
-          },
-        ),
+        _handlers(),
         stop: gone.future,
       );
-      delivered = true;
-    } on ApiException catch (e) {
-      // The panel may have left the screen while the send was in flight.
-      if (!mounted) return;
-      // Both branches keep the object, not its text: localizedError maps its
-      // status or type, and the countdown copy reads the same fields.
-      setState(() => error = e);
-      if (isCoachBackoff(e)) _startRetry(coachRetrySeconds(e));
+      return true;
     } catch (e) {
-      // The stream's idle TimeoutException maps to error.network.
-      if (mounted) setState(() => error = e);
-    } finally {
-      if (mounted) {
-        // A failed send gives the text back, unless they have typed since.
-        if (fromDraft && !delivered && draft.text.isEmpty) draft.text = text;
-        if (!delivered) widget.onMessageDropped?.call(sent);
-        // The reply joins the transcript before the buffer empties, so it
-        // stays on screen even when the re-read below fails.
-        final reply = stream;
-        if (reply.isNotEmpty) {
-          widget.onMessage?.call(
-            ChatMessage(id: '', role: 'assistant', content: reply),
-          );
-        }
-        setState(() => stream = '');
-        // Refresh before the confirm button frees up (see CoachProposalRow).
-        await widget.onTurnDone?.call();
+      // The panel may have left the screen while the send was in flight.
+      if (!mounted) return false;
+      // The object, not its text: localizedError maps its status or type (the
+      // stream's idle TimeoutException to error.network), and the countdown
+      // copy reads the same fields.
+      setState(() => error = e);
+      if (e is ApiException && isCoachBackoff(e)) {
+        startRetry(coachRetrySeconds(e));
       }
-      if (mounted) setState(() => sending = false);
+      return false;
     }
   }
+
+  CoachHandlers _handlers() => CoachHandlers(
+    onMessageStart: (offline) {
+      if (mounted) setState(() => coachOffline = offline);
+    },
+    onDelta: (chunk) {
+      if (mounted) setState(() => stream += chunk);
+    },
+    onPrdUpdated: (_) => widget.onPrdUpdated(),
+    onStageChanged: (stage) {
+      // Findings belong to the stage they were raised in.
+      if (mounted) setState(() => findings = const []);
+      widget.onStageChanged(stage);
+    },
+    onFactRecorded: (fact) {
+      if (mounted) noticeFactRecorded(context, fact);
+    },
+    onCriticFindings: (next) {
+      if (mounted) setState(() => findings = next);
+    },
+    onCriticSkipped: (reason, rounds) {
+      if (mounted) noticeCriticSkipped(context, reason, rounds);
+    },
+  );
 
   bool get _busy => sending || retry > 0;
 
@@ -198,142 +211,73 @@ class _CoachPanelState extends State<CoachPanel> {
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     final stage = widget.conversation?.stage ?? 'clarify';
-    final err = error;
     final suggestions = l10n.suggestions(stage);
-    if (!open) {
-      return Align(
-        alignment: Alignment.centerRight,
-        child: Padding(
-          padding: const EdgeInsets.all(Cobalt.space4),
-          child: BlockIconButton(
-            icon: Icons.chat_bubble_outline,
-            tooltip: l10n.t('coach.openCoach'),
-            onPressed: () => setState(() => open = true),
-          ),
-        ),
-      );
-    }
-    return ColoredBox(
-      color: coachSlab(context),
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom:
-              ProductDock.height +
-              Cobalt.space4 +
-              MediaQuery.of(context).padding.bottom,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CoachHeader(
-              stage: stage,
-              showStage: widget.conversation != null,
-              onClose: () => setState(() => open = false),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.conversation != null) CoachStage(stage: stage),
+        // The stream disclosed the offline streamer: say so before the
+        // member mistakes canned echoes for coaching.
+        if (coachOffline)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Cobalt.space3),
+            child: BlockBanner(
+              message: l10n.t('coach.offline'),
+              tone: BlockTone.info,
             ),
-            // The stream disclosed the offline streamer: say so before the
-            // member mistakes canned echoes for coaching.
-            if (coachOffline)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Cobalt.space3),
-                child: BlockBanner(
-                  message: l10n.t('coach.offline'),
-                  tone: BlockTone.info,
-                ),
-              ),
-            // The proposal rides under the masthead: the header keeps the
-            // confirmed stage, this row hands the member the decision.
-            if (widget.conversation?.pendingStage != null &&
-                widget.onConfirmStage != null)
-              CoachProposalRow(
-                conversation: widget.conversation!,
-                busy: sending,
-                onConfirm: widget.onConfirmStage!,
-                onDecline: widget.onDeclineStage ?? () {},
-              ),
-            if (widget.conversation == null)
-              CoachStart(
-                message: l10n.t('coach.noConversation'),
-                onStart: widget.onStart,
-              )
-            else ...[
-              if (suggestions.isNotEmpty)
-                CoachSuggestions(
-                  suggestions: suggestions,
-                  onPick: _busy ? null : _send,
-                ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    Cobalt.space6,
-                    Cobalt.space4,
-                    Cobalt.space6,
-                    Cobalt.space4,
-                  ),
-                  children: [
-                    ...widget.messages.map(
-                      (m) => CoachQuote(
-                        text: _displayText(m.content),
-                        role: coachRoleLabel(l10n.t, m.role),
-                      ),
+          ),
+        // The proposal rides under the masthead: the header keeps the
+        // confirmed stage, this row hands the member the decision.
+        if (widget.conversation?.pendingStage != null &&
+            widget.onConfirmStage != null)
+          CoachProposalRow(
+            conversation: widget.conversation!,
+            busy: sending,
+            onConfirm: widget.onConfirmStage!,
+            onDecline: widget.onDeclineStage ?? () {},
+          ),
+        if (widget.conversation == null)
+          CoachStart(
+            message: l10n.t(
+              widget.onStart == null
+                  ? 'coach.notAllowed'
+                  : 'coach.noConversation',
+            ),
+            onStart: widget.onStart,
+          )
+        else ...[
+          if (suggestions.isNotEmpty)
+            CoachSuggestions(
+              suggestions: suggestions,
+              onPick: _busy ? null : _send,
+            ),
+          Expanded(
+            child: CoachTranscript(
+              messages: [
+                ...widget.messages,
+                if (stream.isNotEmpty)
+                  ChatMessage(id: '', role: 'assistant', content: stream),
+              ],
+              busy: sending,
+              shelf: shelf,
+              onUndoWrite: widget.onUndoWrite,
+              tail: [
+                for (final finding in findings)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Cobalt.space6,
                     ),
-                    if (stream.isNotEmpty)
-                      CoachQuote(
-                        text: stream,
-                        role: coachRoleLabel(l10n.t, 'assistant'),
-                      ),
-                    for (final finding in findings)
-                      CoachFinding(finding: finding),
-                  ],
-                ),
-              ),
-            ],
-            if (err != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Cobalt.space6,
-                  0,
-                  Cobalt.space6,
-                  Cobalt.space3,
-                ),
-                child: CoachNotice(
-                  message: localizedError(err, l10n.t),
-                  accent: Cobalt.hue200,
-                ),
-              ),
-            if (retry > 0)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Cobalt.space6,
-                  0,
-                  Cobalt.space6,
-                  Cobalt.space3,
-                ),
-                child: CoachNotice(
-                  message: coachBackoffMessage(err, retry, l10n.t),
-                  accent: Cobalt.warnAmber,
-                ),
-              ),
-            if (widget.conversation != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Cobalt.space4,
-                  Cobalt.space2,
-                  Cobalt.space4,
-                  Cobalt.space4,
-                ),
-                child: CoachComposer(
-                  controller: draft,
-                  enabled: !_busy,
-                  hint: _busy
-                      ? l10n.t('coach.thinking')
-                      : l10n.t('coach.placeholder'),
-                  sendTooltip: l10n.t('coach.send'),
-                  onSend: _busy ? null : () => _send(),
-                ),
-              ),
-          ],
-        ),
-      ),
+                    child: CoachFinding(finding: finding),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        CoachNotices(error: error, retry: retry),
+        if (sending) CoachLine(l10n.t('coach.thinking')),
+        if (widget.conversation != null)
+          CoachComposerBar(controller: draft.box, onSend: _busy ? null : _send),
+      ],
     );
   }
 }

@@ -3,7 +3,10 @@ package agent
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
 )
@@ -12,6 +15,7 @@ import (
 // docs/plans/2026-07-20-go-rewrite/03-agents.md §4: message_start, delta,
 // prd_updated, stage_changed, message_end, error.
 type sseWriter struct {
+	mu      sync.Mutex // one frame at a time: keepAlive writes beside the events
 	w       http.ResponseWriter
 	flusher http.Flusher
 }
@@ -40,14 +44,46 @@ func (s *sseWriter) event(name string, data any) error {
 	if err != nil {
 		b = []byte(`{}`)
 	}
+	return s.write(fmt.Sprintf("event: %s\ndata: %s\n\n", name, b))
+}
+
+func (s *sseWriter) write(frame string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	// A turn can idle for minutes between events, so each write gets its own
 	// deadline; one armed at the start would expire before the next event.
 	httpx.ArmWriteDeadline(s.w, httpx.SSEWriteTimeout)
-	if _, err := fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", name, b); err != nil {
+	if _, err := io.WriteString(s.w, frame); err != nil {
 		return err
 	}
 	s.flusher.Flush()
 	return nil
+}
+
+// keepAlive sends a comment line at every interval, so that the browser can tell
+// a quiet model from a dead connection. The caller must call stop before the
+// handler returns; nothing is written after it.
+func (s *sseWriter) keepAlive(every time.Duration) (stop func()) {
+	quit, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		ticker := time.NewTicker(every)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-quit:
+				return
+			case <-ticker.C:
+				if s.write(": ping\n\n") != nil {
+					return // the next event reports it
+				}
+			}
+		}
+	}()
+	return func() {
+		close(quit)
+		<-ended
+	}
 }
 
 // messageStart opens the turn. model identifies the streamer; the template

@@ -56,7 +56,15 @@ void main() {
     expect(anchors.single.isConnected, isFalse, reason: 'removed afterwards');
   });
 
-  test('refuses every scheme but https', () {
+  test("opens this app's own address, http included, and no lookalike", () {
+    final origin = web.window.location.origin;
+    expect(openExternalUrl('$origin/prd/p1'), isTrue);
+    expect(clicks.single.href, '$origin/prd/p1');
+    expect(openExternalUrl('$origin.example.com/prd/p1'), isFalse);
+    expect(clicks, hasLength(1));
+  });
+
+  test('refuses every other scheme but https', () {
     for (final url in const [
       'javascript:alert(1)',
       'data:text/html,hello',

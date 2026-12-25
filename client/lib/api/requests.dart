@@ -47,6 +47,18 @@ ApiCall getIdea(String id) => ApiCall('GET', '/ideas/$id');
 
 ApiCall getConversation(String id) => ApiCall('GET', '/conversations/$id');
 
+ApiCall postNewConversation(String prdId, String locale) =>
+    ApiCall('POST', '/prds/$prdId/conversations', {'locale': locale});
+
+ApiCall patchConversation(String id, String title) =>
+    ApiCall('PATCH', '/conversations/$id', {'title': title});
+
+ApiCall deleteConversation(String id) =>
+    ApiCall('DELETE', '/conversations/$id');
+
+ApiCall postUndoPrdWrite(String conversationId, String writeId) =>
+    ApiCall('POST', '/conversations/$conversationId/writes/$writeId/undo');
+
 ApiCall postPrdRevision(String id, {String? note}) {
   return ApiCall(
     'POST',

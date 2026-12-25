@@ -127,6 +127,10 @@ func TestErase_Account(t *testing.T) {
 	if err != nil {
 		t.Fatalf("own prd: %v", err)
 	}
+	pictures := mkImages(t, st, erased.ID, ownConv.ID, 2)
+	if err := st.SaveAgentState(ctx, erased.ID, ownConv.ID, 0, pictureStep(pictures[:1]...), nil); err != nil {
+		t.Fatalf("send a picture: %v", err)
+	}
 	if _, err := st.InsertAgentMessage(ctx, erased.ID, ownConv.ID, "user", address, nil, nil, nil); err != nil {
 		t.Fatalf("message: %v", err)
 	}
@@ -210,6 +214,9 @@ func TestErase_Account(t *testing.T) {
 	}
 	if ownerCount(t, audit, `SELECT count(*) FROM insideout.agent_conversations WHERE user_id = $1`, erased.ID) != 0 {
 		t.Error("conversations were not deleted")
+	}
+	if ownerCount(t, audit, `SELECT count(*) FROM insideout.agent_images WHERE id = ANY($1::uuid[])`, pictures) != 0 {
+		t.Error("pictures were not deleted")
 	}
 	if ownerCount(t, audit, `SELECT count(*) FROM insideout.ai_runs WHERE user_id = $1`, erased.ID) != 0 {
 		t.Error("ai runs were not deleted")

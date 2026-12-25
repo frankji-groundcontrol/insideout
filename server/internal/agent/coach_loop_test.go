@@ -118,10 +118,10 @@ func TestRunLoop_KeepsSnapshotWhenPrdRefreshFails(t *testing.T) {
 }
 
 // loadHistory replays only what the user typed and what the assistant said as
-// text, newest `limit` of them, oldest first. Tool results and tool-call-only
-// assistant rows (empty content) never reach the model's context. The
-// expectations are spelled out so this holds across how the rows are fetched.
-func TestLoadHistory_KeepsUserAndAssistantTextTailedToTheLimit(t *testing.T) {
+// text, the newest that fit in `limit` characters, oldest first. Tool results
+// and tool-call-only rows never reach the model's context. What does not fit is
+// announced, with the person's own words.
+func TestLoadHistory_KeepsUserAndAssistantTextThatFits(t *testing.T) {
 	st := newTestStore(t)
 	ctx := context.Background()
 	_, ex := seedConversation(t, st)
@@ -156,18 +156,21 @@ func TestLoadHistory_KeepsUserAndAssistantTextTailedToTheLimit(t *testing.T) {
 		limit int
 		want  []string
 	}{
-		{1, all[5:]},
-		{3, all[3:]},
-		{len(all), all},
+		{1, all[5:]}, // the last message is always there
+		{7, all[3:]},
+		{12, all},
 		{100, all},
 	} {
 		got, err := c.loadHistory(ctx, ex.actorID, ex.conversationID, tc.limit)
 		if err != nil {
 			t.Fatalf("limit %d: %v", tc.limit, err)
 		}
-		var rendered []string
-		for _, m := range got {
-			rendered = append(rendered, string(m.Role)+":"+m.Content)
+		rendered := roleText(got.msgs)
+		if dropped := len(all) - len(tc.want); dropped > 0 {
+			note := rendered[0]
+			if rendered = rendered[1:]; got.dropped != dropped || !strings.Contains(note, "- u1") || strings.Contains(note, "a1") {
+				t.Fatalf("limit %d: dropped %d, note %q", tc.limit, got.dropped, note)
+			}
 		}
 		if !slices.Equal(rendered, tc.want) {
 			t.Fatalf("limit %d: history = %v, want %v", tc.limit, rendered, tc.want)

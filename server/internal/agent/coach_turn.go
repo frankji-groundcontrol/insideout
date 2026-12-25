@@ -28,6 +28,7 @@ type turnState struct {
 	executor       *toolExecutor
 
 	streamed       strings.Builder // every delta that reached the client
+	fresh          int             // characters in the conversation since its notes were made
 	succeeded      bool
 	sectionUpdated bool
 	sseErr         error              // first SSE write failure, surfaced after runLoop
@@ -149,15 +150,6 @@ func (c *Coach) newExecutor(t *turnState) *toolExecutor {
 // has already been failed.
 func (c *Coach) runTurn(t *turnState) (string, bool) {
 	ctx := t.ctx
-	history, err := c.loadHistory(ctx, t.userID, t.conversationID, historyLimit)
-	if err != nil {
-		c.log.Error("load history", "error", err)
-		c.failTurn(ctx, t.userID, t.run.ID, err, t.sse)
-		return "", false
-	}
-	// No append of `content`: it was stored above, so the history already ends
-	// with this turn (the empty assistant placeholder is not replayed).
-
 	// streamCtx lets a failed SSE write abort the in-flight provider
 	// stream: once the client is gone there is nothing left to stream to.
 	streamCtx, cancelStream := context.WithCancel(ctx)
@@ -172,8 +164,22 @@ func (c *Coach) runTurn(t *turnState) (string, bool) {
 	turnCtx, cancelTurn := context.WithTimeout(streamCtx, c.turnDeadline)
 	defer cancelTurn()
 
+	replay, err := c.loadHistory(ctx, t.userID, t.conversationID, historyMax)
+	if err == nil && replay.dropped > 0 { // nothing is left out before its notes were tried
+		c.notesNow(turnCtx, t)
+		replay, err = c.loadHistory(ctx, t.userID, t.conversationID, historyMax)
+	}
+	if err != nil {
+		c.log.Error("load history", "error", err)
+		c.failTurn(ctx, t.userID, t.run.ID, err, t.sse)
+		return "", false
+	}
+	t.fresh = replay.fresh
+	// No append of `content`: it was stored above, so the history already ends
+	// with this turn (the empty assistant placeholder is not replayed).
+
 	conv, prd := t.conv, t.prd
-	finalText, loopErr := c.runLoop(turnCtx, t.userID, t.run.ID, conv.Stage, prd.Title, prd.Sections, history, t.executor, t.onDelta)
+	finalText, loopErr := c.runLoop(turnCtx, t.userID, t.run.ID, conv.Stage, prd.Title, prd.Sections, replay.msgs, t.executor, t.onDelta)
 	// One auto-tighten attempt on a context-length failure: rebuild with a much
 	// smaller window, same stage/prd (the ledger rides along inside
 	// systemPrompt, rebuilt from the conversation on each provider call). Only
@@ -188,9 +194,9 @@ func (c *Coach) runTurn(t *turnState) (string, bool) {
 	// arrives as a pre-stream 400 (empty bubble), so the retry still fires for
 	// the common case.
 	if errors.Is(loopErr, llm.ErrContextLength) && t.streamed.Len() == 0 {
-		tightHistory, herr := c.loadHistory(ctx, t.userID, t.conversationID, tightenedHistoryLimit)
+		tight, herr := c.loadHistory(ctx, t.userID, t.conversationID, tightenedHistoryMax)
 		if herr == nil {
-			finalText, loopErr = c.runLoop(turnCtx, t.userID, t.run.ID, conv.Stage, prd.Title, prd.Sections, tightHistory, t.executor, t.onDelta)
+			finalText, loopErr = c.runLoop(turnCtx, t.userID, t.run.ID, conv.Stage, prd.Title, prd.Sections, tight.msgs, t.executor, t.onDelta)
 		}
 	}
 	if loopErr != nil && errors.Is(turnCtx.Err(), context.DeadlineExceeded) {

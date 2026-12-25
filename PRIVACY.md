@@ -23,6 +23,7 @@ database and can read all of it.
 | Workspaces | The name, the members and their roles. |
 | Your work | Ideas, projects, project updates, PRDs with their revisions and commits, roadmap nodes and evidence, and proposal decisions: the text you or the coach wrote, each marked with the author's account. |
 | Coach conversations | Every message you send and every reply, the coach's tool-call payloads and a rolling summary of the conversation. A run record per message holds your prompt and the reply. Per-call usage telemetry holds the event type, model name, token counts and latency; its columns for request and response text exist, and the current code leaves them empty. |
+| Pictures in a coach conversation | The pictures you attach to a message, at most 2048 pixels a side, with their width, height and upload time. The server writes each one anew before storing it, so location, camera details and everything else in the file besides the image itself are dropped. |
 | Server log | One line per request: method, path without the query string, status, duration, and your account id when you are signed in. No IP address, no request body. |
 
 Held only in server memory, never in the database: while you have a project
@@ -53,7 +54,7 @@ configured that service. The code can reach these:
 
 | Recipient | What it receives | When |
 | --- | --- | --- |
-| A model provider chosen by the operator (the default endpoint is Anthropic's API; any service that speaks the Anthropic Messages or OpenAI Responses wire format works) | For a coach turn: the conversation so far, your latest message, the PRD title and section text, the recorded facts and the reviewer's findings. For the review pass: the PRD title, section text and recorded facts. For the roadmap planner: the PRD title and section text, or a project title with one roadmap node's title and description. Your e-mail address and username are not added to these requests. | Only when `INSIDEOUT_LLM_API_KEY` is set. Without it the coach runs offline from templates and nothing leaves the server. |
+| A model provider chosen by the operator (the default endpoint is Anthropic's API; any service that speaks the Anthropic Messages or OpenAI Responses wire format works) | For a coach turn: the conversation so far, your latest message, the PRD title and section text, the recorded facts and the reviewer's findings, and the newest four pictures in the conversation, but only when the configured model can look at pictures (`INSIDEOUT_LLM_IMAGES`; unset, the server goes by the model's name). Otherwise only the number of pictures is sent. For the review pass: the PRD title, section text and recorded facts. For the roadmap planner: the PRD title and section text, or a project title with one roadmap node's title and description. Your e-mail address and username are not added to these requests. | Only when `INSIDEOUT_LLM_API_KEY` is set. Without it the coach runs offline from templates and nothing leaves the server. |
 | Resend, a mail provider | The recipient address, subject and body of sign-in links and codes, password-reset and invitation mails. | Only when `INSIDEOUT_MAIL_API_KEY` is set. Without it no mail is sent, and the server logs the recipient and subject (the body too, if the operator opted in for development). |
 | GitHub (`api.github.com`) | The repository you bind to a project, and requests made with the operator's GitHub App credential (an installation token for a private repository, none for a public one); GitHub also calls the server's webhook. What it returns (commits, activity) is stored as project updates. | Only for a project bound to a repository. |
 
@@ -89,6 +90,8 @@ Today, as built:
   message resets the clock, so an active conversation is not touched. They are
   also deleted when you delete your account, and when their workspace is
   deleted. The PRD is a separate record and is not deleted on that timer.
+- **Pictures** are deleted with the conversation they are in. One that you
+  uploaded and never sent is deleted after 24 hours.
 - **Run records** (your prompt and the reply) and **usage telemetry** are
   deleted 30 days after they were created, by a routine in the server that
   runs every five minutes, and also when you delete your account.

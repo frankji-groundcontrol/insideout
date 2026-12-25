@@ -208,7 +208,11 @@ Domain handlers live in `internal/api`, grouped by resource:
 - PRDs: `prd*.go` (PRDs, audience views, readiness, Commit; `prd_list.go`
   the workspace's PRD list, `GET /workspaces/{id}/prds`, member-visible and
   agent-allowed; a project view's `prdId` names the PRD it was built from),
-  `conversation_agent.go` (the browser coach's model route and saved state),
+  `conversation_agent.go` (the browser coach's model route, saved state and summaries),
+  `conversation_prds.go` (its PRD search, recorded reads and section drafts),
+  `conversation_history.go` (a person's chats on a PRD: list and search, start,
+  rename, delete, and undo of a coach write),
+  `conversation_images.go` (upload and download of a chat's pictures),
   `conversations.go`
   (the coach's SSE turns, the stage confirm and the human-only `stage/decline`
   route, and the conversation view with `criticSkipped` and `criticRounds`),

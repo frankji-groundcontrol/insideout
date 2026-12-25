@@ -114,7 +114,7 @@ void main() {
     });
   }
 
-  testWidgets('a failed send does not overwrite what was typed meanwhile', (
+  testWidgets('a failed send comes back in front of what was typed meanwhile', (
     tester,
   ) async {
     final gate = Completer<void>();
@@ -122,14 +122,12 @@ void main() {
     await _pumpCoach(tester, api);
 
     await _typeAndSend(tester, 'first draft');
-    // The composer is locked while sending; a paste still lands in it.
-    tester.widget<TextField>(find.byType(TextField)).controller!.text =
-        'typed while waiting';
+    await tester.enterText(find.byType(TextField), 'typed while waiting');
     gate.complete();
     await tester.pump();
     await tester.pump();
 
-    expect(_field(tester), 'typed while waiting');
+    expect(_field(tester), 'first draft\n\ntyped while waiting');
   });
 
   testWidgets('a delivered message still empties the composer', (tester) async {

@@ -5,12 +5,14 @@ import 'package:provider/provider.dart';
 
 import 'chrome/loop_focus.dart';
 import 'chrome/product_dock.dart';
+import 'features/prd/unsaved_edits.dart';
 import 'session/appearance.dart';
 import 'session/boot.dart';
 import 'session/session.dart';
 import 'theme/block_chrome.dart';
 import 'theme/cobalt.dart';
 import 'theme/cobalt_theme.dart';
+import 'theme/quiet_tooltips.dart';
 
 const _materialLocales = [Locale('zh', 'CN'), Locale('en', 'US')];
 
@@ -49,6 +51,7 @@ class InsideOutApp extends StatelessWidget {
       supportedLocales: _materialLocales,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: router,
+      builder: (_, child) => QuietTooltips(child: child!),
     );
   }
 }
@@ -69,6 +72,9 @@ class AppScaffold extends StatelessWidget {
   final Widget? fab;
   final List<Widget>? actions;
   final bool paintTitle;
+
+  /// Room the utility block takes at the top right, below the safe area.
+  static const utilityHeight = Cobalt.space2 * 2 + 48.0;
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +172,8 @@ class AppScaffold extends StatelessWidget {
                         BlockIconButton(
                           tooltip: appearance.t('nav.logout'),
                           onPressed: () async {
+                            if (!await mayLeaveEdits(context)) return;
+                            if (!context.mounted) return;
                             context.read<LoopFocus>().clear();
                             await session.logout();
                             if (context.mounted) context.go('/');
