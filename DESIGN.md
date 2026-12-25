@@ -277,11 +277,14 @@ focus ring is `btnFg` too: the dock is filled with `brand`, where the usual
 brand ring would vanish. An unfinished item carries an amber `#FFD166` square
 at its top-right corner. No Linear-style left rail at any breakpoint.
 
-### Identity exception
+### Identity mark
 
-The brand mark (landing logo, auth-modal avatar) stays a disc — it is
-identity, not a status indicator or container. Everything interactive or
-informational is a block.
+The brand mark (AppBar logo, auth-modal mark) is the squared **Breakout
+Frame** vector (`BrandMark` in `client/lib/widgets/brand_mark.dart`) with
+distinct light and dark palettes so every part clears 3:1 non-text contrast
+on both ground and raised surfaces (`breakout-frame-light.svg` and
+`breakout-frame-dark.svg` under
+`docs/design-system/cobalt/icon-candidates/`).
 
 ## Do's and Don'ts
 

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/ink_motion.dart';
-import 'assembly_diagram.dart';
 import 'step_peek.dart';
 
 class AssemblyStepData {
@@ -63,7 +62,9 @@ class AssemblyStep extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: Cobalt.space3),
+        _StepTrack(current: data.n),
+        const SizedBox(height: Cobalt.space4),
         Text(l10n.t(data.titleKey), style: theme.textTheme.headlineMedium),
         const SizedBox(height: Cobalt.space3),
         Text(l10n.t(data.bodyKey), style: theme.textTheme.bodyLarge),
@@ -77,24 +78,8 @@ class AssemblyStep extends StatelessWidget {
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
-        child: Column(
-          children: [
-            InkReveal(
-              whenVisible: true,
-              duration: const Duration(milliseconds: 600),
-              dy: 20,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: AssemblyDiagram(
-                  currentStep: data.n,
-                  whenVisible: true,
-                  semanticsLabel: l10n.t('landing.diagramAlt'),
-                ),
-              ),
-            ),
-            const SizedBox(height: 36),
-            if (wide)
-              Row(
+        child: wide
+            ? Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
@@ -117,8 +102,7 @@ class AssemblyStep extends StatelessWidget {
                   ),
                 ],
               )
-            else
-              Column(
+            : Column(
                 children: [
                   InkReveal(
                     whenVisible: true,
@@ -136,8 +120,37 @@ class AssemblyStep extends StatelessWidget {
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+/// Squared 4-segment step meter replacing the repeated hero diagram.
+class _StepTrack extends StatelessWidget {
+  const _StepTrack({required this.current});
+
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Cobalt.of(context);
+    return ExcludeSemantics(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 1; i <= 4; i++) ...[
+            if (i > 1) const SizedBox(width: Cobalt.space1),
+            Container(
+              width: 28,
+              height: 6,
+              color: i == current
+                  ? palette.brand
+                  : i < current
+                  ? palette.fgPrimary
+                  : palette.strokeSubtle.withValues(alpha: 0.35),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

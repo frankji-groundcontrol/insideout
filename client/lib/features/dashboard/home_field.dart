@@ -16,6 +16,10 @@ import '../../theme/field_card.dart';
 /// bare literal at the call site.
 const double _numeralSize = 120;
 
+/// Commit is step 3 of the 5-step loop (Idea · Version · Commit · Roadmap ·
+/// Evidence), matching LOCK-home-light.jpg and `home.loopTrail`.
+const String _commitStepNumeral = '03';
+
 /// Clears the top-right utility block on the field.
 const double _topInset = 72;
 
@@ -52,9 +56,6 @@ class HomeField extends StatelessWidget {
         : wide
         ? Cobalt.space6
         : Cobalt.space4;
-    final numeral = workspaces.isEmpty
-        ? '00'
-        : workspaces.length.toString().padLeft(2, '0');
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -102,25 +103,23 @@ class HomeField extends StatelessWidget {
             const SizedBox(height: Cobalt.space8),
             ?myWork,
             if (wide)
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: _IndexCard(numeral: numeral)),
-                    const SizedBox(width: Cobalt.space4),
-                    Expanded(
-                      child: _WorkspaceColumn(
-                        workspaces: workspaces,
-                        onOpen: onOpen,
-                        onJoin: onJoin,
-                        onCreate: onCreate,
-                      ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _IndexCard(numeral: _commitStepNumeral)),
+                  const SizedBox(width: Cobalt.space4),
+                  Expanded(
+                    child: _WorkspaceColumn(
+                      workspaces: workspaces,
+                      onOpen: onOpen,
+                      onJoin: onJoin,
+                      onCreate: onCreate,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               )
             else ...[
-              _IndexCard(numeral: numeral),
+              _IndexCard(numeral: _commitStepNumeral),
               const SizedBox(height: Cobalt.space4),
               _WorkspaceColumn(
                 workspaces: workspaces,
@@ -154,7 +153,7 @@ class _IndexCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            l10n.t('home.chapterEyebrow', {'n': numeral}),
+            l10n.t('home.chapterEyebrow', {'n': numeral}).toUpperCase(),
             style: eyebrow(context),
           ),
           const SizedBox(height: Cobalt.space3),

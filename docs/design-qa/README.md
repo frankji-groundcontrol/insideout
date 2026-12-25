@@ -25,6 +25,11 @@ English only.
   — "make the coach a bubble to be clicked to pop-up, move and resize, and
   close".
 
+- [2026-12-24 — Onboarding and home screen duplicates and client views](./2026-12-24-onboarding-home-dedup.md)
+  — "I noticed some duplicate elements in there": removed the 4 duplicate
+  `AssemblyDiagram`s, closing brand disc, and `1:1` tags; made the hero
+  responsive; added `ClientsBand`; fixed `HomeField` numeral and stretch.
+
 - [2026-11-22 — Adding, linking and laying out steps on the Canvas](./2026-11-22-canvas-add-link-and-layout.md)
 - [2026-11-22 — The full roadmap of a node inside its window](./2026-11-22-full-roadmap-in-node-windows.md)
   — "complete experiences like my own": the window holds the node's whole

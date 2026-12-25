@@ -1,24 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/ink_motion.dart';
 
-/// Spark → PRD → tree → commit mark. Same 400×130 grammar as the Nuxt SVG.
-/// Hero mode plays the click-in (pop, then commit mark) unless reduced-motion.
+/// Spark → PRD → tree → commit mark. Plays the click-in once in the hero
+/// (pop, then commit mark) unless reduced-motion is enabled.
 class AssemblyDiagram extends StatefulWidget {
   const AssemblyDiagram({
     super.key,
-    this.mode = AssemblyDiagramMode.progress,
-    this.currentStep = 4,
     this.semanticsLabel,
     this.whenVisible = false,
   });
 
-  final AssemblyDiagramMode mode;
-  final int currentStep;
   final String? semanticsLabel;
 
-  /// Play the click-in when the widget first enters the viewport (step mini-maps).
+  /// Play the click-in when the widget first enters the viewport.
   final bool whenVisible;
 
   @override
@@ -79,55 +77,90 @@ class _AssemblyDiagramState extends State<AssemblyDiagram>
   @override
   Widget build(BuildContext context) {
     final palette = Cobalt.of(context);
+    final l10n = context.watch<Appearance>();
+    final labelKeys = const [
+      'landing.diagramStep1',
+      'landing.diagramStep2',
+      'landing.diagramStep3',
+      'landing.diagramStep4',
+    ];
+    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+    );
     return Semantics(
       label: widget.semanticsLabel,
-      child: AspectRatio(
-        aspectRatio: 400 / 130,
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) {
-            return CustomPaint(
-              painter: _AssemblyPainter(
-                mode: widget.mode,
-                currentStep: widget.currentStep,
-                ink: palette.fgPrimary,
-                brand: palette.brand,
-                muted: palette.strokeSubtle,
-                ms: _c.value * _span.inMilliseconds,
-                animate: true,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final ms = _c.value * _span.inMilliseconds;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AspectRatio(
+                aspectRatio: 400 / 104,
+                child: CustomPaint(
+                  painter: _AssemblyPainter(
+                    ink: palette.fgPrimary,
+                    brand: palette.brand,
+                    ms: ms,
+                  ),
+                ),
               ),
-            );
-          },
-        ),
+              const SizedBox(height: Cobalt.space1),
+              ExcludeSemantics(
+                child: Row(
+                  children: [
+                    for (var i = 0; i < labelKeys.length; i++)
+                      Expanded(
+                        child: Opacity(
+                          opacity: _nodeKeyframe(ms, i).opacity.clamp(0.0, 1.0),
+                          child: Text(
+                            l10n.t(labelKeys[i]),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: i == 3
+                                ? labelStyle?.copyWith(color: palette.brand)
+                                : labelStyle?.copyWith(
+                                    color: palette.fgPrimary,
+                                  ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-enum AssemblyDiagramMode { hero, progress }
+InkKeyframe _nodeKeyframe(double ms, int i) {
+  if (i == 3) {
+    final t = ((ms - 840) / 650).clamp(0.0, 1.0);
+    return sealStampAt(t);
+  }
+  final t = ((ms - i * 280) / 500).clamp(0.0, 1.0);
+  return assemblePopAt(t);
+}
 
 class _AssemblyPainter extends CustomPainter {
   _AssemblyPainter({
-    required this.mode,
-    required this.currentStep,
     required this.ink,
     required this.brand,
-    required this.muted,
     required this.ms,
-    required this.animate,
   });
 
-  final AssemblyDiagramMode mode;
-  final int currentStep;
   final Color ink;
   final Color brand;
-  final Color muted;
   final double ms;
-  final bool animate;
 
-  static const cx = [45.0, 150.0, 255.0, 345.0];
-  static const cy = 65.0;
-  static const arrows = [(82.0, 113.0), (187.0, 218.0), (292.0, 322.0)];
+  static const cx = [50.0, 150.0, 250.0, 350.0];
+  static const cy = 52.0;
+  static const arrows = [(86.0, 114.0), (186.0, 214.0), (286.0, 314.0)];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -139,13 +172,13 @@ class _AssemblyPainter extends CustomPainter {
     for (var i = 0; i < 4; i++) {
       canvas.save();
       canvas.translate(cx[i], cy);
-      final kf = _nodeKf(i);
+      final kf = _nodeKeyframe(ms, i);
       canvas.scale(kf.scale);
       final paint = Paint()
-        ..color = _nodeColor(i).withValues(alpha: _nodeOpacity(i) * kf.opacity)
+        ..color = (i == 3 ? brand : ink).withValues(alpha: kf.opacity)
         ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
+        ..strokeCap = StrokeCap.square
+        ..strokeJoin = StrokeJoin.miter;
       switch (i) {
         case 0:
           _spark(canvas, paint);
@@ -161,65 +194,27 @@ class _AssemblyPainter extends CustomPainter {
     canvas.restore();
   }
 
-  Color _nodeColor(int i) {
-    if (mode == AssemblyDiagramMode.hero) return i == 3 ? brand : ink;
-    // currentStep is 1-based, so steps 1..currentStep are lit.
-    if (i < currentStep) return ink;
-    return muted;
-  }
-
-  double _nodeOpacity(int i) {
-    if (mode == AssemblyDiagramMode.hero) return 1;
-    if (i < currentStep - 1) return 0.38;
-    if (i == currentStep - 1) return 1;
-    return 0.55;
-  }
-
-  int get _lastLit => mode == AssemblyDiagramMode.hero ? 3 : currentStep - 1;
-
-  InkKeyframe _nodeKf(int i) {
-    if (!animate) return const InkKeyframe(1, 1);
-    if (i > _lastLit) return const InkKeyframe(1, 1);
-    if (i == 3) {
-      final t = ((ms - 840) / 650).clamp(0.0, 1.0);
-      return sealStampAt(t);
-    }
-    final t = ((ms - i * 280) / 500).clamp(0.0, 1.0);
-    return assemblePopAt(t);
-  }
-
-  double _arrowT(int i) {
-    if (!animate) return 1;
-    if (i + 1 > _lastLit) return 1;
-    return ((ms - (i * 2 + 1) * 140) / 350).clamp(0.0, 1.0);
-  }
+  double _arrowT(int i) => ((ms - (i * 2 + 1) * 140) / 350).clamp(0.0, 1.0);
 
   void _arrow(Canvas canvas, int i) {
-    final lit = mode == AssemblyDiagramMode.hero || i + 1 <= currentStep - 1;
     final t = _arrowT(i);
     final paint = Paint()
-      ..color = (lit ? ink : muted).withValues(alpha: (lit ? 0.7 : 0.5) * t)
+      ..color = ink.withValues(alpha: 0.7 * t)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.square;
     final x1 = arrows[i].$1;
     final x2 = arrows[i].$1 + (arrows[i].$2 - arrows[i].$1) * t;
     final path = Path()
       ..moveTo(x1, cy)
       ..lineTo(x2 - 6, cy);
-    canvas.drawPath(path, paint..strokeCap = StrokeCap.round);
-    // dashed look: overlay with a dash effect by drawing short segments
-    final dash = Paint()
-      ..color = paint.color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(path, paint);
     canvas.drawPath(
       Path()
         ..moveTo(x2 - 6, cy - 4.5)
         ..lineTo(x2, cy)
         ..lineTo(x2 - 6, cy + 4.5),
-      dash,
+      paint,
     );
   }
 
@@ -303,10 +298,7 @@ class _AssemblyPainter extends CustomPainter {
 
   void _commitMark(Canvas canvas, Paint stroke) {
     stroke.strokeWidth = 3.5;
-    canvas.drawRRect(
-      RRect.fromLTRBR(-19, -19, 19, 19, const Radius.circular(7)),
-      stroke,
-    );
+    canvas.drawRect(const Rect.fromLTRB(-19, -19, 19, 19), stroke);
     canvas.drawPath(
       Path()
         ..moveTo(-9, 1)
@@ -318,10 +310,5 @@ class _AssemblyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AssemblyPainter old) =>
-      old.mode != mode ||
-      old.currentStep != currentStep ||
-      old.ink != ink ||
-      old.brand != brand ||
-      old.ms != ms ||
-      old.animate != animate;
+      old.ink != ink || old.brand != brand || old.ms != ms;
 }
