@@ -1382,13 +1382,14 @@
                 "type": "string"
               },
               "action": {
-                "description": "wait: taskId waits on onId; unwait drops that",
+                "description": "wait: taskId waits on onId; unwait drops that; remove deletes a task that has no sub-tasks, evidence or finished work",
                 "enum": [
                   "add",
                   "edit",
                   "move",
                   "wait",
-                  "unwait"
+                  "unwait",
+                  "remove"
                 ],
                 "type": "string"
               },
@@ -1405,7 +1406,7 @@
                 "type": "string"
               },
               "ownerId": {
-                "description": "the person in charge, a user id; empty for nobody",
+                "description": "the person in charge, a user id from workspace_members; empty for nobody",
                 "type": "string"
               },
               "parentId": {
@@ -1460,6 +1461,15 @@
                   "kind"
                 ],
                 "type": "object"
+              },
+              "status": {
+                "description": "edit only; for done, the reason says how it was finished",
+                "enum": [
+                  "pending",
+                  "in_progress",
+                  "done"
+                ],
+                "type": "string"
               },
               "taskId": {
                 "description": "the task to change: its id, or the ref of one added earlier in the list",
@@ -1828,6 +1838,28 @@
       "type": "object"
     },
     "name": "workspace_join"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Who is in a workspace, with the user ids that put someone in charge of a task",
+    "inputSchema": {
+      "properties": {
+        "workspace_id": {
+          "description": "workspace id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
+    "name": "workspace_members"
   },
   {
     "annotations": {

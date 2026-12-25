@@ -9,14 +9,21 @@ import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../widgets/guarded_action.dart';
 
-/// The coach's chats on the PRD page: which one is open, its transcript, and
+/// The coach's chats on a page: which one is open, its transcript, and
 /// the ways to another. Answers can come late, so each is written only while
 /// the chat it belongs to is still the open one.
 mixin CoachConversation<T extends StatefulWidget> on State<T> {
-  String get prdId;
+  /// The chat last used here; null without one.
+  Future<Conversation?> latestChat(ApiClient api);
+
+  /// The same, started when there is none.
+  Future<Conversation> firstChat(ApiClient api, String locale);
+
+  /// Another chat.
+  Future<Conversation> anotherChat(ApiClient api, String locale);
 
   /// Shows a PRD the server sent back.
-  void showPrd(Prd fresh);
+  void showPrd(Prd fresh) {}
 
   Conversation? conversation;
   List<ChatMessage> messages = [];
@@ -54,11 +61,10 @@ mixin CoachConversation<T extends StatefulWidget> on State<T> {
     ],
   );
 
-  Future<void> startCoach() =>
-      _switch(() => _api.startPrdConversation(prdId, _locale));
+  Future<void> startCoach() => _switch(() => firstChat(_api, _locale));
 
   /// True once the new chat is on screen.
-  Future<bool> newChat() => _switch(() => _api.newConversation(prdId, _locale));
+  Future<bool> newChat() => _switch(() => anotherChat(_api, _locale));
 
   /// True once [chat] is on screen.
   Future<bool> openChat(Conversation chat) => _switch(() async => chat);
@@ -109,7 +115,7 @@ mixin CoachConversation<T extends StatefulWidget> on State<T> {
     var transcript = <ChatMessage>[];
     try {
       final api = _api;
-      final found = await api.conversationForPrd(prdId);
+      final found = await latestChat(api);
       if (found != null) transcript = await api.listMessages(found.id);
       next = found;
     } catch (_) {}

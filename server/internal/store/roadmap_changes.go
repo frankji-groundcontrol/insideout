@@ -36,7 +36,7 @@ var (
 // RoadmapChange is one suggested change. A task is named by its id, or by the
 // Ref of an "add" earlier in the list. Nil fields are left alone.
 type RoadmapChange struct {
-	Action      string       `json:"action"` // add, edit, move, wait or unwait
+	Action      string       `json:"action"` // add, edit, move, wait, unwait or remove
 	Ref         string       `json:"ref,omitempty"`
 	TaskID      string       `json:"taskId,omitempty"`
 	ParentID    string       `json:"parentId,omitempty"` // "" is the top of the plan
@@ -46,6 +46,7 @@ type RoadmapChange struct {
 	Acceptance  *string      `json:"acceptance,omitempty"`
 	Deadline    *string      `json:"deadline,omitempty"` // YYYY-MM-DD, "" for none
 	OwnerID     *string      `json:"ownerId,omitempty"`  // "" for nobody
+	Status      *string      `json:"status,omitempty"`   // of an edit: pending, in_progress or done
 	PrdID       *string      `json:"prdId,omitempty"`
 	PrdSection  *string      `json:"prdSection,omitempty"`
 	Reason      string       `json:"reason"`
@@ -60,6 +61,9 @@ type ChangeSource struct {
 	Section string `json:"section,omitempty"`
 	TaskID  string `json:"taskId,omitempty"`
 	Quote   string `json:"quote,omitempty"`
+	// Checked is the server's word that the person wrote the quote in the chat
+	// the list came from.
+	Checked bool `json:"checked,omitempty"`
 }
 
 // ListedChange is a change as stored, with what became of it.
@@ -82,6 +86,8 @@ type RoadmapChangeList struct {
 	UndoneAt      *time.Time
 	// Titles names the tasks the changes are about, those the reader can open.
 	Titles map[string]string
+	// People names those the changes put in charge.
+	People map[string]string
 
 	after map[string]string
 }
@@ -101,11 +107,20 @@ func (p ChangeProblems) Error() string {
 // ProposeRoadmapChanges stores a list for the actor to decide on. The whole
 // list is first made and rolled back, so one that asks for what the actor
 // could not do themselves is refused (ChangeProblems) before anyone reads it.
-func (s *Store) ProposeRoadmapChanges(ctx context.Context, actorID, projectID uuid.UUID, summary string, changes []RoadmapChange) (*RoadmapChangeList, error) {
+// chat is the actor's conversation about the project the list came from, if any:
+// what it quotes them as saying has to stand there.
+func (s *Store) ProposeRoadmapChanges(ctx context.Context, actorID, projectID uuid.UUID, chat *uuid.UUID, summary string, changes []RoadmapChange) (*RoadmapChangeList, error) {
 	var out *RoadmapChangeList
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		if _, err := projectWorkspace(ctx, tx, projectID); err != nil {
 			return err
+		}
+		if chat != nil {
+			var own bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM insideout.agent_conversations
+				WHERE id = $1 AND user_id = $2 AND project_id = $3)`, chat, actorID, projectID).Scan(&own); err != nil || !own {
+				return errors.Join(err, ErrNotFound)
+			}
 		}
 		listed := make([]ListedChange, len(changes))
 		var problems ChangeProblems
@@ -114,6 +129,7 @@ func (s *Store) ProposeRoadmapChanges(ctx context.Context, actorID, projectID uu
 			return err
 		}
 		for i, c := range changes {
+			c.Source.Checked = c.Source.Kind == "said" && chat != nil
 			listed[i].RoadmapChange = c
 			if id, err := uuid.Parse(c.TaskID); err == nil {
 				// ErrNotFound is the trial's to report.
@@ -122,7 +138,7 @@ func (s *Store) ProposeRoadmapChanges(ctx context.Context, actorID, projectID uu
 				}
 			}
 		}
-		run := changeRun{tx: trial, actorID: actorID, projectID: projectID, refs: map[string]uuid.UUID{}}
+		run := changeRun{tx: trial, actorID: actorID, projectID: projectID, chat: chat, refs: map[string]uuid.UUID{}}
 		for i, c := range changes {
 			if err := run.try(ctx, c); err != nil {
 				problems = append(problems, ChangeProblem{i, err})
@@ -196,10 +212,10 @@ func (s *Store) DecideRoadmapChanges(ctx context.Context, actorID, listID uuid.U
 		after := map[string]string{}
 		for id := range touched {
 			now, _, err := taskStateTx(ctx, tx, id)
-			if err != nil {
+			if err != nil && !errors.Is(err, ErrNotFound) {
 				return err
 			}
-			after[id.String()] = now
+			after[id.String()] = now // "" for a removed task
 		}
 		if len(touched) > 0 {
 			if err := noteChangesTx(ctx, tx, actorID, l, "Accepted"); err != nil {
@@ -221,7 +237,10 @@ func (s *Store) UndoRoadmapChanges(ctx context.Context, actorID, listID uuid.UUI
 		}
 		for id, was := range l.after {
 			now, _, err := taskStateTx(ctx, tx, uuid.MustParse(id))
-			if errors.Is(err, ErrNotFound) || (err == nil && now != was) {
+			if errors.Is(err, ErrNotFound) {
+				err = nil // now is "", as for a task the list removed
+			}
+			if err == nil && now != was {
 				return ErrChangeStale
 			}
 			if err != nil {
@@ -285,60 +304,5 @@ func noteChangesTx(ctx context.Context, tx pgx.Tx, actorID uuid.UUID, l *Roadmap
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO insideout.project_updates (project_id, author_id, kind, content) VALUES ($1, $2, 'note', $3)`,
 		l.ProjectID, actorID, fmt.Sprintf("%s suggested roadmap changes: %d", did, n))
-	return err
-}
-
-func readChangeListTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, lock string) (*RoadmapChangeList, error) {
-	lists, err := changeListsTx(ctx, tx, `id = $1`+lock, id)
-	if err != nil {
-		return nil, err
-	}
-	if len(lists) == 0 {
-		return nil, ErrNotFound
-	}
-	return &lists[0], nil
-}
-
-func changeListsTx(ctx context.Context, tx pgx.Tx, where string, arg uuid.UUID) ([]RoadmapChangeList, error) {
-	rows, err := tx.Query(ctx, `SELECT id, project_id, summary, changes, after, created_at, decided_at, undone_at
-		FROM insideout.roadmap_change_lists WHERE `+where, arg)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (RoadmapChangeList, error) {
-		l := RoadmapChangeList{Titles: map[string]string{}}
-		err := row.Scan(&l.ID, &l.ProjectID, &l.Summary, &l.Changes, &l.after, &l.CreatedAt, &l.DecidedAt, &l.UndoneAt)
-		return l, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	for i := range out {
-		if err := titleChangesTx(ctx, tx, &out[i]); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-func titleChangesTx(ctx context.Context, tx pgx.Tx, l *RoadmapChangeList) error {
-	var ids []uuid.UUID
-	for _, c := range l.Changes {
-		for _, v := range []string{c.TaskID, c.ParentID, c.OnID, c.Source.TaskID} {
-			if id, err := uuid.Parse(v); err == nil {
-				ids = append(ids, id)
-			}
-		}
-	}
-	rows, err := tx.Query(ctx, `SELECT id, title FROM insideout.roadmap_nodes WHERE id = ANY($1)`, ids)
-	if err != nil {
-		return err
-	}
-	var id uuid.UUID
-	var title string
-	_, err = pgx.ForEachRow(rows, []any{&id, &title}, func() error {
-		l.Titles[id.String()] = title
-		return nil
-	})
 	return err
 }

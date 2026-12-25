@@ -54,6 +54,7 @@ var agentRoutePolicy = map[string]agentAccess{
 	"POST /api/v1/workspaces":               agentOK,
 	"POST /api/v1/workspaces/join":          agentOK,
 	"GET /api/v1/workspaces/{id}/projects":  agentOK,
+	"GET /api/v1/workspaces/{id}/members":   agentOK, // without e-mail addresses
 	"POST /api/v1/workspaces/{id}/projects": agentOK,
 	"GET /api/v1/workspaces/{id}/ideas":     agentOK,
 	"POST /api/v1/workspaces/{id}/ideas":    agentOK,
@@ -147,6 +148,8 @@ var agentRoutePolicy = map[string]agentAccess{
 	"POST /api/v1/conversations/{id}/review":                agentOK,
 	"POST /api/v1/prds/{id}/findings/{fid}":                 humanOnly, // the person decides on each finding
 	"GET /api/v1/prds/{id}/conversations":                   agentOK,
+	"GET /api/v1/projects/{pid}/conversations":              agentOK,
+	"POST /api/v1/projects/{pid}/conversations":             humanOnly,
 	"GET /api/v1/conversations/{id}":                        humanOnly,
 	"POST /api/v1/prds/{id}/conversations":                  humanOnly,
 	"PATCH /api/v1/conversations/{id}":                      humanOnly,
@@ -165,7 +168,6 @@ var agentRoutePolicy = map[string]agentAccess{
 	"GET /api/v1/projects/{pid}/roadmap/progress/stream":    humanOnly,
 	"POST /api/v1/changes/{id}/decision":                    humanOnly,
 	"POST /api/v1/changes/{id}/undo":                        humanOnly,
-	"GET /api/v1/workspaces/{id}/members":                   humanOnly,
 	"POST /api/v1/projects/{pid}/cursor":                    humanOnly,
 	"POST /api/v1/roadmap/{nid}/evidence":                   humanOnly,
 	"POST /api/v1/roadmap/{nid}/validate":                   humanOnly,

@@ -9,12 +9,17 @@ import 'agent_worker.dart';
 Map<String, Object?> agentInit(
   ApiClient api,
   Conversation conversation,
-  String locale,
-) => {
+  String locale, {
+  String? rootId,
+}) => {
   'type': 'init',
   'apiBase': Uri.base.resolve(api.baseUrl).toString(),
   'conversationId': conversation.id,
-  'prdId': conversation.prdId,
+  if (conversation.aboutPlan) ...{
+    'projectId': conversation.projectId,
+    'rootId': ?rootId,
+  } else
+    'prdId': conversation.prdId,
   'locale': locale,
 };
 

@@ -76,7 +76,7 @@ the four AI build/expand routes; repo bind and GitHub sync;
 the caller's own coach conversation (its model route, state, messages, PRD search,
 recorded read, section draft and summary) and the list of their chats on a PRD.
 
-Three agent-allowed routes refuse an agent token part of the way, in the handler,
+`GET /workspaces/{id}/members` answers an agent token without e-mail addresses. Three agent-allowed routes refuse an agent token part of the way, in the handler,
 with the same 403 `agent_scope_denied` (rv5-FEAT-02): `POST /prds/{id}/build/confirm`
 builds onto an empty roadmap only, whatever count or `force` it sends (the check
 runs inside the replace's per-project lock), and `PATCH /roadmap/{nid}` refuses a
@@ -92,7 +92,7 @@ an owner change inside the delegate's subtree. A root-scoped token must name a
 node inside its root, and refuses a proposal with no node. Deciding stays a
 plan writer's, on the human-only route.
 
-Human-only (the other 39, and part of the status route): delegating a node and handing it back
+Human-only (the rest, and part of the status route): delegating a node and handing it back
 (`POST /roadmap/{nid}/delegate`, `POST /roadmap/{nid}/handback`, owner
 decision 4); proposal decision (`POST /agent/proposals/{uid}/decision`);
 Commit (`POST /prds/{id}/commit`); all six `/admin/*` routes (`signup_mode`,
@@ -100,7 +100,7 @@ Commit (`POST /prds/{id}/commit`); all six `/admin/*` routes (`signup_mode`,
 updates, workspaces, members, coach chats); member roles; `PATCH /me`; the other
 coach conversation routes (among them starting and renaming a chat, undoing
 what the coach wrote, and uploading and reading pictures); evidence entry and validation; the SSE streams and cursor;
-the reads no tool calls (`GET /ideas/{iid}` and a workspace's member list); `POST /prds/{id}/status` to `approved` or `rejected` (a workspace-admin
+the read no tool calls (`GET /ideas/{iid}`); `POST /prds/{id}/status` to `approved` or `rejected` (a workspace-admin
 review gate, so an agent holding an admin's token cannot approve its own
 submission); and `POST /agent/token`.
 

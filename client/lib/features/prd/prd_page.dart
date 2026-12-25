@@ -36,7 +36,16 @@ class PrdPage extends StatefulWidget {
 
 class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
   @override
-  String get prdId => widget.id;
+  Future<Conversation?> latestChat(ApiClient api) =>
+      api.conversationForPrd(widget.id);
+
+  @override
+  Future<Conversation> firstChat(ApiClient api, String locale) =>
+      api.startPrdConversation(widget.id, locale);
+
+  @override
+  Future<Conversation> anotherChat(ApiClient api, String locale) =>
+      api.newConversation(widget.id, locale);
 
   Prd? prd;
   // The viewer's role in the PRD's workspace; null until it is known.
@@ -68,7 +77,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
     final focus = context.read<LoopFocus>();
     try {
       final loaded = await api.getPrd(widget.id);
-      final conv = await api.conversationForPrd(widget.id);
+      final conv = await latestChat(api);
       var msgs = <ChatMessage>[];
       if (conv != null) msgs = await api.listMessages(conv.id);
       // The fetches can outlive the page: writing a disposed controller or

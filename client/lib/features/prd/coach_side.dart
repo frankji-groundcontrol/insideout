@@ -10,6 +10,7 @@ import '../../coach_agent/picture_input_stub.dart'
     if (dart.library.ui_web) '../../coach_agent/picture_input_web.dart'
     as pictures;
 import 'coach_agent_panel.dart';
+import 'coach_plan_side.dart';
 
 /// The coach that fits the device: the agent where a browser can run it, the
 /// server's ([classic]) in the mobile apps and before there is a conversation.
@@ -27,14 +28,21 @@ class CoachSide extends StatelessWidget {
     this.onBusy,
     this.onUndoWrite,
     this.onFindings,
-    this.openWorker = platform.openAgentWorker,
+    this.plan,
+    this.openWorker = platformWorker,
     this.openPictures = pictures.openPictureInput,
   });
+
+  /// What runs the agent on this device; null where nothing can.
+  static const OpenAgentWorker? platformWorker = platform.openAgentWorker;
 
   final Widget Function() classic;
   final Conversation? conversation;
   final List<ChatMessage> messages;
   final Future<void> Function() onPrdDrafted;
+
+  /// The page's transcript: a message joins it, a refused one leaves it again,
+  /// and [onTurnDone] re-reads the stored ones.
   final void Function(ChatMessage message) onMessage;
   final void Function(ChatMessage message) onMessageDropped;
   final Future<void> Function() onTurnDone;
@@ -43,6 +51,9 @@ class CoachSide extends StatelessWidget {
   final ValueChanged<bool>? onBusy;
   final Future<void> Function(String writeId)? onUndoWrite;
   final ValueChanged<int>? onFindings;
+
+  /// Set where the coach works on a project's plan instead of a PRD.
+  final PlanSide? plan;
 
   /// Null where no agent can run.
   final OpenAgentWorker? openWorker;
@@ -58,17 +69,8 @@ class CoachSide extends StatelessWidget {
     return CoachAgentPanel(
       key: ValueKey(conversation.id),
       openWorker: open,
-      openPictures: openPictures,
       conversation: conversation,
-      messages: messages,
-      onPrdDrafted: onPrdDrafted,
-      onMessage: onMessage,
-      onMessageDropped: onMessageDropped,
-      onTurnDone: onTurnDone,
-      onBeforeSend: onBeforeSend,
-      onBusy: onBusy,
-      onUndoWrite: onUndoWrite,
-      onFindings: onFindings,
+      side: this,
     );
   }
 }

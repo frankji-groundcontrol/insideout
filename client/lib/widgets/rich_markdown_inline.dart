@@ -10,6 +10,20 @@ import '../api/open_url_stub.dart'
 import '../session/appearance.dart';
 import '../theme/cobalt.dart';
 
+/// Opens the app's own addresses (`/projects/…`) in the text below it. Without
+/// one they are plain words.
+class MarkdownPaths extends InheritedWidget {
+  const MarkdownPaths({super.key, required this.open, required super.child});
+
+  final void Function(String path) open;
+
+  static MarkdownPaths? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<MarkdownPaths>();
+
+  @override
+  bool updateShouldNotify(MarkdownPaths old) => false;
+}
+
 /// One run of text with its bold, italic, code and links.
 class MarkdownInline extends StatefulWidget {
   const MarkdownInline({
@@ -72,9 +86,14 @@ class _MarkdownInlineState extends State<MarkdownInline> {
     GestureRecognizer? outer,
   }) {
     const schemes = {'http', 'https', 'mailto'};
-    final linked = schemes.contains(Uri.tryParse(url ?? '')?.scheme);
+    final paths = url != null && url.startsWith('/projects/')
+        ? MarkdownPaths.maybeOf(context)
+        : null;
+    final linked =
+        paths != null || schemes.contains(Uri.tryParse(url ?? '')?.scheme);
     final tap = linked
-        ? _taps[node] ??= (TapGestureRecognizer()..onTap = () => _open(url!))
+        ? _taps[node] ??= (TapGestureRecognizer()
+            ..onTap = () => paths != null ? paths.open(url!) : _open(url!))
         : outer;
     return TextSpan(
       text: text,

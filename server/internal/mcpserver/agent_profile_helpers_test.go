@@ -32,7 +32,7 @@ var agentTools = []string{
 	"whoami", "workspaces", "projects", "prd", "prd_update", "idea_create", "roadmap_add", "agent_context",
 	"checkpoint", "propose", "auth_login_code_request", "auth_magic_link_request",
 	"roadmap_node", "roadmap_mine", "roadmap_assignments", "roadmap_steps", "roadmap_glance",
-	"roadmap_prd", "roadmap_check", "roadmap_propose", "roadmap_changes", "prd_tasks", "deadlines", "roadmap_deadline_suggest",
+	"roadmap_prd", "roadmap_check", "roadmap_propose", "roadmap_changes", "workspace_members", "prd_tasks", "deadlines", "roadmap_deadline_suggest",
 }
 
 const exampleAPI = "http://api.example.com"

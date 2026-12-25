@@ -245,7 +245,7 @@ func (s *Store) ConvertIdeaWithLocale(ctx context.Context, actorID, ideaID uuid.
 			return err
 		}
 
-		conv, err = insertAgentConversation(ctx, tx, idea.WorkspaceID, actorID, prd.ID, locale)
+		conv, err = insertAgentConversation(ctx, tx, idea.WorkspaceID, actorID, onPrd(prd.ID), locale)
 		if err != nil {
 			return err
 		}

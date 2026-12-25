@@ -4,6 +4,9 @@ import { insideoutCommand, SECTIONS } from "./commands.js";
 import { nextNotes } from "./compact.js";
 import { fitContext, textOf } from "./context.js";
 import { createHarness, withStatus } from "./harness.js";
+import { planCommand } from "./plan_commands.js";
+import { createPlanHarness } from "./plan_harness.js";
+import { planPrompt } from "./plan_prompt.js";
 import { backing } from "./proof.js";
 import { languageOf, systemPrompt } from "./prompt.js";
 import { unchecked } from "./reply.js";
@@ -33,16 +36,18 @@ const SAVE_DELAYS = [1_000, 3_000, 9_000]; // before trying a save again
 const SILENCE = 40_000; // of a reply; the server sends something every 15 seconds
 
 /**
- * The coach for one conversation: restores it, runs the agent and saves every
- * step. `emit` tells the page what happens; `fetchStream` is the transport.
+ * The coach for one conversation, about a PRD (`prdId`) or a project's plan
+ * (`projectId`, with the task open on screen in `rootId`): restores it, runs the
+ * agent and saves every step. `emit` tells the page what happens; `fetchStream` is the transport.
  */
 export async function createCoach({
-  api, apiBase, getToken, conversationId, prdId, locale, emit,
+  api, apiBase, getToken, conversationId, prdId, projectId, rootId, locale, emit,
   retryDelay = 2_000, saveDelays = SAVE_DELAYS, silence = SILENCE,
 }) {
   const stateUrl = `/conversations/${conversationId}/state`;
   const proxyUrl = `${apiBase}/conversations/${conversationId}`;
-  const harness = createHarness({ api, prdId, conversationId, prove: (what) => prove(what) });
+  const about = { api, prdId, projectId, rootId, conversationId, prove: (what) => prove(what) };
+  const harness = projectId ? createPlanHarness(about) : createHarness(about);
   const [state] = await Promise.all([api("GET", stateUrl), harness.load()]);
   const onRead = (texts) => {
     shell.keepOut(texts);
@@ -52,10 +57,11 @@ export async function createCoach({
   const told = (e) => {
     if (e.type === "drafted") done.push(`The coach wrote or changed the section ${e.section}.`);
     if (e.type === "source") done.push(`The coach read the PRD "${e.title}".`);
+    if (e.type === "proposed") done.push(`The coach handed the person a list of ${e.count} suggested changes. The plan itself has not changed.`);
     if (e.what === "web") done.push("The coach searched or read the web.");
     emit(e);
   };
-  const product = insideoutCommand({ api, prdId, conversationId, emit: told, onRead, harness, review: () => review() });
+  const product = (projectId ? planCommand : insideoutCommand)({ ...about, emit: told, onRead, harness, review: () => review() });
   const shell = createWorkspace(state.files, [product.command]);
   let savedCount = state.messages.length;
   let notes = state; // its summary and summarySteps
@@ -66,7 +72,7 @@ export async function createCoach({
 
   const agent = new Agent({
     initialState: {
-      systemPrompt: systemPrompt(locale),
+      systemPrompt: (projectId ? planPrompt : systemPrompt)(locale),
       messages: state.messages,
       model: MODEL,
       tools: [shellTool(shell, product)],
@@ -96,11 +102,11 @@ export async function createCoach({
     streamProxy(model, context, { ...options, authToken: await getToken(), proxyUrl: proxyUrl + path });
 
   /** What stands behind each line. When this cannot be found out, a draft is not written. */
-  async function prove({ lines, material, view }) {
+  async function prove({ lines, material, view, effort }) {
     const size = Math.max(5, Math.ceil(lines.length / PROOFS_AT_ONCE)); // side by side, since the person waits
     const groups = Array.from({ length: Math.ceil(lines.length / size) }, (_, i) => lines.slice(i * size, (i + 1) * size));
     const look = (group) => {
-      const check = () => backing({ view, lines: group, material, model: MODEL, streamFn: proxied("/check"), signal: AbortSignal.any([halt.signal, AbortSignal.timeout(PROOF_TIMEOUT)]) });
+      const check = () => backing({ view, effort, lines: group, material, model: MODEL, streamFn: proxied("/check"), signal: AbortSignal.any([halt.signal, AbortSignal.timeout(PROOF_TIMEOUT)]) });
       return check().catch((e) => (halt.signal.aborted ? Promise.reject(e) : check()));
     };
     try {
@@ -259,7 +265,7 @@ export async function createCoach({
 
   /** The first full version made with the coach gets one review unasked, on a later visit if need be. */
   async function reviewFirst() {
-    if (harness.coaching.reviewed || !harness.coaching.facts.length) return;
+    if (projectId || harness.coaching.reviewed || !harness.coaching.facts.length) return;
     const { sections } = await api("GET", `/prds/${prdId}`);
     if (SECTIONS.every((s) => sections[s]?.trim())) await review();
   }

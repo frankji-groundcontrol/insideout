@@ -17,6 +17,7 @@ class CoachAgentTranscript extends StatelessWidget {
     required this.seesImages,
     this.onUndoWrite,
     this.onPick,
+    this.about = CoachAbout.prd,
   });
 
   final List<ChatMessage> messages;
@@ -27,6 +28,7 @@ class CoachAgentTranscript extends StatelessWidget {
 
   /// Sends a suggested first message; null while none can be sent.
   final ValueChanged<String>? onPick;
+  final CoachAbout about;
 
   @override
   Widget build(BuildContext context) => CoachTranscript(
@@ -35,7 +37,8 @@ class CoachAgentTranscript extends StatelessWidget {
     shelf: pictures.shelf,
     onUndoWrite: onUndoWrite,
     tail: [
-      if (messages.every((m) => m.role == 'user')) CoachIntro(onPick: onPick),
+      if (messages.every((m) => m.role == 'user'))
+        CoachIntro(onPick: onPick, about: about),
     ],
     footer: CoachPictureRow(pictures: pictures, seesImages: seesImages),
   );

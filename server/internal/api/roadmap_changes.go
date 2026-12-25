@@ -35,6 +35,9 @@ func (s *Server) registerPlanningRoutes(mux *http.ServeMux) {
 type changeListRequest struct {
 	Summary string                `json:"summary"`
 	Changes []store.RoadmapChange `json:"changes"`
+	// ConversationID is the chat with the coach the list came from: what it
+	// quotes the person as saying is then looked up there.
+	ConversationID *uuid.UUID `json:"conversationId"`
 }
 
 type changeView struct {
@@ -53,11 +56,13 @@ type changeListView struct {
 	Changes   []changeView `json:"changes"`
 	// Titles names the tasks the changes are about, by id.
 	Titles map[string]string `json:"titles"`
+	// People names those the changes put in charge, by id.
+	People map[string]string `json:"people"`
 }
 
 func changeListResponse(l store.RoadmapChangeList) changeListView {
 	v := changeListView{ID: l.ID.String(), ProjectID: l.ProjectID.String(), Summary: l.Summary, State: "open",
-		CreatedAt: l.CreatedAt.UTC().Format(time.RFC3339), Changes: make([]changeView, len(l.Changes)), Titles: l.Titles}
+		CreatedAt: l.CreatedAt.UTC().Format(time.RFC3339), Changes: make([]changeView, len(l.Changes)), Titles: l.Titles, People: l.People}
 	for i, c := range l.Changes {
 		v.Changes[i] = changeView{RoadmapChange: c.RoadmapChange, Made: idString(c.Made)}
 		if l.DecidedAt != nil {
@@ -104,7 +109,7 @@ func (s *Server) handleProposeChanges(w http.ResponseWriter, r *http.Request) {
 	if s.agentRootRefuses(w, r, changedNodes(req.Changes)...) {
 		return
 	}
-	l, err := s.store.ProposeRoadmapChanges(r.Context(), userID, pid, req.Summary, req.Changes)
+	l, err := s.store.ProposeRoadmapChanges(r.Context(), userID, pid, req.ConversationID, req.Summary, req.Changes)
 	s.writeChangeList(w, "propose changes", http.StatusCreated, l, err)
 }
 
@@ -116,10 +121,10 @@ func cleanChange(c *store.RoadmapChange, refs map[string]bool) string {
 			*text = strings.TrimSpace(*text)
 		}
 	}
-	edits := c.Title != nil || c.Description != nil || c.Acceptance != nil || c.Deadline != nil || c.OwnerID != nil || c.PrdSection != nil
+	edits := c.Title != nil || c.Description != nil || c.Acceptance != nil || c.Deadline != nil || c.OwnerID != nil || c.PrdSection != nil || c.Status != nil
 	switch {
-	case !slices.Contains([]string{"add", "edit", "move", "wait", "unwait"}, c.Action):
-		return "action must be add, edit, move, wait or unwait"
+	case !slices.Contains([]string{"add", "edit", "move", "wait", "unwait", "remove"}, c.Action):
+		return "action must be add, edit, move, wait, unwait or remove"
 	case c.Reason == "" || tooLong(c.Reason, 500):
 		return "reason is required (max 500 characters)"
 	case tooLong(c.Source.Quote, 1000):
@@ -133,9 +138,11 @@ func cleanChange(c *store.RoadmapChange, refs map[string]bool) string {
 	case c.Action != "add" && c.TaskID == "":
 		return "taskId says which task to change"
 	case c.Action == "edit" && !edits:
-		return "an edit needs at least one of title, description, acceptance, deadline, ownerId or prdSection"
+		return "an edit needs at least one of title, description, acceptance, deadline, ownerId, status or prdSection"
+	case c.Status != nil && (c.Action != "edit" || !slices.Contains([]string{"pending", "in_progress", "done"}, *c.Status)):
+		return "status goes with an edit and must be pending, in_progress or done"
 	case c.Action != "add" && c.Action != "edit" && edits:
-		return c.Action + " changes no text, date or person; use an edit for those"
+		return c.Action + " changes no text, date, person or status; use an edit for those"
 	case (c.Action == "wait" || c.Action == "unwait") && c.OnID == "":
 		return "onId says which task it waits on"
 	case c.PrdID != nil && c.PrdSection == nil:

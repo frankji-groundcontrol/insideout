@@ -55,6 +55,7 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
   '/projects/:id/roadmap': (c, s) => RoadmapPage(
     projectId: s.pathParameters['id']!,
     view: s.uri.queryParameters['view'],
+    ask: s.uri.queryParameters['ask'],
   ),
   // go_router keys a page by route pattern; key by node id so moving
   // between opened nodes builds a fresh page instead of keeping the old tree.

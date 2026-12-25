@@ -12,6 +12,7 @@ import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../widgets/guarded_action.dart';
+import 'plan_coach.dart';
 import 'roadmap_bands.dart';
 import 'roadmap_breadcrumb.dart';
 import 'roadmap_canvas.dart';
@@ -35,6 +36,7 @@ class RoadmapPage extends StatefulWidget {
     required this.projectId,
     this.rootId,
     this.view,
+    this.ask,
     this.embedded = false,
     this.onReroot,
   });
@@ -48,6 +50,10 @@ class RoadmapPage extends StatefulWidget {
   /// The view to open on (`?view=canvas`). Progress when absent or
   /// unknown, as an opened node opens.
   final String? view;
+
+  /// Opens the coach and asks it something: `commit` (`?ask=commit`), what the
+  /// plan needs now that the PRD has changed.
+  final String? ask;
 
   /// Inside a node's window or phone sheet: no app chrome or dock, the view
   /// toggles in the header, and nodes open on the page's window layer.
@@ -184,7 +190,17 @@ class _RoadmapPageState extends State<RoadmapPage> {
         projectId: widget.projectId,
         resolve: _resolve,
         changes: _c.changes,
-        child: page,
+        child: Stack(
+          children: [
+            Positioned.fill(child: page),
+            Positioned.fill(
+              child: PlanCoach(
+                controller: _c,
+                ask: widget.ask == 'commit' ? l10n.t('plan.askCommit') : null,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

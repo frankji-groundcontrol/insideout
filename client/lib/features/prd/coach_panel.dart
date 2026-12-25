@@ -83,7 +83,7 @@ class CoachPanel extends StatefulWidget {
 class _CoachPanelState extends State<CoachPanel> with CoachBackoff<CoachPanel> {
   late final draft = CoachDraft(
     userId: context.read<Session>().user?.id,
-    prdId: widget.prdId,
+    about: widget.prdId,
     messages: widget.messages,
   );
   // Read only once there is a conversation; the page gives each its own panel.
