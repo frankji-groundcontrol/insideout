@@ -15,11 +15,11 @@ import (
 )
 
 // runRoadmapCommand handles `insideout roadmap
-// <list|show|glance|prd|prd-tasks|mine|add|update|move|delete|delegate|handback|depend|undepend|deadline|assignments|validate|progress|check|propose|changes|decide|undo|steps|presence> …`.
+// <list|show|glance|prd|prd-tasks|mine|add|update|move|delete|delegate|handback|depend|undepend|deadline|urgent|assignments|validate|progress|check|propose|changes|decide|undo|steps|presence> …`.
 // Returns (handled, exitCode).
 func runRoadmapCommand(args []string) (bool, int) {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: insideout roadmap <list|show|glance|prd|prd-tasks|mine|add|update|move|delete|delegate|handback|depend|undepend|deadline|assignments|validate|progress|check|propose|changes|decide|undo|steps|presence> …")
+		fmt.Fprintln(os.Stderr, "usage: insideout roadmap <list|show|glance|prd|prd-tasks|mine|add|update|move|delete|delegate|handback|depend|undepend|deadline|urgent|assignments|validate|progress|check|propose|changes|decide|undo|steps|presence> …")
 		return true, 2
 	}
 	sub, rest := args[0], args[1:]

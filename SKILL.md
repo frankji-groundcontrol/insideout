@@ -94,6 +94,11 @@ invitee yourself. Join an existing workspace with `workspace_join` /
    `deadline_suggest`, suggest instead, with the reason
    (`roadmap_deadline_suggest`, `roadmap deadline --answer suggest`). Never
    agree to a date for them.
+   `alerts` says what waits for your human: urgent requests, their late tasks, dates
+   to answer, and messages. Open a session with it. Marking one as read is their
+   own act. `roadmap urgent --reason WHY <node-id>` (`roadmap_urgent`) puts a task
+   before the person in charge at every login until they have read it: only when
+   your human asks you to; five a day.
 5. **Track the repo**: `repo_set <project> <repo-url>` → commit the
    generated `guide` (`insideout.yaml`) at the repo root → `sync` on
    demand → **`evidence <node-id>`** to read what actually attached.
