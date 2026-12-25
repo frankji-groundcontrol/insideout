@@ -28,7 +28,8 @@ func descendantsOf(param string) string {
 func nodeViewSelect() string {
 	return `SELECT ` + qualifyColumns("n", roadmapNodeColumns) + `,
 		       u_cr.username, u_ed.username, COALESCE(u_ow.username, ''),
-		       insideout._node_level(n.id, n.parent_id, n.project_id, n.owner_user_id, n.restricted, $1), ` + dependsOnColumn + `
+		       insideout._node_level(n.id, n.parent_id, n.project_id, n.owner_user_id, n.restricted, $1), ` + dependsOnColumn + `,
+		       COALESCE((SELECT w.time_zone FROM insideout.projects p JOIN insideout.workspaces w ON w.id = p.workspace_id WHERE p.id = n.project_id), 'UTC')
 		FROM insideout.roadmap_nodes n
 		LEFT JOIN insideout.users u_cr ON u_cr.id = n.created_by
 		LEFT JOIN insideout.users u_ed ON u_ed.id = n.updated_by
@@ -37,7 +38,7 @@ func nodeViewSelect() string {
 
 func scanNodeView(row pgx.Row) (RoadmapNode, error) {
 	var n RoadmapNode
-	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason, &n.Restricted, &n.PrdID, &n.CreatorName, &n.EditorName, &n.OwnerName, &n.Access, &n.DependsOn)
+	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason, &n.Restricted, &n.PrdID, &n.CreatorName, &n.EditorName, &n.OwnerName, &n.Access, &n.DependsOn, &n.Zone)
 	n.CanWrite = n.Access >= AccessEdit
 	if errors.Is(err, pgx.ErrNoRows) {
 		return n, ErrNotFound
@@ -100,7 +101,7 @@ func (s *Store) listRoadmap(ctx context.Context, actorID, projectID uuid.UUID, r
 			return err
 		}
 		rows.Close()
-		return attachBelowTx(ctx, tx, out)
+		return attachBelowTx(ctx, tx, actorID, out)
 	})
 	if err != nil {
 		return nil, err

@@ -85,6 +85,12 @@ invitee yourself. Join an existing workspace with `workspace_join` /
    it says `changed`, make the task fit the new text first, then send the
    same section again. `roadmap prd-tasks <prd-id>` (`prd_tasks`) lists the
    linked tasks: a section with none has no work planned.
+   A date is agreed between the person in charge and whoever manages what
+   the task hangs from. `deadlines` lists what is late or due soon, and
+   `answer` on a date says what waits for your human. When an edit answers
+   `deadline_suggest`, suggest instead, with the reason
+   (`roadmap_deadline_suggest`, `roadmap deadline --answer suggest`). Never
+   agree to a date for them.
 5. **Track the repo**: `repo_set <project> <repo-url>` → commit the
    generated `guide` (`insideout.yaml`) at the repo root → `sync` on
    demand → **`evidence <node-id>`** to read what actually attached.

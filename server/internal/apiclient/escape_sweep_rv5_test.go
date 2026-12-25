@@ -28,7 +28,7 @@ var sweepRV5 = []sweepCase{
 	}},
 	{"Workspace", "GET", "/workspaces/{h}", func(c *Client, h string) error { return drop(c.Workspace(h)) }},
 	{"UpdateWorkspace", "PATCH", "/workspaces/{h}", func(c *Client, h string) error {
-		return drop(c.UpdateWorkspace(h, WorkspacePatch{Title: &h, Description: &h, CoverURL: &h}))
+		return drop(c.UpdateWorkspace(h, WorkspacePatch{Title: &h, Description: &h, CoverURL: &h, TimeZone: &h}))
 	}},
 	{"Prds", "GET", "/workspaces/{h}/prds", func(c *Client, h string) error { return drop(c.Prds(h)) }},
 	{"DeleteMe", "DELETE", "/me", func(c *Client, h string) error { return c.DeleteMe(h) }},

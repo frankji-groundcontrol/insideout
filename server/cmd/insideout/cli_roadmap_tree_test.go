@@ -97,6 +97,12 @@ func TestRoadmapTreeVerbsSendTheirRequests(t *testing.T) {
 		{words("roadmap", "progress", "--root", "r1", "p1"), []sent{{"GET /projects/p1/roadmap/progress?root=r1", nil}}},
 		{words("roadmap", "steps", "--root", "r1", "p1"), []sent{{"GET /projects/p1/roadmap/steps?root=r1", nil}}},
 		{words("roadmap", "steps", "p1"), []sent{{"GET /projects/p1/roadmap/steps", nil}}},
+		{words("deadlines", "--due", "late", "--person", "me"), []sent{{"GET /deadlines?person=me&due=late", nil}}},
+		{words("deadlines"), []sent{{"GET /deadlines", nil}}},
+		{words("roadmap", "deadline", "--answer", "suggest", "--date", "2026-12-30", "--note", "parts are late", "n1"),
+			[]sent{{"POST /roadmap/n1/deadline", map[string]any{"action": "suggest", "date": "2026-12-30", "note": "parts are late"}}}},
+		{words("roadmap", "update", "--deadline", "2026-12-30", "--deadline-reason", "parts are late", "n1"),
+			[]sent{{"PATCH /roadmap/n1", map[string]any{"deadline": "2026-12-30", "deadlineReason": "parts are late"}}}},
 		{words("members", "ws1"), []sent{{"GET /workspaces/ws1/members", nil}}},
 	} {
 		var handled bool
@@ -123,6 +129,7 @@ func TestRoadmapTreeVerbsRefuseMissingArguments(t *testing.T) {
 		words("roadmap", "mine", "ws1", "ws2"),
 		words("roadmap", "steps"),
 		words("members"),
+		words("roadmap", "deadline", "--answer", "agree", "n1"),
 		words("roadmap", "update", "n1"),
 		words("roadmap", "update", "--acceptance", "", "--description", "", "n1"),
 	} {

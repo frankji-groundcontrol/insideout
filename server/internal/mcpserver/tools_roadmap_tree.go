@@ -9,7 +9,7 @@ import (
 // addRoadmapTreeTools registers the task tree (docs/architecture/roadmap-tree.md):
 // the tree or one subtree, one node, the caller's own nodes, node edits with
 // acceptance (no owner or completion reason), the owner history, and the
-// nodes one waits on. Delegation, hand-back and the member list run on routes
+// nodes one waits on; dates are in tools_deadlines.go. Delegation, hand-back and the member list run on routes
 // the server keeps for a human, and every tool acts through an agent-scoped
 // token, so the MCP has no tool for them (the CLI and the web do).
 func addRoadmapTreeTools(ts toolSet) {
@@ -44,7 +44,8 @@ func addRoadmapTreeTools(ts toolSet) {
 	ts.add("roadmap_update", "Partially update a node: title, description, status, deadline, acceptance, the PRD section it comes from. An owner change or a completion reason is a human's: file a proposal (propose) for an owner, and move a node to done on evidence",
 		[]mcp.ToolOption{strReq("node_id", "node id"), strOpt("title", "new title"),
 			strOpt("description", `new description, or "clear"`), strOpt("status", "locked|pending|in_progress|done"),
-			strOpt("deadline", `RFC3339 deadline, or "clear"`),
+			strOpt("deadline", `the day it is due (YYYY-MM-DD), or "clear"; refused with deadline_suggest when the date is not the user's alone to move: use roadmap_deadline_suggest`),
+			strOpt("deadline_reason", "why an agreed date moves; needed when agreement.agreed is true"),
 			strOpt("acceptance", `what done means for this node, or "clear"`),
 			strOpt("prd_section", `the PRD section this task comes from (background, users, goals, nonGoals, stories, requirements, constraints, risks), or "clear"; send the same one again once the task matches its changed text`),
 			strOpt("prd_id", "the PRD of prd_section; default: the linked one, else the one the project was built from")},
@@ -52,7 +53,8 @@ func addRoadmapTreeTools(ts toolSet) {
 			// An omitted or empty argument leaves its field alone (apiclient.PatchText).
 			patch := apiclient.RoadmapPatch{Title: apiclient.NonEmpty(optStr(req, "title")),
 				Description: apiclient.PatchText(optStr(req, "description")), Status: apiclient.NonEmpty(optStr(req, "status")),
-				Deadline: apiclient.PatchText(optStr(req, "deadline")), Acceptance: apiclient.PatchText(optStr(req, "acceptance")),
+				Deadline: apiclient.PatchText(optStr(req, "deadline")), DeadlineReason: apiclient.NonEmpty(optStr(req, "deadline_reason")),
+				Acceptance: apiclient.PatchText(optStr(req, "acceptance")),
 				PrdSection: apiclient.PatchText(optStr(req, "prd_section")), PrdID: apiclient.NonEmpty(optStr(req, "prd_id"))}
 			return call(c.RoadmapUpdate(reqStr(req, "node_id"), patch))
 		})

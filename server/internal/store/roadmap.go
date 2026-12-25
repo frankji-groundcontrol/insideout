@@ -74,6 +74,10 @@ type RoadmapNode struct {
 	// see it, nil when they cannot open that PRD.
 	PrdID *uuid.UUID
 	Prd   *PrdLink
+	// Zone is the workspace's time zone, where the node's day ends. Agreement is
+	// nil while nobody is on record for its date.
+	Zone      string
+	Agreement *DeadlineAgreement
 }
 
 // HiddenTask is a node the reader may know of but not open.
@@ -96,6 +100,8 @@ type RoadmapNodeFields struct {
 	// Absent both leave it untouched.
 	Deadline      *time.Time
 	ClearDeadline bool
+	// DeadlineReason says why an agreed date moves (setDeadlineTx).
+	DeadlineReason string
 	// Acceptance: the sentence that says what done means. An empty value is
 	// a real write (unset), matching the column default.
 	Acceptance *string
@@ -291,20 +297,19 @@ func (s *Store) UpdateRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID
 			SET title = COALESCE($2, title),
 			    description = COALESCE($3, description),
 			    status = COALESCE($4, status),
-			    deadline = CASE WHEN $6 THEN NULL ELSE COALESCE($7, deadline) END,
-			    acceptance = COALESCE($8, acceptance),
-			    owner_user_id = CASE WHEN $9 THEN NULL ELSE COALESCE($10, owner_user_id) END,
-			    completion_reason = COALESCE($11, completion_reason),
+			    acceptance = COALESCE($6, acceptance),
+			    owner_user_id = CASE WHEN $7 THEN NULL ELSE COALESCE($8, owner_user_id) END,
+			    completion_reason = COALESCE($9, completion_reason),
 			    updated_by = $5
 			WHERE id = $1
 			RETURNING `+roadmapNodeColumns,
-			nodeID, f.Title, f.Description, f.Status, actorID, f.ClearDeadline, f.Deadline, f.Acceptance, f.ClearOwner, f.OwnerID, f.CompletionReason,
+			nodeID, f.Title, f.Description, f.Status, actorID, f.Acceptance, f.ClearOwner, f.OwnerID, f.CompletionReason,
 		)
 		written, err := scanRoadmapNode(row)
 		if err != nil {
 			return err
 		}
-		if err := linkPrdTx(ctx, tx, nodeID, f.PrdID, f.PrdSection); err != nil {
+		if err := errors.Join(setDeadlineTx(ctx, tx, actorID, nodeID, f), linkPrdTx(ctx, tx, nodeID, f.PrdID, f.PrdSection)); err != nil {
 			return err
 		}
 		if err := recordNodeUpdateTx(ctx, tx, actorID, written, current, owner); err != nil {

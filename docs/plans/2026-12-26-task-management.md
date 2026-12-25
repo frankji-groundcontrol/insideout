@@ -79,6 +79,35 @@ can restrict anything, so the first changes nothing a person sees, except ideas 
   reason, and the first date stays visible.
 - Late is decided in one time zone per workspace, on the server.
 
+### How step 3 is built
+
+**One rule for late.** A due date is a calendar day. A task is late once that day is over in
+the workspace's time zone, which its managers set. Every surface reads the server's answer:
+late, due today or tomorrow, due within seven days, later.
+
+**Two sides agree on a date.** One is the person in charge of the task; the other is
+whoever can change what the task hangs from.
+
+| Situation | What each side can do |
+| --- | --- |
+| No date, or only your own date so far | Set or change it freely |
+| The other side gave the date | The person in charge agrees, or suggests another with a reason |
+| Agreed | From above: move it with a reason, and it has to be agreed again. In charge: suggest another with a reason |
+| Another date is suggested | From above: accept it, which agrees it, or keep the old one |
+
+- The date in force stays in force while a suggestion waits, so suggesting never hides that
+  a task is late. The first agreed date is kept and shown after every move.
+- An answer names the date it answers, so nobody agrees to one that just changed.
+- Agreeing and accepting are a person's word: an agent may set and suggest dates, no more.
+- A new person in charge has not agreed to anything yet. Dates from before this step carry
+  no agreement and ask for none.
+
+**One page**, across workspaces: everything unfinished the reader answers for (level Manage),
+by date, person or project, with what waits for their answer first. API `GET /deadlines`, CLI
+`deadlines`, MCP `deadlines`.
+
+It ships in two parts: the rules with API, CLI and MCP, then the pages.
+
 ## Step 4 — Urgent alerts and the bell
 
 - Shown at every login and reopening, until each is marked as read. Read is not done.

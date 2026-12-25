@@ -65,6 +65,8 @@ views (PRODUCT.md principle 3).
   update. The store enforces it for the API, CLI and MCP. The web status
   control asks for the sentence when the node has no evidence. A reason
   stored on an earlier completion does not cover the next close.
+- A date is agreed between two sides and is late once its day is over in
+  the workspace's time zone ([Deadlines](./roadmap-tree.md#deadlines)).
 - `internal/roadmaptime`: pressure states (normal → near → high risk →
   overdue) and the Progress assembly — **Now admits deadlined work
   only**; in-progress items without a deadline surface as
@@ -72,7 +74,7 @@ views (PRODUCT.md principle 3).
 	`GET /projects/{id}/roadmap/progress` (`?root={nid}` for one subtree);
 	node views carry `deadline` + computed `pressure` and a `rollup` over the
 	leaves below (`roadmaptime.Rollups`, counting done and validated as
-	finished, as Progress does); PATCH accepts `deadline` (RFC3339 or `""`). The web
+	finished, as Progress does); PATCH accepts `deadline` (a day, RFC3339, or `""`). The web
 	picker sends the picked day at noon UTC (RFC3339), so every member reads
 	the same calendar date.
 	`GET /projects/{id}/roadmap/progress/stream` (SSE) writes that same

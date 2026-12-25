@@ -52,7 +52,7 @@ func readNodeViewsTx(ctx context.Context, tx pgx.Tx, actorID uuid.UUID, ids []uu
 		}
 		out[i] = n
 	}
-	return out, attachBelowTx(ctx, tx, out)
+	return out, attachBelowTx(ctx, tx, actorID, out)
 }
 
 // readNodeViewTx is readNodeViewsTx for one node.
@@ -66,8 +66,8 @@ func readNodeViewTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID) (
 
 // attachBelowTx sets what each node takes from the pages it leads to: Rollup
 // and Leaf from the tasks below it, HiddenWaits from those it waits on, Prd
-// from the PRD it is linked to.
-func attachBelowTx(ctx context.Context, tx pgx.Tx, nodes []RoadmapNode) error {
+// from the PRD it is linked to, Agreement from the two sides of its date.
+func attachBelowTx(ctx context.Context, tx pgx.Tx, actorID uuid.UUID, nodes []RoadmapNode) error {
 	if len(nodes) == 0 {
 		return nil
 	}
@@ -112,5 +112,8 @@ func attachBelowTx(ctx context.Context, tx pgx.Tx, nodes []RoadmapNode) error {
 		id := nodes[i].ID
 		nodes[i].Rollup, nodes[i].Leaf, nodes[i].HiddenWaits = r[id.String()], !parents[id.String()], hidden[id]
 	}
-	return attachPrdLinksTx(ctx, tx, nodes)
+	if err := attachPrdLinksTx(ctx, tx, nodes); err != nil {
+		return err
+	}
+	return attachAgreementsTx(ctx, tx, actorID, nodes)
 }

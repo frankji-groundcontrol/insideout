@@ -86,3 +86,25 @@ func (c *Client) RemoveRoadmapDependency(nodeID, dependsOnID string) error {
 	var discard json.RawMessage
 	return c.do(http.MethodDelete, apiPath("roadmap", nodeID, "dependencies", dependsOnID), nil, &discard)
 }
+
+// DeadlineQuery narrows Deadlines; an empty field does not. Person is a user id
+// or "me", Due one of late, soon, week, later, none.
+type DeadlineQuery struct{ Workspace, Project, Person, Due string }
+
+// Deadlines lists the unfinished tasks the caller manages, the earliest date
+// first (GET /deadlines).
+func (c *Client) Deadlines(q DeadlineQuery) (json.RawMessage, error) {
+	var kv []string
+	for _, p := range [][2]string{{"workspace", q.Workspace}, {"project", q.Project}, {"person", q.Person}, {"due", q.Due}} {
+		if p[1] != "" {
+			kv = append(kv, p[0], p[1])
+		}
+	}
+	return c.get(withQuery(apiPath("deadlines"), kv...))
+}
+
+// AnswerDeadline takes one step on a node's date (POST /roadmap/{id}/deadline):
+// agree, accept or decline names the day answered, suggest another with why.
+func (c *Client) AnswerDeadline(nodeID, action, date, note string) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("roadmap", nodeID, "deadline"), map[string]any{"action": action, "date": date, "note": note})
+}

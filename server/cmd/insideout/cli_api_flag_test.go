@@ -119,6 +119,8 @@ var apiVerbs = []apiVerb{
 	{head: words("roadmap", "delegate"), tail: words("--to", "u2", "n1")},
 	{head: words("roadmap", "handback"), tail: words("n1")},
 	{head: words("roadmap", "assignments"), tail: words("n1")},
+	{head: words("deadlines")},
+	{head: words("roadmap", "deadline"), tail: words("--answer", "agree", "--date", "2026-12-30", "n1")},
 	{head: words("members"), tail: words("ws1")},
 	{head: words("presence"), tail: words("p1")},
 	{head: words("build"), tail: words("p1")},

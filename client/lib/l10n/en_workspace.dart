@@ -59,6 +59,7 @@ const enWorkspace = <String, String>{
   'project.updateKind.blocker': 'Blocker',
   'project.updateKind.note': 'Note',
   'project.updateKind.node_done': 'Task done',
+  'project.updateKind.node_deadline': 'Due date',
   'project.updateKind.node_delegated': 'Delegated',
   'project.updateKind.node_handed_back': 'Handed back',
   'project.updatePlaceholder': "What's new?",

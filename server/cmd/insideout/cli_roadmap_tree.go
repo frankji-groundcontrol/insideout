@@ -12,7 +12,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/apiclient"
 )
@@ -31,7 +30,8 @@ var treeUsage = map[string]string{
 	"handback":    "insideout roadmap handback [--note N] <node-id>",
 	"depend":      "insideout roadmap depend --on <node-id> <node-id>",
 	"undepend":    "insideout roadmap undepend --on <node-id> <node-id>",
-	"update": "insideout roadmap update [--title T] [--description D|clear] [--status S] [--deadline RFC3339|clear] " +
+	"deadline":    "insideout roadmap deadline --answer agree|suggest|accept|decline --date YYYY-MM-DD [--note WHY] <node-id>",
+	"update": "insideout roadmap update [--title T] [--description D|clear] [--status S] [--deadline YYYY-MM-DD|clear [--deadline-reason WHY]] " +
 		"[--acceptance A|clear] [--owner user-id|me|clear] [--completion-reason SENTENCE|clear] [--prd-section KEY|clear [--prd prd-id]] <node-id>",
 }
 
@@ -57,6 +57,8 @@ func runRoadmapTreeCommand(sub string, args []string) (handled bool, exitCode in
 		on = fs.String("on", "", "id of the node it waits on, in the same project")
 	case "update":
 		return runRoadmapUpdate(fs, api, args)
+	case "deadline":
+		return runRoadmapDeadline(fs, api, args)
 	}
 	// `mine` with no workspace id reads every workspace of the caller's.
 	if err := fs.Parse(args); err != nil || len(fs.Args()) > 1 || (len(fs.Args()) == 0 && sub != "mine") ||
@@ -105,7 +107,8 @@ func runRoadmapUpdate(fs *flag.FlagSet, api *string, args []string) (bool, int) 
 	title := fs.String("title", "", "new title")
 	description := fs.String("description", "", "new description, or clear")
 	status := fs.String("status", "", "locked|pending|in_progress|done")
-	deadline := fs.String("deadline", "", "RFC3339 deadline, or clear")
+	deadline := fs.String("deadline", "", "the day it is due (YYYY-MM-DD, or RFC3339), or clear")
+	why := fs.String("deadline-reason", "", "why an agreed date moves")
 	acceptance := fs.String("acceptance", "", "what done means, or clear")
 	owner := fs.String("owner", "", "owner: a member's user id, me, or clear")
 	reason := fs.String("completion-reason", "", "one sentence when marking done with no evidence, or clear")
@@ -113,19 +116,13 @@ func runRoadmapUpdate(fs *flag.FlagSet, api *string, args []string) (bool, int) 
 	prd := fs.String("prd", "", "the PRD of --prd-section (default: the linked one, else the one the project was built from)")
 	err := fs.Parse(args)
 	patch := apiclient.RoadmapPatch{Title: apiclient.NonEmpty(*title), Description: apiclient.PatchText(*description),
-		Status: apiclient.NonEmpty(*status), Deadline: apiclient.PatchText(*deadline),
+		Status: apiclient.NonEmpty(*status), Deadline: apiclient.PatchText(*deadline), DeadlineReason: apiclient.NonEmpty(*why),
 		Acceptance: apiclient.PatchText(*acceptance), OwnerID: apiclient.PatchText(*owner),
 		CompletionReason: apiclient.PatchText(*reason),
 		PrdSection:       apiclient.PatchText(*section), PrdID: apiclient.NonEmpty(*prd)}
 	if err != nil || len(fs.Args()) != 1 || patch == (apiclient.RoadmapPatch{}) {
 		fmt.Fprintln(os.Stderr, "usage: "+treeUsage["update"])
 		return true, 2
-	}
-	if d := *deadline; d != "" && d != apiclient.ClearWord {
-		if _, err := time.Parse(time.RFC3339, d); err != nil {
-			fmt.Fprintln(os.Stderr, "deadline must be RFC3339 or clear")
-			return true, 2
-		}
 	}
 	c := clientFromFlag(*api)
 	if *owner == "me" {

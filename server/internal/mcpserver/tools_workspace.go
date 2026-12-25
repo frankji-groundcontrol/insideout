@@ -25,12 +25,14 @@ func addWorkspaceTools(ts toolSet) {
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			return call(c.JoinWorkspace(reqStr(req, "code")))
 		})
-	ts.add("workspace_update", "Edit a workspace's title, description or cover image; a field left out keeps its value, the word clear clears the description or cover",
+	ts.add("workspace_update", "Edit a workspace's title, description, cover image or time zone; a field left out keeps its value, the word clear clears the description or cover",
 		[]mcp.ToolOption{strReq("workspace_id", "workspace id"), strOpt("title", "new title"),
-			strOpt("description", "new description, or clear"), strOpt("cover_url", "cover image URL, or clear")},
+			strOpt("description", "new description, or clear"), strOpt("cover_url", "cover image URL, or clear"),
+			strOpt("time_zone", "where a due day ends: a time zone name such as Asia/Shanghai")},
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			patch := apiclient.WorkspacePatch{Title: apiclient.NonEmpty(optStr(req, "title")),
-				Description: apiclient.PatchText(optStr(req, "description")), CoverURL: apiclient.PatchText(optStr(req, "cover_url"))}
+				Description: apiclient.PatchText(optStr(req, "description")), CoverURL: apiclient.PatchText(optStr(req, "cover_url")),
+				TimeZone: apiclient.NonEmpty(optStr(req, "time_zone"))}
 			if patch == (apiclient.WorkspacePatch{}) {
 				return "", errNothingToChange
 			}

@@ -132,6 +132,8 @@ var sweep = []sweepCase{
 	{"RoadmapNode", "GET", "/roadmap/{h}", func(c *Client, h string) error { return drop(c.RoadmapNode(h)) }},
 	{"RoadmapGlance", "GET", "/roadmap/{h}/glance", func(c *Client, h string) error { return drop(c.RoadmapGlance(h)) }},
 	{"RoadmapPrd", "GET", "/roadmap/{h}/prd", func(c *Client, h string) error { return drop(c.RoadmapPrd(h)) }},
+	{"Deadlines", "GET", "/deadlines?workspace={h}&project={h}&person={h}&due={h}", func(c *Client, h string) error { return drop(c.Deadlines(DeadlineQuery{h, h, h, h})) }},
+	{"AnswerDeadline", "POST", "/roadmap/{h}/deadline", func(c *Client, h string) error { return drop(c.AnswerDeadline(h, h, h, h)) }},
 	{"PrdTasks", "GET", "/prds/{h}/tasks", func(c *Client, h string) error { return drop(c.PrdTasks(h)) }},
 	{"RoadmapMine", "GET", "/workspaces/{h}/roadmap/mine", func(c *Client, h string) error { return drop(c.RoadmapMine(h)) }},
 	{"RoadmapDelegate", "POST", "/roadmap/{h}/delegate", func(c *Client, h string) error { return drop(c.RoadmapDelegate(h, h, h)) }},
