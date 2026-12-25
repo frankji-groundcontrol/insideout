@@ -34,7 +34,7 @@ func (s *Store) ListDeadlines(ctx context.Context, actorID uuid.UUID, f Deadline
 		}
 		rows, err := tx.Query(ctx, `
 			SELECT n.id, p.workspace_id, p.title FROM insideout.roadmap_nodes n JOIN insideout.projects p ON p.id = n.project_id
-			WHERE n.status `+unfinished+`
+			WHERE n.project_id = ANY(ARRAY(SELECT insideout._my_project_ids())) AND n.status `+unfinished+`
 			  AND ($2::uuid IS NULL OR p.workspace_id = $2) AND ($3::uuid IS NULL OR p.id = $3)
 			  AND (n.deadline IS NOT NULL OR n.deadline_suggested IS NOT NULL OR NOT insideout._has_children(n.id))
 			  AND insideout._node_level(n.id, n.parent_id, n.project_id, n.owner_user_id, n.restricted, $1) = 3

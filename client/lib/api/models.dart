@@ -6,6 +6,7 @@ export 'models_plan.dart';
 export 'models_prd.dart';
 export 'models_deadline.dart';
 export 'models_prd_link.dart';
+export 'models_progress.dart';
 export 'models_project.dart';
 export 'models_roadmap.dart';
 export 'models_session.dart';

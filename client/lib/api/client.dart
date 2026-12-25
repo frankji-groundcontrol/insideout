@@ -10,8 +10,7 @@ import 'requests.dart' as req;
 import 'sse.dart';
 import 'sse_transport_stub.dart'
     if (dart.library.ui_web) 'sse_transport_web.dart';
-import '../session/time_zone_stub.dart'
-    if (dart.library.js_interop) '../session/time_zone_web.dart';
+import '../session/time_zone.dart';
 import '../session/token_store.dart';
 
 part 'client_core.dart';

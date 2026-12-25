@@ -1,3 +1,4 @@
+import 'models_progress.dart';
 import 'models_roadmap.dart';
 
 /// A node across a dependency: what a node waits on or what waits on it.

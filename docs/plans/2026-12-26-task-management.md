@@ -188,5 +188,5 @@ Left out for now: email and phone notifications, time tracking, performance scor
 - [x] Step 6, the check on every surface
 - [x] Step 6, the change lists on API, CLI and MCP
 - [x] Step 6, the coach on the roadmap, with the task changes a new commit suggests (step 5's last part)
-- [ ] Smaller limits: time zone choice, PRD link of drafted steps, Deadlines details
+- [x] Smaller limits: time zone choice, PRD link of drafted steps, Deadlines details, hidden tasks that wait on yours
 - [ ] Step 4

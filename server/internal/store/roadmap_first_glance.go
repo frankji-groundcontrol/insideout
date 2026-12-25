@@ -80,18 +80,15 @@ func subtreesTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, at map[uuid.UUI
 
 // crossLinksTx reads the links with one unfinished end inside a root and the
 // other unfinished end outside it. A node outside that the actor cannot open
-// shows as Restricted when the root waits on it, and not at all when it waits
-// on the root.
+// shows as Restricted, with its owner's name and no title.
 func crossLinksTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, at map[uuid.UUID]*MyRoadmapRoot) error {
 	rows, err := tx.Query(ctx, `WITH RECURSIVE `+subtreesOf+`,
 		links AS (
 			SELECT sub.root, true AS waits, w.id, w.title, w.status, w.owner_name, w.restricted, w.deadline, w.node_id AS inner_id
 			FROM insideout._waits_on(ARRAY(SELECT DISTINCT id FROM sub)) w JOIN sub ON sub.id = w.node_id
 			UNION ALL
-			SELECT sub.root, false, o.id, o.title, o.status, COALESCE(u.username, ''), false, o.deadline, d.depends_on_id
-			FROM sub JOIN insideout.roadmap_dependencies d ON d.depends_on_id = sub.id
-			JOIN insideout.roadmap_nodes o ON o.id = d.node_id
-			LEFT JOIN insideout.users u ON u.id = o.owner_user_id
+			SELECT sub.root, false, w.id, w.title, w.status, w.owner_name, w.restricted, w.deadline, w.node_id
+			FROM insideout._waited_by(ARRAY(SELECT DISTINCT id FROM sub)) w JOIN sub ON sub.id = w.node_id
 		)
 		SELECT DISTINCT l.root, l.waits, l.id, l.title, l.status, l.owner_name, l.restricted, l.deadline
 		FROM links l JOIN insideout.roadmap_nodes i ON i.id = l.inner_id
