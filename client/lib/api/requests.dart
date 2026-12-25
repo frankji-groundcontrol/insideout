@@ -1,4 +1,4 @@
-import 'models_access.dart';
+export 'requests_access.dart';
 
 /// One HTTP call the Dio wrapper issues. Tests assert method/path/body.
 class ApiCall {
@@ -8,6 +8,18 @@ class ApiCall {
   final String path;
   final Map<String, dynamic>? body;
 }
+
+/// The title and description go along: the server rewrites both.
+ApiCall patchWorkspaceTimeZone(
+  String id,
+  String title,
+  String description,
+  String timeZone,
+) => ApiCall('PATCH', '/workspaces/$id', {
+  'title': title,
+  'description': description,
+  'timeZone': timeZone,
+});
 
 ApiCall patchWorkspace(
   String id, {
@@ -107,6 +119,7 @@ ApiCall patchRoadmapNode(
   String? description,
   String? status,
   String? deadline,
+  String? deadlineReason,
   String? acceptance,
   String? ownerId,
   String? completionReason,
@@ -116,11 +129,24 @@ ApiCall patchRoadmapNode(
     'description': ?description,
     'status': ?status,
     'deadline': ?deadline,
+    'deadlineReason': ?deadlineReason,
     'acceptance': ?acceptance,
     'ownerId': ?ownerId,
     'completionReason': ?completionReason,
   });
 }
+
+/// One side's answer on a node's date: agree, suggest, accept or decline.
+ApiCall answerDeadline(
+  String nodeId,
+  String action,
+  String date,
+  String note,
+) => ApiCall('POST', '/roadmap/$nodeId/deadline', {
+  'action': action,
+  'date': date,
+  'note': note,
+});
 
 /// An empty [section] drops the link; without [prdId] the server keeps the
 /// linked PRD.
@@ -316,26 +342,3 @@ ApiCall postProposalDecision(
   'reason': reason,
   'apply': apply,
 });
-
-String _access(PageKind kind, String id) => '/${kind.path}/$id/access';
-
-String _grant(PageKind kind, String id, String user) =>
-    '${_access(kind, id)}/$user';
-
-ApiCall getPageAccess(PageKind kind, String id) =>
-    ApiCall('GET', _access(kind, id));
-
-ApiCall patchPageAccess(PageKind kind, String id, bool restricted) =>
-    ApiCall('PATCH', _access(kind, id), {'restricted': restricted});
-
-ApiCall putPageGrant(PageKind kind, String id, String user, PageGrant grant) =>
-    ApiCall('PUT', _grant(kind, id, user), {
-      'level': grant.level,
-      'below': grant.below,
-    });
-
-ApiCall deletePageGrant(PageKind kind, String id, String user) =>
-    ApiCall('DELETE', _grant(kind, id, user));
-
-ApiCall postTransferWorkspace(String id, String userId) =>
-    ApiCall('POST', '/workspaces/$id/transfer', {'userId': userId});

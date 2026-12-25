@@ -89,6 +89,7 @@ mixin _RoadmapVerbs on _ApiCore {
     String? description,
     String? status,
     String? deadline,
+    String? deadlineReason,
     String? acceptance,
     String? ownerId,
     String? completionReason,
@@ -100,6 +101,7 @@ mixin _RoadmapVerbs on _ApiCore {
         description: description,
         status: status,
         deadline: deadline,
+        deadlineReason: deadlineReason,
         acceptance: acceptance,
         ownerId: ownerId,
         completionReason: completionReason,
@@ -107,6 +109,25 @@ mixin _RoadmapVerbs on _ApiCore {
     );
     return _parse(res, (d) => RoadmapNode.fromJson(d as Map<String, dynamic>));
   }
+
+  Future<RoadmapNode> answerDeadline(
+    String nodeId,
+    String action,
+    String date, [
+    String note = '',
+  ]) async => _parse(
+    await _exec(req.answerDeadline(nodeId, action, date, note)),
+    (d) => RoadmapNode.fromJson(d as Map<String, dynamic>),
+  );
+
+  /// Every unfinished task the caller manages, the earliest date first.
+  Future<List<DeadlineItem>> listDeadlines() async => _parse(
+    await _dio.get('/deadlines'),
+    (d) => [
+      for (final e in d as List)
+        DeadlineItem.fromJson(e as Map<String, dynamic>),
+    ],
+  );
 
   Future<RoadmapNode> linkNodePrd(
     String nodeId, {

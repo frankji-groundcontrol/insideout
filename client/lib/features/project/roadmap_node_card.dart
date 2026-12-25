@@ -17,6 +17,7 @@ import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
 import '../access/page_access_dialog.dart';
+import '../deadlines/deadline_answer.dart';
 import '../access/page_access_person.dart';
 import 'roadmap_completion_prompt.dart';
 import 'roadmap_dependency_picker.dart';
@@ -95,6 +96,7 @@ class RoadmapNodeCard extends StatelessWidget {
                 const SizedBox(width: Cobalt.space2),
                 PrdLinkMark(link),
               ],
+              DeadlineMark(node.agreement),
               const Spacer(),
               _NodeMenu(
                 projectId: projectId,

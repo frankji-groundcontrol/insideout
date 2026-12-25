@@ -165,12 +165,25 @@ class _MyWorkPageState extends State<MyWorkPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            t('home.myWork'),
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  t('home.myWork'),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+            ),
+            BlockButton(
+              label: t('deadline.title'),
+              icon: Icons.event_outlined,
+              size: BlockButtonSize.sm,
+              variant: BlockButtonVariant.secondary,
+              onPressed: () => context.go('/deadlines'),
+            ),
+          ],
         ),
         const SizedBox(height: Cobalt.space4),
         Wrap(

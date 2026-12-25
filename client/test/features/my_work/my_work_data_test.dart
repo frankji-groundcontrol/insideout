@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/models.dart';
+import 'package:insideout/features/deadlines/due.dart';
 import 'package:insideout/features/my_work/my_work_data.dart';
 
 RoadmapNode _node(
@@ -18,6 +19,12 @@ RoadmapNode _node(
   status: status,
   position: 0,
   deadline: due == null ? null : '${due}T12:00:00Z',
+  // As the server counts them on 2026-12-26.
+  daysLeft: due == null
+      ? null
+      : DateTime.parse(
+          '${due}T00:00:00Z',
+        ).difference(DateTime.utc(2026, 12, 26)).inDays,
   ownerId: owner,
   ownerName: owner ?? '',
   dependsOn: on,
@@ -50,7 +57,6 @@ void main() {
     userId: 'me',
     roots: [_root(at('calm')), _root(at('mine')), _root(_node('deleted'))],
     all: nodes,
-    today: DateTime(2026, 12, 26, 23, 59),
   );
   List<String> ids(Iterable<RoadmapNode> n) => [for (final x in n) x.id];
 

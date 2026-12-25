@@ -5,19 +5,23 @@ import '../../api/models.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
+import '../../theme/block_button.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
+import '../deadlines/deadline_answer.dart';
 import 'roadmap_prd_link.dart';
 
 /// The node detail: what the node is, the PRD text it comes from, who holds
-/// it, how far its leaves are, its evidence and who handed it to whom. The one
-/// write is marking a changed PRD text as checked.
+/// it, how far its leaves are, its evidence and who handed it to whom. Its
+/// writes are marking a changed PRD text as checked and answering its date.
+/// [onFocus] adds a button that opens the node as its own tree.
 Future<void> showRoadmapNodeDetail(
   BuildContext context,
   RoadmapNode node, {
   ({String name, String via})? inheritedOwner,
   Future<void> Function()? onReload,
+  VoidCallback? onFocus,
 }) => showBlockModal<void>(
   context: context,
   title: node.title,
@@ -26,6 +30,18 @@ Future<void> showRoadmapNodeDetail(
     inheritedOwner: inheritedOwner,
     onReload: onReload,
   ),
+  footer: onFocus == null
+      ? null
+      : [
+          BlockButton(
+            label: context.read<Appearance>().t('myWork.focus'),
+            icon: Icons.account_tree_outlined,
+            onPressed: () {
+              Navigator.of(context).pop();
+              onFocus();
+            },
+          ),
+        ],
 );
 
 /// Who holds [node]: its own owner, else the one it inherits and the
@@ -111,9 +127,9 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
           roadmapOwnerLabel(t, node, widget.inheritedOwner) ??
               t('roadmap.ownerNone'),
         ),
-        if (node.deadline != null) ...[
+        if (node.deadline != null || node.agreement != null) ...[
           heading('roadmap.deadline'),
-          line(isoDate(node.deadline!)),
+          DeadlineDetail(node: node, onReload: widget.onReload),
         ],
         if (rollup.leaves > 0) ...[
           const SizedBox(height: Cobalt.space4),

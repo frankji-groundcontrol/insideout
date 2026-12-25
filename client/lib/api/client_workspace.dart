@@ -15,7 +15,11 @@ mixin _WorkspaceVerbs on _ApiCore {
   Future<Workspace> createWorkspace(String title, String description) async {
     final res = await _dio.post(
       '/workspaces',
-      data: {'title': title, 'description': description},
+      data: {
+        'title': title,
+        'description': description,
+        'timeZone': ?deviceTimeZone(),
+      },
     );
     return _parse(res, (d) => Workspace.fromJson(d as Map<String, dynamic>));
   }
@@ -78,6 +82,15 @@ mixin _WorkspaceVerbs on _ApiCore {
       ),
     );
     return _parse(res, (d) => Workspace.fromJson(d as Map<String, dynamic>));
+  }
+
+  Future<void> setWorkspaceTimeZone(Workspace ws, String zone) async {
+    await _parse(
+      await _exec(
+        req.patchWorkspaceTimeZone(ws.id, ws.title, ws.description, zone),
+      ),
+      (d) => d,
+    );
   }
 
   Future<void> deleteWorkspace(String id) async {

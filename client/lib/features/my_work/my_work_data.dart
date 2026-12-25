@@ -1,9 +1,6 @@
 import '../../api/client.dart';
 import '../../api/models.dart';
-import '../../chrome/time_ago.dart';
-
-/// When a task is due, seen from today.
-enum DueGroup { late, soon, week, later, none }
+import '../deadlines/due.dart';
 
 /// One line of the unfolded tree.
 typedef WorkLine = ({RoadmapNode node, int depth});
@@ -15,8 +12,7 @@ class MyWork {
     required this.userId,
     required List<MyRoadmapRoot> roots,
     required this.all,
-    DateTime? today,
-  }) : _today = _day(today ?? DateTime.now()) {
+  }) {
     for (final n in all) {
       _byId[n.id] = n;
       (_children[n.parentId] ??= []).add(n);
@@ -50,7 +46,6 @@ class MyWork {
   final String userId;
   final List<RoadmapNode> all;
   late List<MyRoadmapRoot> roots;
-  final DateTime _today;
   final _byId = <String, RoadmapNode>{};
   final _children = <String?, List<RoadmapNode>>{};
   final _rootOf = <String, MyRoadmapRoot>{};
@@ -143,25 +138,12 @@ class MyWork {
     (sum, child) => sum + lateWithin(child),
   );
 
-  /// Whole days from today to the due day: negative when late, null when
-  /// there is no date or the task is finished.
-  int? daysLeft(RoadmapNode node) {
-    if (node.deadline == null || isFinished(node)) return null;
-    final due = DateTime.tryParse(isoDate(node.deadline!));
-    return due == null ? null : _day(due).difference(_today).inDays;
-  }
+  /// Whole days from today to the due day, as the server counts them: negative
+  /// when late, null when there is no date or the task is finished.
+  int? daysLeft(RoadmapNode node) => isFinished(node) ? null : node.daysLeft;
 
-  DueGroup dueGroup(RoadmapNode node) => switch (daysLeft(node)) {
-    null => DueGroup.none,
-    < 0 => DueGroup.late,
-    <= 1 => DueGroup.soon,
-    <= 7 => DueGroup.week,
-    _ => DueGroup.later,
-  };
+  DueGroup dueGroup(RoadmapNode node) => DueGroup.of(daysLeft(node));
 
   static bool isFinished(RoadmapNode n) =>
       n.status == 'done' || n.status == 'validated';
-
-  /// The calendar day alone, in UTC so a clock change never shortens one.
-  static DateTime _day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
 }

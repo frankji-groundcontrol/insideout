@@ -48,6 +48,7 @@ class Workspace {
     required this.createdAt,
     this.canEdit = false,
     this.canDelete = false,
+    this.timeZone = 'UTC',
   });
 
   final String id;
@@ -58,6 +59,9 @@ class Workspace {
   final int memberCount;
   final String myRole;
   final String createdAt;
+
+  /// Where a due day ends, an IANA name.
+  final String timeZone;
 
   /// What the server lets the viewer do (rv5-FE-05): the creator or an admin
   /// edits; only the creator deletes.
@@ -76,6 +80,7 @@ class Workspace {
     memberCount: (j['memberCount'] as num?)?.toInt() ?? 0,
     myRole: j['myRole'] as String,
     createdAt: j['createdAt'] as String,
+    timeZone: (j['timeZone'] as String?) ?? 'UTC',
     canEdit: j['canEdit'] == true,
     canDelete: j['canDelete'] == true,
   );

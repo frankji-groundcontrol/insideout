@@ -10,9 +10,16 @@ extension _NodeEdit on _NodeMenu {
     final title = TextEditingController(text: node.title);
     final desc = TextEditingController(text: node.description);
     final acceptance = TextEditingController(text: node.acceptance);
+    final why = TextEditingController();
+    final whyMissing = ValueNotifier(false);
     var status = node.status;
     String? completionReason;
     String? deadline = node.deadline;
+    String day(String? date) => (date ?? '').isEmpty ? '' : isoDate(date!);
+    // An agreed date moves with a reason only.
+    bool moved() =>
+        (node.agreement?.agreed ?? false) &&
+        day(deadline) != day(node.deadline);
     String? ownerId = node.ownerId;
     List<WorkspaceMember> members = const [];
     try {
@@ -83,53 +90,73 @@ extension _NodeEdit on _NodeMenu {
               },
             ),
             const SizedBox(height: Cobalt.space4),
-            Row(
-              children: [
-                BlockButton(
-                  // Cleared is '' (the API's remove value), not null.
-                  label: deadline == null || deadline!.isEmpty
-                      ? t('roadmap.setDeadline')
-                      : isoDate(deadline!),
-                  icon: Icons.event_outlined,
-                  size: BlockButtonSize.sm,
-                  variant: BlockButtonVariant.secondary,
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: ctx,
-                      initialDate: DateTime.now().add(const Duration(days: 7)),
-                      firstDate: DateTime.now().subtract(
-                        const Duration(days: 1),
-                      ),
-                      lastDate: DateTime.now().add(
-                        const Duration(days: 365 * 3),
-                      ),
-                    );
-                    if (picked != null) {
-                      // A deadline is a calendar day. Noon UTC on that day
-                      // reads as the picked date wherever the instant is
-                      // formatted (isoDate shows the UTC date) and never
-                      // lands before the picked day's local midnight.
-                      setLocal(
-                        () => deadline = DateTime.utc(
-                          picked.year,
-                          picked.month,
-                          picked.day,
-                          12,
-                        ).toIso8601String(),
+            if (node.agreement?.maySet ?? true)
+              Row(
+                children: [
+                  BlockButton(
+                    // Cleared is '' (the API's remove value), not null.
+                    label: deadline == null || deadline!.isEmpty
+                        ? t('roadmap.setDeadline')
+                        : isoDate(deadline!),
+                    icon: Icons.event_outlined,
+                    size: BlockButtonSize.sm,
+                    variant: BlockButtonVariant.secondary,
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: DateTime.now().add(
+                          const Duration(days: 7),
+                        ),
+                        firstDate: DateTime.now().subtract(
+                          const Duration(days: 1),
+                        ),
+                        lastDate: DateTime.now().add(
+                          const Duration(days: 365 * 3),
+                        ),
                       );
-                    }
-                  },
-                ),
-                if (deadline != null) ...[
-                  const SizedBox(width: Cobalt.space2),
-                  BlockIconButton(
-                    icon: Icons.event_busy,
-                    tooltip: t('roadmap.clearDeadline'),
-                    onPressed: () => setLocal(() => deadline = ''),
+                      if (picked != null) {
+                        // A deadline is a calendar day. Noon UTC on that day
+                        // reads as the picked date wherever the instant is
+                        // formatted (isoDate shows the UTC date) and never
+                        // lands before the picked day's local midnight.
+                        setLocal(
+                          () => deadline = DateTime.utc(
+                            picked.year,
+                            picked.month,
+                            picked.day,
+                            12,
+                          ).toIso8601String(),
+                        );
+                      }
+                    },
                   ),
+                  if (deadline != null) ...[
+                    const SizedBox(width: Cobalt.space2),
+                    BlockIconButton(
+                      icon: Icons.event_busy,
+                      tooltip: t('roadmap.clearDeadline'),
+                      onPressed: () => setLocal(() => deadline = ''),
+                    ),
+                  ],
                 ],
-              ],
-            ),
+              )
+            else
+              Text(
+                t('deadline.notYours'),
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+            if (moved()) ...[
+              const SizedBox(height: Cobalt.space4),
+              ValueListenableBuilder(
+                valueListenable: whyMissing,
+                builder: (_, missing, _) => BlockField(
+                  key: const Key('deadline-why'),
+                  controller: why,
+                  label: t('deadline.whyMove'),
+                  errorText: missing ? t('deadline.whyNeeded') : null,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -141,7 +168,10 @@ extension _NodeEdit on _NodeMenu {
         ),
         BlockButton(
           label: t('roadmap.save'),
-          onPressed: () => navigator.pop(true),
+          onPressed: () {
+            whyMissing.value = moved() && why.text.trim().isEmpty;
+            if (!whyMissing.value) navigator.pop(true);
+          },
         ),
       ],
     );
@@ -152,7 +182,7 @@ extension _NodeEdit on _NodeMenu {
       title: changed(title.text.trim(), node.title),
       description: changed(desc.text, node.description),
       status: changed(status, node.status),
-      deadline: changed(deadline ?? '', node.deadline ?? ''),
+      deadline: day(deadline) == day(node.deadline) ? null : deadline ?? '',
       acceptance: changed(acceptance.text.trim(), node.acceptance),
       ownerId: changed(ownerId ?? '', node.ownerId ?? ''),
     );
@@ -173,6 +203,7 @@ extension _NodeEdit on _NodeMenu {
           description: edits.description,
           status: edits.status,
           deadline: edits.deadline,
+          deadlineReason: moved() ? why.text.trim() : null,
           acceptance: edits.acceptance,
           ownerId: edits.ownerId,
           completionReason: status == 'done' && node.status == 'in_progress'
