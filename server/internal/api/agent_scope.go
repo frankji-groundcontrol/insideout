@@ -102,6 +102,13 @@ var agentRoutePolicy = map[string]agentAccess{
 	"GET /api/v1/prds/{id}/tasks":                     agentOK,
 	"GET /api/v1/deadlines":                           agentOK,
 	"POST /api/v1/roadmap/{nid}/deadline":             agentOK, // it may suggest; agreeing is a person's word
+	"GET /api/v1/alerts":                              agentOK,
+	"POST /api/v1/alerts/{id}/read":                   humanOnly, // reading is the person's own act
+	"POST /api/v1/roadmap/{nid}/urgent":               agentOK,
+	"DELETE /api/v1/roadmap/{nid}/urgent":             humanOnly,
+	"POST /api/v1/projects/{pid}/access/ask":          humanOnly,
+	"POST /api/v1/prds/{pid}/access/ask":              humanOnly,
+	"POST /api/v1/roadmap/{pid}/access/ask":           humanOnly,
 	"POST /api/v1/prds/{pid}/build":                   agentOK,
 	"POST /api/v1/prds/{pid}/build/confirm":           agentOK,
 	"POST /api/v1/roadmap/{nid}/expand":               agentOK,

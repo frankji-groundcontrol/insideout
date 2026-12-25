@@ -3,13 +3,21 @@ part of 'roadmap_page.dart';
 /// The roadmap page's view bodies: the Progress reading, and the Bands,
 /// Canvas and Mine views over the node list.
 extension _RoadmapViews on _RoadmapPageState {
+  /// Loading, an error, or a page that is closed to the reader.
+  Widget _gate(AsyncSnapshot<Object?> snap) => pageGate(
+    snap,
+    _c.reload,
+    kind: widget.rootId == null ? PageKind.project : PageKind.task,
+    id: widget.rootId ?? widget.projectId,
+  );
+
   Widget _progressBody(Appearance l10n) {
     return FutureBuilder(
       future: _c.progress,
       builder: (context, snap) {
         final progress = _c.liveProgress ?? snap.data;
         if (progress == null) {
-          return readGate(snap, _c.reload);
+          return _gate(snap);
         }
         // Progress lists only dated work, so an empty one does
         // not mean there are no goals.
@@ -38,7 +46,7 @@ extension _RoadmapViews on _RoadmapPageState {
       future: _c.nodes,
       builder: (context, snap) {
         if (!snap.hasData) {
-          return readGate(snap, _c.reload);
+          return _gate(snap);
         }
         if (snap.data!.isEmpty) {
           return BlockEmpty(

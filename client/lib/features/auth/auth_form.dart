@@ -107,6 +107,7 @@ class _AuthFormState extends State<AuthForm> {
   }
 
   Future<void> _submit() async {
+    if (busy) return;
     setState(() {
       busy = true;
       error = null;
@@ -221,6 +222,7 @@ class _AuthFormState extends State<AuthForm> {
             controller: email,
             label: l10n.t(_register ? 'register.email' : 'login.username'),
             autofillHints: const [AutofillHints.email],
+            onSubmitted: _magic || _code ? (_) => _submit() : null,
           ),
           if (_register) ...[
             const SizedBox(height: Cobalt.space3),
@@ -242,6 +244,7 @@ class _AuthFormState extends State<AuthForm> {
                 _register ? AutofillHints.newPassword : AutofillHints.password,
               ],
               helper: _register ? l10n.t('register.passwordHint') : null,
+              onSubmitted: (_) => _submit(),
             ),
             if (!_register) ...[
               const SizedBox(height: Cobalt.space3),

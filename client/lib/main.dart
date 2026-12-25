@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'chrome/loop_focus.dart';
 import 'router.dart';
+import 'session/alerts.dart';
 import 'session/appearance.dart';
 import 'session/boot.dart';
 import 'session/session.dart';
@@ -38,6 +39,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: session),
         ChangeNotifierProvider.value(value: appearance),
         ChangeNotifierProvider.value(value: boot),
+        ChangeNotifierProvider(create: (_) => AlertsController(session)),
         ChangeNotifierProvider(create: (_) => LoopFocus()),
       ],
       child: InsideOutApp(router: buildRouter(session)),

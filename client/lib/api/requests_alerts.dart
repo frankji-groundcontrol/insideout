@@ -1,0 +1,10 @@
+import 'requests.dart';
+
+/// [id]: an alert, or `late`, or `quiet`.
+ApiCall postAlertRead(String id) => ApiCall('POST', '/alerts/$id/read');
+
+ApiCall postUrgent(String nodeId, String reason) =>
+    ApiCall('POST', '/roadmap/$nodeId/urgent', {'reason': reason});
+
+ApiCall deleteUrgent(String nodeId) =>
+    ApiCall('DELETE', '/roadmap/$nodeId/urgent');

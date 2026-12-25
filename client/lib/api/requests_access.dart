@@ -23,3 +23,8 @@ ApiCall deletePageGrant(PageKind kind, String id, String user) =>
 
 ApiCall postTransferWorkspace(String id, String userId) =>
     ApiCall('POST', '/workspaces/$id/transfer', {'userId': userId});
+
+String _ask(PageKind kind, String id) => '${_access(kind, id)}/ask';
+
+ApiCall postAccessAsk(PageKind kind, String id, String note) =>
+    ApiCall('POST', _ask(kind, id), {'note': note});

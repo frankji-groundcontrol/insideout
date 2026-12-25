@@ -140,6 +140,7 @@ var userColumnWrites = map[string]struct {
 	"email":             {`email = 'rewritten-' || email`, false},
 	"role":              {`role = CASE role WHEN 'admin' THEN 'user' ELSE 'admin' END`, false},
 	"system_role":       {`system_role = CASE system_role WHEN 'admin' THEN 'member' ELSE 'admin' END`, false},
+	"overdue_read_at":   {`overdue_read_at = now()`, false},
 	"email_verified_at": {`email_verified_at = now()`, false},
 	"meta":              {`meta = '{"walk":1}'::jsonb`, false},
 	"created_at":        {`created_at = created_at - interval '1 day'`, false},

@@ -9,7 +9,7 @@ import (
 
 // EraseUser tombstones one account in a single transaction. Private rows
 // (conversations and their messages, reviews, runs and their events, ideas of every
-// status, change lists, sessions, tokens, memberships) are deleted. The users row stays:
+// status, change lists, messages, sessions, tokens, memberships) are deleted. The users row stays:
 // email, username, password hash and profile text are overwritten with
 // placeholders, and the password hash does not verify. PRDs, revisions,
 // commits and projects stay, still attributed to this user id. A workspace
@@ -72,6 +72,8 @@ func (s *Store) EraseUser(ctx context.Context, userID uuid.UUID) error {
 			 ON CONFLICT DO NOTHING`,
 			`UPDATE insideout.roadmap_nodes SET owner_user_id = NULL WHERE owner_user_id = $1`,
 			`DELETE FROM insideout.page_grants WHERE user_id = $1`,
+			// Last of the task writes: letting go of a task writes a message.
+			`DELETE FROM insideout.notices WHERE $1 IN (user_id, sender_id)`,
 			`DELETE FROM insideout.workspace_memberships WHERE user_id = $1`,
 		}
 		for _, q := range statements {

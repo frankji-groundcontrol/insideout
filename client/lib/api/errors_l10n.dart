@@ -47,6 +47,11 @@ const _codeKeys = <String, String>{
   'deadline_suggest': 'error.deadlineSuggest',
   'deadline_reason': 'error.deadlineReason',
   'deadline_changed': 'error.deadlineChanged',
+  'urgent_own': 'error.urgentOwn',
+  'urgent_open': 'error.urgentOpen',
+  'urgent_finished': 'error.urgentFinished',
+  // A 429 that a few seconds do not fix.
+  'urgent_limit': 'error.urgentLimit',
   'restricted_tasks': 'error.restrictedTasks',
   // A refused list of changes to the plan; the list marks which.
   'changes_refused': 'error.changesRefused',

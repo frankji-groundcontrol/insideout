@@ -188,19 +188,24 @@ func (s *Server) handleListDeadlines(w http.ResponseWriter, r *http.Request) {
 	for _, it := range items {
 		n := it.Node
 		here := now.In(roadmaptime.Zone(n.Zone))
-		group := dueGroup(n.Deadline, here)
-		if due != "" && group != due {
+		if due != "" && dueGroup(n.Deadline, here) != due {
 			continue
 		}
-		v := deadlineView{ID: n.ID.String(), Title: n.Title, Status: n.Status, ProjectID: n.ProjectID.String(), ProjectName: it.ProjectName,
-			WorkspaceID: it.WorkspaceID.String(), Path: make([]nodeRefView, len(it.Path)), InChargeID: idString(it.InCharge), InCharge: it.InChargeName,
-			Deadline: dayString(n.Deadline), DaysLeft: daysLeft(n, here), Due: group, Agreement: agreementResponse(n.Agreement)}
-		for i, a := range it.Path {
-			v.Path[i] = nodeRefResponse(a)
-		}
-		out = append(out, v)
+		out = append(out, deadlineResponse(it, here))
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// deadlineResponse shows one task as of here, now in its workspace's zone.
+func deadlineResponse(it store.DeadlineItem, here time.Time) deadlineView {
+	n := it.Node
+	v := deadlineView{ID: n.ID.String(), Title: n.Title, Status: n.Status, ProjectID: n.ProjectID.String(), ProjectName: it.ProjectName,
+		WorkspaceID: it.WorkspaceID.String(), Path: make([]nodeRefView, len(it.Path)), InChargeID: idString(it.InCharge), InCharge: it.InChargeName,
+		Deadline: dayString(n.Deadline), DaysLeft: daysLeft(n, here), Due: dueGroup(n.Deadline, here), Agreement: agreementResponse(n.Agreement)}
+	for i, a := range it.Path {
+		v.Path[i] = nodeRefResponse(a)
+	}
+	return v
 }
 
 // daysLeft counts to an unfinished node's date from today, where now is.

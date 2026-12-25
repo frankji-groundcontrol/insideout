@@ -42,6 +42,7 @@ var rlsTables = map[string]bool{
 	"agent_prd_writes":         false,
 	"ai_runs":                  true,
 	"ideas":                    false,
+	"notices":                  false,
 	"page_grants":              false,
 	"prd_commits":              false,
 	"prd_facts":                false,
@@ -140,6 +141,12 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("roadmap evidence", st.AddRoadmapEvidence(ctx, member.ID, node.ID, "commit", "walk evidence", ""))
 	_, err = st.DelegateRoadmapNode(ctx, member.ID, node.ID, member.ID, "walk")
 	must("node assignment", err)
+	theirs, err := st.CreateRoadmapNode(ctx, admin.ID, proj.ID, nil, "Walk node of the admin", "")
+	must("third roadmap node", err)
+	_, err = st.DelegateRoadmapNode(ctx, admin.ID, theirs.ID, admin.ID, "")
+	must("its owner", err)
+	_, err = st.AskUrgently(ctx, member.ID, theirs.ID, "walk")
+	must("notice", err)
 	waited, err := st.CreateRoadmapNode(ctx, member.ID, proj.ID, nil, "Walk node waited on", "")
 	must("second roadmap node", err)
 	_, err = st.AddRoadmapDependency(ctx, member.ID, node.ID, waited.ID)

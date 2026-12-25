@@ -12,6 +12,7 @@ import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../widgets/guarded_action.dart';
+import '../access/ask_access.dart';
 import 'plan_coach.dart';
 import 'roadmap_bands.dart';
 import 'roadmap_breadcrumb.dart';
@@ -156,7 +157,8 @@ class _RoadmapPageState extends State<RoadmapPage> {
     final choices = _choices(l10n);
     // Four toggles plus four utility icons run off a phone's left edge, so
     // there the toggles move into the header; a window has no utility block.
-    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
+    // The four views and the five icons need 48 more to stand side by side.
+    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow + 48;
     final header = _header(choices, narrow || widget.embedded);
     final body = _view == _RoadmapView.progress
         ? _progressBody(l10n)

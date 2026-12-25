@@ -36,6 +36,7 @@ var treeUsage = map[string]string{
 	"depend":      "insideout roadmap depend --on <node-id> <node-id>",
 	"undepend":    "insideout roadmap undepend --on <node-id> <node-id>",
 	"deadline":    "insideout roadmap deadline --answer agree|suggest|accept|decline --date YYYY-MM-DD [--note WHY] <node-id>",
+	"urgent":      "insideout roadmap urgent --reason WHY|--withdraw <node-id>",
 	"update": "insideout roadmap update [--title T] [--description D|clear] [--status S] [--deadline YYYY-MM-DD|clear [--deadline-reason WHY]] " +
 		"[--acceptance A|clear] [--owner user-id|me|clear] [--completion-reason SENTENCE|clear] [--prd-section KEY|clear [--prd prd-id]] <node-id>",
 }
@@ -66,6 +67,8 @@ func runRoadmapTreeCommand(sub string, args []string) (handled bool, exitCode in
 		return runRoadmapPropose(fs, api, args)
 	case "decide":
 		return runRoadmapDecide(fs, api, args)
+	case "urgent":
+		return runRoadmapUrgent(fs, api, args)
 	case "deadline":
 		return runRoadmapDeadline(fs, api, args)
 	}

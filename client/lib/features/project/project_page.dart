@@ -14,6 +14,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
+import '../access/ask_access.dart';
 import '../access/page_access_dialog.dart';
 import 'project_dialogs.dart';
 import 'project_github_card.dart';
@@ -154,7 +155,7 @@ class _ProjectPageState extends State<ProjectPage> {
         final title = project?.title ?? l10n.t('evidence.title');
         return AppScaffold(
           body: !snap.hasData
-              ? readGate(snap, _reload)
+              ? pageGate(snap, _reload, kind: PageKind.project, id: widget.id)
               : Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(

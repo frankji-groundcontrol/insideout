@@ -71,7 +71,7 @@ class _FakeApi extends ApiClient {
   }) => _parked.future;
 }
 
-/// Pumps the signed-in roadmap page (all four utility icons present, the
+/// Pumps the signed-in roadmap page (all five utility icons present, the
 /// worst case for the cluster) at [size].
 Future<void> _pump(
   WidgetTester tester, {
@@ -151,7 +151,7 @@ void main() {
 
         // Progress, Bands, Canvas and Mine (rv5-TREEX-03).
         expect(find.byType(BlockChoice), findsNWidgets(4));
-        expect(find.byType(BlockIconButton), findsNWidgets(4));
+        expect(find.byType(BlockIconButton), findsNWidgets(5));
         for (final finder in [
           find.byType(BlockChoice),
           find.byType(BlockIconButton),
@@ -206,7 +206,7 @@ void main() {
   testWidgets('at the first wide width all four toggles stay on screen', (
     tester,
   ) async {
-    await _pump(tester, locale: 'en-US', size: const Size(600, 844));
+    await _pump(tester, locale: 'en-US', size: const Size(648, 844));
 
     for (final finder in [
       find.byType(BlockChoice),

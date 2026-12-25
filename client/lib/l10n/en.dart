@@ -1,5 +1,6 @@
 import 'en_access.dart';
 import 'en_account.dart';
+import 'en_alerts.dart';
 import 'en_deadlines.dart';
 import 'en_plan.dart';
 import 'en_prd.dart';
@@ -10,6 +11,7 @@ const enUS = <String, String>{
   ...enShell,
   ...enAccess,
   ...enAccount,
+  ...enAlerts,
   ...enDeadlines,
   ...enWorkspace,
   ...enPlan,

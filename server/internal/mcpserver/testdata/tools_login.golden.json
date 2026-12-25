@@ -36,6 +36,20 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "What waits for the user: urgent requests from colleagues (with the reason), late (their own late tasks), answers (dates that wait for their word), quiet (messages: work handed to them, answers to their suggestions, access asked for or given) and sent (their own open urgent requests). Marking one as read is the user's own act, so there is no tool for it",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "alerts"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "Email a 6-digit sign-in code to the account (uniform ok — never reveals whether it exists). Then ask the human for the digits and call auth_login_code_verify",
     "inputSchema": {
       "properties": {
@@ -1405,6 +1419,33 @@
       "type": "object"
     },
     "name": "roadmap_update"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Put a node before the person in charge of it, who sees it at every login until they mark it as read. Only when the user asks for it: one open request per node, five a day",
+    "inputSchema": {
+      "properties": {
+        "node_id": {
+          "description": "node id",
+          "type": "string"
+        },
+        "reason": {
+          "description": "why it is urgent, in the user's words",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_urgent"
   },
   {
     "annotations": {

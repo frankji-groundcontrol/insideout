@@ -63,6 +63,9 @@ var omissions = []omission{
 	{"PUT /api/v1/prds/{pid}/access/{userId}", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
 	{"PATCH /api/v1/roadmap/{pid}/access", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
 	{"PUT /api/v1/roadmap/{pid}/access/{userId}", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"POST /api/v1/projects/{pid}/access/ask", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"POST /api/v1/prds/{pid}/access/ask", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"POST /api/v1/roadmap/{pid}/access/ask", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
 	{"POST /api/v1/workspaces/{id}/transfer", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
 
 	// Fields an agent-allowed route refuses to an agent token.

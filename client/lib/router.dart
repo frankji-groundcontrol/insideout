@@ -7,6 +7,7 @@ import 'features/auth/magic_link_page.dart';
 import 'features/auth/register_page.dart';
 import 'features/auth/reset_password_page.dart';
 import 'features/dashboard/dashboard_page.dart';
+import 'features/alerts/alerts_page.dart';
 import 'features/deadlines/deadlines_page.dart';
 import 'features/landing/landing_page.dart';
 import 'features/my_work/my_work_page.dart';
@@ -41,6 +42,7 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
     view: s.uri.queryParameters['view'],
     taskId: s.uri.queryParameters['task'],
   ),
+  '/alerts': (c, s) => const AlertsPage(),
   '/deadlines': (c, s) => DeadlinesPage(
     by: s.uri.queryParameters['by'],
     due: s.uri.queryParameters['due'],
