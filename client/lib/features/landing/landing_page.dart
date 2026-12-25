@@ -8,10 +8,12 @@ import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/ink_motion.dart';
+import '../../widgets/brand_mark.dart';
 import '../auth/auth_door.dart';
 import '../auth/auth_form.dart';
 import 'assembly_diagram.dart';
 import 'assembly_step.dart';
+import 'clients_band.dart';
 import 'step_peek.dart';
 
 const _steps = [
@@ -76,15 +78,7 @@ class _LandingPageState extends State<LandingPage> {
           appBar: AppBar(
             title: Row(
               children: [
-                // Identity exception: the mark is a disc.
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: const BoxDecoration(
-                    color: Cobalt.hue500,
-                    shape: BoxShape.circle,
-                  ),
-                ),
+                const BrandMark(size: 24),
                 const SizedBox(width: Cobalt.space2),
                 Text(l10n.t('nav.brand')),
               ],
@@ -121,140 +115,13 @@ class _LandingPageState extends State<LandingPage> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 80),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Cobalt.space6,
-                    48,
-                    Cobalt.space6,
-                    Cobalt.space4,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: Column(
-                        children: [
-                          InkReveal(
-                            duration: const Duration(milliseconds: 700),
-                            child: Text(
-                              l10n.t('landing.heroTitle'),
-                              style: theme.textTheme.displaySmall,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          const SizedBox(height: Cobalt.space4),
-                          InkReveal(
-                            delay: const Duration(milliseconds: 150),
-                            duration: const Duration(milliseconds: 600),
-                            dy: 20,
-                            child: Text(
-                              l10n.t('landing.heroSubtitle'),
-                              style: theme.textTheme.bodyLarge,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          const SizedBox(height: Cobalt.space8),
-                          InkReveal(
-                            delay: const Duration(milliseconds: 300),
-                            duration: const Duration(milliseconds: 600),
-                            dy: 20,
-                            child: Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: Cobalt.space3,
-                              runSpacing: Cobalt.space3,
-                              children: [
-                                BlockButton(
-                                  size: BlockButtonSize.lg,
-                                  label: signedIn
-                                      ? l10n.t('nav.dashboard')
-                                      : l10n.t('landing.ctaPrimary'),
-                                  onPressed: () {
-                                    if (signedIn) {
-                                      context.go('/dashboard');
-                                    } else {
-                                      _open(AuthPrompt.register);
-                                    }
-                                  },
-                                ),
-                                if (!signedIn)
-                                  BlockButton(
-                                    size: BlockButtonSize.lg,
-                                    variant: BlockButtonVariant.secondary,
-                                    label: l10n.t('landing.ctaSecondary'),
-                                    onPressed: () => _open(AuthPrompt.login),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 48),
-                          AssemblyDiagram(
-                            mode: AssemblyDiagramMode.hero,
-                            semanticsLabel: l10n.t('landing.diagramAlt'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                _buildHero(context, l10n, theme, signedIn),
                 for (var i = 0; i < _steps.length; i++)
                   Center(
                     child: AssemblyStep(data: _steps[i], flip: i.isOdd),
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Cobalt.space6,
-                    Cobalt.space8,
-                    Cobalt.space6,
-                    Cobalt.space4,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 560),
-                      child: InkReveal(
-                        whenVisible: true,
-                        duration: const Duration(milliseconds: 700),
-                        child: Column(
-                          children: [
-                            // Identity exception: the mark is a disc.
-                            Container(
-                              width: 56,
-                              height: 56,
-                              decoration: const BoxDecoration(
-                                color: Cobalt.hue500,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            Text(
-                              l10n.t('landing.ctaCloseTitle'),
-                              style: theme.textTheme.headlineMedium,
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: Cobalt.space3),
-                            Text(
-                              l10n.t('landing.ctaCloseBody'),
-                              style: theme.textTheme.bodyLarge,
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: Cobalt.space6),
-                            BlockButton(
-                              size: BlockButtonSize.lg,
-                              label: signedIn
-                                  ? l10n.t('nav.dashboard')
-                                  : l10n.t('landing.ctaCloseButton'),
-                              onPressed: () {
-                                if (signedIn) {
-                                  context.go('/dashboard');
-                                } else {
-                                  _open(AuthPrompt.register);
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                const ClientsBand(),
+                _buildClose(context, l10n, theme, signedIn),
               ],
             ),
           ),
@@ -280,6 +147,171 @@ class _LandingPageState extends State<LandingPage> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildHero(
+    BuildContext context,
+    Appearance l10n,
+    ThemeData theme,
+    bool signedIn,
+  ) {
+    final wide = MediaQuery.sizeOf(context).width >= Cobalt.bpWide;
+    final align = wide ? CrossAxisAlignment.start : CrossAxisAlignment.center;
+    final textAlign = wide ? TextAlign.left : TextAlign.center;
+    final copy = Column(
+      crossAxisAlignment: align,
+      children: [
+        InkReveal(
+          duration: const Duration(milliseconds: 700),
+          child: Text(
+            l10n.t('landing.heroTitle'),
+            style: theme.textTheme.displaySmall,
+            textAlign: textAlign,
+          ),
+        ),
+        const SizedBox(height: Cobalt.space4),
+        InkReveal(
+          delay: const Duration(milliseconds: 150),
+          duration: const Duration(milliseconds: 600),
+          dy: 20,
+          child: Text(
+            l10n.t('landing.heroSubtitle'),
+            style: theme.textTheme.bodyLarge,
+            textAlign: textAlign,
+          ),
+        ),
+        const SizedBox(height: Cobalt.space8),
+        _buildHeroActions(context, l10n, signedIn, wide),
+      ],
+    );
+    final diagram = AssemblyDiagram(
+      semanticsLabel: l10n.t('landing.diagramAlt'),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        Cobalt.space6,
+        wide ? 64 : 40,
+        Cobalt.space6,
+        Cobalt.space6,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: wide ? Cobalt.contentMaxWidth : 720,
+          ),
+          child: wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(flex: 6, child: copy),
+                    const SizedBox(width: Cobalt.space10),
+                    Expanded(flex: 5, child: diagram),
+                  ],
+                )
+              : Column(
+                  children: [
+                    copy,
+                    const SizedBox(height: Cobalt.space10),
+                    diagram,
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeroActions(
+    BuildContext context,
+    Appearance l10n,
+    bool signedIn,
+    bool wide,
+  ) {
+    return InkReveal(
+      delay: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 600),
+      dy: 20,
+      child: Wrap(
+        alignment: wide ? WrapAlignment.start : WrapAlignment.center,
+        spacing: Cobalt.space3,
+        runSpacing: Cobalt.space3,
+        children: [
+          BlockButton(
+            size: BlockButtonSize.lg,
+            label: signedIn
+                ? l10n.t('nav.dashboard')
+                : l10n.t('landing.ctaPrimary'),
+            onPressed: () {
+              if (signedIn) {
+                context.go('/dashboard');
+              } else {
+                _open(AuthPrompt.register);
+              }
+            },
+          ),
+          if (!signedIn)
+            BlockButton(
+              size: BlockButtonSize.lg,
+              variant: BlockButtonVariant.secondary,
+              label: l10n.t('landing.ctaSecondary'),
+              onPressed: () => _open(AuthPrompt.login),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClose(
+    BuildContext context,
+    Appearance l10n,
+    ThemeData theme,
+    bool signedIn,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Cobalt.space6,
+        Cobalt.space8,
+        Cobalt.space6,
+        Cobalt.space4,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: InkReveal(
+            whenVisible: true,
+            duration: const Duration(milliseconds: 700),
+            child: Column(
+              children: [
+                Text(
+                  l10n.t('landing.ctaCloseTitle'),
+                  style: theme.textTheme.headlineMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: Cobalt.space3),
+                Text(
+                  l10n.t('landing.ctaCloseBody'),
+                  style: theme.textTheme.bodyLarge,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: Cobalt.space6),
+                BlockButton(
+                  size: BlockButtonSize.lg,
+                  label: signedIn
+                      ? l10n.t('nav.dashboard')
+                      : l10n.t('landing.ctaCloseButton'),
+                  onPressed: () {
+                    if (signedIn) {
+                      context.go('/dashboard');
+                    } else {
+                      _open(AuthPrompt.register);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

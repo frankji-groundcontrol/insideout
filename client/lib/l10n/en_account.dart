@@ -8,6 +8,34 @@ const enAccount = <String, String>{
   'landing.stepLabel': 'Step {n}',
   'landing.diagramAlt':
       'The path from idea to shipped: capture, PRD, roadmap, shipped.',
+  'landing.diagramStep1': 'Idea',
+  'landing.diagramStep2': 'PRD',
+  'landing.diagramStep3': 'Roadmap',
+  'landing.diagramStep4': 'Shipped',
+  'landing.peekIdeaEyebrow': 'Private idea',
+  'landing.peekIdeaTitle': 'Offline reading mode',
+  'landing.peekIdeaBody':
+      'Let commuters read saved specs on the subway without losing edits.',
+  'landing.peekIdeaHint': '1 sentence · private until you convert',
+  'landing.peekPrdCoach': 'Who hits this first, and what must work offline?',
+  'landing.peekPrdReply': 'Reviewers on trains — read specs & draft comments.',
+  'landing.peekPrdTitle': 'v0.1 · Problem & scope',
+  'landing.peekPrdDraft': 'Draft',
+  'landing.peekPrdGoal': 'Goal: Read specs + queue comments offline',
+  'landing.peekPrdQuestion': 'Open question: Max cache size per project?',
+  'landing.peekRoadGoal': 'Goal: Ship offline mode',
+  'landing.peekRoadTask1': 'Cache spec payloads',
+  'landing.peekRoadMeta1': 'Maya · Nov 12',
+  'landing.peekRoadTask2': 'Queue draft comments',
+  'landing.peekRoadMeta2': 'Leo · Nov 18',
+  'landing.peekRoadTask3': 'Sync conflict UI',
+  'landing.peekRoadMeta3': 'Sam · Nov 24',
+  'landing.peekShip1': 'feat: cache spec json locally',
+  'landing.peekShipTag1': 'Commit',
+  'landing.peekShip2': 'PR #42: offline comment queue',
+  'landing.peekShipTag2': 'Review',
+  'landing.peekShip3': 'Release v0.1 to staging',
+  'landing.peekShipTag3': 'Release',
   'landing.step1Title': 'Capture the spark',
   'landing.step1Body':
       'A frictionless inbox for every member. Jot the idea in a sentence and refine it whenever you are ready — nothing gets lost.',
@@ -20,6 +48,17 @@ const enAccount = <String, String>{
   'landing.step4Title': 'Track it to shipped',
   'landing.step4Body':
       'Log progress and sync real GitHub commits onto one timeline. Leads see every project at a glance — the idea becomes evidence.',
+  'landing.clientsEyebrow': 'One contract, every client',
+  'landing.clientsTitle': 'Start where you are. Stay on one truth.',
+  'landing.clientMobileTitle': 'Mobile & tablet',
+  'landing.clientMobileBody':
+      'Capture sparks fast, check overdue work in My work, and open invite or sign-in links on the go.',
+  'landing.clientDesktopTitle': 'Desktop web',
+  'landing.clientDesktopBody':
+      'Edit PRDs beside the AI coach, explore the pan-and-zoom roadmap canvas, and commit versions with diffs.',
+  'landing.clientAgentTitle': 'CLI & MCP agents',
+  'landing.clientAgentBody':
+      'Run the same workflow from the terminal or coding agents with scoped tokens; humans keep Commit decisions.',
   'landing.ctaCloseTitle': 'Ready to walk the loop?',
   'landing.ctaCloseBody':
       "Bring your team's next idea. InsideOut walks it all the way to shipped.",

@@ -9,6 +9,7 @@ import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
 import '../../theme/ink_motion.dart';
+import '../../widgets/brand_mark.dart';
 
 enum AuthPrompt { login, register }
 
@@ -101,16 +102,8 @@ class AuthDoor extends StatelessWidget {
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      // Identity exception: the mark is a disc.
-                                      InkReveal(
-                                        child: Container(
-                                          width: 56,
-                                          height: 56,
-                                          decoration: const BoxDecoration(
-                                            color: Cobalt.hue500,
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
+                                      const InkReveal(
+                                        child: BrandMark(size: 56),
                                       ),
                                       const SizedBox(height: Cobalt.space4),
                                       InkReveal(
