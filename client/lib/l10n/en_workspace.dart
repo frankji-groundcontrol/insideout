@@ -24,7 +24,7 @@ const enWorkspace = <String, String>{
   'workspace.inviteAccountHint':
       'Teammates need an InsideOut account first. If sign-up is invitation-only, an admin can create a site invitation under Profile > Admin.',
   'workspace.membersTitle': 'Members',
-  'workspace.role.admin': 'Admin',
+  'workspace.role.admin': 'Manager',
   'workspace.role.member': 'Member',
   'workspace.removeMember': 'Remove',
   'workspace.deleteWorkspace': 'Delete this workspace',
@@ -58,6 +58,9 @@ const enWorkspace = <String, String>{
   'project.updateKind.progress': 'Progress',
   'project.updateKind.blocker': 'Blocker',
   'project.updateKind.note': 'Note',
+  'project.updateKind.node_done': 'Task done',
+  'project.updateKind.node_delegated': 'Delegated',
+  'project.updateKind.node_handed_back': 'Handed back',
   'project.updatePlaceholder': "What's new?",
   'project.post': 'Post',
   'project.delete': 'Delete',
@@ -133,7 +136,7 @@ const enWorkspace = <String, String>{
   'idea.capture': 'Capture',
   'idea.empty': 'No ideas yet. What are you thinking about?',
   'idea.privateHint':
-      'Private to you — ideas are visible only to their author (workspace admins excepted) until converted.',
+      'Private to you — ideas are visible only to their author until converted.',
   'idea.convert': 'Convert to PRD',
   'idea.drop': 'Drop',
   'idea.dropConfirm': 'Drop this idea?',

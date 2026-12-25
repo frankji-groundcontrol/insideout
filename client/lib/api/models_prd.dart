@@ -9,6 +9,8 @@ class Prd {
     required this.updatedAt,
     this.authorId,
     this.projectId,
+    this.access = 'edit',
+    this.restricted = false,
   });
 
   final String id;
@@ -20,6 +22,12 @@ class Prd {
   final String updatedAt;
   final String? authorId;
   final String? projectId;
+
+  /// The caller's level: view, edit or manage. Absent, the server decides.
+  final String access;
+
+  /// Only named people open it.
+  final bool restricted;
 
   factory Prd.fromJson(Map<String, dynamic> j) => Prd(
     id: j['id'] as String,
@@ -33,6 +41,8 @@ class Prd {
     updatedAt: j['updatedAt'] as String,
     authorId: j['authorId'] as String?,
     projectId: j['projectId'] as String?,
+    access: (j['access'] as String?) ?? 'edit',
+    restricted: j['restricted'] == true,
   );
 }
 

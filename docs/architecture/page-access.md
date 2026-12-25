@@ -47,6 +47,9 @@ approving with managers.
 | `PUT …/access/{userId}` `{level, below}` | Share, or change a share |
 | `DELETE …/access/{userId}` | Take the share back |
 
+- **Pages**: one dialog for the three kinds (`client/lib/features/access/`). The client shows
+  a control by `access`; the server decides again on every write.
+
 Project, PRD and task views carry `access` (`none`, `view`, `edit`, `manage`) and
 `restricted`.
 

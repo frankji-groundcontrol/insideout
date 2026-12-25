@@ -44,6 +44,7 @@ const _codeKeys = <String, String>{
   'dependency_self': 'error.dependencySelf',
   'dependency_cycle': 'error.dependencyCycle',
   'dependency_in_tree': 'error.dependencyInTree',
+  'restricted_tasks': 'error.restrictedTasks',
 };
 
 String localizedError(Object error, TFn t) {

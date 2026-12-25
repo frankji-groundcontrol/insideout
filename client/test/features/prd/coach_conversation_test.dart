@@ -111,7 +111,7 @@ void main() {
   });
 
   testWidgets('someone who may not coach sees no New chat', (tester) async {
-    api.role = 'member';
+    api.access = 'view';
     await pumpPrdPage(tester, api);
     expect(find.byTooltip('Chats'), findsOneWidget);
     expect(find.byTooltip('New chat'), findsNothing);

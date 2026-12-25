@@ -1,25 +1,30 @@
 import 'models_roadmap.dart';
 
-/// A node across a dependency from a "mine" root: what the root waits on or
-/// what waits on it.
+/// A node across a dependency: what a node waits on or what waits on it.
 class RoadmapLink {
   const RoadmapLink({
     required this.id,
     required this.title,
     this.status = '',
     this.ownerName = '',
+    this.deadline,
   });
 
   final String id;
   final String title;
   final String status;
   final String ownerName;
+  final String? deadline;
+
+  /// The caller cannot open it: the server then leaves the title out.
+  bool get restricted => title.isEmpty;
 
   factory RoadmapLink.fromJson(Map<String, dynamic> j) => RoadmapLink(
     id: j['id'] as String,
-    title: j['title'] as String,
+    title: (j['title'] as String?) ?? '',
     status: (j['status'] as String?) ?? '',
     ownerName: (j['ownerName'] as String?) ?? '',
+    deadline: j['deadline'] as String?,
   );
 }
 
@@ -53,12 +58,12 @@ class MyRoadmapRoot {
       for (final e in (j['now'] as List?) ?? const [])
         ProgressItem.fromJson(e as Map<String, dynamic>),
     ],
-    waitsOn: _links(j['waitsOn']),
-    blocking: _links(j['blocking']),
+    waitsOn: roadmapLinks(j['waitsOn']),
+    blocking: roadmapLinks(j['blocking']),
   );
 }
 
-List<RoadmapLink> _links(Object? raw) => [
+List<RoadmapLink> roadmapLinks(Object? raw) => [
   for (final e in (raw as List?) ?? const [])
     RoadmapLink.fromJson(e as Map<String, dynamic>),
 ];
@@ -118,7 +123,7 @@ class RoadmapGlance {
       for (final e in (j['now'] as List?) ?? const [])
         ProgressItem.fromJson(e as Map<String, dynamic>),
     ],
-    waitsOn: _links(j['waitsOn']),
-    blocking: _links(j['blocking']),
+    waitsOn: roadmapLinks(j['waitsOn']),
+    blocking: roadmapLinks(j['blocking']),
   );
 }

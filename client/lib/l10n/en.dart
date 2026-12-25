@@ -1,3 +1,4 @@
+import 'en_access.dart';
 import 'en_account.dart';
 import 'en_prd.dart';
 import 'en_shell.dart';
@@ -5,6 +6,7 @@ import 'en_workspace.dart';
 
 const enUS = <String, String>{
   ...enShell,
+  ...enAccess,
   ...enAccount,
   ...enWorkspace,
   ...enPrd,

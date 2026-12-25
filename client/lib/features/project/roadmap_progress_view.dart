@@ -9,6 +9,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import 'roadmap_band_scaffold.dart';
+import 'roadmap_glance_lines.dart';
 import 'roadmap_window_layer.dart';
 
 /// FEAT-05 — PRODUCT.md's default Progress view, rendered from
@@ -181,7 +182,9 @@ class _ProgressCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                l10n.t('roadmap.waitsOn', {'titles': item.waitsOn.join(', ')}),
+                l10n.t('roadmap.waitsOn', {
+                  'titles': roadmapLinkNames(l10n.t, item.waitsOn),
+                }),
                 style: theme.textTheme.bodySmall,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

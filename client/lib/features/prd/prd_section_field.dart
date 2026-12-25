@@ -19,6 +19,7 @@ class FlatEditor extends StatefulWidget {
     this.maxLines = 1,
     this.onSubmitted,
     this.markdown = false,
+    this.readOnly = false,
   });
 
   final TextEditingController? controller;
@@ -31,6 +32,9 @@ class FlatEditor extends StatefulWidget {
   final int? maxLines;
   final ValueChanged<String>? onSubmitted;
   final bool markdown;
+
+  /// For someone who may read the PRD but not change it.
+  final bool readOnly;
 
   @override
   State<FlatEditor> createState() => _FlatEditorState();
@@ -51,6 +55,7 @@ class _FlatEditorState extends State<FlatEditor> {
   }
 
   void _edit() {
+    if (widget.readOnly) return;
     setState(() => editing = true);
     node.requestFocus();
   }
@@ -75,29 +80,33 @@ class _FlatEditorState extends State<FlatEditor> {
     );
   }
 
-  Widget _reading(BuildContext context, String text) => Tooltip(
-    message: context.watch<Appearance>().t('prd.editSection'),
-    waitDuration: const Duration(milliseconds: 600),
-    child: BlockFocus(
-      onActivate: _edit,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.text,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _edit,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-              horizontal: Cobalt.space2 + Cobalt.borderContainer,
-              vertical: Cobalt.space1 + Cobalt.borderContainer,
-            ),
-            child: RichMarkdown(
-              text,
-              style: widget.style.copyWith(color: Cobalt.of(context).fgPrimary),
+  Widget _reading(BuildContext context, String text) => widget.readOnly
+      ? _shown(context, text)
+      : Tooltip(
+          message: context.watch<Appearance>().t('prd.editSection'),
+          waitDuration: const Duration(milliseconds: 600),
+          child: BlockFocus(
+            onActivate: _edit,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.text,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _edit,
+                child: _shown(context, text),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+
+  Widget _shown(BuildContext context, String text) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(
+      horizontal: Cobalt.space2 + Cobalt.borderContainer,
+      vertical: Cobalt.space1 + Cobalt.borderContainer,
+    ),
+    child: RichMarkdown(
+      text,
+      style: widget.style.copyWith(color: Cobalt.of(context).fgPrimary),
     ),
   );
 
@@ -117,6 +126,7 @@ class _FlatEditorState extends State<FlatEditor> {
       child: TextField(
         controller: widget.controller,
         focusNode: node,
+        readOnly: widget.readOnly,
         minLines: widget.minLines,
         maxLines: widget.maxLines,
         style: widget.style.copyWith(color: palette.fgPrimary),

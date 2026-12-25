@@ -10,6 +10,7 @@ import '../../chrome/loop_focus.dart';
 import '../../session/session.dart';
 import '../../theme/block_state.dart';
 import '../../widgets/guarded_action.dart';
+import '../access/page_access_dialog.dart';
 import 'coach_conversation.dart';
 import 'coach_history.dart';
 import 'coach_panel.dart';
@@ -170,13 +171,26 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
 
   Future<void> _build() => buildRoadmapFromPrd(context, widget.id);
 
-  // Mirrors the server (EnsureConversationForPrd): the PRD's author or a
-  // workspace admin. While the role or the author is unknown the block stays
-  // and the server decides.
-  bool get _canStartCoach {
+  /// Whoever may change the PRD, by hand or with the coach. The server
+  /// decides again on every write.
+  bool get _canEdit => prd?.access != 'view';
+
+  bool get _isAuthor {
     final me = context.read<Session>().user?.id;
     final author = prd?.authorId;
-    return myRole != 'member' || me == null || author == null || me == author;
+    return me == null || author == null || me == author;
+  }
+
+  Future<void> _access() async {
+    await showPageAccess(
+      context,
+      kind: PageKind.prd,
+      id: widget.id,
+      title: prd!.title,
+      workspaceId: prd!.workspaceId,
+      hasParent: prd!.projectId != null,
+    );
+    await _refreshPrd();
   }
 
   Future<void> _requestReview() async {
@@ -217,7 +231,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
     return CoachWindow(
       replies: messages.where((m) => m.role != 'user').length + findings,
       chatTitle: chat?.title,
-      onNewChat: _canStartCoach && chat != null && messages.isNotEmpty
+      onNewChat: _canEdit && chat != null && messages.isNotEmpty
           ? newChat
           : null,
       busy: coachBusy,
@@ -256,7 +270,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
     prdId: widget.id,
     conversation: conversation,
     messages: messages,
-    onStart: _canStartCoach ? startCoach : null,
+    onStart: _canEdit ? startCoach : null,
     onPrdUpdated: _refreshPrd,
     onStageChanged: proposeStage,
     onConfirmStage: confirmStage,
@@ -281,6 +295,9 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
       onSnapshot: _snapshot,
       onBuild: _build,
       canDecide: myRole == null || myRole == 'admin',
+      canEdit: _canEdit,
+      isAuthor: _isAuthor,
+      onAccess: prd?.access == 'manage' ? _access : null,
       conflicts: editors.conflicts,
       onUseOther: (key) => setState(() => editors.use(key)),
       onKeepMine: (key) => setState(() => editors.keep(key)),

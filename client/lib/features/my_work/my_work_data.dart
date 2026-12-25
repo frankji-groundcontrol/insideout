@@ -112,14 +112,16 @@ class MyWork {
 
   /// The person's own unfinished tasks that wait on unfinished work someone
   /// else is in charge of, with that work.
-  List<({RoadmapNode node, List<RoadmapNode> on})> waiting() => [
+  List<({RoadmapNode node, List<RoadmapLink> on})> waiting() => [
     for (final n in _mine)
       if (_othersAhead(n) case final on when on.isNotEmpty) (node: n, on: on),
   ];
 
-  List<RoadmapNode> _othersAhead(RoadmapNode n) => [
+  List<RoadmapLink> _othersAhead(RoadmapNode n) => [
     for (final id in n.dependsOn)
-      if (_byId[id] case final d? when !isFinished(d) && !_isMine(d)) d,
+      if (_byId[id] case final d? when !isFinished(d) && !_isMine(d))
+        RoadmapLink(id: d.id, title: d.title, ownerName: d.ownerName),
+    ...n.restrictedWaits,
   ];
 
   Iterable<RoadmapNode> get _mine =>

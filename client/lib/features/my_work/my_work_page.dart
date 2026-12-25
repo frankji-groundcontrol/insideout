@@ -11,6 +11,7 @@ import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
+import '../project/roadmap_glance_lines.dart';
 import 'my_work_data.dart';
 import 'my_work_detail.dart';
 import 'my_work_row.dart';
@@ -266,12 +267,7 @@ class _MyWorkPageState extends State<MyWorkPage> {
         _row(
           work,
           node,
-          note: t('roadmap.waitsOn', {
-            'titles': [
-              for (final d in on)
-                d.ownerName.isEmpty ? d.title : '${d.title} (${d.ownerName})',
-            ].join(t('roadmap.listSep')),
-          }),
+          note: t('roadmap.waitsOn', {'titles': roadmapLinkNames(t, on)}),
         ),
     ];
   }

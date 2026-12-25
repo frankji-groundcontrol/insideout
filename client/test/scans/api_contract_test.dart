@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insideout/api/models_access.dart';
+import 'package:insideout/api/requests.dart';
 
 /// TEST-04: nothing used to fail when the server's routes and the client's
 /// called paths drifted apart — every client suite fakes the transport, and
@@ -41,6 +43,26 @@ void main() {
           'drifted; align the name or the test):\n'
           '${unresolved.join('\n')}',
     );
+  });
+
+  // Built from the kind of page, so the source scan above cannot see them.
+  test('the access calls of every kind of page resolve too', () {
+    final routes = serverRoutes();
+    for (final kind in PageKind.values) {
+      for (final call in [
+        getPageAccess(kind, r'$id'),
+        patchPageAccess(kind, r'$id', true),
+        putPageGrant(kind, r'$id', r'$user', (level: 'view', below: true)),
+        deletePageGrant(kind, r'$id', r'$user'),
+      ]) {
+        final sent = ClientCall(call.method, call.path, '');
+        expect(
+          routes.any((r) => r.matches(sent)),
+          isTrue,
+          reason: '${call.method} ${call.path}',
+        );
+      }
+    }
   });
 }
 

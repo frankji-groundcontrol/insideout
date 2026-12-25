@@ -16,6 +16,7 @@ import 'roadmap_bands.dart';
 import 'roadmap_breadcrumb.dart';
 import 'roadmap_canvas.dart';
 import 'roadmap_controller.dart';
+import 'roadmap_glance_lines.dart';
 import 'roadmap_header.dart';
 import 'roadmap_lens_banner.dart';
 import 'roadmap_node_card.dart';
@@ -222,7 +223,7 @@ class _RoadmapPageState extends State<RoadmapPage> {
           top: widget.embedded ? Cobalt.space3 : 64,
           windowed: widget.embedded,
           viewChoices: choices,
-          onAdd: (widget.rootId == null ? _c.planWriter : _c.rootWritable)
+          onAdd: (widget.rootId == null ? _c.projectEditor : _c.rootWritable)
               ? _addRoot
               : null,
           breadcrumb: _c.read == null

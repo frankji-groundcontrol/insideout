@@ -26,12 +26,17 @@ Conversation chat(String id, String title, {String? pendingStage}) =>
       pendingStage: pendingStage,
     );
 
-Prd prdAt(int minute, Map<String, String> sections) => Prd(
+Prd prdAt(
+  int minute,
+  Map<String, String> sections, {
+  String access = 'manage',
+}) => Prd(
   id: 'prd-1',
   workspaceId: 'ws-1',
   authorId: 'u-author',
   title: 'Ship a thing',
   sections: sections,
+  access: access,
   status: 'draft',
   currentRevision: 1,
   updatedAt: DateTime.utc(2026, 12, 1, 0, minute).toIso8601String(),
@@ -57,6 +62,7 @@ class ChatsApi extends ApiClient {
   final fails = <String, Object>{};
   final saves = <({String? title, Map<String, String>? sections})>[];
   String role = 'admin';
+  String access = 'manage';
   var sections = <String, String>{};
   var _minute = 0;
 
@@ -77,7 +83,7 @@ class ChatsApi extends ApiClient {
     _minute++;
   }
 
-  Prd _prd() => prdAt(_minute, sections);
+  Prd _prd() => prdAt(_minute, sections, access: access);
 
   @override
   Future<Prd> getPrd(String id) async {

@@ -64,6 +64,9 @@ class Workspace {
   final bool canEdit;
   final bool canDelete;
 
+  /// The viewer's role as the pages name it: only the owner deletes.
+  String get roleKey => canDelete ? 'owner' : myRole;
+
   factory Workspace.fromJson(Map<String, dynamic> j) => Workspace(
     id: j['id'] as String,
     title: j['title'] as String,
@@ -84,6 +87,7 @@ class WorkspaceMember {
     required this.username,
     required this.email,
     required this.role,
+    this.isOwner = false,
   });
 
   final String userId;
@@ -91,10 +95,17 @@ class WorkspaceMember {
   final String email;
   final String role;
 
+  /// The one owner of the workspace; their role is admin.
+  final bool isOwner;
+
+  /// The role as the pages name it.
+  String get roleKey => isOwner ? 'owner' : role;
+
   factory WorkspaceMember.fromJson(Map<String, dynamic> j) => WorkspaceMember(
     userId: j['userId'] as String,
     username: j['username'] as String,
     email: j['email'] as String,
     role: j['role'] as String,
+    isOwner: j['isOwner'] == true,
   );
 }
