@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -70,5 +71,24 @@ func TestResponsesStreamer_CapReachedReportsTruncated(t *testing.T) {
 	}
 	if !turn.Truncated {
 		t.Fatal("turn.Truncated = false for status \"incomplete\", want the cutoff surfaced (F13)")
+	}
+}
+
+func TestResponsesStreamer_EffortIsSetWhereThatIsKnown(t *testing.T) {
+	for model, want := range map[string]any{"deepseek-flash": map[string]any{"effort": "none"}, "gpt-test": nil} {
+		srv, reqs := responsesStreamServer(t, "completed")
+		s, err := NewResponsesStreamer(srv.URL, "test-token", model)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ctx := range []context.Context{WithEffort(context.Background(), "none"), WithEffort(context.Background(), "huge")} {
+			if _, err := s.StreamChat(ctx, "sys", []Message{{Role: RoleUser, Content: "hi"}}, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := (<-reqs)["reasoning"]; !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: reasoning = %v, want %v", model, got, want)
+			}
+			want = nil // an ordinary call thinks as the model likes
+		}
 	}
 }

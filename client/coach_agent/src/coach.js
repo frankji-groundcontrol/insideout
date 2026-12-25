@@ -4,7 +4,9 @@ import { insideoutCommand, SECTIONS } from "./commands.js";
 import { nextNotes } from "./compact.js";
 import { fitContext, textOf } from "./context.js";
 import { createHarness, withStatus } from "./harness.js";
+import { backing } from "./proof.js";
 import { languageOf, systemPrompt } from "./prompt.js";
+import { unchecked } from "./reply.js";
 import { reviewPrd } from "./reviewer.js";
 import { saveState } from "./save.js";
 import { failWhenSilent } from "./silence.js";
@@ -21,9 +23,12 @@ const MODEL = {
   contextWindow: 36_384, maxTokens: 4096,
 };
 
+const PROOFS_AT_ONCE = 4;
+const PROOF_TIMEOUT = 40_000; // of one check of a draft
 const NOTE_TRIES = 3;
 const NOTE_TIMEOUT = 120_000; // of one try
 const NOTE_WAIT = 90_000; // the longest a reply waits for notes
+const BUSY_TRIES = 4; // the server lets each wait for a place, too
 const SAVE_DELAYS = [1_000, 3_000, 9_000]; // before trying a save again
 const SILENCE = 40_000; // of a reply; the server sends something every 15 seconds
 
@@ -37,13 +42,20 @@ export async function createCoach({
 }) {
   const stateUrl = `/conversations/${conversationId}/state`;
   const proxyUrl = `${apiBase}/conversations/${conversationId}`;
-  const harness = createHarness({ api, prdId, conversationId });
+  const harness = createHarness({ api, prdId, conversationId, prove: (what) => prove(what) });
   const [state] = await Promise.all([api("GET", stateUrl), harness.load()]);
   const onRead = (texts) => {
     shell.keepOut(texts);
     harness.sawOther(texts);
   };
-  const product = insideoutCommand({ api, prdId, conversationId, emit, onRead, harness, review: () => review() });
+  let done = []; // what the coach did for the current message, in words
+  const told = (e) => {
+    if (e.type === "drafted") done.push(`The coach wrote or changed the section ${e.section}.`);
+    if (e.type === "source") done.push(`The coach read the PRD "${e.title}".`);
+    if (e.what === "web") done.push("The coach searched or read the web.");
+    emit(e);
+  };
+  const product = insideoutCommand({ api, prdId, conversationId, emit: told, onRead, harness, review: () => review() });
   const shell = createWorkspace(state.files, [product.command]);
   let savedCount = state.messages.length;
   let notes = state; // its summary and summarySteps
@@ -57,7 +69,7 @@ export async function createCoach({
       systemPrompt: systemPrompt(locale),
       messages: state.messages,
       model: MODEL,
-      tools: [shellTool(shell, product.shown)],
+      tools: [shellTool(shell, product)],
     },
     transformContext: async (messages, signal) => {
       let fit = fitContext(messages, notes);
@@ -83,17 +95,35 @@ export async function createCoach({
   const proxied = (path) => async (model, context, options) =>
     streamProxy(model, context, { ...options, authToken: await getToken(), proxyUrl: proxyUrl + path });
 
+  /** What stands behind each line. When this cannot be found out, a draft is not written. */
+  async function prove({ lines, material, view }) {
+    const size = Math.max(5, Math.ceil(lines.length / PROOFS_AT_ONCE)); // side by side, since the person waits
+    const groups = Array.from({ length: Math.ceil(lines.length / size) }, (_, i) => lines.slice(i * size, (i + 1) * size));
+    const look = (group) => {
+      const check = () => backing({ view, lines: group, material, model: MODEL, streamFn: proxied("/check"), signal: AbortSignal.any([halt.signal, AbortSignal.timeout(PROOF_TIMEOUT)]) });
+      return check().catch((e) => (halt.signal.aborted ? Promise.reject(e) : check()));
+    };
+    try {
+      return (await Promise.all(groups.map(look))).flat();
+    } catch {
+      throw new Error("the text could not be checked against what the person said, so it was not written. Try once more, or tell them to ask again in a minute");
+    }
+  }
+
   // streamProxy keeps only the text of a refusal; the page needs its code.
   const plainFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     if (!url.endsWith?.("/api/stream")) return plainFetch(url, init);
     if (url !== `${proxyUrl}/api/stream`) return plainFetch(url, { ...init, credentials: "omit" }); // for the notes
     try {
-      const res = await plainFetch(url, { ...init, credentials: "omit" });
-      if (!res.ok) {
+      let res;
+      for (let tries = 1; !(res = await plainFetch(url, { ...init, credentials: "omit" })).ok; tries++) {
         refusal = await apiError(res.clone());
-        return res;
+        // Every step of an answer needs a free place at the server: one that is busy must not cut it in half.
+        if (refusal.code !== "circuit_open" || tries === BUSY_TRIES || init.signal?.aborted) return res;
+        await Promise.race([new Promise((ok) => setTimeout(ok, 4 * retryDelay)), aborted(init.signal)]);
       }
+      refusal = null;
       const lost = () => (refusal = new ApiError(0, { error: "the connection to the server was lost" }));
       return new Response(failWhenSilent(res.body, silence, lost), res);
     } catch (e) {
@@ -119,21 +149,25 @@ export async function createCoach({
     markSaved();
   }
 
+  // The text of an answer reaches the page only when it has been checked, so it is not shown as it comes.
   agent.subscribe(async (event) => {
-    if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
-      emit({ type: "delta", text: event.assistantMessageEvent.delta });
-    }
     if (event.type !== "message_end" || event.message.role === "user") return;
     const { message } = event;
     if (message.role === "assistant") {
-      const cut = message.stopReason === "error" || message.stopReason === "aborted";
-      const text = textOf(message);
-      if (cut && !text) {
-        agent.state.messages.pop(); // nothing was said: not a step worth keeping
+      if (message.stopReason === "error" || message.stopReason === "aborted") {
+        agent.state.messages.pop(); // nobody saw it, and it was not checked
         // prompt() decides about the user's message; after a failed save, do not try again.
         if (message.stopReason === "error" || refusal) return;
       }
-      if (text) emit({ type: "message", text });
+      const text = textOf(message);
+      if (text && message.stopReason !== "aborted") {
+        emit({ type: "activity", what: "check" });
+        const checked = await harness.reply(text, done).catch(() => unchecked(text));
+        emit({ type: "activity", what: null });
+        const first = message.content.findIndex((c) => c.type === "text");
+        message.content = message.content.flatMap((c, i) => (c.type !== "text" ? [c] : i === first ? [{ ...c, text: checked }] : []));
+        emit({ type: "message", text: checked });
+      }
     }
     // Before the tool runs: a read is recorded on the reply that asked for it.
     await save();
@@ -156,8 +190,9 @@ export async function createCoach({
     refusal = null;
     halt = new AbortController();
     waited = false;
+    done = [];
     await check();
-    harness.hear(text, images);
+    harness.hear(text, images, textOf(history().findLast((m) => m.role === "assistant" && textOf(m)) ?? { content: "" }));
     // Only the ids of the pictures travel and are saved; the server adds the pictures.
     await agent.prompt({ role: "user", content: [{ type: "text", text }], ...(images.length && { images }), timestamp: Date.now() });
     const problem = agent.state.errorMessage;
@@ -210,21 +245,24 @@ export async function createCoach({
       prd, facts: harness.coaching.facts, fieldTopics: harness.fieldTopics(), language: languageOf(locale), model: MODEL,
       streamFn: proxied("/review"),
     });
-    const findings = await read().catch(() => new Promise((ok) => setTimeout(ok, 4 * retryDelay)).then(read)); // busy, or lost in thought
-    harness.coaching = await api("POST", `/conversations/${conversationId}/review`, { findings });
-    emit({ type: "review" });
+    emit({ type: "review", state: "started" });
+    try {
+      const findings = await read().catch(() => new Promise((ok) => setTimeout(ok, 4 * retryDelay)).then(read)); // busy, or lost in thought
+      harness.coaching = await api("POST", `/conversations/${conversationId}/review`, { findings });
+    } catch (e) {
+      emit({ type: "review", state: /no more reviews/.test(e.message) ? "limit" : "failed" });
+      throw e;
+    }
+    emit({ type: "review", state: "done" });
     return harness.coaching.findings;
   }
 
-  /** The first version with every section gets one review unasked. */
+  /** The first full version made with the coach gets one review unasked, on a later visit if need be. */
   async function reviewFirst() {
-    if (harness.coaching.reviewed || reviewTried) return;
+    if (harness.coaching.reviewed || !harness.coaching.facts.length) return;
     const { sections } = await api("GET", `/prds/${prdId}`);
-    if (!SECTIONS.every((s) => sections[s]?.trim())) return;
-    reviewTried = true;
-    await review();
+    if (SECTIONS.every((s) => sections[s]?.trim())) await review();
   }
-  let reviewTried = false;
 
   function stop() {
     halt.abort();
@@ -243,7 +281,7 @@ function streamError(text) {
   return new ApiError(null, { error: message, code });
 }
 
-function shellTool(shell, shown) {
+function shellTool(shell, { shown, flush }) {
   return {
     name: "bash",
     label: "Shell",
@@ -251,7 +289,7 @@ function shellTool(shell, shown) {
     parameters: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },
     execute: async (_id, { command }, signal) => {
       const { stdout, stderr, exitCode } = await shell.bash.exec(command, { signal });
-      let text = stdout + stderr;
+      let text = stdout + stderr + (await flush());
       if (text.length > MAX_OUTPUT) text = `${text.slice(0, MAX_OUTPUT)}\n[cut: ${text.length - MAX_OUTPUT} more characters]`;
       shown(text);
       const { skipped } = await shell.changes();

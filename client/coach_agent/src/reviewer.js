@@ -3,7 +3,7 @@ import { Agent } from "@earendil-works/pi-agent-core";
 const SEVERITIES = ["blocking", "major", "minor"];
 const TRIES = 4; // model calls of one review
 
-// The first group passes only with the words that show it: a reviewer who has to
+// These pass only with the words that show it: a reviewer who has to
 // quote has to read.
 const SHOWN = [
   "Is one specific group of people named first, with their situation?",
@@ -16,7 +16,7 @@ const SHOWN = [
 const WHOLE = [
   "Does every must-have requirement serve a story or goal, and does every story have the requirements it needs?",
   "Do all sections agree with each other: groups, numbers, dates, what is in and out of scope?",
-  "Is every user, number, date, need and cause supported by the person's facts, or marked as an assumption or open question?",
+  "Is every user, number, date, need and cause supported by the person's facts, given with a link to its source, or marked as an assumption or open question?",
   "Could a team start building the first version without having to guess something important that is not marked as open?",
 ];
 
@@ -54,7 +54,8 @@ export const plain = (s) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "
 
 /** A second agent with a fresh memory reads the PRD. Resolves to its findings. */
 export async function reviewPrd({ prd, facts, fieldTopics, language, model, streamFn }) {
-  const questions = [...SHOWN, ...fieldTopics.map(([, q]) => `Is this answered or marked as open: ${q}`)].map((q) => `${q} *`).concat(WHOLE);
+  // The questions about the whole come first: at the end of a long list they were waved through.
+  const questions = [...WHOLE, ...[...SHOWN, ...fieldTopics.map(([, q]) => `Is this answered or marked as open: ${q}`)].map((q) => `${q} *`)];
   const sections = Object.fromEntries(Object.entries(prd.sections).map(([k, v]) => [k, v ?? ""]));
   let findings = null;
   let calls = 0;

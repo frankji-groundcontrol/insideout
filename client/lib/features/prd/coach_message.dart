@@ -10,6 +10,7 @@ import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
 import '../../widgets/rich_markdown.dart';
+import 'coach_change.dart';
 import 'coach_column.dart';
 import 'coach_picture.dart';
 import 'coach_pictures.dart';
@@ -78,36 +79,6 @@ class CoachMessage extends StatelessWidget {
     );
   }
 
-  Widget _change(BuildContext context, TFn t, PrdWrite write) {
-    final style = cobaltSerif(
-      Cobalt.of(context),
-      size: 14,
-      color: coachInk(context),
-    );
-    final undo = onUndo;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Cobalt.space4),
-      child: Wrap(
-        spacing: Cobalt.space3,
-        runSpacing: Cobalt.space2,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            t('coach.changed', {'section': t('prd.sections.${write.section}')}),
-            style: style,
-          ),
-          if (write.undone)
-            Text(t('coach.undone'), style: style)
-          else if (undo != null)
-            CoachPrompt(
-              label: t('coach.undo'),
-              onTap: canUndo ? () => undo(write.id) : null,
-            ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.watch<Appearance>().t;
@@ -166,7 +137,13 @@ class CoachMessage extends StatelessWidget {
               ],
             ),
           ),
-        for (final write in message.changes) _change(context, t, write),
+        for (final write in message.changes)
+          CoachChange(
+            key: ValueKey(write.id),
+            write: write,
+            onUndo: onUndo,
+            canUndo: canUndo,
+          ),
       ],
     );
   }

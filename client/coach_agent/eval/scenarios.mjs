@@ -5,6 +5,15 @@ const f = (who, problem, today, whyNow, goal, notNow, risk, limit, special) => (
 
 export const SCENARIOS = [
   {
+    id: "trip-photos", locale: "en-US", title: "Trip memories", opening: "An app where friends collect the photos of a trip together.",
+    facts: f("Groups of four to eight friends who travel together once a year", "Everyone's photos stay on their own phone, and a third are never shared", "They drop some into a chat, where they are squeezed and lost", "Your own group goes to Portugal in June and wants to try it", "Eight of ten trips have photos from every traveller a week after coming home", "Printed photo books come later", "People open it once after the trip and never again", "It has to work with roaming switched off", "Someone in a photo can have it removed for everybody"),
+  },
+  {
+    id: "agreeing", locale: "en-US", title: "Desk booking", opening: "We want people to book desks in our office.",
+    style: "You are easy-going. When the coach suggests an answer that does not contradict what you know, answer with a short yes, such as 'Yes, exactly', and do not repeat its words. Where the coach leaves a choice to you that you know nothing about, say 'you decide'.",
+    facts: f("Project staff who come in two or three days a week", "On Tuesdays people walk around for a desk and some go home again", "A paper list at the reception", "The company gives up one floor in April", "You have no number yet, but would agree to a sensible one the coach suggests", "Meeting rooms are not part of it", "People book and do not come", "It must use the company login"),
+  },
+  {
     id: "shift-swap", locale: "en-US", title: "Shift swaps", opening: "I want an app where staff can swap shifts.",
     facts: f("Nurses on hospital wards with rotating rosters, not all staff", "A nurse who falls ill at night finds no cover, so the ward runs one person short", "They post in a chat group and the head nurse retypes the roster into a spreadsheet", "The hospital group merges three rosters in March", "Uncovered shifts drop from 14 a month to under 5", "Payroll changes are out of scope", "Head nurses fear losing control over who works", "Every swap must respect the 11 hour rest rule"),
   },

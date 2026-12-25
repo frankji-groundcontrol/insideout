@@ -43,7 +43,15 @@ class LiveReply {
     final section = _activity?['section'];
     final known = what == 'write'
         ? prdSectionKeys.contains(section)
-        : const {'prd', 'find', 'read', 'chat', 'review'}.contains(what);
+        : const {
+            'prd',
+            'find',
+            'read',
+            'chat',
+            'review',
+            'web',
+            'check',
+          }.contains(what);
     if (!known) return t('coach.thinking');
     return t('coach.doing.$what', {'section': t('prd.sections.$section')});
   }

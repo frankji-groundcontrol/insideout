@@ -135,6 +135,8 @@ class AgentPage {
   Future<bool> Function()? beforeSend;
   Future<void> Function(String writeId)? undo;
 
+  void Function(int n)? onFindings;
+
   final workers = <FakeWorker>[];
   final drafted = <String>[];
   final busy = <bool>[];
@@ -159,6 +161,7 @@ class AgentPage {
     onBeforeSend: beforeSend,
     onBusy: busy.add,
     onUndoWrite: undo,
+    onFindings: (n) => onFindings?.call(n),
     openPictures: attaches
         ? ({required accepts, required onPictures}) =>
               pictures = FakePictures(accepts: accepts, onPictures: onPictures)

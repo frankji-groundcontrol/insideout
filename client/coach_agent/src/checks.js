@@ -1,94 +1,109 @@
 // Checks a draft in code, so that they hold whatever the model thinks of its text.
+import { numbersIn, statedNumbers } from "./numbers.js";
 
 const GAP = /ASSUMPTION|OPEN QUESTION|假设|待确认|待定/i;
 /** Also what the coach proposes itself: nobody should take it for the person's word. */
-const MARK = new RegExp(`${GAP.source}|\\bPROPOSED\\b|建议[:：]`, "i");
+const MARK = new RegExp(`${GAP.source}|\\bPROPOSED\\b|\\bcheck:|(?:建议|检查)[:：]`, "i");
 const EVERYONE = /\b(everyone|everybody|anyone|anybody|all (users|people|kinds of people))\b|所有人|每个人|任何人|所有用户/i;
 const VAGUE = /\b(fast|quick(ly)?|eas(y|ily)|simple|simply|intuitive(ly)?|seamless(ly)?|user[- ]friendly|robust|efficient(ly)?|smooth(ly)?)\b|快速|简单|易用|方便|友好|流畅|高效|直观|便捷/gi;
-const MEASURE = /\d|[一二两三四五六七八九十百千万半]+\s*[个次天周月年分小秒成倍人份条页%％]|\b(one|two|three|four|five|six|seven|eight|nine|ten|half|twice|every|none|no longer|zero|never)\b|每[个次天周月年一]|不再/i;
+// "One", "every" and 一个 count nothing, and 十分 mostly means "very".
+const MEASURE = /\d|(?!一个|十分(?!钟))[一二两三四五六七八九十百千万半]+\s*[个次天周月年分小秒成倍人份条页%％]|\b(two|three|four|five|six|seven|eight|nine|ten|half|twice|none|no longer|zero|never)\b|\bno \w+ (has|have|needs?)\b|每[次天周月年]|不再|全部|没有/i;
+const LIST = /^\s*(?:[-*+•]|\d+[.)、])\s+/;
+/** A web address, without the bracket or full stop behind it. */
+const LINK = /https?:\/\/[^\s<>()[\]"'，。；）】]+[^\s<>()[\]"'，。；）】.,;:!?]/g;
+export const linksIn = (text) => text.match(LINK) ?? [];
+/** The same page, however it was linked. */
+export const pageOf = (link) => link.replace(/#.*$/, "").replace(/\/$/, "");
 
-const WORDS = Object.fromEntries("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ").map((w, i) => [w, i]));
-Object.assign(WORDS, { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, half: 50, twice: 2, dozen: 12, hundred: 100, thousand: 1000 });
-const HAN = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-const UNIT = { 十: 10, 百: 100, 千: 1000, 万: 10000 };
-
-function han(word) {
-  let total = 0, digit = 0;
-  for (const c of word) {
-    if (c in HAN) digit = HAN[c];
-    else if (c === "万") [total, digit] = [(total + digit || 1) * UNIT[c], 0];
-    else [total, digit] = [total + (digit || 1) * UNIT[c], 0];
-  }
-  return total + digit;
-}
-
-/** Every number the text names, in digits or words. */
-function numbersIn(text) {
-  const found = new Set();
-  for (const [n] of text.matchAll(/\d+(?:[.,]\d+)*/g)) {
-    found.add(value(n));
-    for (const part of n.split(/[.,]/)) found.add(Number(part)); // 14.30, 1.2.3
-  }
-  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
-  words.forEach((w, i) => {
-    if (!Object.hasOwn(WORDS, w)) return;
-    const n = WORDS[w], next = WORDS[words[i + 1]];
-    found.add(n);
-    if (n >= 20 && n < 100 && next < 10) found.add(n + next); // twenty-five
-    if (next >= 100) found.add(n * next); // two hundred
-  });
-  for (const [w] of text.matchAll(/[零一二两三四五六七八九十百千万]+/g)) found.add(han(w));
-  for (const [, n, unit] of text.matchAll(/(\d+(?:\.\d+)?)\s*([万千百k])/gi)) found.add(Number(n) * (UNIT[unit] ?? 1000));
-  return found;
-}
-
-/** "1,200.5" and "1200.5" are the same number. */
-const value = (n) => Number(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(n) ? n.replaceAll(",", "") : n.replace(",", "."));
-
-/** Numbers of the draft that stand in none of `sources`; those that only count its lines are fine. */
-export function strangeNumbers(markdown, sources) {
-  const known = numbersIn(sources.join("\n"));
-  const strange = [];
-  for (const line of unmarked(markdown)) {
-    const text = line.replace(/^\s*(#+\s*)?(\*\*)?[A-Za-z]{0,3}\d+[.):、：]\s*/, "").replace(/[A-Za-z][\w-]*\d[\w-]*/g, "");
-    for (const [n] of text.matchAll(/\d+(?:[.,]\d+)*/g)) if (value(n) > 1 && !known.has(value(n))) strange.push(n);
-  }
-  return [...new Set(strange)];
-}
+// A mark in the middle of a line covers what follows it, not the statement before.
+const pieces = (markdown) => markdown.replace(/([.!?。！？；;][)"”）]?)\s*(?=(?:\*\*)?(?:OPEN QUESTION|Proposed|Check:|待确认|建议[:：]|检查[:：]))/g, "$1\n");
 
 /** The lines that claim something: not marked, nor under a heading or lead-in that is. */
 export function unmarked(markdown, mark = MARK) {
-  let fenced = false, open = false;
-  return markdown.split("\n").filter((line) => {
-    if (/^\s*```/.test(line)) return void (fenced = !fenced);
-    if (/^\s*(#|\*\*[^*]+\*\*:?\s*$)/.test(line) || /[:：]\s*$/.test(line)) open = mark.test(line);
+  let section = false, lead = null;
+  return pieces(markdown).split("\n").filter((line) => {
+    if (/^\s*```/.test(line)) return false;
+    const marked = mark.test(line);
+    if (/^\s*(#|\*\*[^*]+\*\*:?\s*$)/.test(line)) [section, lead] = [marked, null];
     else if (!line.trim()) return false;
-    return !open && !mark.test(line);
+    else {
+      const indent = line.search(/\S/), item = LIST.test(line);
+      // A lead-in reaches as far as its list or what is indented below it.
+      if (lead && !(indent > lead.indent || (item && !lead.item))) lead = null;
+      if (!lead?.marked && /[:：]\s*$/.test(line)) lead = { indent, item, marked };
+    }
+    return !section && !lead?.marked && !marked;
   });
 }
 
 /** How many lines are marked as a guess or an open question. */
-export const markedLines = (markdown) => markdown.split("\n").filter((l) => l.trim()).length - unmarked(markdown, GAP).length;
+export const markedLines = (markdown) => pieces(markdown).split("\n").filter((l) => l.trim()).length - unmarked(markdown, GAP).length;
+
+// What holds digits but states no number: the count of a line or a table row, a
+// name such as TLS1.3, a reference such as "story 3".
+const withoutNames = (line) => line
+  .replace(LINK, " ")
+  .replace(/^\s*(#+\s*)?(\*\*)?[A-Za-z]{0,3}\d+[.):、：](?!\d)\s*/, "").replace(/^\s*\|\s*\d+\s*\|/, "|")
+  .replace(/\b(stor(y|ies)|steps?|requirements?|goals?|risks?|phase|version)\s+#?\d+/gi, " ").replace(/(故事|步骤|需求|目标|第)\s*\d+/g, " ")
+  .replace(/[A-Za-z][\w-]*\d[\w-]*(\.\d+)*/g, " ");
+
+/**
+ * Numbers of the draft that stand in none of `sources`. A line that links to a
+ * page read on the web (`pages`, by address) may also use that page's numbers.
+ */
+export function strangeNumbers(markdown, sources, pages = new Map()) {
+  const year = new Date().getFullYear();
+  const known = numbersIn(sources.join("\n")).add(year).add(year + 1);
+  const strange = [];
+  for (const line of unmarked(markdown)) {
+    const cited = numbersIn(linksIn(line).map((l) => pages.get(pageOf(l)) ?? "").join("\n"));
+    for (const [n, values] of statedNumbers(withoutNames(line))) if (!values.some((v) => known.has(v) || cited.has(v))) strange.push(n);
+  }
+  return [...new Set(strange)];
+}
 
 /**
  * What is wrong with the draft of one section. `must` has to be mended or
  * marked; `should` is said once. Each entry says what to do. A number may come
- * from a picture, which code cannot read.
+ * from a picture, which code cannot read. `linked` are more texts whose links may be used.
  */
-export function checkDraft(section, markdown, sources, { pictures = false } = {}) {
+export function checkDraft(section, markdown, sources, { pictures = false, pages = new Map(), linked = [] } = {}) {
   const must = [], should = [];
   const lines = unmarked(markdown);
-  const strange = strangeNumbers(markdown, sources);
-  if (strange.length) (pictures ? should : must).push(`The person never gave these numbers: ${strange.join(", ")}. Remove them, or mark the line [ASSUMPTION].`);
+  const strange = strangeNumbers(markdown, sources, pages);
+  if (strange.length) (pictures ? should : must).push(`The person never gave these numbers: ${strange.join(", ")}. Remove them, or mark the line [ASSUMPTION]. A number from the web needs the link to its page on the same line, and the page has to say it.`);
+  const known = new Set([...pages.keys(), ...[...sources, ...linked].flatMap((text) => linksIn(text ?? "")).map(pageOf)]);
+  const unread = linksIn(markdown).filter((l) => !known.has(pageOf(l)));
+  if (unread.length) must.push(`Nobody gave or found these links: ${unread.join(", ")}. Remove them, or search the web and use what you find.`);
   if (section === "users" && lines.some((l) => EVERYONE.test(l) && !/\b(not|never|no)\b|不是|并非|不面向/i.test(l))) {
     must.push('"Everyone" is no user group. Name the one group that needs it first, or mark it OPEN QUESTION:.');
   }
-  if (section === "goals" && !GAP.test(markdown) && !lines.some((l) => MEASURE.test(l))) {
+  const measured = (l) => MEASURE.test(l.replace(LINK, "").replace(LIST, ""));
+  if (section === "goals" && !GAP.test(markdown) && !lines.some(measured)) {
     must.push("No goal can be measured. Add the measure the person gave, or a line that begins OPEN QUESTION: and says what to find out.");
   }
   if (["goals", "requirements", "constraints"].includes(section)) {
-    const vague = lines.filter((l) => !MEASURE.test(l)).flatMap((l) => l.match(VAGUE) ?? []);
+    const vague = lines.filter((l) => !measured(l)).flatMap((l) => l.match(VAGUE) ?? []);
     if (vague.length) should.push(`Nobody can check these words: ${[...new Set(vague.map((w) => w.toLowerCase()))].join(", ")}. Say what one would see or measure instead.`);
   }
   return { must, should };
+}
+
+const HEADING = /^\s*(#|\*\*[^*]+\*\*:?\s*$)/;
+/** What has to be proven: each unmarked line that states something, and each diagram as a whole. */
+export function claims(markdown) {
+  const diagrams = markdown.match(/^[ \t]*```[\s\S]*?^[ \t]*```/gm) ?? [];
+  const text = diagrams.reduce((t, d) => t.replace(d, () => ""), markdown);
+  return [
+    ...unmarked(text).filter((l) => !HEADING.test(l) && /[\p{L}\p{N}]/u.test(l.replace(/^\s*\d+[.)、]/, "")) && !/^.{0,40}[:：]\s*$/.test(l)),
+    // A diagram is marked by the line above it.
+    ...diagrams.filter((d) => !MARK.test(markdown.slice(0, markdown.indexOf(d)).trimEnd().split("\n").at(-1))),
+  ];
+}
+
+/** Puts a mark on `line` of the text: whatever else fails, it does not pass for the person's word. */
+export function markLine(markdown, line) {
+  const mark = /[\u4e00-\u9fff]/.test(line) ? "[假设]" : "[ASSUMPTION]";
+  const marked = /^\s*```/.test(line) ? `\n${mark}\n${line}` : line.replace(/^(\s*(?:(?:[-*+•]|\d+[.)、])\s+|\|\s*|>\s*)?)/, `$1${mark} `);
+  return markdown.replace(line, () => marked);
 }

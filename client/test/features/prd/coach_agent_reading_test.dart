@@ -142,6 +142,35 @@ void main() {
     expect(find.text('Undone'), findsOneWidget);
   });
 
+  testWidgets('the words behind a line can be looked at', (tester) async {
+    const proof = LineProof(
+      line: '- Under five gaps a month',
+      quote: 'five gaps at most',
+      from: 'you',
+    );
+    final page = AgentPage(
+      shown: [
+        chat(
+          'assistant',
+          'Done.',
+          changes: const [
+            PrdWrite(id: 'w1', section: 'goals', proof: [proof]),
+            PrdWrite(id: 'w2', section: 'users'),
+          ],
+        ),
+      ],
+    );
+    await page.open(tester);
+    expect(find.textContaining('five gaps at most'), findsNothing);
+    await tester.tap(find.text('Your words')); // only where there are any
+    await tester.pumpAndSettle();
+    expect(find.text('Under five gaps a month'), findsOneWidget);
+    expect(find.text('You said: “five gaps at most”'), findsOneWidget);
+    await tester.tap(find.text('Hide'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('five gaps at most'), findsNothing);
+  });
+
   testWidgets('without an undo the change is only named', (tester) async {
     final page = AgentPage(
       shown: [

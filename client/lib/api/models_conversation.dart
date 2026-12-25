@@ -125,16 +125,44 @@ class PrdWrite {
     required this.id,
     required this.section,
     this.undone = false,
+    this.proof = const [],
   });
 
   final String id;
   final String section;
   final bool undone;
 
+  /// What its plain lines rest on.
+  final List<LineProof> proof;
+
   factory PrdWrite.fromJson(Map<String, dynamic> j) => PrdWrite(
     id: j['id'] as String,
     section: j['section'] as String,
     undone: j['undone'] as bool? ?? false,
+    proof: [
+      for (final p in j['proof'] as List? ?? const [])
+        LineProof.fromJson(p as Map<String, dynamic>),
+    ],
+  );
+}
+
+/// A line the coach wrote and the words that carry it. [from] is "you" for the
+/// person's own message, "prd" for the PRD's text before, "page" for a web page.
+class LineProof {
+  const LineProof({
+    required this.line,
+    required this.quote,
+    required this.from,
+  });
+
+  final String line;
+  final String quote;
+  final String from;
+
+  factory LineProof.fromJson(Map<String, dynamic> j) => LineProof(
+    line: j['line'] as String,
+    quote: j['quote'] as String,
+    from: j['from'] as String,
   );
 }
 

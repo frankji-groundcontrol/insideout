@@ -28,12 +28,16 @@ var browserPingEvery = 15 * time.Second
 // interruptedMarker ends a reply that was cut off, as in the saved transcript.
 const interruptedMarker = "\n\n[interrupted]"
 
-// browserRequest is the body Pi's streamProxy posts. It also names a model and
-// options; both are ignored, since the server decides those.
+// browserRequest is the body Pi's streamProxy posts. It also names a model,
+// which is ignored: the server decides that. Of the options only a check's
+// reasoning counts.
 type browserRequest struct {
 	Context struct {
 		Messages []json.RawMessage `json:"messages"`
 	} `json:"context"`
+	Options struct {
+		Reasoning string `json:"reasoning"`
+	} `json:"options"`
 }
 
 // browserCall is one model call, in the provider-neutral shape.
@@ -44,6 +48,7 @@ type browserCall struct {
 	prompt string // what the user just said; empty on a follow-up
 	isNew  bool   // it ends with something the user said
 	sent   sentPictures
+	effort string // of a check: how much to think
 }
 
 // HandleBrowserStream makes one model call for the agent in the user's browser
@@ -105,6 +110,7 @@ func readBrowserCall(w http.ResponseWriter, r *http.Request) *browserCall {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid messages", "", nil)
 		return nil
 	}
+	call.effort = req.Options.Reasoning
 	return call
 }
 

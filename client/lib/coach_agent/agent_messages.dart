@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../api/client.dart';
 import '../api/errors.dart';
 import '../api/models.dart';
@@ -33,4 +35,11 @@ Future<void> sendAgentToken(ApiClient api, AgentWorker? worker) async {
     final status = e is ApiException ? e.status : 0;
     worker?.send({'type': 'token', 'status': status});
   }
+}
+
+/// The error a worker's "failed" message stands for; status 0 is a lost
+/// connection.
+Object agentFailure(Map<String, dynamic> m) {
+  final status = m['status'] as int?;
+  return status == 0 ? TimeoutException('coach') : toApiError(status, m);
 }

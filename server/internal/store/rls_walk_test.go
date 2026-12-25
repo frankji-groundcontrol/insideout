@@ -152,7 +152,7 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("prd commit", err)
 	file := "walk file"
 	must("agent file", st.SaveAgentState(ctx, member.ID, conv.ID, 0, coachStep("walk reply"), map[string]*string{"walk.md": &file}))
-	_, err = st.DraftSection(ctx, member.ID, conv.ID, prd.ID, "goals", "walk goal", "")
+	_, err = st.DraftSection(ctx, member.ID, conv.ID, prd.ID, "goals", "walk goal", "", nil)
 	must("agent prd write", err)
 	must("prd fact", st.AddPrdFact(ctx, member.ID, prd.ID, conv.ID, PrdFact{Kind: FactSaid, Topic: "who", Text: "walkers", Quote: "walkers"}, nil))
 	must("prd review", st.StartPrdReview(ctx, member.ID, prd.ID, conv.ID, 1))

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/frankji-groundcontrol/insideout/server/internal/agent"
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
 )
@@ -89,6 +90,8 @@ type draftSectionRequest struct {
 	// Was is the text the coach last read there. If the section says something
 	// else by now, a person changed it, and their edit stays.
 	Was string `json:"was"`
+	// Proof is what the plain lines rest on.
+	Proof []store.Proof `json:"proof"`
 }
 
 // handleDraftSection writes one section of the conversation's own PRD.
@@ -106,7 +109,16 @@ func (s *Server) handleDraftSection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "unknown section key: "+req.Section, "", nil)
 		return
 	}
-	prd, err := s.store.DraftSection(r.Context(), conv.UserID, conv.ID, conv.PrdID, req.Section, req.Markdown, req.Was)
+	proof := req.Proof
+	if len(proof) > 0 {
+		words, err := s.store.PrdWords(r.Context(), conv.UserID, conv.PrdID)
+		if err != nil {
+			s.writeStoreError(w, "read the person's words", err, nil)
+			return
+		}
+		proof = agent.CheckProof(proof, req.Markdown, words)
+	}
+	prd, err := s.store.DraftSection(r.Context(), conv.UserID, conv.ID, conv.PrdID, req.Section, req.Markdown, req.Was, proof)
 	if err != nil {
 		s.writePrdWriteError(w, "draft prd section", err, errMsgs{
 			store.ErrNotFound:  "save the coach's reply before drafting for it",

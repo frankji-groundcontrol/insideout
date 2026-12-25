@@ -62,7 +62,7 @@ func (c *Coach) notesLater(t *turnState) {
 				c.log.Error("chat notes panic", "panic", r)
 			}
 		}()
-		unlock, ok := c.dispatch.tryLockConversation(notesLock(t.conversationID))
+		unlock, ok := c.dispatch.tryLockConversation(sideLock(t.conversationID, "summary"))
 		if !ok {
 			return // being made
 		}
@@ -76,12 +76,12 @@ func (c *Coach) notesLater(t *turnState) {
 func (c *Coach) notesNow(ctx context.Context, t *turnState) {
 	ctx, cancel := context.WithTimeout(ctx, notesWait)
 	defer cancel()
-	unlock, ok := c.dispatch.tryLockConversation(notesLock(t.conversationID))
+	unlock, ok := c.dispatch.tryLockConversation(sideLock(t.conversationID, "summary"))
 	for !ok { // the last turn's are being made
 		if !pause(ctx, 250*time.Millisecond) {
 			return
 		}
-		unlock, ok = c.dispatch.tryLockConversation(notesLock(t.conversationID))
+		unlock, ok = c.dispatch.tryLockConversation(sideLock(t.conversationID, "summary"))
 	}
 	defer unlock()
 	held := func() (func(), bool, bool) { return func() {}, false, true }

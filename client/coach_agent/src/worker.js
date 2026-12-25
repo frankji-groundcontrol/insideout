@@ -36,7 +36,8 @@ onmessage = async ({ data }) => {
       case "init":
         coach = await createCoach({ ...message, api: createApi({ ...message, getToken }), getToken, emit });
         emit({ type: "ready" });
-        return void coach.compact();
+        void coach.compact();
+        return void coach.reviewFirst().catch(() => {});
       case "prompt":
         await coach.prompt(message.text, message.images);
         emit({ type: "done" });

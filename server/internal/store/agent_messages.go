@@ -67,7 +67,7 @@ func (s *Store) ListAgentMessages(ctx context.Context, actorID, conversationID u
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 			SELECT id, conversation_id, role, content, tool_calls, tool_call_id, tokens, created_at, sources,
-			       (SELECT jsonb_agg(jsonb_build_object('id', w.id, 'section', w.section, 'undone', w.undone) ORDER BY w.created_at)
+			       (SELECT jsonb_agg(jsonb_build_object('id', w.id, 'section', w.section, 'undone', w.undone, 'proof', w.proof) ORDER BY w.created_at)
 			        FROM insideout.agent_prd_writes w WHERE w.message_id = agent_messages.id),
 			       `+messageImages+`
 			FROM insideout.agent_messages

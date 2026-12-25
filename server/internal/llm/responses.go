@@ -130,6 +130,17 @@ type responsesRequest struct {
 	// could only be dropped (rv4-AIDEV-06). A pointer so false is not omitted.
 	// doStream leaves it out once the provider has refused the field.
 	ParallelToolCalls *bool `json:"parallel_tool_calls,omitempty"`
+	Reasoning         any   `json:"reasoning,omitempty"`
+}
+
+type effortKey struct{}
+
+// WithEffort says how much to think in the calls made with this context: "none"
+// or "low"; anything else leaves it to the model. Only DeepSeek's models are
+// asked, since others may refuse the field
+// (https://api-docs.deepseek.com/guides/thinking_mode).
+func WithEffort(ctx context.Context, effort string) context.Context {
+	return context.WithValue(ctx, effortKey{}, effort)
 }
 
 func (s *ResponsesStreamer) doStream(ctx context.Context, system string, msgs []Message, tools []Tool, forceTool string, onDelta func(string)) (Turn, error) {
@@ -140,6 +151,9 @@ func (s *ResponsesStreamer) doStream(ctx context.Context, system string, msgs []
 		Tools:           toResponsesTools(tools),
 		Stream:          true,
 		MaxOutputTokens: maxOutputTokens,
+	}
+	if e, _ := ctx.Value(effortKey{}).(string); (e == "none" || e == "low") && strings.HasPrefix(s.model, "deepseek-") {
+		reqBody.Reasoning = map[string]string{"effort": e}
 	}
 	if forceTool != "" {
 		reqBody.ToolChoice = map[string]any{"type": "function", "name": forceTool}

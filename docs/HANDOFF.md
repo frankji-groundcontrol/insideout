@@ -12,8 +12,8 @@ path and current warnings, never history.
 
 **2026-12-25: the web coach is an agent in the browser**
 ([changelog](changelogs/2026-12-25-browser-coach-panel.md)). Run
-`insideout migrate` before starting a server with this code: it needs four new
-migrations. Next is slice 3 of the
+`insideout migrate` before starting a server with this code; the newest
+migration belongs to the [better coach](plans/2026-12-25-perfect-coach.md). Next is slice 3 of the
 [plan](plans/2026-12-24-coach-browser-agent.md), roadmap changes the person
 confirms.
 
