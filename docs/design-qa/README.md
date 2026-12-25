@@ -25,6 +25,14 @@ English only.
   — "make the coach a bubble to be clicked to pop-up, move and resize, and
   close".
 
+- [2026-12-24 — Show password toggle](./2026-12-24-show-password.md)
+  — built-in visibility eye toggle on every obscured `BlockField` (login,
+  register, reset password, delete account).
+
+- [2026-12-24 — Logo concepts and "Remember me" login option](./2026-12-24-remember-me-and-logo-concepts.md)
+  — generated logo options for AppBar/`AuthDoor` review and added a
+  Cobalt-Neo "Remember me" toggle with `AutofillGroup` and in-memory fallback.
+
 - [2026-12-24 — Onboarding and home screen duplicates and client views](./2026-12-24-onboarding-home-dedup.md)
   — "I noticed some duplicate elements in there": removed the 4 duplicate
   `AssemblyDiagram`s, closing brand disc, and `1:1` tags; made the hero

@@ -52,6 +52,38 @@ void main() {
     expect(errorText.style!.color, Cobalt.dark.fgDanger);
   });
 
+  testWidgets('BlockField: obscure field toggles visibility with eye button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        const Center(
+          child: SizedBox(
+            width: 320,
+            child: BlockField(
+              label: 'Password',
+              obscure: true,
+              revealLabel: 'Show password',
+              hideLabel: 'Hide password',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(_fieldBoxSize(tester).height, Cobalt.controlHeight);
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+    expect(find.byTooltip('Show password'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isFalse);
+    expect(find.byTooltip('Hide password'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Hide password'));
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+  });
+
   testWidgets('BlockSelect: 44-tall raised box, picks an option', (
     tester,
   ) async {

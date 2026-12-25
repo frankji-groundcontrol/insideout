@@ -185,6 +185,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           controller: password,
           label: l10n.t('reset.password'),
           obscure: true,
+          revealLabel: l10n.t('login.showPassword'),
+          hideLabel: l10n.t('login.hidePassword'),
           helper: l10n.t('reset.passwordHint'),
         ),
         const SizedBox(height: Cobalt.space3),
@@ -192,6 +194,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           controller: confirm,
           label: l10n.t('reset.confirm'),
           obscure: true,
+          revealLabel: l10n.t('login.showPassword'),
+          hideLabel: l10n.t('login.hidePassword'),
         ),
         if (error != null) ...[
           const SizedBox(height: Cobalt.space3),

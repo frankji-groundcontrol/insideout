@@ -38,6 +38,8 @@ class DeleteAccountSection extends StatelessWidget {
             controller: password,
             label: t('profile.currentPassword'),
             obscure: true,
+            revealLabel: t('login.showPassword'),
+            hideLabel: t('login.hidePassword'),
           ),
         ],
       ),
