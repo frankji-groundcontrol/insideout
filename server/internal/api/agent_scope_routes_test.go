@@ -30,6 +30,7 @@ import (
 
 // agentAllowedRoutes are the routes behind the MCP tools an agent needs.
 var agentAllowedRoutes = []string{
+	"GET /api/v1/workspaces/{id}/members",
 	"GET /api/v1/me",
 	"POST /api/v1/conversations/{id}/api/stream",
 	"GET /api/v1/conversations/{id}/state",
@@ -47,6 +48,7 @@ var agentAllowedRoutes = []string{
 	"POST /api/v1/conversations/{id}/review/api/stream",
 	"POST /api/v1/conversations/{id}/review",
 	"GET /api/v1/prds/{id}/conversations",
+	"GET /api/v1/projects/{pid}/conversations",
 	"GET /api/v1/workspaces",
 	"POST /api/v1/workspaces",
 	"POST /api/v1/workspaces/join",
@@ -145,6 +147,7 @@ var humanOnlyRoutes = []string{
 	"PATCH /api/v1/conversations/{id}",
 	"POST /api/v1/conversations/{id}/writes/{writeId}/undo",
 	"POST /api/v1/prds/{id}/conversations",
+	"POST /api/v1/projects/{pid}/conversations",
 	"GET /api/v1/conversations/{id}",
 	"POST /api/v1/conversations/{id}/images",
 	"GET /api/v1/conversations/{id}/images/{imageId}",
@@ -160,7 +163,6 @@ var humanOnlyRoutes = []string{
 	"GET /api/v1/projects/{pid}/roadmap/progress/stream",
 	"POST /api/v1/changes/{id}/decision",
 	"POST /api/v1/changes/{id}/undo",
-	"GET /api/v1/workspaces/{id}/members",
 	"POST /api/v1/projects/{pid}/cursor",
 	"POST /api/v1/roadmap/{nid}/evidence",
 	"POST /api/v1/roadmap/{nid}/validate",

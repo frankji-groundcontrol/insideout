@@ -5,6 +5,7 @@ export class ApiError extends Error {
     this.status = status;
     this.code = body.code;
     this.retryAfterSeconds = body.retryAfterSeconds;
+    this.problems = body.problems; // of a refused list of changes
   }
 }
 

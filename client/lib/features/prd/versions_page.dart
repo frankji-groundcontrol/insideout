@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/loop_focus.dart';
+import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_state.dart';
 import '../../widgets/guarded_action.dart';
@@ -67,9 +69,10 @@ class _VersionsPageState extends State<VersionsPage> {
       carryCounts: {for (final a in versionAudiences) a: carry(a).length},
     );
     if (result == null || result.name.isEmpty || !mounted) return;
+    late final PrdCommit made;
     final done = await guardWrite(
       context,
-      () => context.read<Session>().api.commitPrd(
+      () async => made = await context.read<Session>().api.commitPrd(
         widget.prdId,
         name: result.name,
         audience: result.audience,
@@ -78,7 +81,34 @@ class _VersionsPageState extends State<VersionsPage> {
         note: result.note,
       ),
     );
-    if (done && mounted) setState(_reload);
+    if (!done || !mounted) return;
+    setState(_reload);
+    if (made.diffCounts.values.any((n) => n > 0)) await _offerPlan();
+  }
+
+  /// A commit may leave the plan made from this PRD behind.
+  Future<void> _offerPlan() async {
+    final api = context.read<Session>().api;
+    final String? project;
+    try {
+      project = (await api.getPrd(widget.prdId)).projectId;
+      if (project == null || (await api.listRoadmap(project)).isEmpty) return;
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final t = context.read<Appearance>().t;
+    final router = GoRouter.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(t('plan.afterCommit')),
+        duration: const Duration(seconds: 12),
+        action: SnackBarAction(
+          label: t('plan.seeNeeds'),
+          onPressed: () => router.go('/projects/$project/roadmap?ask=commit'),
+        ),
+      ),
+    );
   }
 
   @override

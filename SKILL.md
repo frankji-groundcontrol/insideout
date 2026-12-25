@@ -111,7 +111,8 @@ When your human asks you to plan, break down, review or report on a project:
    plan or change anything because of it.
 3. **Hand in a change list** (`roadmap_propose`, `roadmap propose`). Each change says why, and
    quotes its source: words copied from a PRD section, a task, or what your human said. Never
-   make a quote up. If you have no source for a date or a person, ask. When the
+   make a quote up. `workspace_members` (`members`) names who can be
+   put in charge. If you have no source for a date or a person, ask. When the
    server refuses the list, fix every problem it names and send the whole list again.
 4. **Report** where the work stands, naming the task behind each statement.
 

@@ -53,7 +53,7 @@ void main() {
 
   test('nobody signed in: nothing is kept', () {
     CoachDraft open() =>
-        CoachDraft(userId: null, prdId: 'p1', messages: const []);
+        CoachDraft(userId: null, about: 'p1', messages: const []);
     open().box.text = 'secret';
     expect(open().box.text, isEmpty);
   });

@@ -167,7 +167,11 @@ func seedFirstLeaf(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID)
 	_, err := tx.Exec(ctx, `
 		WITH leaf AS (
 			UPDATE insideout.roadmap_nodes leaf
-			SET status = 'in_progress', deadline = now() + interval '7 days', deadline_by = $2, owner_user_id = $2
+			SET status = 'in_progress', deadline = (
+				-- A week on from today there, kept as noon UTC like every due day.
+				SELECT ((now() AT TIME ZONE w.time_zone)::date + 7 + time '12:00') AT TIME ZONE 'UTC'
+				FROM insideout.projects p JOIN insideout.workspaces w ON w.id = p.workspace_id WHERE p.id = $1
+			), deadline_by = $2, owner_user_id = $2
 			WHERE leaf.id = (
 				-- Depth first by position: one build shares one created_at.
 				WITH RECURSIVE walk AS (

@@ -180,8 +180,9 @@ has one roadmap route per project (`client/lib/router.dart`). MCP exposes
 `roadmap_list` and `progress` (both take `root`), `roadmap_node`,
 `roadmap_mine`, `roadmap_update` (with `acceptance`; no owner or completion reason, which an agent token is refused) and
 `roadmap_assignments` (`server/internal/mcpserver/tools_roadmap_tree.go`); it
-has no delegate, hand-back or member-list tool, since every MCP tool acts
-through an agent-scope token and those routes are human-only. The CLI has the
+has no delegate or hand-back tool, since every MCP tool acts
+through an agent-scope token and those routes are human-only. `workspace_members` lists who can be put in
+charge; an agent gets that list without e-mail addresses (`server/internal/api/members.go`). The CLI has the
 tree verbs and those three (`roadmap show`, `mine`, `delegate`,
 `handback`, `assignments`, `--root`, `update --owner/--acceptance`, and
 `members`; `server/cmd/insideout/cli_roadmap_tree.go`) over the Go client
@@ -328,9 +329,10 @@ alone can open (`server/internal/store/roadmap_changes.go`, `roadmap_changes_app
 | Action | What it does |
 | --- | --- |
 | `add` | A new task under `parentId` (none: the top), with any of the fields of an edit. `ref` names it for later changes of the list, so a list can add a branch |
-| `edit` | `title`, `description`, `acceptance`, `deadline`, `ownerId`, `prdSection` (with `prdId`) |
+| `edit` | `title`, `description`, `acceptance`, `deadline`, `ownerId`, `status` (`pending`, `in_progress`, `done`; for `done` the reason becomes the completion reason), `prdSection` (with `prdId`) |
 | `move` | Puts `taskId` last under `parentId` |
 | `wait`, `unwait` | `taskId` waits on `onId`, or no longer does |
+| `remove` | Deletes a bare task: one with sub-tasks, evidence, a history or finished work is refused (`change_holds`) |
 
 Each carries a `reason` and a `source`: `{kind: "prd", section, quote}` (`prdId` when it is not
 the one the project was built from), `{kind: "task", taskId}` or `{kind: "said", quote}`.
@@ -339,8 +341,10 @@ the one the project was built from), `{kind: "task", taskId}` or `{kind: "said",
   error}`, places from 0). The server makes the whole list in a transaction, as the person, and
   rolls it back. What they could not do themselves fails there, as does a change that changes
   nothing (`change_nothing`). `change_source`: the source cannot be read, or the quote is not in
-  that PRD section, as committed or as written now. The server cannot check a `said` quote; the
-  person sees it beside the change.
+  that PRD section, as committed or as written now. A `said` quote is
+  looked up when the list comes with the `conversationId` of a chat of its person: words they did
+  not write there are refused, and the source is stored as `checked`. Without a chat it cannot be
+  checked, and the web says "your agent quotes you".
 - **Decided once**, all accepted changes or none of them. `change_stale`: a task was changed since
   the list was made. `change_ref`: the change needs an added task that was not accepted.
 - **Undone** last change first, while no touched task has changed and no work has gathered on an

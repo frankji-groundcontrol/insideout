@@ -48,6 +48,14 @@ const _codeKeys = <String, String>{
   'deadline_reason': 'error.deadlineReason',
   'deadline_changed': 'error.deadlineChanged',
   'restricted_tasks': 'error.restrictedTasks',
+  // A refused list of changes to the plan; the list marks which.
+  'changes_refused': 'error.changesRefused',
+  'changes_decided': 'error.changesDecided',
+  'changes_not_undoable': 'error.changesNotUndoable',
+  'change_stale': 'error.changeStale',
+  'change_ref': 'error.changeRef',
+  'change_nothing': 'error.changeNothing',
+  'change_holds': 'error.changeHolds',
 };
 
 String localizedError(Object error, TFn t) {

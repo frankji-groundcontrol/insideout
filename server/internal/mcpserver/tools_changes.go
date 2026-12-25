@@ -15,7 +15,7 @@ func addChangeTools(ts toolSet) {
 	change := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"action":      map[string]any{"type": "string", "enum": []string{"add", "edit", "move", "wait", "unwait"}, "description": "wait: taskId waits on onId; unwait drops that"},
+			"action":      map[string]any{"type": "string", "enum": []string{"add", "edit", "move", "wait", "unwait", "remove"}, "description": "wait: taskId waits on onId; unwait drops that; remove deletes a task that has no sub-tasks, evidence or finished work"},
 			"ref":         text("add only: a short name later changes in the list use for this new task"),
 			"taskId":      text("the task to change: its id, or the ref of one added earlier in the list"),
 			"parentId":    text("add, move: what it goes under (an id or a ref); leave out for the top of the plan"),
@@ -24,7 +24,8 @@ func addChangeTools(ts toolSet) {
 			"description": text("what the task is"),
 			"acceptance":  text("the sentence that says what done means"),
 			"deadline":    text("YYYY-MM-DD; empty clears it"),
-			"ownerId":     text("the person in charge, a user id; empty for nobody"),
+			"ownerId":     text("the person in charge, a user id from workspace_members; empty for nobody"),
+			"status":      map[string]any{"type": "string", "enum": []string{"pending", "in_progress", "done"}, "description": "edit only; for done, the reason says how it was finished"},
 			"prdSection":  text("the PRD section it comes from: background, users, goals, nonGoals, stories, requirements, constraints or risks"),
 			"prdId":       text("with prdSection, when it is not the PRD the project was built from"),
 			"reason":      text("why, in a sentence the person can judge"),
@@ -51,6 +52,11 @@ func addChangeTools(ts toolSet) {
 				return "", err
 			}
 			return call(c.ProposeChanges(reqStr(req, "project_id"), optStr(req, "summary"), raw))
+		})
+	ts.add("workspace_members", "Who is in a workspace, with the user ids that put someone in charge of a task",
+		[]mcp.ToolOption{strReq("workspace_id", "workspace id")},
+		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
+			return call(c.Members(reqStr(req, "workspace_id")))
 		})
 	ts.add("roadmap_changes", "The user's change lists for a project, newest first, with what they accepted. state is open, accepted, rejected or undone",
 		[]mcp.ToolOption{strReq("project_id", "project id")},

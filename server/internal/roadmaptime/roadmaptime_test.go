@@ -110,3 +110,13 @@ func TestNextPutsReadyItemsBeforeWaitingOnes(t *testing.T) {
 		t.Errorf("a ready item carries no waitsOn: %+v", p.Next[0])
 	}
 }
+
+// A reader takes the day as written, so it is written the same wherever the
+// server runs.
+func TestAssembleWritesDeadlinesInUTC(t *testing.T) {
+	due := time.Date(2027, 1, 2, 2, 0, 0, 0, time.FixedZone("there", 8*3600))
+	p := Assemble([]Node{{ID: "a", Status: "in_progress", Leaf: true, Deadline: &due}}, due)
+	if got := p.Now[0].Deadline.Format(time.RFC3339); got != "2027-01-01T18:00:00Z" {
+		t.Errorf("deadline = %s", got)
+	}
+}

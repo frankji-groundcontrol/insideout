@@ -37,6 +37,7 @@ var storeErrors = []storeError{
 	{store.ErrChangeRef, http.StatusConflict, "change_ref", store.ErrChangeRef.Error()},
 	{store.ErrChangeStale, http.StatusConflict, "change_stale", store.ErrChangeStale.Error()},
 	{store.ErrChangeNothing, http.StatusConflict, "change_nothing", store.ErrChangeNothing.Error()},
+	{store.ErrChangeHolds, http.StatusConflict, "change_holds", store.ErrChangeHolds.Error()},
 	{store.ErrChangesDecided, http.StatusConflict, "changes_decided", store.ErrChangesDecided.Error()},
 	{store.ErrChangesNotUndoable, http.StatusConflict, "changes_not_undoable", store.ErrChangesNotUndoable.Error()},
 	{store.ErrPrdLink, http.StatusBadRequest, "prd_link", "prdSection must be a section of a PRD in this workspace that you can open"},

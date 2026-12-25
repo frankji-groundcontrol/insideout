@@ -20,6 +20,7 @@ part 'client_auth.dart';
 part 'client_workspace.dart';
 part 'client_project.dart';
 part 'client_roadmap.dart';
+part 'client_plan.dart';
 part 'client_prd.dart';
 part 'client_stream.dart';
 
@@ -34,5 +35,6 @@ class ApiClient = _ApiCore
         _WorkspaceVerbs,
         _ProjectVerbs,
         _RoadmapVerbs,
+        _PlanVerbs,
         _PrdVerbs,
         _StreamVerbs;

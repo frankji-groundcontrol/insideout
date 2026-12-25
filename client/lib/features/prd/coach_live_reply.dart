@@ -51,6 +51,9 @@ class LiveReply {
             'review',
             'web',
             'check',
+            'plan',
+            'look',
+            'propose',
           }.contains(what);
     if (!known) return t('coach.thinking');
     return t('coach.doing.$what', {'section': t('prd.sections.$section')});

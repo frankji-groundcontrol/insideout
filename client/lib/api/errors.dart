@@ -8,6 +8,7 @@ class ApiException implements Exception {
     this.evidenceCount,
     this.doneCount,
     this.validatedCount,
+    this.problems = const {},
   });
 
   final String message;
@@ -21,6 +22,10 @@ class ApiException implements Exception {
   final int? evidenceCount;
   final int? doneCount;
   final int? validatedCount;
+
+  /// The code of each change a list was refused for, by its place from 0
+  /// (409 changes_refused).
+  final Map<int, String> problems;
 
   @override
   String toString() => message;
@@ -46,6 +51,11 @@ ApiException toApiError(int? status, Map<String, dynamic> body) {
     evidenceCount: count('evidenceCount'),
     doneCount: count('doneCount'),
     validatedCount: count('validatedCount'),
+    problems: {
+      for (final p in (body['problems'] as List?) ?? const [])
+        if (p case {'change': final int at, 'code': final String code})
+          at: code,
+    },
   );
 }
 

@@ -11,6 +11,7 @@ import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
 import '../project/roadmap_window_handles.dart';
+import '../project/roadmap_window_layer.dart';
 import 'coach_bubble.dart';
 import 'coach_column.dart';
 import 'coach_header.dart';
@@ -28,6 +29,9 @@ class CoachWindow extends StatefulWidget {
     this.chats,
     this.onNewChat,
     this.busy = false,
+    this.title = 'coach.title',
+    this.nudge = false,
+    this.startOpen = false,
   });
 
   /// How many replies and review points there are: a new one while closed
@@ -49,6 +53,13 @@ class CoachWindow extends StatefulWidget {
 
   /// A reply is under way, so the open chat stays.
   final bool busy;
+
+  /// The l10n key of its name while no chat has one.
+  final String title;
+
+  /// Something waits here for the person: marks the closed bubble.
+  final bool nudge;
+  final bool startOpen;
 
   static const minSize = Size(320, 360);
   static const _size = Size(440, 640);
@@ -78,6 +89,7 @@ class _CoachWindowState extends State<CoachWindow> {
     super.initState();
     _seen = widget.replies;
     HardwareKeyboard.instance.addHandler(_key);
+    if (widget.startOpen) _open = _opened = true;
   }
 
   @override
@@ -102,6 +114,7 @@ class _CoachWindowState extends State<CoachWindow> {
     if (!_open ||
         e is! KeyDownEvent ||
         e.logicalKey != LogicalKeyboardKey.escape ||
+        e.timeStamp == RoadmapWindowLayer.lastClosed || // it closed that one
         !(ModalRoute.of(context)?.isCurrent ?? true) ||
         _composing) {
       return false;
@@ -213,6 +226,7 @@ class _CoachWindowState extends State<CoachWindow> {
               focusNode: _bubbleFocus,
               child: CoachBubble(
                 unread: widget.replies > _seen,
+                nudge: widget.nudge,
                 onTap: () => _toggle(true),
               ),
             ),
@@ -273,7 +287,7 @@ class _CoachWindowState extends State<CoachWindow> {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: context.watch<Appearance>().t('coach.title'),
+      label: context.watch<Appearance>().t(widget.title),
       child: Stack(
         children: [
           Positioned.fill(child: body),
@@ -293,7 +307,7 @@ class _CoachWindowState extends State<CoachWindow> {
       title: _listing
           ? t('coach.chats')
           : chat == null
-          ? t('coach.title')
+          ? t(widget.title)
           : chat.isEmpty
           ? t('coach.newChat')
           : chat,

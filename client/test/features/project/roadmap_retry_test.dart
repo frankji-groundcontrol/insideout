@@ -37,6 +37,12 @@ class _ScriptedApi extends ApiClient {
       projectDetail({'id': id});
 
   @override
+  Future<List<ChangeList>> changeLists(String projectId) async => const [];
+
+  @override
+  Future<List<PlanFinding>> planCheck(String projectId) async => const [];
+
+  @override
   Future<List<RoadmapNode>> listRoadmap(String projectId) async => [];
 
   @override

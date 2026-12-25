@@ -65,6 +65,12 @@ func (w *treeWorld) plan(t *testing.T) []string {
 	return out
 }
 
+func (w *treeWorld) status(t *testing.T, title string) string {
+	t.Helper()
+	nodes := decodeAs[[]roadmapNodeView](t, w.must(t, w.owner, "GET", w.proj()+"/roadmap", "", http.StatusOK))
+	return nodes[slices.IndexFunc(nodes, func(n roadmapNodeView) bool { return n.Title == title })].Status
+}
+
 func TestAListOfChangesLandsWholeAndComesBack(t *testing.T) {
 	w := newTreeWorld(t)
 	before := w.plan(t)
@@ -79,7 +85,7 @@ func TestAListOfChangesLandsWholeAndComesBack(t *testing.T) {
 	if got := w.plan(t); !slices.Equal(got, before) {
 		t.Fatalf("handing a list in changed the plan: %v", got)
 	}
-	if list.State != "open" || list.Titles[w.card.ID.String()] != "Card" {
+	if list.State != "open" || list.Titles[w.card.ID.String()] != "Card" || list.People[w.member.ID.String()] == "" {
 		t.Errorf("the new list reads %+v", list)
 	}
 
@@ -171,4 +177,83 @@ func TestAListGoesStaleWhenTheTaskChanges(t *testing.T) {
 	if got := decodeAs[changeListView](t, w.must(t, w.owner, "POST", "/api/v1/changes/"+none.ID+"/decision", `{"accept":[]}`, http.StatusOK)); got.State != "rejected" {
 		t.Errorf("a list with nothing accepted is %s", got.State)
 	}
+}
+
+// A removed task comes back under its id with its date, person, links and
+// status; one that holds anything is a person's to delete.
+func TestAListRemovesAndFinishesTasksAndPutsThemBack(t *testing.T) {
+	w := newTreeWorld(t)
+	card, shipping, payments := w.card.ID.String(), w.shipping.ID.String(), w.payments.ID.String()
+	w.must(t, w.owner, "PATCH", "/api/v1/roadmap/"+card, `{"deadline":"2027-02-01","ownerId":"`+w.member.ID.String()+`"}`, http.StatusOK)
+	w.must(t, w.owner, "POST", "/api/v1/roadmap/"+shipping+"/dependencies", `{"dependsOnId":"`+card+`"}`, http.StatusCreated)
+	before := w.plan(t)
+
+	if got := problemsOf(t, w.changes(t, w.owner, http.StatusConflict, `{"action":"remove","taskId":"`+payments+`",`+said+`}`)); !slices.Equal(got, []string{"0 change_holds"}) {
+		t.Errorf("removing a task with sub-tasks is refused as %v", got)
+	}
+	w.changes(t, w.owner, http.StatusBadRequest, `{"action":"edit","taskId":"`+card+`","status":"validated",`+said+`}`)
+
+	list := decodeAs[changeListView](t, w.changes(t, w.owner, http.StatusCreated,
+		`{"action":"remove","taskId":"`+card+`",`+said+`}`,
+		`{"action":"edit","taskId":"`+shipping+`","status":"done","reason":"Went out. All of it","source":{"kind":"said","quote":"shipped"}}`))
+	path := "/api/v1/changes/" + list.ID
+	done := decodeAs[changeListView](t, w.must(t, w.owner, "POST", path+"/decision", `{"accept":[0,1]}`, http.StatusOK))
+	if done.Titles[card] != "Card" {
+		t.Errorf("the removed task lost its name: %v", done.Titles)
+	}
+	w.must(t, w.owner, "GET", "/api/v1/roadmap/"+card, "", http.StatusNotFound)
+	if got := w.status(t, "Shipping"); got != "done" {
+		t.Errorf("the finished task is %s", got)
+	}
+	w.must(t, w.owner, "POST", path+"/undo", "", http.StatusOK)
+	if got := w.plan(t); !slices.Equal(got, before) {
+		t.Errorf("after undo the plan is %v, want %v", got, before)
+	}
+	if got := w.status(t, "Shipping"); got != "pending" {
+		t.Errorf("undo left the status %s", got)
+	}
+}
+
+// Chats about a project are each person's own, and a list that came from one
+// may quote only what was said there.
+func TestAListFromAChatQuotesOnlyWhatWasSaidInIt(t *testing.T) {
+	w := newTreeWorld(t)
+	chats := w.proj() + "/conversations"
+	outsider := w.outsider
+	w.must(t, outsider, "POST", chats, "{}", http.StatusNotFound)
+	w.must(t, outsider, "GET", chats, "", http.StatusNotFound)
+	conv := decodeAs[conversationView](t, w.must(t, w.owner, "POST", chats, `{"locale":"en-US"}`, http.StatusCreated))
+	if conv.PrdID != "" || conv.ProjectID != w.project.ID.String() || conv.Locale != "en" {
+		t.Fatalf("a chat about a project reads %+v", conv)
+	}
+	if again := decodeAs[conversationView](t, w.must(t, w.owner, "POST", chats, "{}", http.StatusCreated)); again.ID != conv.ID {
+		t.Error("an empty chat was not handed back")
+	}
+	one := "/api/v1/conversations/" + conv.ID
+	w.must(t, w.owner, "POST", one+"/state", `{"after":0,"files":{},"messages":[{"role":"user","content":"Please add **Gift** cards by Friday","timestamp":1}]}`, http.StatusNoContent)
+	if got := decodeAs[[]conversationView](t, w.must(t, w.owner, "GET", chats+"?q=gift", "", http.StatusOK)); len(got) != 1 {
+		t.Errorf("the search found %d chats", len(got))
+	}
+	if got := decodeAs[[]conversationView](t, w.must(t, w.member, "GET", chats, "", http.StatusOK)); len(got) != 0 {
+		t.Error("a chat shows to someone else")
+	}
+	// What belongs to PRD chats does not work on this one.
+	w.must(t, w.owner, "POST", one+"/draft", `{"section":"goals","markdown":"x","was":""}`, http.StatusNotFound)
+	w.must(t, w.owner, "POST", one+"/facts", `{"kind":"said","topic":"who","text":"a","quote":"Gift"}`, http.StatusNotFound)
+
+	list := func(as routeUser, want int, quote string) string {
+		return w.must(t, as, "POST", w.proj()+"/changes", `{"conversationId":"`+conv.ID+`","changes":[{"action":"add","title":"Gift cards","reason":"asked","source":{"kind":"said","checked":true,"quote":"`+quote+`"}}]}`, want)
+	}
+	if got := problemsOf(t, list(w.owner, http.StatusConflict, "add refunds")); !slices.Equal(got, []string{"0 change_source"}) {
+		t.Errorf("words nobody said are refused as %v", got)
+	}
+	if l := decodeAs[changeListView](t, list(w.owner, http.StatusCreated, "add gift cards")); !l.Changes[0].Source.Checked {
+		t.Error("a quote that was found is not marked as checked")
+	}
+	list(w.member, http.StatusNotFound, "add gift cards")
+	l := decodeAs[changeListView](t, w.changes(t, w.owner, http.StatusCreated, `{"action":"add","title":"X","reason":"r","source":{"kind":"said","checked":true,"quote":"never said"}}`))
+	if l.Changes[0].Source.Checked {
+		t.Error("a list without a chat claims its quote was checked")
+	}
+	w.must(t, w.owner, "DELETE", one, "", http.StatusNoContent)
 }

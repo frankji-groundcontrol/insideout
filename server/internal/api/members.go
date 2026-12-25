@@ -46,6 +46,9 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 	views := make([]memberView, len(members))
 	for i, m := range members {
 		views[i] = memberView{UserID: m.UserID.String(), Username: m.Username, Email: m.Email, Role: m.Role, IsOwner: m.Owner}
+		if isAgentToken(r) {
+			views[i].Email = "" // an agent needs names, not addresses
+		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, views)
 }

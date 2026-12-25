@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +16,7 @@ type changeRun struct {
 	tx                 pgx.Tx
 	actorID, projectID uuid.UUID
 	refs               map[string]uuid.UUID // what each accepted add made
+	chat               *uuid.UUID           // where the person's words are looked up
 }
 
 // try makes one change of a list being handed in. One that fails is rolled
@@ -30,7 +30,7 @@ func (r changeRun) try(ctx context.Context, c RoadmapChange) error {
 		return err
 	}
 	defer step.Rollback(ctx)
-	if _, err := (changeRun{step, r.actorID, r.projectID, r.refs}).apply(ctx, &ListedChange{RoadmapChange: c}); err != nil {
+	if _, err := (changeRun{step, r.actorID, r.projectID, r.refs, r.chat}).apply(ctx, &ListedChange{RoadmapChange: c}); err != nil {
 		return err
 	}
 	return step.Commit(ctx)
@@ -57,9 +57,11 @@ func (r changeRun) apply(ctx context.Context, c *ListedChange) (uuid.UUID, error
 		if err != nil {
 			return id, err
 		}
-		if err := updateRoadmapNodeTx(ctx, r.tx, r.actorID, id, f); err != nil {
+		if err := r.edit(ctx, id, before, f); err != nil {
 			return id, err
 		}
+	case "remove":
+		return id, r.remove(ctx, id, c)
 	case "move":
 		return id, r.move(ctx, id, c)
 	case "wait", "unwait":
@@ -85,6 +87,22 @@ func (r changeRun) apply(ctx context.Context, c *ListedChange) (uuid.UUID, error
 		return id, errors.Join(err, ErrChangeNothing)
 	}
 	return id, nil
+}
+
+// edit writes the fields. A task that was finished without ever being started
+// passes through "in progress", as it would by hand.
+func (r changeRun) edit(ctx context.Context, id uuid.UUID, state json.RawMessage, f RoadmapNodeFields) error {
+	var was struct{ Status string }
+	if err := json.Unmarshal(state, &was); err != nil {
+		return err
+	}
+	if f.Status != nil && *f.Status == "done" && was.Status == "pending" {
+		started := "in_progress"
+		if err := updateRoadmapNodeTx(ctx, r.tx, r.actorID, id, RoadmapNodeFields{Status: &started}); err != nil {
+			return err
+		}
+	}
+	return updateRoadmapNodeTx(ctx, r.tx, r.actorID, id, f)
 }
 
 func (r changeRun) add(ctx context.Context, c *ListedChange) (uuid.UUID, error) {
@@ -137,8 +155,11 @@ func (r changeRun) move(ctx context.Context, id uuid.UUID, c *ListedChange) erro
 
 // undo takes one accepted change back.
 func (r changeRun) undo(ctx context.Context, c ListedChange) error {
-	if c.Action == "add" {
+	switch c.Action {
+	case "add":
 		return r.undoAdd(ctx, *c.Made)
+	case "remove":
+		return r.putBack(ctx, c)
 	}
 	id, err := r.task(ctx, c.TaskID)
 	if err != nil {
@@ -211,7 +232,7 @@ func (r changeRun) restore(ctx context.Context, id uuid.UUID, owner *uuid.UUID, 
 	_, err = r.tx.Exec(ctx, `
 		UPDATE insideout.roadmap_nodes n
 		SET title = b.title, description = b.description, acceptance = b.acceptance,
-		    prd_id = b.prd_id, prd_section = b.prd_section, prd_revision = b.prd_revision,
+		    status = b.status, completion_reason = b.completion_reason, prd_id = b.prd_id, prd_section = b.prd_section, prd_revision = b.prd_revision,
 		    deadline = b.deadline, deadline_by = b.deadline_by, deadline_agreed_by = b.deadline_agreed_by,
 		    first_deadline = b.first_deadline, deadline_suggested = b.deadline_suggested,
 		    deadline_suggested_by = b.deadline_suggested_by, deadline_note = b.deadline_note, updated_by = $3
@@ -245,56 +266,14 @@ func (r changeRun) parent(ctx context.Context, name string) (*uuid.UUID, error) 
 	return &id, err
 }
 
-// checkSource refuses a source that cannot be read, or a quote that is not in
-// the PRD section it names, as committed or as written now.
-func (r changeRun) checkSource(ctx context.Context, src ChangeSource) error {
-	quote := foldQuote(src.Quote)
-	switch src.Kind {
-	case "said":
-		if quote == "" {
-			return ErrChangeSource
-		}
-		return nil
-	case "task":
-		if _, err := uuid.Parse(src.TaskID); err != nil {
-			return ErrChangeSource
-		}
-		_, err := r.task(ctx, src.TaskID)
-		if errors.Is(err, ErrNotFound) {
-			return ErrChangeSource
-		}
-		return err
-	case "prd":
-	default:
-		return ErrChangeSource
-	}
-	prd, err := uuid.Parse(src.PrdID)
-	if (err != nil && src.PrdID != "") || quote == "" || !slices.Contains(PrdSectionKeys, src.Section) {
-		return ErrChangeSource
-	}
-	var text string
-	err = r.tx.QueryRow(ctx, `
-		SELECT concat_ws(E'\n', p.sections->>$3, (SELECT rev.sections->>$3 FROM insideout.prd_commits c
-		       JOIN insideout.prd_revisions rev ON rev.prd_id = c.prd_id AND rev.revision = c.revision
-		       WHERE c.prd_id = p.id ORDER BY c.revision DESC LIMIT 1))
-		FROM insideout.prds p JOIN insideout.projects pr ON pr.id = $1 AND pr.workspace_id = p.workspace_id
-		WHERE p.id = COALESCE(NULLIF($2, '00000000-0000-0000-0000-000000000000'::uuid),
-		      (SELECT id FROM insideout.prds WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1))`,
-		r.projectID, prd, src.Section).Scan(&text)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !strings.Contains(foldQuote(text), quote)) {
-		return ErrChangeSource
-	}
-	return err
-}
-
-// foldQuote drops what a quote may differ in: case, spacing and emphasis.
-func foldQuote(s string) string {
-	return strings.Join(strings.Fields(strings.ToLower(strings.NewReplacer("*", "", "_", "", "`", "").Replace(s))), " ")
-}
-
 // fields turns a change into a node edit; its reason is why an agreed date moves.
 func (c RoadmapChange) fields() (RoadmapNodeFields, error) {
-	f := RoadmapNodeFields{Title: c.Title, Description: c.Description, Acceptance: c.Acceptance, PrdSection: c.PrdSection, DeadlineReason: c.Reason}
+	f := RoadmapNodeFields{Title: c.Title, Description: c.Description, Acceptance: c.Acceptance, PrdSection: c.PrdSection, Status: c.Status, DeadlineReason: c.Reason}
+	if c.Status != nil && *c.Status == "done" {
+		// The reason is its record of completion, which is one sentence.
+		reason := strings.Join(strings.FieldsFunc(c.Reason, sentenceTerminator), ",") + "."
+		f.CompletionReason = &reason
+	}
 	if c.Deadline != nil {
 		if f.ClearDeadline = *c.Deadline == ""; !f.ClearDeadline {
 			day, err := time.Parse(time.DateOnly, *c.Deadline)

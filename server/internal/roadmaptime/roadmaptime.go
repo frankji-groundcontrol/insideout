@@ -141,6 +141,9 @@ func Finished(status string) bool { return status == "done" || status == "valida
 func item(n Node, now time.Time) ProgressItem {
 	it := ProgressItem{ID: n.ID, Title: n.Title, Status: n.Status, Deadline: n.Deadline, Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: n.WaitsOn}
 	if n.Deadline != nil {
+		// Readers take the date as written, which has to be the UTC one.
+		utc := n.Deadline.UTC()
+		it.Deadline = &utc
 		it.Pressure = NodePressure(n.Status, *n.Deadline, now)
 	}
 	return it
