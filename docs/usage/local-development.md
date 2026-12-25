@@ -249,6 +249,13 @@ The plain `flutter test` run stays on the VM: its collector drops the
 above compiles and runs (the fetch/ReadableStream SSE loop and the
 anchor-click download path).
 
+The coach agent (from `client/coach_agent/`, only when you change it; the built
+worker is committed, so nothing else needs Node):
+
+```bash
+npm ci && npm test && npm run build && npm run check
+```
+
 The app's nginx proxy (Python 3 and any nginx binary; nothing is installed):
 
 ```bash

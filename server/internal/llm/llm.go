@@ -26,6 +26,9 @@ type ToolCallRequest struct {
 	ID        string
 	Name      string
 	Arguments string // raw JSON object
+	// Reasoning is what a thinking model wrote before the call, when the
+	// provider wants it back with the call's result. Not kept in storage.
+	Reasoning string
 }
 
 // Message is one turn in a conversation, in our own provider-agnostic
@@ -34,8 +37,9 @@ type ToolCallRequest struct {
 type Message struct {
 	Role       Role
 	Content    string
-	ToolCall   *ToolCallRequest // set on an assistant message that is a tool call
+	ToolCall   *ToolCallRequest // set on an assistant message that is a tool call; Content is what it said first
 	ToolCallID string           // set on a tool-role message: which call this answers
+	Images     [][]byte         // JPEGs, on a user message only; for a model that can see
 }
 
 // Tool is a tool definition offered to the model, JSON-Schema parameters.

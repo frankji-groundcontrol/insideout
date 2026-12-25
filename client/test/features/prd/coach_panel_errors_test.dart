@@ -12,6 +12,8 @@ import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
 import 'package:provider/provider.dart';
 
+import 'coach_agent_harness.dart' show sendAllowed;
+
 // The coach panel stored `e.message` (the raw server string) for an
 // ApiException, so localizedError saw a plain String and collapsed every coach
 // API failure to error.generic; the countdown copy then language-sniffed that
@@ -280,8 +282,8 @@ void main() {
         expect(find.text(c.failure.message), findsNothing);
 
         // Backoff codes also run a localized countdown, chosen by the code
-        // and not by reading the English message; the composer stays locked
-        // while it runs. Other failures leave the composer free.
+        // and not by reading the English message; sending stays blocked
+        // while it runs. Other failures leave it free.
         final countdown = c.countdown;
         if (countdown != null) {
           expect(
@@ -289,10 +291,7 @@ void main() {
             findsOneWidget,
           );
         }
-        expect(
-          tester.widget<TextField>(find.byType(TextField)).enabled,
-          countdown == null,
-        );
+        expect(sendAllowed(tester), countdown == null);
       });
     }
   }

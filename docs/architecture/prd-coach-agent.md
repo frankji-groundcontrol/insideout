@@ -75,7 +75,7 @@ A non-2xx HTTP response surfaces the provider's actual error message (e.g.
 code `anthropic_rate_limit` (the stream is already open by then — see
 [backend](./backend.md)).
 
-## The browser agent (in progress)
+## The browser agent
 
 `internal/agent/browser_stream.go` serves an agent whose loop and tools run in
 the user's browser ([plan](../plans/2026-12-24-coach-browser-agent.md)). Each
@@ -83,7 +83,65 @@ model call is one `POST /api/v1/conversations/{id}/api/stream`, answered in the
 events Pi's `streamProxy` reads. A call that ends with a user message opens an
 `ai_runs` row and passes the rate limit; a call that ends with a tool result
 continues the open row, up to 30 calls. `internal/pimsg` reads Pi's messages and
-drops tool output before `store/agent_state.go` saves them.
+drops tool output and thinking before `store/agent_state.go` saves them.
+
+The other half is `client/coach_agent/` ([README](../../client/coach_agent/README.md)),
+built into `client/web/coach/worker.js`. `CoachSide` uses it wherever a browser
+can run it; the mobile apps keep the server's coach described below.
+`CoachAgentPanel` starts the worker, hands it a 15-minute agent token when it
+asks, and shows what it reports.
+
+- **Reads are shown.** `POST /conversations/{id}/prds/{prdId}/read` records the
+  PRD in `agent_messages.sources` before it answers, so a read that cannot be
+  shown does not happen. The transcript carries them as `sources`.
+- **Newer text is never overwritten.** `POST /conversations/{id}/draft` sends the
+  section text the model was last shown (`was`) and gets a 409 when the section
+  says something else. The worker counts text as shown only when it appears in
+  output the model received. `store.UpdateSections` repeats the check inside the
+  update itself, for the current coach too.
+- **Other PRDs' text is not kept.** A `/work` file quoting a line of a PRD read in
+  this visit is not saved. Rewording gets past this; the prompt forbids it.
+- **The page never erases a draft.** `PrdEditors` refreshes only sections the
+  person has not edited, and a save sends only the edited ones. A section that
+  changed while it was being edited shows both versions and asks. Before a
+  message is sent the page reads the PRD again and saves the edited sections,
+  except those still waiting for that choice.
+- **A person has several chats per PRD.** The page opens the last used one.
+  `coach_conversation.dart` holds the open chat and drops any answer that belongs
+  to another; `coach_history.dart` lists, renames and deletes them. While a reply
+  is under way the open chat can be neither left nor deleted. Deleting one opens
+  the next most recent.
+- **A coach write can be undone** from the chat, unless the section changed since.
+- **Long conversations are summarised, not forgotten**, by Pi's own compaction
+  (`src/compact.js` imports it from the `pi-coding-agent` package). Its model
+  calls go through `POST /conversations/{id}/summary/api/stream`. They are not
+  charged as messages; since the browser writes their prompt, the server allows
+  10 between two messages. Tool output, which may hold another PRD, is left out.
+  The notes are
+  saved with `POST /conversations/{id}/summary` in `agent_conversations.summary`
+  and `summary_steps`; `src/context.js` puts them in place of the older messages.
+  No message is deleted or hidden from the person. The server's coach keeps its
+  own notes (`internal/agent/chat_notes.go`).
+- **Chats can be searched.** `GET /prds/{id}/conversations?q=` returns the chats
+  in which every word (at most 8) occurs in the title or in a message, with a
+  piece of the text around the match. It searches this PRD's own chats only.
+- **Pictures.** The page shrinks a picture to a JPEG of at most 1600 pixels a side
+  and 500 KB; `POST /conversations/{id}/images` encodes it again, which removes
+  the location data of a phone photo, and stores it in `agent_images`. A message
+  holds up to 4, a person 50 MB, and one that is never sent goes after 24 hours.
+  Only a person can upload or open one. `internal/agent/browser_images.go` adds
+  them to the model call when `INSIDEOUT_LLM_IMAGES` allows it.
+- **Replies are drawn by our own renderer**, `lib/widgets/rich_markdown*.dart` and
+  `lib/widgets/diagram/`: headings, lists, tables, code and Mermaid diagrams, on
+  the `markdown` package's parser. Ready-made packages added 6.6 MB to the web
+  build; this adds about 0.4 MB. Formulas are shown as typed.
+
+It uses neither the facts ledger, the stages nor the critic described below.
+
+A reasoning model may refuse a tool call whose thinking is missing (DeepSeek
+answers 400). The browser sends the thinking back within a turn. When it is no
+longer known, `internal/llm/responses.go` retries once with a placeholder, which
+also covers the current coach.
 
 ## Stage state machine
 

@@ -20,7 +20,7 @@ func TestAgentStateRoutes(t *testing.T) {
 
 	code, body := w.call(w.owner, http.MethodGet, path, "")
 	expect(t, "empty state", code, body, http.StatusOK)
-	if strings.TrimSpace(body) != `{"messages":[],"files":{}}` {
+	if strings.TrimSpace(body) != `{"messages":[],"files":{},"summary":"","summarySteps":0}` {
 		t.Fatalf("empty state = %s", body)
 	}
 	save := `{"after":0,"messages":[{"role":"user","content":"hi"},

@@ -18,6 +18,9 @@ type AgentMessage struct {
 	ToolCallID     *string
 	Tokens         *int
 	CreatedAt      time.Time
+	Sources        []MessageSource // read by ListAgentMessages only
+	Changes        []PrdWrite      // read by ListAgentMessages only
+	Images         []AgentImage    // read by ListAgentMessages and GetChatHistory only
 }
 
 // jsonParam prepares a nullable json.RawMessage for binding to a jsonb
@@ -63,7 +66,10 @@ func (s *Store) ListAgentMessages(ctx context.Context, actorID, conversationID u
 	var out []AgentMessage
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT id, conversation_id, role, content, tool_calls, tool_call_id, tokens, created_at
+			SELECT id, conversation_id, role, content, tool_calls, tool_call_id, tokens, created_at, sources,
+			       (SELECT jsonb_agg(jsonb_build_object('id', w.id, 'section', w.section, 'undone', w.undone) ORDER BY w.created_at)
+			        FROM insideout.agent_prd_writes w WHERE w.message_id = agent_messages.id),
+			       `+messageImages+`
 			FROM insideout.agent_messages
 			WHERE conversation_id = $1
 			ORDER BY created_at ASC`, conversationID,
@@ -75,47 +81,7 @@ func (s *Store) ListAgentMessages(ctx context.Context, actorID, conversationID u
 
 		for rows.Next() {
 			var m AgentMessage
-			if err := rows.Scan(&m.ID, &m.ConversationID, &m.Role, &m.Content, &m.ToolCalls, &m.ToolCallID, &m.Tokens, &m.CreatedAt); err != nil {
-				return err
-			}
-			out = append(out, m)
-		}
-		return rows.Err()
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// ListRecentChatMessages returns the newest limit user turns and assistant
-// text replies of a conversation, oldest first: what the coach replays as
-// model context. Tool results and assistant rows that only carry a tool call
-// (empty content) are left out. The filter and the LIMIT run in SQL so a long
-// conversation is never loaded whole just to keep its tail.
-func (s *Store) ListRecentChatMessages(ctx context.Context, actorID, conversationID uuid.UUID, limit int) ([]AgentMessage, error) {
-	var out []AgentMessage
-	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-			SELECT id, conversation_id, role, content, tool_calls, tool_call_id, tokens, created_at
-			FROM (
-				SELECT id, conversation_id, role, content, tool_calls, tool_call_id, tokens, created_at
-				FROM insideout.agent_messages
-				WHERE conversation_id = $1
-				  AND (role = 'user' OR (role = 'assistant' AND content <> ''))
-				ORDER BY created_at DESC
-				LIMIT $2
-			) recent
-			ORDER BY created_at ASC`, conversationID, limit,
-		)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-
-		for rows.Next() {
-			var m AgentMessage
-			if err := rows.Scan(&m.ID, &m.ConversationID, &m.Role, &m.Content, &m.ToolCalls, &m.ToolCallID, &m.Tokens, &m.CreatedAt); err != nil {
+			if err := rows.Scan(&m.ID, &m.ConversationID, &m.Role, &m.Content, &m.ToolCalls, &m.ToolCallID, &m.Tokens, &m.CreatedAt, &m.Sources, &m.Changes, &m.Images); err != nil {
 				return err
 			}
 			out = append(out, m)
@@ -130,7 +96,7 @@ func (s *Store) ListRecentChatMessages(ctx context.Context, actorID, conversatio
 
 // ListUserMessageTexts returns what the user typed in a conversation: every
 // turn, oldest first. It is what record_fact grounds a quote against, so it is
-// deliberately not the replay window of ListRecentChatMessages, which drops old
+// deliberately not what GetChatHistory replays, which drops old
 // turns to keep the model's context small.
 func (s *Store) ListUserMessageTexts(ctx context.Context, actorID, conversationID uuid.UUID) ([]string, error) {
 	var out []string

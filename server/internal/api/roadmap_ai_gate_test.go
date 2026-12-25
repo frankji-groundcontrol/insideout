@@ -161,6 +161,8 @@ type gateStub struct {
 
 func (*gateStub) HandleMessage(http.ResponseWriter, *http.Request, string, string, string, string) {}
 
+func (*gateStub) HandleSummaryStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID) {}
+
 func (*gateStub) HandleBrowserStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID, uuid.UUID) {
 }
 

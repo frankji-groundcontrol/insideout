@@ -53,15 +53,14 @@ func (s *Server) admitAI(w http.ResponseWriter, r *http.Request, workspaceID, us
 // provider-health signal, so it never feeds the circuit breaker.
 var errPlannerUnwound = errors.New("planner call did not return")
 
-// conversationLocale is the language the caller coaches this PRD in: the
-// locale their own conversation on it was created with. No conversation
-// (nobody coached it yet) stays zh, the prompts' long-standing language.
+// conversationLocale is the language the caller coaches this PRD in: that of
+// their chats (store.CoachLocale), or zh when it cannot be read.
 func (s *Server) conversationLocale(ctx context.Context, userID, prdID uuid.UUID) string {
-	conv, err := s.store.GetLatestConversationForPrd(ctx, prdID, userID)
-	if err != nil || conv.Locale == "" {
+	locale, err := s.store.CoachLocale(ctx, userID, prdID)
+	if err != nil {
 		return store.LocaleZH
 	}
-	return conv.Locale
+	return locale
 }
 
 func (s *Server) registerRoadmapAIRoutes(mux *http.ServeMux) {

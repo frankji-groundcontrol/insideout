@@ -136,7 +136,7 @@ func (s *ResponsesStreamer) doStream(ctx context.Context, system string, msgs []
 	reqBody := responsesRequest{
 		Model:           s.model,
 		Instructions:    system,
-		Input:           toResponsesInput(msgs),
+		Input:           toResponsesInput(msgs, ""),
 		Tools:           toResponsesTools(tools),
 		Stream:          true,
 		MaxOutputTokens: 4096, // matches the Anthropic streamer's maxTokens (anthropic.go)
@@ -145,10 +145,23 @@ func (s *ResponsesStreamer) doStream(ctx context.Context, system string, msgs []
 		reqBody.ToolChoice = map[string]any{"type": "function", "name": forceTool}
 	}
 	withFlag := len(reqBody.Tools) > 0 && !s.noParallelFlag.Load()
-	turn, refused, err := s.post(ctx, reqBody, withFlag, onDelta)
-	if !refused {
-		return turn, err
+	turn, refusal, err := s.post(ctx, reqBody, withFlag, onDelta)
+	if withFlag && strings.Contains(refusal, "parallel_tool_calls") {
+		s.dropParallelFlag()
+		withFlag = false
+		turn, refusal, err = s.post(ctx, reqBody, false, onDelta)
 	}
+	// A thinking model wants its reasoning back with every tool call and answers
+	// 400 for a call it no longer remembers. We do not store reasoning, so a
+	// restored conversation has none: say so in its place.
+	if strings.Contains(refusal, "reasoning_text") {
+		reqBody.Input = toResponsesInput(msgs, "(not kept)")
+		turn, _, err = s.post(ctx, reqBody, withFlag, onDelta)
+	}
+	return turn, err
+}
+
+func (s *ResponsesStreamer) dropParallelFlag() {
 	// A gateway that does not know parallel_tool_calls answers 400 naming it,
 	// which would otherwise read as a misconfigured provider on every turn
 	// (rv4-FR-F83). Nothing was streamed, so ask again without it and stop
@@ -157,20 +170,18 @@ func (s *ResponsesStreamer) doStream(ctx context.Context, system string, msgs []
 		slog.Warn("responses provider rejected parallel_tool_calls; sending requests without it from now on",
 			"provider", responsesProvider, "model", s.model)
 	}
-	turn, _, err = s.post(ctx, reqBody, false, onDelta)
-	return turn, err
 }
 
-// post sends one Responses request and reads its stream into a Turn. refused
-// reports a 400 that names parallel_tool_calls on a request that carried it.
-func (s *ResponsesStreamer) post(ctx context.Context, reqBody responsesRequest, withFlag bool, onDelta func(string)) (Turn, bool, error) {
+// post sends one Responses request and reads its stream into a Turn. refusal
+// is the body of a 400, for doStream to see which field the provider objects to.
+func (s *ResponsesStreamer) post(ctx context.Context, reqBody responsesRequest, withFlag bool, onDelta func(string)) (turn Turn, refusal string, err error) {
 	if withFlag {
 		oneCall := false
 		reqBody.ParallelToolCalls = &oneCall
 	}
 	body, err := json.Marshal(reqBody)
 	if err != nil {
-		return Turn{}, false, fmt.Errorf("agent: marshal responses request: %w", err)
+		return Turn{}, "", fmt.Errorf("agent: marshal responses request: %w", err)
 	}
 
 	parent := ctx
@@ -179,7 +190,7 @@ func (s *ResponsesStreamer) post(ctx context.Context, reqBody responsesRequest, 
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, LLMChatURL(s.baseURL, "responses"), bytes.NewReader(body))
 	if err != nil {
-		return Turn{}, false, fmt.Errorf("agent: build responses request: %w", err)
+		return Turn{}, "", fmt.Errorf("agent: build responses request: %w", err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "text/event-stream")
@@ -188,9 +199,9 @@ func (s *ResponsesStreamer) post(ctx context.Context, reqBody responsesRequest, 
 	resp, err := s.client.Do(httpReq)
 	if err != nil {
 		if ctx.Err() != nil {
-			return Turn{}, false, ctx.Err()
+			return Turn{}, "", ctx.Err()
 		}
-		return Turn{}, false, fmt.Errorf("%w: %s", ErrProviderTransient, err.Error())
+		return Turn{}, "", fmt.Errorf("%w: %s", ErrProviderTransient, err.Error())
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -202,9 +213,11 @@ func (s *ResponsesStreamer) post(ctx context.Context, reqBody responsesRequest, 
 			io.Reader
 			io.Closer
 		}{io.TeeReader(resp.Body, &seen), resp.Body}
-		refused := withFlag && resp.StatusCode == http.StatusBadRequest
 		httpErr := providerHTTPError(responsesProvider, resp)
-		return Turn{}, refused && strings.Contains(seen.String(), "parallel_tool_calls"), httpErr
+		if resp.StatusCode == http.StatusBadRequest {
+			refusal = seen.String()
+		}
+		return Turn{}, refusal, httpErr
 	}
 
 	idle := s.idleTimeout
@@ -214,41 +227,14 @@ func (s *ResponsesStreamer) post(ctx context.Context, reqBody responsesRequest, 
 	tick, stop := idleWatchdog(cancel, idle)
 	defer stop()
 
-	turn, err := parseResponsesStream(resp.Body, tick, onDelta)
+	turn, err = parseResponsesStream(resp.Body, tick, onDelta)
 	if err != nil && ctx.Err() != nil {
 		if parent.Err() == nil {
-			return Turn{}, false, ErrUpstreamStall
+			return Turn{}, "", ErrUpstreamStall
 		}
-		return Turn{}, false, parent.Err()
+		return Turn{}, "", parent.Err()
 	}
-	return turn, false, err
-}
-
-func toResponsesInput(msgs []Message) []map[string]any {
-	out := make([]map[string]any, 0, len(msgs))
-	for _, m := range msgs {
-		switch m.Role {
-		case RoleUser:
-			out = append(out, map[string]any{"role": "user", "content": m.Content})
-		case RoleAssistant:
-			if m.ToolCall != nil {
-				args := m.ToolCall.Arguments
-				if args == "" {
-					args = "{}"
-				}
-				out = append(out, map[string]any{
-					"type": "function_call", "call_id": m.ToolCall.ID, "name": m.ToolCall.Name, "arguments": args,
-				})
-			} else {
-				out = append(out, map[string]any{"role": "assistant", "content": m.Content})
-			}
-		case RoleTool:
-			out = append(out, map[string]any{
-				"type": "function_call_output", "call_id": m.ToolCallID, "output": m.Content,
-			})
-		}
-	}
-	return out
+	return turn, "", err
 }
 
 func toResponsesTools(tools []Tool) []map[string]any {

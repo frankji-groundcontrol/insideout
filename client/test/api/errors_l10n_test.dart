@@ -84,7 +84,7 @@ void main() {
   // (github.go), and the status alone says the wrong thing: 400 reads "bad
   // request" and 409 reads "changed elsewhere, refresh", though refreshing
   // changes nothing and the fix for a private repo is installing the App.
-  const repoCodes = <(int, String, String)>[
+  const ownCodes = <(int, String, String)>[
     (400, 'github_repo_not_visible', 'error.githubRepoNotVisible'),
     (400, 'github_repo_url_invalid', 'error.githubRepoUrlInvalid'),
     (409, 'github_repo_already_linked', 'error.githubRepoAlreadyLinked'),
@@ -92,9 +92,16 @@ void main() {
     (400, 'dependency_self', 'error.dependencySelf'),
     (409, 'dependency_cycle', 'error.dependencyCycle'),
     (409, 'dependency_in_tree', 'error.dependencyInTree'),
+    // The coach's refusals.
+    (409, 'conversation_busy', 'error.conversationBusy'),
+    (409, 'conversation_ended', 'error.conversationEnded'),
+    (400, 'conversation_full', 'error.conversationFull'),
+    (409, 'section_changed', 'error.sectionChanged'),
+    (502, 'content_refusal', 'error.contentRefusal'),
+    (504, 'upstream_stall', 'error.upstreamStall'),
   ];
 
-  for (final (status, code, want) in repoCodes) {
+  for (final (status, code, want) in ownCodes) {
     test('$code reads as its own advice, not as a bare $status', () {
       expect(
         key(ApiException('server words', status: status, code: code)),

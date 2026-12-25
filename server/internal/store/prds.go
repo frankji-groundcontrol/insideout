@@ -154,45 +154,9 @@ func (s *Store) GetPrdForMember(ctx context.Context, prdID, viewerID uuid.UUID) 
 func (s *Store) UpdateSections(ctx context.Context, actorID, prdID uuid.UUID, title *string, patch map[string]string, expectedUpdatedAt *time.Time) (*Prd, error) {
 	var updated *Prd
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		prd, err := requirePrdAuthorOrAdmin(ctx, tx, prdID, actorID)
-		if err != nil {
-			return err
-		}
-		if expectedUpdatedAt != nil && !prd.UpdatedAt.Equal(*expectedUpdatedAt) {
-			return ErrConflict
-		}
-		// Text the section already holds is not a write (rv4-FR-F127): the PRD page
-		// sends every section back on each save, so a row stored before the cap (or
-		// by the coach, before the cap bound it) stays savable around its long
-		// section. Changing it to anything over the cap is refused like any write.
-		// Sorted, so which section is named does not depend on map order.
-		for _, k := range slices.Sorted(maps.Keys(patch)) {
-			if v := patch[k]; v != prd.Sections[k] && utf8.RuneCountInString(v) > MaxSectionRunes {
-				return &SectionTooLongError{Section: k}
-			}
-		}
-
-		merged := prd.Sections
-		if merged == nil {
-			merged = emptySections()
-		}
-		for k, v := range patch {
-			merged[k] = v
-		}
-		mergedJSON, err := json.Marshal(merged)
-		if err != nil {
-			return err
-		}
-
-		row := tx.QueryRow(ctx, `
-			UPDATE insideout.prds SET title = COALESCE($2, title), sections = $3::jsonb
-			WHERE id = $1
-			RETURNING `+prdColumns,
-			prdID, title, string(mergedJSON),
-		)
-		var scanErr error
-		updated, scanErr = scanPrd(row)
-		return scanErr
+		var err error
+		updated, err = updateSections(ctx, tx, actorID, prdID, title, patch, expectedUpdatedAt)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -200,7 +164,52 @@ func (s *Store) UpdateSections(ctx context.Context, actorID, prdID uuid.UUID, ti
 	return updated, nil
 }
 
-// requirePrdAuthorOrAdmin locks and returns the PRD row if actorID is its
+// updateSections is UpdateSections inside an open transaction.
+func updateSections(ctx context.Context, tx pgx.Tx, actorID, prdID uuid.UUID, title *string, patch map[string]string, expectedUpdatedAt *time.Time) (*Prd, error) {
+	prd, err := requirePrdAuthorOrAdmin(ctx, tx, prdID, actorID)
+	if err != nil {
+		return nil, err
+	}
+	if expectedUpdatedAt != nil && !prd.UpdatedAt.Equal(*expectedUpdatedAt) {
+		return nil, ErrConflict
+	}
+	// Text the section already holds is not a write (rv4-FR-F127): the PRD page
+	// sends every section back on each save, so a row stored before the cap (or
+	// by the coach, before the cap bound it) stays savable around its long
+	// section. Changing it to anything over the cap is refused like any write.
+	// Sorted, so which section is named does not depend on map order.
+	for _, k := range slices.Sorted(maps.Keys(patch)) {
+		if v := patch[k]; v != prd.Sections[k] && utf8.RuneCountInString(v) > MaxSectionRunes {
+			return nil, &SectionTooLongError{Section: k}
+		}
+	}
+
+	return writeSections(ctx, tx, prdID, title, patch, expectedUpdatedAt)
+}
+
+// writeSections stores patch over the sections as they are now, not as the
+// caller read them: another section saved in between stays.
+func writeSections(ctx context.Context, tx pgx.Tx, prdID uuid.UUID, title *string, patch map[string]string, expectedUpdatedAt *time.Time) (*Prd, error) {
+	if patch == nil {
+		patch = map[string]string{} // nil would be JSON null
+	}
+	patchJSON, err := json.Marshal(patch)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := scanPrd(tx.QueryRow(ctx, `
+		UPDATE insideout.prds SET title = COALESCE($2, title), sections = sections || $3::jsonb
+		WHERE id = $1 AND ($4::timestamptz IS NULL OR updated_at = $4)
+		RETURNING `+prdColumns,
+		prdID, title, string(patchJSON), expectedUpdatedAt,
+	))
+	if expectedUpdatedAt != nil && errors.Is(err, ErrNotFound) {
+		return nil, ErrConflict // someone saved since the caller's read
+	}
+	return updated, err
+}
+
+// requirePrdAuthorOrAdmin returns the PRD row, not locked, if actorID is its
 // author or the workspace's admin and still a member of the workspace (SEC-11:
 // authorship outlives membership); must run inside an open transaction.
 func requirePrdAuthorOrAdmin(ctx context.Context, tx pgx.Tx, prdID, actorID uuid.UUID) (*Prd, error) {

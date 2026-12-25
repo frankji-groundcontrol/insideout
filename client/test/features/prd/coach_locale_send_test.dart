@@ -82,7 +82,6 @@ Future<void> _mount(WidgetTester tester, _StartApi api, String locale) async {
       bio: '',
       keywords: const [],
     );
-  // Below the wide breakpoint the coach column is never built.
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(1400, 900);
   addTearDown(tester.view.reset);
@@ -109,6 +108,9 @@ Future<void> _mount(WidgetTester tester, _StartApi api, String locale) async {
       child: MaterialApp.router(routerConfig: router),
     ),
   );
+  await tester.pumpAndSettle();
+  // The coach waits behind its bubble.
+  await tester.tap(find.byIcon(Icons.chat_bubble));
   await tester.pumpAndSettle();
 }
 

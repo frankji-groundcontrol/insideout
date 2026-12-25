@@ -17,18 +17,6 @@ import (
 // tool calls in one turn).
 const maxToolIterations = 12
 
-// historyLimit is how many past user/assistant text turns are replayed
-// as context on each new message. Tool-call bookkeeping from past turns
-// is deliberately excluded — the model only needs to know what it
-// concluded, not replay its own past tool mechanics, which keeps context
-// compact. Full detail still lives in agent_messages for audit/debugging.
-// `// ponytail: naive last-N; add token-budgeted packing or summarization if sessions blow the context window`
-const historyLimit = 20
-
-// tightenedHistoryLimit is the fallback history window on a context-length
-// auto-tighten retry (§5.2) — one attempt, then surface honestly.
-const tightenedHistoryLimit = 6
-
 // truncatedMarker is appended to a final answer the provider cut off at its
 // output-token cap (stop_reason=max_tokens, surfaced via Turn.Truncated). The
 // partial answer is still persisted, but the marker keeps it from being read —
@@ -102,19 +90,4 @@ func (c *Coach) runLoop(ctx context.Context, actorID, runID uuid.UUID, stage, pr
 		)
 	}
 	return "", fmt.Errorf("%w: exceeded max tool iterations (%d)", ErrLoopInternal, maxToolIterations)
-}
-
-func (c *Coach) loadHistory(ctx context.Context, userID, conversationID uuid.UUID, limit int) ([]llm.Message, error) {
-	// The store filters to user turns and assistant text replies (dropping
-	// tool results and tool-call-only turns) and keeps the newest limit.
-	recent, err := c.store.ListRecentChatMessages(ctx, userID, conversationID, limit)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrLoopInternal, err)
-	}
-
-	var out []llm.Message
-	for _, m := range recent {
-		out = append(out, llm.Message{Role: llm.Role(m.Role), Content: m.Content})
-	}
-	return out, nil
 }

@@ -31,12 +31,15 @@ import (
 // rlsTables maps every RLS table to whether a session without an actor may
 // read it. users (pre-auth login and registration, users.go), ai_runs (the
 // stale-run reaper, 20260721160000) and agent_conversations / agent_messages
-// (the idle-conversation purge, 20261020140000) are: each has a
+// (the idle-conversation purge, 20261020140000) are, and agent_images as far as
+// they were never sent (their purge, 20261225230000): each has a
 // `insideout.current_user_id() IS NULL` policy clause on purpose.
 var rlsTables = map[string]bool{
 	"agent_conversations":      true,
 	"agent_files":              false,
+	"agent_images":             true,
 	"agent_messages":           true,
+	"agent_prd_writes":         false,
 	"ai_runs":                  true,
 	"ideas":                    false,
 	"prd_commits":              false,
@@ -146,7 +149,11 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	_, err = st.CreatePrdCommit(ctx, member.ID, prd.ID, "walk commit", "walkers", "", nil, "")
 	must("prd commit", err)
 	file := "walk file"
-	must("agent file", st.SaveAgentState(ctx, member.ID, conv.ID, 0, nil, map[string]*string{"walk.md": &file}))
+	must("agent file", st.SaveAgentState(ctx, member.ID, conv.ID, 0, coachStep("walk reply"), map[string]*string{"walk.md": &file}))
+	_, err = st.DraftSection(ctx, member.ID, conv.ID, prd.ID, "goals", "walk goal", "")
+	must("agent prd write", err)
+	_, err = st.InsertAgentImage(ctx, member.ID, conv.ID, []byte("walk picture"), 1, 1)
+	must("agent image", err)
 	_, err = st.InsertAgentMessage(ctx, member.ID, conv.ID, "user", "walk message", nil, nil, nil)
 	must("agent message", err)
 	_, err = st.CreateAIRun(ctx, ws.ID, &conv.ID, member.ID, "walk prompt")

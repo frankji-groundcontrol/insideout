@@ -95,8 +95,7 @@ class _StartApi extends ApiClient {
       existing;
 }
 
-/// Opens the PRD page as [viewer] (the signed-in user), with the coach column
-/// beside the desk.
+/// Opens the PRD page as [viewer] (the signed-in user), with the coach open.
 Future<void> _mount(
   WidgetTester tester,
   _StartApi api, {
@@ -113,8 +112,7 @@ Future<void> _mount(
       bio: '',
       keywords: const [],
     );
-  // setSurfaceSize leaves MediaQuery at 800x600, below the wide breakpoint,
-  // where the coach sits under the desk and is never built: resize the view.
+  // setSurfaceSize leaves MediaQuery at 800x600: resize the view itself.
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(1400, 900);
   addTearDown(tester.view.reset);
@@ -141,6 +139,9 @@ Future<void> _mount(
       child: MaterialApp.router(routerConfig: router),
     ),
   );
+  await tester.pumpAndSettle();
+  // The coach waits behind its bubble.
+  await tester.tap(find.byIcon(Icons.chat_bubble));
   await tester.pumpAndSettle();
 }
 
@@ -225,16 +226,16 @@ void main() {
     await tester.tap(find.text('Start coaching'));
     await tester.pumpAndSettle();
 
-    // CoachQuote draws a message between typographic quotes.
-    expect(find.text('“We are two people”'), findsOneWidget);
+    expect(find.text('We are two people'), findsOneWidget);
   });
 
   testWidgets(
-    'a plain member who did not write the PRD keeps only the sentence',
+    'a plain member who did not write the PRD reads why they cannot coach it',
     (tester) async {
       await _mount(tester, _StartApi(role: 'member'));
 
-      expect(find.text(_sentence), findsOneWidget);
+      expect(find.textContaining('Only the author'), findsOneWidget);
+      expect(find.text(_sentence), findsNothing);
       expect(find.text('Start coaching'), findsNothing);
     },
   );

@@ -1,0 +1,20 @@
+{
+  "name": "insideout-coach-agent",
+  "private": true,
+  "type": "module",
+  "description": "The coach as an agent in a Web Worker. Built into ../web/coach/worker.js; see README.md.",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.11.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "just-bash": "3.6.5"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -11,6 +11,8 @@ import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
 import 'package:provider/provider.dart';
 
+import 'coach_agent_harness.dart' show sendAllowed;
+
 // Two findings as agent/critic.go CriticFinding marshals them; the first
 // carries a suggestion, the second does not.
 const _findings =
@@ -200,7 +202,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('no measurable objective'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
     await tester.pumpAndSettle();
     expect(find.textContaining('segment is unnamed'), findsOneWidget);
   });
@@ -283,24 +285,23 @@ void main() {
     expect(find.textContaining('segment is unnamed'), findsOneWidget);
   });
 
-  testWidgets(
-    '75s idle stream surfaces the error and re-enables the composer',
-    (tester) async {
-      await _pumpCoach(tester, _StallingApi());
+  testWidgets('75s idle stream surfaces the error and allows sending again', (
+    tester,
+  ) async {
+    await _pumpCoach(tester, _StallingApi());
 
-      await tester.enterText(find.byType(TextField), 'hello');
-      await tester.tap(find.byIcon(Icons.send));
-      await tester.pump();
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pump();
 
-      expect(find.textContaining('Network problem'), findsNothing);
-      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    expect(find.textContaining('Network problem'), findsNothing);
+    expect(sendAllowed(tester), isFalse);
 
-      await tester.pump(const Duration(seconds: 75));
+    await tester.pump(const Duration(seconds: 75));
 
-      expect(find.textContaining('Network problem'), findsOneWidget);
-      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
-    },
-  );
+    expect(find.textContaining('Network problem'), findsOneWidget);
+    expect(sendAllowed(tester), isTrue);
+  });
 
   testWidgets('a stream event resets the 75s idle timer', (tester) async {
     await _pumpCoach(

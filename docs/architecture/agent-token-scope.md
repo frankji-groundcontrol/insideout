@@ -54,9 +54,9 @@ rule, not the MCP binary's.
 
 ## What each scope may do
 
-The agent scope is exactly the routes the MCP tools call and the three the
-browser coach's worker uses, minus the human-only ones below, nothing wider: 55
-of the 89 authenticated routes (the mint route included). A route joins the
+The agent scope is exactly the routes the MCP tools call and the ten the
+browser coach's worker uses, minus the human-only ones below, nothing wider: 62
+of the 101 authenticated routes (the mint route included). A route joins the
 agent list only when a tool needs it.
 
 Agent-allowed: `GET /me`; workspaces (list, create, join, read
@@ -72,7 +72,9 @@ a node's owner history `GET /roadmap/{nid}/assignments`, add, update, move,
 dependencies, guide, progress, the ordered steps `GET /projects/{pid}/roadmap/steps`,
 evidence read) and
 the four AI build/expand routes; repo bind and GitHub sync;
-`agent/context`, `agent/checkpoint`, `agent/propose`; the presence snapshot.
+`agent/context`, `agent/checkpoint`, `agent/propose`; the presence snapshot;
+the caller's own coach conversation (its model route, state, messages, PRD search,
+recorded read, section draft and summary) and the list of their chats on a PRD.
 
 Three agent-allowed routes refuse an agent token part of the way, in the handler,
 with the same 403 `agent_scope_denied` (rv5-FEAT-02): `POST /prds/{id}/build/confirm`
@@ -90,13 +92,14 @@ an owner change inside the delegate's subtree. A root-scoped token must name a
 node inside its root, and refuses a proposal with no node. Deciding stays a
 plan writer's, on the human-only route.
 
-Human-only (the other 34): delegating a node and handing it back
+Human-only (the other 39, and part of the status route): delegating a node and handing it back
 (`POST /roadmap/{nid}/delegate`, `POST /roadmap/{nid}/handback`, owner
 decision 4); proposal decision (`POST /agent/proposals/{uid}/decision`);
 Commit (`POST /prds/{id}/commit`); all six `/admin/*` routes (`signup_mode`,
 `invite_*`, the mail probe); every `DELETE` (ideas, roadmap nodes, projects,
-updates, workspaces, members); member roles; `PATCH /me`; the coach
-conversation routes; evidence entry and validation; the SSE streams and cursor;
+updates, workspaces, members, coach chats); member roles; `PATCH /me`; the other
+coach conversation routes (among them starting and renaming a chat, undoing
+what the coach wrote, and uploading and reading pictures); evidence entry and validation; the SSE streams and cursor;
 the reads no tool calls (`GET /ideas/{iid}` and a workspace's member list); `POST /prds/{id}/status` to `approved` or `rejected` (a workspace-admin
 review gate, so an agent holding an admin's token cannot approve its own
 submission); and `POST /agent/token`.

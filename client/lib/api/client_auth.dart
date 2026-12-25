@@ -28,6 +28,19 @@ mixin _AuthVerbs on _ApiCore {
     return _parse(res, (d) => UserProfile.fromJson(d as Map<String, dynamic>));
   }
 
+  /// A 15-minute token for the coach agent in this browser. It cannot commit,
+  /// approve, delegate or delete.
+  Future<({String token, String expiresAt})> agentToken() async {
+    final res = await _dio.post('/agent/token', data: const {});
+    return _parse(
+      res,
+      (d) => (
+        token: d['accessToken'] as String,
+        expiresAt: d['expiresAt'] as String,
+      ),
+    );
+  }
+
   /// Requests a magic-link email for [email]. Always resolves when the
   /// server accepts the request — the server answers 200 regardless of
   /// whether the account exists — with its mail word (PARA-05): `accepted`

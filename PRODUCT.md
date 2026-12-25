@@ -194,6 +194,27 @@ only with clear user control. Candidate facts belong to the current PRD and
 Product Branch by default so competing hypotheses cannot silently borrow one
 another's evidence.
 
+The Coach may look up other PRDs in the same workspace that the person can
+already open, when doing so helps. Every reply shows which ones it read. What
+another PRD says is not a fact about this one: the Coach says what it found and
+asks, and carries it over only when the person agrees.
+
+### One set of actions, two ways in
+
+People can work with an agent in two ways: the Coach in the browser, and an agent
+of their own through the CLI or MCP. Both offer the same actions under the same
+permission rules, as the person using them, so neither can do what the other is
+refused:
+
+| Action | Rule |
+| --- | --- |
+| Read what the person can open | no approval; the sources are shown |
+| Draft the open PRD | no approval; the draft stays editable |
+| Change anything else | the person confirms first |
+| Commit, decide a proposal, delegate, delete | the person only, never an agent |
+
+This is the target. Today the Coach reads PRDs and drafts the open one.
+
 ## Product version control
 
 InsideOut teaches Git-shaped product thinking through accessible language:

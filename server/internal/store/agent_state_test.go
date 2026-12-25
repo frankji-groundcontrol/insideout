@@ -108,15 +108,17 @@ func TestAgentState_BelongsToItsOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := mkUser(t, st)
-	got, err := st.GetAgentState(ctx, other.ID, conv.ID)
-	if err != nil || len(got.Messages) != 0 || len(got.Files) != 0 {
-		t.Fatalf("another user reads %+v, %v", got, err)
+	if got, err := st.GetAgentState(ctx, other.ID, conv.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another user reads %+v, %v, want ErrNotFound", got, err)
+	}
+	if err := st.SaveAgentSummary(ctx, other.ID, conv.ID, 0, 1, "theirs"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("another user's summary = %v, want it refused", err)
 	}
 	if err := st.SaveAgentState(ctx, other.ID, conv.ID, 1, steps("theirs"), nil); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("another user's save = %v, want ErrNotFound", err)
 	}
 	// The table's own policy, without the store's owner check in front of it.
-	err = st.withUserContext(ctx, other.ID, func(tx pgx.Tx) error {
+	err := st.withUserContext(ctx, other.ID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO insideout.agent_files (conversation_id, path, content) VALUES ($1, 'x', 'x')`, conv.ID)
 		return err
 	})

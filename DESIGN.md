@@ -196,8 +196,9 @@ Web loads faces from `client/web/index.html` and gates the first frame in
 ## Layout
 
 Squared blocks on a field. Home is an index block plus a giant numeral with
-workspace blocks beside it. Ideas is a type wall and poster blocks. PRD +
-Coach is a split desk. Commit is a centered fanned stack. Roadmap is Now /
+workspace blocks beside it. Ideas is a type wall and poster blocks. The PRD
+page is one column; the Coach is a bubble over it that opens a window to move,
+resize and close, full screen on a phone. Commit is a centered fanned stack. Roadmap is Now /
 Next / Later shade bands that still hold item blocks. Signed-in chrome is a
 bottom dock. Locale and theme stay in the top-right cluster. Signed-in read
 surfaces constrain their content column to 1120 (`contentMaxWidth`) on wide
@@ -295,7 +296,7 @@ informational is a block.
 - Do build dialogs, buttons, fields, banners, and read states from the
   `theme/block_*` primitives — never stock `AlertDialog`, floating-label
   `TextField`s, bare `IconButton`s, or round spinners.
-- Do use the serif only in the Coach column.
+- Do use the serif only in the Coach window.
 - Do keep zh-CN and en-US as separate strings.
 
 ### Don't

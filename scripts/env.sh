@@ -63,6 +63,7 @@ report_defaults() {
     "INSIDEOUT_LLM_BASE_URL|https://api.anthropic.com/v1|Go server LLM endpoint (include /v1 yourself)" \
     "INSIDEOUT_LLM_MODEL|claude-sonnet-4-20250514|Go server LLM model (ignored by the offline coach)" \
     "INSIDEOUT_LLM_SCHEMA|messages|Go server LLM wire format: messages or responses" \
+    "INSIDEOUT_LLM_IMAGES|decided by the model name (on for deepseek-flash and claude-*)|Go server; 1 = the model can look at pictures, 0 = it cannot" \
     "INSIDEOUT_MAIL_API_KEY|empty (mail dev mode — recipient+subject logged, not sent)|Go server; Resend key for magic-link + password-reset email" \
     "INSIDEOUT_MAIL_DEV_BODY|off (dev mail logs omit bodies)|Go server; exactly '1' logs full bodies incl. magic links" \
     "INSIDEOUT_MAIL_FROM|InsideOut <onboarding@resend.dev>|Go server; Resend-verified sender for auth email" \
@@ -196,6 +197,10 @@ do_check() {
   case "${INSIDEOUT_LLM_SCHEMA:-messages}" in
     messages|responses) : ;;
     *) fail INSIDEOUT_LLM_SCHEMA "'$INSIDEOUT_LLM_SCHEMA' — must be messages or responses" ;;
+  esac
+  case "${INSIDEOUT_LLM_IMAGES:-}" in
+    ''|0|1) : ;;
+    *) fail INSIDEOUT_LLM_IMAGES "'$INSIDEOUT_LLM_IMAGES' — must be 1, 0 or empty" ;;
   esac
   case "${INSIDEOUT_LLM_BASE_URL:-https://}" in
     http://*|https://*) : ;;

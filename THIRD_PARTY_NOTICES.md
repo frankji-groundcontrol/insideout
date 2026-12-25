@@ -63,6 +63,13 @@ The Roboto Project Authors (Roboto) and The Noto Project Authors (the other 138)
 The native builds bundle Noto Sans SC and Noto Serif SC under the same license
 (`client/assets/fonts/OFL.txt`).
 
+## The coach agent in the web client
+
+The Go binaries do not contain it. The web client serves `client/web/coach/worker.js`,
+which bundles Pi (MIT), just-bash (Apache-2.0) and their dependencies. Their names,
+versions and license texts are in `client/web/coach/LICENSES.txt`, written by the
+same build.
+
 ## License texts
 
 ### MIT

@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
@@ -82,17 +83,23 @@ func detachedContext(ctx context.Context) (context.Context, context.CancelFunc) 
 }
 
 type Coach struct {
+	// SeesImages is whether the model can look at pictures. Off, it is told that
+	// there are some. Set it before the coach is used.
+	SeesImages bool
+
 	store        *store.Store
 	streamer     llm.ChatStreamer
 	log          *slog.Logger
 	dispatch     *dispatcher
-	queueWait    time.Duration // permit queue timeout, surfaced as the 503 retry hint
-	turnDeadline time.Duration // total wall-clock bound on one turn (see defaultTurnDeadline)
+	queueWait    time.Duration  // permit queue timeout, surfaced as the 503 retry hint
+	turnDeadline time.Duration  // total wall-clock bound on one turn (see defaultTurnDeadline)
+	notesRetry   time.Duration  // wait before the first retry of failed notes; four times longer each time
+	background   sync.WaitGroup // notes being made after their turn ended
 }
 
 func New(st *store.Store, streamer llm.ChatStreamer, log *slog.Logger) *Coach {
 	maxConcurrent, queueWait := aiConcurrencyLimits()
-	return &Coach{store: st, streamer: streamer, log: log, dispatch: newDispatcher(maxConcurrent, queueWait), queueWait: queueWait, turnDeadline: turnDeadlineFromEnv()}
+	return &Coach{store: st, streamer: streamer, log: log, dispatch: newDispatcher(maxConcurrent, queueWait), queueWait: queueWait, turnDeadline: turnDeadlineFromEnv(), notesRetry: 2 * time.Second}
 }
 
 // HandleMessage implements the api.Coach interface. Rate-limit and
@@ -139,6 +146,7 @@ func (c *Coach) HandleMessage(w http.ResponseWriter, r *http.Request, conversati
 		return
 	}
 	c.closeTurn(t, finalText)
+	c.notesLater(t)
 }
 
 // finalizeDoneMarker is the exact line a finalize report must END with for

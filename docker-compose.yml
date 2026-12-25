@@ -67,6 +67,7 @@ services:
       INSIDEOUT_LLM_API_KEY: ${INSIDEOUT_LLM_API_KEY:-}
       INSIDEOUT_LLM_MODEL: ${INSIDEOUT_LLM_MODEL:-claude-sonnet-4-20250514}
       INSIDEOUT_LLM_SCHEMA: ${INSIDEOUT_LLM_SCHEMA:-messages}
+      INSIDEOUT_LLM_IMAGES: ${INSIDEOUT_LLM_IMAGES:-}
       # AI turn concurrency ceiling / how long a queued turn waits before
       # rejection / wall-clock bound on one whole turn (empty = server
       # defaults 4 / 15s / 12m; the server treats an empty value as unset).

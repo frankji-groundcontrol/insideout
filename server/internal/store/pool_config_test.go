@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -89,5 +90,31 @@ func TestPoolConfig_PgbouncerModeKeepsTheSimpleProtocol(t *testing.T) {
 	}
 	if plain.ConnConfig.DefaultQueryExecMode == pgx.QueryExecModeSimpleProtocol {
 		t.Error("a DSN without pgbouncer=true must keep pgx's default protocol")
+	}
+}
+
+// Behind a pooler pgx names no parameter types by itself: an ID list or a map
+// once failed every roadmap query there.
+func TestPool_ListsAndMapsAreParametersWithAPgbouncerURL(t *testing.T) {
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		t.Skip("DATABASE_URL not set")
+	}
+	sep := "?"
+	if strings.Contains(url, "?") {
+		sep = "&"
+	}
+	pool, err := openPool(context.Background(), url+sep+"pgbouncer=true", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	id := uuid.New()
+	var ok bool
+	err = pool.QueryRow(context.Background(),
+		`SELECT $1::uuid = ANY($2) AND $3::jsonb->>'a' = 'b'`,
+		id, []uuid.UUID{uuid.New(), id}, map[string]string{"a": "b"}).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("got %v, %v", ok, err)
 	}
 }

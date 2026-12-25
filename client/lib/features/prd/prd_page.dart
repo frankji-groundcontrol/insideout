@@ -7,15 +7,19 @@ import '../../api/client.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/loop_focus.dart';
-import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_state.dart';
-import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
+import 'coach_conversation.dart';
+import 'coach_history.dart';
 import 'coach_panel.dart';
+import 'coach_side.dart';
+import 'coach_window.dart';
 import 'prd_build_flow.dart';
 import 'prd_desk.dart';
+import 'prd_editors.dart';
 import 'snapshot_flow.dart';
+import 'unsaved_edits.dart';
 
 class PrdPage extends StatefulWidget {
   const PrdPage({super.key, required this.id});
@@ -26,30 +30,30 @@ class PrdPage extends StatefulWidget {
   State<PrdPage> createState() => _PrdPageState();
 }
 
-class _PrdPageState extends State<PrdPage> {
+class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
+  @override
+  String get prdId => widget.id;
+
   Prd? prd;
-  Conversation? conversation;
   // The viewer's role in the PRD's workspace; null until it is known.
   String? myRole;
-  List<ChatMessage> messages = [];
   Object? error;
   bool loading = true;
-  final titleCtrl = TextEditingController();
-  final sectionCtrls = <String, TextEditingController>{};
+  final editors = PrdEditors();
+  late final HasEdits _hasEdits = editors.holdsEdits;
 
   @override
   void initState() {
     super.initState();
     context.read<LoopFocus>().rememberPrd(widget.id);
+    watchEdits(_hasEdits);
     _load();
   }
 
   @override
   void dispose() {
-    titleCtrl.dispose();
-    for (final c in sectionCtrls.values) {
-      c.dispose();
-    }
+    unwatchEdits(_hasEdits);
+    editors.dispose();
     super.dispose();
   }
 
@@ -65,13 +69,7 @@ class _PrdPageState extends State<PrdPage> {
       // seeding the focus store for a departed page is the race 2bb4999
       // closed for onStageChanged — nothing below runs once unmounted.
       if (!mounted) return;
-      titleCtrl.text = loaded.title;
-      for (final key in prdSectionKeys) {
-        sectionCtrls[key]?.dispose();
-        sectionCtrls[key] = TextEditingController(
-          text: loaded.sections[key] ?? '',
-        );
-      }
+      editors.show(loaded);
       focus.rememberWorkspace(loaded.workspaceId);
       if (loaded.projectId != null) {
         focus.rememberProject(
@@ -108,18 +106,63 @@ class _PrdPageState extends State<PrdPage> {
     } catch (_) {}
   }
 
+  /// Saves what the person changed; without a change there is no request.
   Future<void> _save({bool titleOnly = false}) async {
-    final sections = titleOnly
-        ? <String, String>{}
-        : {for (final e in sectionCtrls.entries) e.key: e.value.text};
-    await guardWrite(context, () async {
-      final updated = await context.read<Session>().api.updatePrd(
-        widget.id,
-        title: titleCtrl.text.trim(),
-        sections: titleOnly ? null : sections,
+    final title = editors.editedTitle;
+    final edited = !titleOnly && editors.edited.isNotEmpty;
+    if (title == null && !edited) return;
+    await guardWrite(
+      context,
+      () => edited
+          ? _sendEdits(title: title, seen: {...editors.conflicts})
+          : _send(title: title, sections: const {}),
+    );
+  }
+
+  /// Sends the edited sections, after a look at the stored PRD: one changed
+  /// there meanwhile waits for the person's choice instead of being replaced,
+  /// unless they have [seen] that version.
+  Future<void> _sendEdits({
+    String? title,
+    Map<String, String> seen = const {},
+  }) async {
+    showPrd(await context.read<Session>().api.getPrd(widget.id));
+    if (!mounted) return;
+    final mine = editors.edited
+      ..removeWhere((key, _) => editors.conflicts[key] != seen[key]);
+    if (title != null || mine.isNotEmpty) {
+      await _send(title: title, sections: mine);
+    }
+  }
+
+  Future<void> _send({
+    String? title,
+    required Map<String, String> sections,
+  }) async {
+    editors.sending = sections;
+    try {
+      showPrd(
+        await context.read<Session>().api.updatePrd(
+          widget.id,
+          title: title,
+          sections: sections.isEmpty ? null : sections,
+        ),
       );
-      if (mounted) setState(() => prd = updated);
-    });
+    } finally {
+      editors.sending = const {};
+    }
+  }
+
+  /// Before a message goes out, so the coach reads what the person wrote.
+  /// Sections in conflict stay out of it.
+  Future<bool> _saveForCoach() async {
+    if (editors.edited.isEmpty) return true;
+    return guardWrite(context, _sendEdits);
+  }
+
+  @override
+  void showPrd(Prd fresh) {
+    if (mounted && editors.show(fresh)) setState(() => prd = fresh);
   }
 
   Future<void> _snapshot() => showSnapshotRevision(context, prdId: widget.id);
@@ -135,170 +178,117 @@ class _PrdPageState extends State<PrdPage> {
     return myRole != 'member' || me == null || author == null || me == author;
   }
 
-  Future<void> _startCoach() async {
-    final api = context.read<Session>().api;
-    // The coach speaks the language the app is running in.
-    final locale = context.read<Appearance>().locale;
-    await guardWrite(context, () async {
-      final conv = await api.startPrdConversation(widget.id, locale);
-      // A resumed one (say, begun in another tab) already has a history.
-      final msgs = await api.listMessages(conv.id);
-      if (!mounted) return;
-      setState(() {
-        conversation = conv;
-        messages = msgs;
-      });
-    });
-  }
-
-  // The server writes the stage only on confirm (POST /conversations/{id}
-  // /stage); its answer is the conversation with the proposal cleared.
-  Future<void> _confirmStage() =>
-      _answerStage((api, id, stage) => api.confirmConversationStage(id, stage));
-
-  // Declining is a write too (rv4-CLOSE-03): the server clears the proposal and
-  // what was parked with it, so a reload cannot bring the card back. A decline
-  // it did not record leaves the card up.
-  Future<void> _declineStage() =>
-      _answerStage((api, id, stage) => api.declineConversationStage(id, stage));
-
-  bool _answering = false;
-
-  Future<void> _answerStage(
-    Future<Conversation> Function(ApiClient api, String id, String stage)
-    answer,
-  ) async {
-    final conv = conversation;
-    final pending = conv?.pendingStage;
-    if (conv == null || pending == null || _answering) return;
-    _answering = true; // a second tap would meet the 409 the first one made
-    try {
-      await guardWrite(context, () async {
-        final settled = await answer(
-          context.read<Session>().api,
-          conv.id,
-          pending,
-        );
-        if (mounted) setState(() => conversation = settled);
-      });
-    } finally {
-      _answering = false;
-    }
-  }
-
-  // The stored conversation carries what the confirm card must be honest
-  // about (a skipped critic review) and the stored messages are the
-  // transcript; fetch both when a turn ends. A failed refresh keeps what the
-  // page has: the next turn asks again.
-  Future<void> _refreshConversation() async {
-    final conv = conversation;
-    if (conv == null) return;
-    final api = context.read<Session>().api;
-    try {
-      final fresh = await api.getConversation(conv.id);
-      final msgs = await api.listMessages(conv.id);
-      if (mounted) {
-        setState(() {
-          conversation = fresh;
-          messages = msgs;
-        });
-      }
-    } catch (_) {}
-  }
-
   Future<void> _requestReview() async {
     await guardWrite(context, () async {
       final updated = await context.read<Session>().api.updatePrdStatus(
         widget.id,
         'reviewing',
       );
-      if (mounted) setState(() => prd = updated);
+      showPrd(updated);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= Cobalt.bpWide;
     final desk = loading
         ? const BlockLoading()
         : error != null && prd == null
         ? BlockError(error: error, onRetry: _load)
-        : (wide
-              ? Row(
-                  children: [
-                    Expanded(flex: 3, child: _prdColumn()),
-                    Expanded(flex: 2, child: _coach()),
-                  ],
-                )
-              : ListView(
-                  children: [
-                    _prdColumn(embedded: true),
-                    // 640, not 520: the coach chrome (header + prompt blocks +
-                    // composer + dock clearance) leaves the quote list a real
-                    // viewport instead of a negative one.
-                    SizedBox(height: 640, child: _coach()),
-                  ],
-                ));
+        : Stack(
+            children: [
+              Positioned.fill(child: _prdColumn()),
+              Positioned.fill(child: _coachWindow()),
+            ],
+          );
     return AppScaffold(body: desk);
   }
 
-  Widget _coach() {
-    return CoachPanel(
-      prdId: widget.id,
-      conversation: conversation,
-      messages: messages,
-      onStart: _canStartCoach ? _startCoach : null,
-      onPrdUpdated: () async {
-        final fresh = await context.read<Session>().api.getPrd(widget.id);
-        if (!mounted) return;
-        for (final key in prdSectionKeys) {
-          sectionCtrls[key]?.text = fresh.sections[key] ?? '';
-        }
-        setState(() => prd = fresh);
-      },
-      onStageChanged: (stage) {
-        // A stage frame can land after the member left the PRD; the page
-        // is gone, so there is nothing to move.
-        if (!mounted) return;
-        final convNow = conversation;
-        if (convNow == null) return;
-        // The frame carries a proposal, not a done deal: the confirmed
-        // stage moves only on confirm, so a refresh cannot revert it.
-        setState(() => conversation = convNow.copyWith(pendingStage: stage));
-      },
-      onConfirmStage: _confirmStage,
-      onDeclineStage: _declineStage,
-      onTurnDone: _refreshConversation,
-      onMessage: (m) => setState(() => messages = [...messages, m]),
-      onMessageDropped: (m) => setState(
-        () => messages = [
-          for (final x in messages)
-            if (!identical(x, m)) x,
-        ],
+  /// The coach wrote to the PRD: show it. What the person is still editing
+  /// stays, and wins when they save. A failed read is made up for by the next.
+  Future<void> _refreshPrd() async {
+    try {
+      showPrd(await context.read<Session>().api.getPrd(widget.id));
+    } catch (_) {}
+  }
+
+  Widget _coachWindow() {
+    final chat = conversation;
+    return CoachWindow(
+      replies: messages.where((m) => m.role != 'user').length,
+      chatTitle: chat?.title,
+      onNewChat: _canStartCoach && chat != null && messages.isNotEmpty
+          ? newChat
+          : null,
+      busy: coachBusy,
+      chats: chat == null
+          ? null
+          : (back) => CoachHistory(
+              load: (search) => context.read<Session>().api.listConversations(
+                widget.id,
+                search: search,
+              ),
+              openId: chat.id,
+              busy: coachBusy,
+              onOpen: openChat,
+              onRename: renameChat,
+              onDelete: deleteChat,
+              onBack: back,
+            ),
+      child: CoachSide(
+        conversation: chat,
+        messages: messages,
+        onPrdDrafted: _refreshPrd,
+        onMessage: addMessage,
+        onMessageDropped: dropMessage,
+        onTurnDone: () => Future.wait([_refreshPrd(), refreshConversation()]),
+        onBeforeSend: _saveForCoach,
+        onBusy: setCoachBusy,
+        onUndoWrite: undoWrite,
+        classic: _classicCoach,
       ),
     );
   }
 
-  Widget _prdColumn({bool embedded = false}) {
+  Widget _classicCoach() => CoachPanel(
+    key: ValueKey(conversation?.id),
+    prdId: widget.id,
+    conversation: conversation,
+    messages: messages,
+    onStart: _canStartCoach ? startCoach : null,
+    onPrdUpdated: _refreshPrd,
+    onStageChanged: proposeStage,
+    onConfirmStage: confirmStage,
+    onDeclineStage: declineStage,
+    onTurnDone: refreshConversation,
+    onMessage: addMessage,
+    onMessageDropped: dropMessage,
+    onBeforeSend: _saveForCoach,
+    onBusy: setCoachBusy,
+    onUndoWrite: undoWrite,
+  );
+
+  Widget _prdColumn() {
     return PrdDeskColumn(
-      embedded: embedded,
       prdId: widget.id,
       prd: prd,
-      titleCtrl: titleCtrl,
-      sectionCtrls: sectionCtrls,
+      titleCtrl: editors.title,
+      sectionCtrls: editors.sections,
       onSave: _save,
       onSaveTitle: () => _save(titleOnly: true),
       onRequestReview: _requestReview,
       onSnapshot: _snapshot,
       onBuild: _build,
       canDecide: myRole == null || myRole == 'admin',
+      conflicts: editors.conflicts,
+      onUseOther: (key) => setState(() => editors.use(key)),
+      onKeepMine: (key) => setState(() => editors.keep(key)),
       onStatus: (status) async {
         await guardWrite(context, () async {
           final updated = await context.read<Session>().api.updatePrdStatus(
             widget.id,
             status,
           );
-          if (mounted) setState(() => prd = updated);
+          showPrd(updated);
         });
       },
     );

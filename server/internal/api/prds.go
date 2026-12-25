@@ -115,20 +115,25 @@ func (s *Server) handleUpdatePrd(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prd, err := s.store.UpdateSections(r.Context(), userID, pid, req.Title, req.Sections, nil) // manual save: no CAS, the human always wins
-	// The store owns the section cap (rv4-FR-F127); its message is the 400.
-	var capErr *store.SectionTooLongError
-	if errors.As(err, &capErr) {
-		httpx.WriteError(w, http.StatusBadRequest, capErr.Error(), "", nil)
-		return
-	}
 	if err != nil {
-		s.writeStoreError(w, "update prd sections", err, errMsgs{
+		s.writePrdWriteError(w, "update prd sections", err, errMsgs{
 			store.ErrNotFound:  "PRD not found",
 			store.ErrForbidden: "only the author or a workspace admin can edit this PRD",
 		})
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, prdResponse(*prd))
+}
+
+// writePrdWriteError answers a refused section write. The store owns the
+// section cap (rv4-FR-F127); its message is the 400.
+func (s *Server) writePrdWriteError(w http.ResponseWriter, op string, err error, msgs errMsgs) {
+	var capErr *store.SectionTooLongError
+	if errors.As(err, &capErr) {
+		httpx.WriteError(w, http.StatusBadRequest, capErr.Error(), "", nil)
+		return
+	}
+	s.writeStoreError(w, op, err, msgs)
 }
 
 type revisionView struct {
@@ -310,5 +315,5 @@ func (s *Server) handleGetPrdConversation(w http.ResponseWriter, r *http.Request
 		s.writeStoreError(w, "get prd conversation", err, errMsgs{store.ErrNotFound: "no coach conversation for this PRD"})
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, conversationResponse(*conv))
+	httpx.WriteJSON(w, http.StatusOK, s.conversationResponse(*conv))
 }

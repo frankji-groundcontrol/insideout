@@ -10,6 +10,8 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import 'prd_desk_actions.dart';
+import 'prd_section_conflict.dart';
+import 'prd_section_field.dart';
 
 /// Lock D — left half of the split desk: large type, section cards, not type-rows.
 class PrdDeskColumn extends StatelessWidget {
@@ -26,13 +28,11 @@ class PrdDeskColumn extends StatelessWidget {
     required this.onBuild,
     required this.onStatus,
     this.canDecide = true,
-    this.embedded = false,
+    this.conflicts = const {},
+    this.onUseOther,
+    this.onKeepMine,
   });
 
-  /// True when the page's own list already scrolls (the stacked phone
-  /// layout): the column then lays out at full height instead of scrolling
-  /// inside a fixed box, where a touch drag over it never moved the page.
-  final bool embedded;
   final String prdId;
   final Prd? prd;
   final TextEditingController titleCtrl;
@@ -48,6 +48,11 @@ class PrdDeskColumn extends StatelessWidget {
   /// menu then withholds Approved and Rejected, which the server would refuse.
   final bool canDecide;
 
+  /// The other version of each section changed while it was being edited here.
+  final Map<String, String> conflicts;
+  final ValueChanged<String>? onUseOther;
+  final ValueChanged<String>? onKeepMine;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
@@ -58,7 +63,7 @@ class PrdDeskColumn extends StatelessWidget {
     // broke mid-word) and the review button goes under the title field
     // instead of squeezing it to a sliver.
     final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
-    final titleField = _FlatEditor(
+    final titleField = FlatEditor(
       controller: titleCtrl,
       style: theme.textTheme.headlineLarge!,
       maxLines: 1,
@@ -75,13 +80,11 @@ class PrdDeskColumn extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
         child: ListView(
-          shrinkWrap: embedded,
-          physics: embedded ? const NeverScrollableScrollPhysics() : null,
-          padding: EdgeInsets.fromLTRB(
+          padding: const EdgeInsets.fromLTRB(
             Cobalt.space6,
             64,
             Cobalt.space6,
-            embedded ? Cobalt.space4 : ProductDock.clearance,
+            ProductDock.clearance,
           ),
           children: [
             Text(
@@ -149,34 +152,47 @@ class PrdDeskColumn extends StatelessWidget {
               canDecide: canDecide,
             ),
             const SizedBox(height: Cobalt.space6),
-            for (final key in prdSectionKeys)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Cobalt.space4),
-                child: FieldCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.t('prd.sections.$key'),
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: Cobalt.space2),
-                      Divider(
-                        height: Cobalt.borderDivider,
-                        thickness: Cobalt.borderDivider,
-                        color: palette.strokeSubtle,
-                      ),
-                      const SizedBox(height: Cobalt.space2),
-                      _FlatEditor(
-                        controller: sectionCtrls[key],
-                        style: theme.textTheme.bodyLarge!,
-                        hint: l10n.t('prd.sectionHint.$key'),
-                        minLines: 3,
-                        maxLines: null,
-                      ),
-                    ],
-                  ),
-                ),
+            for (final key in prdSectionKeys) _section(context, key),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _section(BuildContext context, String key) {
+    final l10n = context.watch<Appearance>();
+    final theme = Theme.of(context);
+    final other = conflicts[key];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Cobalt.space4),
+      child: FieldCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.t('prd.sections.$key'),
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: Cobalt.space2),
+            Divider(
+              height: Cobalt.borderDivider,
+              thickness: Cobalt.borderDivider,
+              color: Cobalt.of(context).strokeSubtle,
+            ),
+            const SizedBox(height: Cobalt.space2),
+            FlatEditor(
+              controller: sectionCtrls[key],
+              style: theme.textTheme.bodyLarge!,
+              hint: l10n.t('prd.sectionHint.$key'),
+              minLines: 3,
+              maxLines: null,
+              markdown: true,
+            ),
+            if (other != null)
+              PrdSectionConflict(
+                other: other,
+                onUse: () => onUseOther?.call(key),
+                onKeep: () => onKeepMine?.call(key),
               ),
           ],
         ),
@@ -191,85 +207,3 @@ ShadeTone _statusTone(String status) => switch (status) {
   'rejected' => ShadeTone.danger,
   _ => ShadeTone.pending,
 };
-
-/// In-card editor: the card is the block, so the field stays flat and lights a
-/// cobalt edge on focus instead of stacking a second border and cast inside it.
-class _FlatEditor extends StatefulWidget {
-  const _FlatEditor({
-    required this.controller,
-    required this.style,
-    this.hint,
-    this.minLines = 1,
-    this.maxLines = 1,
-    this.onSubmitted,
-  });
-
-  final TextEditingController? controller;
-  final TextStyle style;
-
-  /// What belongs in the field, shown while it is empty; the muted style
-  /// comes from the theme's input decoration.
-  final String? hint;
-  final int minLines;
-  final int? maxLines;
-  final ValueChanged<String>? onSubmitted;
-
-  @override
-  State<_FlatEditor> createState() => _FlatEditorState();
-}
-
-class _FlatEditorState extends State<_FlatEditor> {
-  final node = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    node.addListener(_repaint);
-  }
-
-  void _repaint() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    node
-      ..removeListener(_repaint)
-      ..dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Cobalt.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: node.hasFocus ? palette.brand : Colors.transparent,
-          width: Cobalt.borderContainer,
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: Cobalt.space2,
-        vertical: Cobalt.space1,
-      ),
-      child: TextField(
-        controller: widget.controller,
-        focusNode: node,
-        minLines: widget.minLines,
-        maxLines: widget.maxLines,
-        style: widget.style.copyWith(color: palette.fgPrimary),
-        onSubmitted: widget.onSubmitted,
-        decoration: InputDecoration(
-          hintText: widget.hint,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          filled: false,
-          isDense: true,
-          contentPadding: EdgeInsets.zero,
-        ),
-      ),
-    );
-  }
-}

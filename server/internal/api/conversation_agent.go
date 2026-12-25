@@ -5,11 +5,15 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
 	"github.com/frankji-groundcontrol/insideout/server/internal/pimsg"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
 )
+
+// maxSummary is the CHECK on agent_conversations.summary, in characters.
+const maxSummary = 40_000
 
 // The browser coach's routes (docs/plans/2026-12-24-coach-browser-agent.md).
 // They are open to an agent token, which is what its worker holds.
@@ -18,6 +22,8 @@ func (s *Server) registerConversationAgentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/conversations/{id}/api/stream", s.requireAuth(s.handleBrowserStream))
 	mux.HandleFunc("GET /api/v1/conversations/{id}/state", s.requireAuth(s.handleGetAgentState))
 	mux.HandleFunc("POST /api/v1/conversations/{id}/state", s.requireAuth(s.handleSaveAgentState))
+	mux.HandleFunc("POST /api/v1/conversations/{id}/summary/api/stream", s.requireAuth(s.handleSummaryStream))
+	mux.HandleFunc("POST /api/v1/conversations/{id}/summary", s.requireAuth(s.handleSaveSummary))
 }
 
 // ownConversation loads the caller's conversation; on nil it has answered.
@@ -35,25 +41,68 @@ func (s *Server) ownConversation(w http.ResponseWriter, r *http.Request) *store.
 	return conv
 }
 
+// coachable loads the caller's conversation when the coach can work on it; on
+// nil it has answered. A finished phone chat goes on here: this coach has no
+// final stage.
+func (s *Server) coachable(w http.ResponseWriter, r *http.Request) *store.AgentConversation {
+	conv := s.ownConversation(w, r)
+	switch {
+	case conv == nil:
+	case s.coach == nil:
+		httpx.WriteError(w, http.StatusServiceUnavailable, "coach is not configured", "", nil)
+	default:
+		return conv
+	}
+	return nil
+}
+
 func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
+	if conv := s.coachable(w, r); conv != nil {
+		s.coach.HandleBrowserStream(w, r, conv.ID, conv.UserID, conv.WorkspaceID)
+	}
+}
+
+func (s *Server) handleSummaryStream(w http.ResponseWriter, r *http.Request) {
+	if conv := s.coachable(w, r); conv != nil {
+		s.coach.HandleSummaryStream(w, r, conv.ID, conv.UserID)
+	}
+}
+
+type saveSummaryRequest struct {
+	// From is how many messages the notes it replaces covered.
+	From    int    `json:"from"`
+	Steps   int    `json:"summarySteps"`
+	Summary string `json:"summary"`
+}
+
+func (s *Server) handleSaveSummary(w http.ResponseWriter, r *http.Request) {
 	conv := s.ownConversation(w, r)
 	if conv == nil {
 		return
 	}
-	if conv.Status != "active" {
-		httpx.WriteError(w, http.StatusConflict, "this conversation has ended", "", nil)
+	var req saveSummaryRequest
+	if err := httpx.DecodeJSON(r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
 		return
 	}
-	if s.coach == nil {
-		httpx.WriteError(w, http.StatusServiceUnavailable, "coach is not configured", "", nil)
+	size := utf8.RuneCountInString(req.Summary)
+	if req.From < 0 || req.Steps <= req.From || size == 0 || size > maxSummary || strings.Contains(req.Summary, "\x00") {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid summary", "", nil)
 		return
 	}
-	s.coach.HandleBrowserStream(w, r, conv.ID, conv.UserID, conv.WorkspaceID)
+	if err := s.store.SaveAgentSummary(r.Context(), conv.UserID, conv.ID, req.From, req.Steps, req.Summary); err != nil {
+		s.writeStoreError(w, "save summary", err, errMsgs{store.ErrConflict: "this conversation was summarised in another tab"})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type agentStateView struct {
 	Messages []json.RawMessage `json:"messages"`
 	Files    map[string]string `json:"files"`
+	// Summary stands in for the first SummarySteps messages in a model call.
+	Summary      string `json:"summary"`
+	SummarySteps int    `json:"summarySteps"`
 }
 
 func (s *Server) handleGetAgentState(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +115,7 @@ func (s *Server) handleGetAgentState(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, "get agent state", err, nil)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, agentStateView{Messages: st.Messages, Files: st.Files})
+	httpx.WriteJSON(w, http.StatusOK, agentStateView{Messages: st.Messages, Files: st.Files, Summary: st.Summary, SummarySteps: st.SummarySteps})
 }
 
 type saveAgentStateRequest struct {
@@ -108,7 +157,8 @@ func (s *Server) handleSaveAgentState(w http.ResponseWriter, r *http.Request) {
 }
 
 // agentSteps prepares the browser's messages for storage: the transcript's role
-// and text beside the message itself, without tool output.
+// and text beside the message itself, without tool output. The text of a reply
+// that was cut off says so, like the phone coach's.
 func agentSteps(raw []json.RawMessage) ([]store.AgentStep, error) {
 	steps := make([]store.AgentStep, len(raw))
 	for i, r := range raw {
@@ -119,9 +169,11 @@ func agentSteps(raw []json.RawMessage) ([]store.AgentStep, error) {
 		if m.Role == pimsg.RoleSystem {
 			return nil, pimsg.ErrInvalid // instructions never come from saved history
 		}
-		steps[i] = store.AgentStep{Role: m.Role, Content: m.Text}
+		steps[i] = store.AgentStep{Role: m.Role, Content: m.Text, Images: m.Images}
 		if m.Role == pimsg.RoleToolResult {
 			steps[i].Role, steps[i].Content = "tool", ""
+		} else if m.Unfinished && m.Text != "" {
+			steps[i].Content += "\n\n[interrupted]"
 		}
 		if steps[i].Payload, err = pimsg.ForStorage(r, m); err != nil {
 			return nil, err

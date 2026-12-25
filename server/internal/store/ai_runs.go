@@ -36,9 +36,11 @@ func (s *Store) CreateAIRun(ctx context.Context, workspaceID uuid.UUID, conversa
 	return &run, nil
 }
 
+// MarkAIRunSucceeded only finishes a running run: one that DeleteConversation
+// closed must not get its text back from a late reply.
 func (s *Store) MarkAIRunSucceeded(ctx context.Context, actorID, runID uuid.UUID, response string) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE insideout.ai_runs SET status = 'succeeded', response = $2 WHERE id = $1`, runID, response)
+		_, err := tx.Exec(ctx, `UPDATE insideout.ai_runs SET status = 'succeeded', response = $2 WHERE id = $1 AND status = 'running'`, runID, response)
 		return err
 	})
 }
@@ -46,9 +48,10 @@ func (s *Store) MarkAIRunSucceeded(ctx context.Context, actorID, runID uuid.UUID
 // MarkAIRunFailed always transitions to 'failed' — this is the fix for
 // the old edge function's bug where a provider 429 left the run stranded
 // in 'pending' forever (see docs/plans/2026-07-20-go-rewrite/01-database.md §6).
+// Like MarkAIRunSucceeded it leaves a closed run alone: errMsg may quote the person.
 func (s *Store) MarkAIRunFailed(ctx context.Context, actorID, runID uuid.UUID, errMsg string) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE insideout.ai_runs SET status = 'failed', error_message = $2 WHERE id = $1`, runID, errMsg)
+		_, err := tx.Exec(ctx, `UPDATE insideout.ai_runs SET status = 'failed', error_message = $2 WHERE id = $1 AND status IN ('pending', 'running')`, runID, errMsg)
 		return err
 	})
 }

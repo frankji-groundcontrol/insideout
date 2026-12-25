@@ -21,10 +21,14 @@ type AgentConversation struct {
 	// Locale is the language the coach speaks in this conversation ('en' /
 	// 'zh'), chosen by the client at creation — the agent package selects
 	// its prompts from it.
-	Locale    string
-	Meta      json.RawMessage
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Locale        string
+	Meta          json.RawMessage
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	Title         string // the person's own name for it; "" without one
+	FirstMessage  string // the first thing the person said; "" when nothing yet
+	LastMessageAt time.Time
+	Match         string // set by a search only: text around the word found
 }
 
 // The two locales a conversation can coach in (PRODUCT.md's first-class
@@ -47,11 +51,19 @@ func NormalizeLocale(tag string) string {
 	}
 }
 
-const agentConversationColumns = `id, workspace_id, user_id, prd_id, stage, status, locale, meta, created_at, updated_at`
+// lastMessageAt is when a conversation was last used: its newest message, or its
+// creation while it has none.
+const lastMessageAt = `COALESCE((SELECT max(m.created_at) FROM insideout.agent_messages m
+	WHERE m.conversation_id = agent_conversations.id), agent_conversations.created_at)`
+
+const agentConversationColumns = `id, workspace_id, user_id, prd_id, stage, status, locale, meta, created_at, updated_at, title,
+	COALESCE((SELECT m.content FROM insideout.agent_messages m
+		WHERE m.conversation_id = agent_conversations.id AND m.role = 'user' AND m.content <> '' ORDER BY m.created_at LIMIT 1), ''), ` + lastMessageAt
 
 func scanAgentConversation(row pgx.Row) (*AgentConversation, error) {
 	var c AgentConversation
-	err := row.Scan(&c.ID, &c.WorkspaceID, &c.UserID, &c.PrdID, &c.Stage, &c.Status, &c.Locale, &c.Meta, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.WorkspaceID, &c.UserID, &c.PrdID, &c.Stage, &c.Status, &c.Locale, &c.Meta, &c.CreatedAt, &c.UpdatedAt,
+		&c.Title, &c.FirstMessage, &c.LastMessageAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -109,7 +121,7 @@ func (s *Store) GetConversationForOwner(ctx context.Context, conversationID, use
 	return c, nil
 }
 
-// GetLatestConversationForPrd finds the most recent conversation for a
+// GetLatestConversationForPrd finds the last used conversation for a
 // PRD, owned by userID — lets the PRD workspace page resume coaching on
 // revisit instead of only right after idea conversion.
 func (s *Store) GetLatestConversationForPrd(ctx context.Context, prdID, userID uuid.UUID) (*AgentConversation, error) {
@@ -131,7 +143,7 @@ func latestConversationForPrd(ctx context.Context, tx pgx.Tx, prdID, userID uuid
 		SELECT `+agentConversationColumns+`
 		FROM insideout.agent_conversations
 		WHERE prd_id = $1 AND user_id = $2
-		ORDER BY created_at DESC
+		ORDER BY `+lastMessageAt+` DESC, created_at DESC
 		LIMIT 1`,
 		prdID, userID,
 	))
@@ -141,18 +153,13 @@ func latestConversationForPrd(ctx context.Context, tx pgx.Tx, prdID, userID uuid
 // starting one if they have none; created reports a new row. Conversations are
 // owner-only and ConvertIdea makes just the converter's, so every other author
 // or admin needs this to coach the PRD. The gate is the one UpdateSections
-// applies to the sections the coach edits. The per-(PRD, user) advisory lock
-// closes the check-then-insert window: the table has no unique key on it, so
-// concurrent starts would each add a row.
+// applies to the sections the coach edits.
 func (s *Store) EnsureConversationForPrd(ctx context.Context, actorID, prdID uuid.UUID, locale string) (*AgentConversation, bool, error) {
 	var conv *AgentConversation
 	created := false
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		prd, err := requirePrdAuthorOrAdmin(ctx, tx, prdID, actorID)
+		prd, err := lockPrdConversations(ctx, tx, prdID, actorID)
 		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, "prd_conversation:"+prdID.String()+":"+actorID.String()); err != nil {
 			return err
 		}
 		conv, err = latestConversationForPrd(ctx, tx, prdID, actorID)
@@ -167,6 +174,19 @@ func (s *Store) EnsureConversationForPrd(ctx context.Context, actorID, prdID uui
 		return nil, false, err
 	}
 	return conv, created, nil
+}
+
+// lockPrdConversations checks that actorID may coach the PRD and holds a
+// per-(PRD, user) advisory lock until the transaction ends. It closes the
+// check-then-insert window: the table has no unique key on the pair, so
+// concurrent starts would each add a row.
+func lockPrdConversations(ctx context.Context, tx pgx.Tx, prdID, actorID uuid.UUID) (*Prd, error) {
+	prd, err := requirePrdAuthorOrAdmin(ctx, tx, prdID, actorID)
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, "prd_conversation:"+prdID.String()+":"+actorID.String())
+	return prd, err
 }
 
 // MetaTransform rewrites conversation meta inside the confirmation

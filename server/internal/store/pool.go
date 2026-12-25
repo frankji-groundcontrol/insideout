@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -117,7 +118,20 @@ func poolConfig(databaseURL string, maxConns int32) (*pgxpool.Config, error) {
 	if strings.Contains(databaseURL, "pgbouncer=true") {
 		cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 	}
+	// pgx would send it on, and PostgreSQL and PgBouncer refuse what they do not know.
+	delete(cfg.ConnConfig.RuntimeParams, "pgbouncer")
+	cfg.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
+		nameParameterTypes(conn.TypeMap())
+		return nil
+	}
 	return cfg, nil
+}
+
+// nameParameterTypes tells pgx which PostgreSQL type these Go types are. The
+// simple protocol has no server to ask and refuses a parameter it cannot name.
+func nameParameterTypes(m *pgtype.Map) {
+	m.RegisterDefaultPgType([]uuid.UUID{}, "_uuid")
+	m.RegisterDefaultPgType(map[string]string{}, "jsonb")
 }
 
 func openPool(ctx context.Context, databaseURL string, maxConns int32) (*pgxpool.Pool, error) {

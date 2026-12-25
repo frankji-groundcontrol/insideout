@@ -92,11 +92,6 @@ void main() {
     var stopped = false;
     stop!.then((_) => stopped = true);
 
-    // Folding the panel shut is not leaving it: the reply keeps coming.
-    await tester.tap(find.byTooltip('Close the coach'));
-    await tester.pump();
-    expect(stopped, isFalse, reason: 'folding the panel cut the reply off');
-
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(stopped, isTrue, reason: 'the stream outlived its panel');

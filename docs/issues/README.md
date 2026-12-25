@@ -300,6 +300,7 @@ resolved, superseded or closed on 2026-10-10 unless a date says otherwise.
 
 ### Backend, setup and environment
 
+- [2026-12-25 — Roadmap queries failed through a transaction pooler](./2026-12-25-store-tests-behind-pgbouncer.md) — resolved 2026-12-25: parameter types are named in the pool.
 - [2026-10-09 — Host setup drift between the two Macs](./2026-10-09-host-setup-drift-between-macs.md)
   — items 2–4 fixed 2026-10-10; the Flutter half (3.44.8 on MBP,
   `--enforce-lockfile` passing) closed 2026-10-11. Both halves of the drift
@@ -315,6 +316,8 @@ resolved, superseded or closed on 2026-10-10 unless a date says otherwise.
 
 ### Client
 
+- [2026-12-25 — A text box can ignore a click after a button, with a screen reader on](./2026-12-25-coach-composer-screen-reader.md) — resolved 2026-12-25: tooltip bubbles and new neighbours no longer move the box.
+- [2026-12-25 — Leaving the PRD page drops unsaved edits without asking](./2026-12-25-prd-unsaved-edits-on-leave.md) — resolved 2026-12-25: leaving asks.
 - [2026-10-10 — Throttled roadmap copy deferred](./2026-10-10-throttled-roadmap-copy-deferred.md) — closed 2026-10-11: guardWrite maps backoff codes to the coach's countdown copy (red-first, 458/458).
 - [2026-10-08 — Block-craft fidelity follow-ups](./2026-10-08-block-craft-fidelity-followups.md) — every item done or reviewed and kept; the 390px risk was real and is [BUG-025](./2026-10-10-bug-025-phone-layouts-and-copy-found-by-the-web-walk.md).
 - [2026-10-08 — Block primitives have no focus ring or keyboard activation](./2026-10-08-block-focus-ring-keyboard.md) — resolved 2026-10-08 ([changelog](../changelogs/2026-10-08-block-focus-ring.md)).

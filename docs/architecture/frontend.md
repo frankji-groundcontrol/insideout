@@ -60,6 +60,8 @@ client/lib/
                       dependency picker, edit, delegate and detail);
                       prd (desk, coach, versions stack + commit details,
                       revisions, export)
+  coach_agent/        the line to the coach agent's Web Worker (its source is
+                      client/coach_agent/); a stub where no worker can run
   l10n/               zh-CN + en-US; en.dart and zh.dart spread four namespace
                       files each (shell, workspace, account, prd)
 ```
@@ -89,6 +91,9 @@ second, and a control that handled only the first ignored Enter in a browser
 The PRD page consumes the SSE contract in
 [the agent doc](./prd-coach-agent.md): deltas, stage changes, throttle
 countdown (`app_throttle` / `circuit_open`). History is
-`GET /api/v1/conversations/{id}/messages`. On Flutter web, Coach POST
+`GET /api/v1/conversations/{id}/messages`. The coach sits in a window over the
+page (`coach_window.dart`); the list of chats takes the coach's place under the
+title bar while the coach stays mounted, so its reply goes on. The closed window
+and whatever the list covers are out of the focus order. On Flutter web, Coach POST
 and presence GET both use `fetch` + `ReadableStream` (dio's XHR adapter
 does not emit SSE frames until the socket closes; [BUG-014](../issues/2026-08-23-bug-014-dio-web-sse-never-streams.md)).

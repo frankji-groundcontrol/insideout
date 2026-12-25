@@ -37,10 +37,14 @@ func (s *Store) purgeIdleConversations(ctx context.Context) error {
 // this constant to keep data longer.
 const retentionWindow = 30 * 24 * time.Hour
 
+// unsentImageRetention is how long an uploaded picture waits to be sent.
+const unsentImageRetention = 24 * time.Hour
+
 // purgePastRetention deletes what the stale flip leaves behind: old
 // ai_runs (their ON DELETE CASCADE clears ai_run_events) and auth rows
 // that expired long ago — the live counterparts (recent runs, unexpired
-// sessions/tokens/invitations/reset watches) never match the predicates.
+// sessions/tokens/invitations/reset watches) never match the predicates. It also deletes pictures that were never sent;
+// the others go with their conversation.
 func (s *Store) purgePastRetention(ctx context.Context) error {
 	purges := []string{
 		`DELETE FROM insideout.ai_runs WHERE created_at < now() - make_interval(secs => $1)`,
@@ -54,5 +58,9 @@ func (s *Store) purgePastRetention(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	_, err := s.Pool.Exec(ctx, `
+		DELETE FROM insideout.agent_images
+		WHERE message_id IS NULL AND created_at < now() - make_interval(secs => $1)`,
+		unsentImageRetention.Seconds())
+	return err
 }

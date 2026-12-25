@@ -133,6 +133,9 @@ Future<_StageApi> _pumpPage(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
+  // The coach waits behind its bubble.
+  await tester.tap(find.byIcon(Icons.chat_bubble));
+  await tester.pumpAndSettle();
   return api;
 }
 

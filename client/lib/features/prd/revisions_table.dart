@@ -8,6 +8,7 @@ import '../../session/appearance.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
+import '../../widgets/rich_markdown.dart';
 
 class RevisionsTable extends StatelessWidget {
   const RevisionsTable({
@@ -223,11 +224,11 @@ List<Widget> _detailChildren(BuildContext context, PrdRevision revision) {
         style: theme.textTheme.titleSmall,
       ),
       const SizedBox(height: Cobalt.space1),
-      Text(
+      RichMarkdown(
         revision.sections[prdSectionKeys[i]]?.isNotEmpty == true
             ? revision.sections[prdSectionKeys[i]]!
             : '—',
-        style: theme.textTheme.bodyMedium,
+        style: theme.textTheme.bodyMedium!,
       ),
       if (i < prdSectionKeys.length - 1) ...[
         const SizedBox(height: Cobalt.space4),

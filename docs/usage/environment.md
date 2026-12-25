@@ -134,12 +134,14 @@ offline coach, not an error.
 | `INSIDEOUT_LLM_API_KEY` | no | — | Provider API key. **Empty = offline template-reply coach** (see [Recipes](#recipes)). |
 | `INSIDEOUT_LLM_MODEL` | no | `claude-sonnet-4-20250514` | Model id passed to the streamer. |
 | `INSIDEOUT_LLM_SCHEMA` | no | `messages` | Wire format: `messages` (Anthropic Messages at `{base}/messages`) or `responses` (OpenAI Responses at `{base}/responses`). |
+| `INSIDEOUT_LLM_IMAGES` | no | by model name | Whether the model can look at pictures. Empty: on for `deepseek-flash` and models starting with `claude-`, off for others. `1` = on, `0` = off. Off, the coach is told there is a picture it cannot see and asks for a description. Set `1` only after one real test: some text-only models refuse every message with a picture, and some (`deepseek-v4-pro`) answer normally without having seen it. |
 | `INSIDEOUT_AI_MAX_CONCURRENT` | no | `4` | Concurrency ceiling for AI turns; excess turns queue briefly, then are rejected (503 with a retry hint). |
 | `INSIDEOUT_AI_QUEUE_WAIT` | no | `15s` | How long a queued AI turn waits for a slot before rejection (Go `time.Duration`). |
 | `INSIDEOUT_AI_TURN_DEADLINE` | no | `12m` | Wall-clock bound on one whole coach turn (Go `time.Duration`). Stops an upstream that trickles output but never finishes from holding a slot and the conversation lock. Unset, empty, unparsable or non-positive keeps `12m`. Key-store kind [`ai-turn-deadline`](./keys/llm/ai-turn-deadline.md); `docker-compose.yml` passes it to the server (empty when `.env` leaves it unset), so a compose deployment honours it. |
 
 **What lets user data leave the server.** Two keys do, and only when set:
-`INSIDEOUT_LLM_API_KEY` sends coach and roadmap-planner text to the model
+`INSIDEOUT_LLM_API_KEY` sends coach and roadmap-planner text (and, when
+`INSIDEOUT_LLM_IMAGES` is on, pictures from the chat) to the model
 provider, and `INSIDEOUT_MAIL_API_KEY` sends sign-in, reset and invitation mail
 through Resend; empty, both stay on the server (offline coach, mail logged).
 The table of recipients is in [PRIVACY.md](../../PRIVACY.md). A hosted
@@ -242,6 +244,13 @@ server-side prepared statements don't survive transaction pooling. This is a
 substring inside `DATABASE_URL`, not a separate variable — just don't strip
 it. Session-mode / dedicated Postgres is unaffected.
 
+A PgBouncer of your own refuses the server's connection with "unsupported startup
+parameter: statement_timeout" until its configuration says
+`ignore_startup_parameters = statement_timeout`. The 15-second query limit then no
+longer comes from the server, so set it on the role:
+`ALTER ROLE insideout_app SET statement_timeout = '15s';`. In transaction mode the
+warning about a second server process is not reliable; prefer session mode.
+
 ## Recipes
 
 **Offline AI mode.** Leave `INSIDEOUT_LLM_API_KEY` empty. The server logs
@@ -289,6 +298,7 @@ Fail-fast errors from `config.Load` (the server refuses to start):
 | `config: INSIDEOUT_JWT_SECRET must be at least 32 characters` | Use a longer secret (≥32 chars). |
 | `config: invalid INSIDEOUT_ACCESS_TTL "xyz": time: invalid duration "xyz"` | Use a valid Go duration (e.g. `15m`, `720h`) or unset it to take the default. Same shape for `INSIDEOUT_REFRESH_TTL`. |
 | `config: INSIDEOUT_LLM_SCHEMA must be messages or responses` | Set `INSIDEOUT_LLM_SCHEMA` to `messages` or `responses`, or unset it to take `messages`. |
+| `config: INSIDEOUT_LLM_IMAGES must be 1, 0 or empty` | Set `INSIDEOUT_LLM_IMAGES` to `1` or `0`, or unset it to decide by the model name. |
 | `config: INSIDEOUT_DEV_CORS=1 reflects any Origin with credentials, so it is only allowed with a localhost INSIDEOUT_PUBLIC_URL` | Unset `INSIDEOUT_DEV_CORS` (never set it on a hosted deployment). Needs a LAN or hosted browser origin? List it in `INSIDEOUT_CORS_ORIGINS` instead. |
 
 **`serve` exits 1: "the role in DATABASE_URL has BYPASSRLS ... would skip
