@@ -24,7 +24,23 @@ npm run check    # fails when they do not match the source
 | `src/commands.js` | the `insideout` command, the only way out of the sandbox |
 | `src/workspace.js` | the shell and which files are kept |
 | `src/context.js` | how much history one model call carries, and the notes on the rest |
+| `src/harness.js` | facts, missing topics, and the gate every draft passes |
+| `src/guide.js`, `src/fields.js` | how to write each section, and what single industries must settle |
+| `src/checks.js` | checks on a draft that need no model |
+| `src/reviewer.js` | the second agent, which reads the finished PRD |
 | `src/prompt.js` | what the agent is told |
+
+## Measuring the coach
+
+`eval/` plays 16 invented people who tell a fact only when asked, against a real
+server and model, and grades the PRDs. Use a test database that allows sign-up:
+
+```bash
+API=http://127.0.0.1:PORT node eval/run.mjs OUT_DIR [scenario ...]
+```
+
+It takes about ten minutes. Run it before and after changing the prompt, the
+guides or the harness: the results vary a little from run to run.
 
 Versions are pinned exactly. Upgrade one at a time: Pi's stream format is
 mirrored in `server/internal/agent/browser_stream.go`.

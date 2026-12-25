@@ -132,6 +132,11 @@ var agentRoutePolicy = map[string]agentAccess{
 	"POST /api/v1/conversations/{id}/draft":                 agentOK,
 	"POST /api/v1/conversations/{id}/summary/api/stream":    agentOK,
 	"POST /api/v1/conversations/{id}/summary":               agentOK,
+	"GET /api/v1/prds/{id}/coaching":                        agentOK,
+	"POST /api/v1/conversations/{id}/facts":                 agentOK,
+	"POST /api/v1/conversations/{id}/review/api/stream":     agentOK,
+	"POST /api/v1/conversations/{id}/review":                agentOK,
+	"POST /api/v1/prds/{id}/findings/{fid}":                 humanOnly, // the person decides on each finding
 	"GET /api/v1/prds/{id}/conversations":                   agentOK,
 	"GET /api/v1/conversations/{id}":                        humanOnly,
 	"POST /api/v1/prds/{id}/conversations":                  humanOnly,

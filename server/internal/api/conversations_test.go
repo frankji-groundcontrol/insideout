@@ -68,7 +68,8 @@ func (c stubCoach) ConfirmStage(ctx context.Context, actorID, conversationID uui
 	return nil
 }
 
-func (stubCoach) HandleSummaryStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID) {}
+func (stubCoach) HandleSummaryStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID)    {}
+func (stubCoach) HandleReviewStream(http.ResponseWriter, *http.Request, *store.AgentConversation) {}
 
 func (c stubCoach) HandleBrowserStream(http.ResponseWriter, *http.Request, uuid.UUID, uuid.UUID, uuid.UUID) {
 }

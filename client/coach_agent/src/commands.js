@@ -7,6 +7,9 @@ const USAGE = `insideout prd [SECTION]        show the open PRD, or one section
 insideout draft SECTION < FILE  replace one section of the open PRD
 insideout find [WORD...]        list other PRDs in this workspace holding any of the words, or the newest
 insideout read ID               show another PRD; the user is told which
+insideout note < FILE           note what the person said about the open PRD
+insideout field [NAME...]       say which fields the product belongs to; shows what these must settle
+insideout review                have a colleague read the finished PRD with fresh eyes
 insideout chat [ID]             show this chat so far, or an earlier one
 insideout chats                 list the other chats about the open PRD
 sections: ${SECTIONS.join(" ")}
@@ -15,7 +18,7 @@ sections: ${SECTIONS.join(" ")}
 const isId = (id) => /^[0-9a-f-]{36}$/i.test(id ?? "");
 
 // What the page shows while a command runs.
-const ACTIVITY = { prd: "prd", find: "find", read: "read", draft: "write", chat: "chat", chats: "chat" };
+const ACTIVITY = { prd: "prd", find: "find", read: "read", draft: "write", chat: "chat", chats: "chat", note: "think", field: "think", review: "review" };
 
 // The shell pipes bytes, one per character: undecoded, Chinese text would be garbled.
 const decode = (stdin) => new TextDecoder().decode(Uint8Array.from(stdin, (c) => c.charCodeAt(0)));
@@ -29,7 +32,7 @@ const show = (prd) =>
  * person's work is listed here, and the server checks each call again.
  * `onRead` gets every text of another PRD it hands over.
  */
-export function insideoutCommand({ api, prdId, conversationId, emit, onRead }) {
+export function insideoutCommand({ api, prdId, conversationId, emit, onRead, harness, review }) {
   const conversation = `/conversations/${conversationId}`;
   let fetched = {}; // the open PRD's sections as the shell last got them
   const seen = {}; // and as the model last saw them: only that may be replaced
@@ -45,6 +48,7 @@ export function insideoutCommand({ api, prdId, conversationId, emit, onRead }) {
       if (!SECTIONS.includes(section)) throw new Error(`no section "${section ?? ""}"\n${USAGE}`);
       const markdown = stdin.trim();
       if (!markdown) throw new Error(`nothing to write: insideout draft ${section} < FILE`);
+      const remark = harness.admit(section, markdown, await api("GET", `/prds/${prdId}`));
       try {
         // An unseen section counts as empty, so the server refuses if it is not.
         const prd = await api("POST", `${conversation}/draft`, { section, markdown, was: seen[section] ?? "" });
@@ -55,7 +59,14 @@ export function insideoutCommand({ api, prdId, conversationId, emit, onRead }) {
         throw new Error(`${section} holds text you have not seen. Run "insideout prd ${section}" by itself, read it, then draft again.`);
       }
       emit({ type: "drafted", section });
-      return `wrote ${section}\n`;
+      return `wrote ${section}\n${remark}`;
+    },
+    note: (_args, stdin) => harness.note(stdin),
+    field: (names) => harness.choose(names),
+    async review() {
+      if (!harness.coaching.reviewed) throw new Error("the first review starts by itself once every section is written");
+      const findings = await review();
+      return findings.map((f) => `- ${f.section} (${f.severity}): ${f.issue} ${f.suggestion}\n`).join("") || "nothing to mend\n";
     },
     async find(words) {
       const query = words.map((w) => `q=${encodeURIComponent(w)}`).join("&");

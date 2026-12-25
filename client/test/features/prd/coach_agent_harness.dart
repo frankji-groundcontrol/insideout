@@ -35,6 +35,25 @@ class FakeApi extends ApiClient {
   Future<({String token, String expiresAt})> agentToken() async =>
       (token: 'short', expiresAt: '2027-01-01T00:00:00Z');
 
+  /// The reviewer's open findings, and what the person decided on them.
+  List<ReviewFinding> findings = const [];
+  final answers = <String>[];
+
+  @override
+  Future<PrdCoaching> prdCoaching(String prdId) async =>
+      PrdCoaching(findings: findings);
+
+  @override
+  Future<PrdCoaching> answerFinding(
+    String prdId,
+    String findingId,
+    String status,
+  ) async {
+    answers.add('$findingId $status');
+    findings = [...findings.where((f) => f.id != findingId)];
+    return PrdCoaching(findings: findings);
+  }
+
   int uploads = 0;
   final loads = <String>[];
 

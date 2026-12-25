@@ -43,6 +43,8 @@ var rlsTables = map[string]bool{
 	"ai_runs":                  true,
 	"ideas":                    false,
 	"prd_commits":              false,
+	"prd_facts":                false,
+	"prd_reviews":              false,
 	"prd_revisions":            false,
 	"prds":                     false,
 	"project_updates":          false,
@@ -152,6 +154,8 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("agent file", st.SaveAgentState(ctx, member.ID, conv.ID, 0, coachStep("walk reply"), map[string]*string{"walk.md": &file}))
 	_, err = st.DraftSection(ctx, member.ID, conv.ID, prd.ID, "goals", "walk goal", "")
 	must("agent prd write", err)
+	must("prd fact", st.AddPrdFact(ctx, member.ID, prd.ID, conv.ID, PrdFact{Kind: FactSaid, Topic: "who", Text: "walkers", Quote: "walkers"}, nil))
+	must("prd review", st.StartPrdReview(ctx, member.ID, prd.ID, conv.ID, 1))
 	_, err = st.InsertAgentImage(ctx, member.ID, conv.ID, []byte("walk picture"), 1, 1)
 	must("agent image", err)
 	_, err = st.InsertAgentMessage(ctx, member.ID, conv.ID, "user", "walk message", nil, nil, nil)

@@ -1,9 +1,11 @@
 import { Agent, streamProxy } from "@earendil-works/pi-agent-core";
 import { ApiError, apiError } from "./api.js";
-import { insideoutCommand } from "./commands.js";
+import { insideoutCommand, SECTIONS } from "./commands.js";
 import { nextNotes } from "./compact.js";
 import { fitContext, textOf } from "./context.js";
-import { systemPrompt } from "./prompt.js";
+import { createHarness, withStatus } from "./harness.js";
+import { languageOf, systemPrompt } from "./prompt.js";
+import { reviewPrd } from "./reviewer.js";
 import { saveState } from "./save.js";
 import { failWhenSilent } from "./silence.js";
 import { createWorkspace } from "./workspace.js";
@@ -35,8 +37,13 @@ export async function createCoach({
 }) {
   const stateUrl = `/conversations/${conversationId}/state`;
   const proxyUrl = `${apiBase}/conversations/${conversationId}`;
-  const state = await api("GET", stateUrl);
-  const product = insideoutCommand({ api, prdId, conversationId, emit, onRead: (texts) => shell.keepOut(texts) });
+  const harness = createHarness({ api, prdId, conversationId });
+  const [state] = await Promise.all([api("GET", stateUrl), harness.load()]);
+  const onRead = (texts) => {
+    shell.keepOut(texts);
+    harness.sawOther(texts);
+  };
+  const product = insideoutCommand({ api, prdId, conversationId, emit, onRead, harness, review: () => review() });
   const shell = createWorkspace(state.files, [product.command]);
   let savedCount = state.messages.length;
   let notes = state; // its summary and summarySteps
@@ -59,7 +66,7 @@ export async function createCoach({
         await Promise.race([compact(), aborted(signal), aborted(AbortSignal.timeout(NOTE_WAIT))]);
         fit = fitContext(messages, notes);
       }
-      return fit.messages;
+      return withStatus(fit.messages, harness.status());
     },
     streamFn: async (model, context, options) =>
       streamProxy(model, context, {
@@ -71,6 +78,10 @@ export async function createCoach({
         proxyUrl,
       }),
   });
+
+  /** Model calls beside the conversation. */
+  const proxied = (path) => async (model, context, options) =>
+    streamProxy(model, context, { ...options, authToken: await getToken(), proxyUrl: proxyUrl + path });
 
   // streamProxy keeps only the text of a refusal; the page needs its code.
   const plainFetch = globalThis.fetch;
@@ -131,7 +142,7 @@ export async function createCoach({
   /** Finds out before a message is charged that this tab is out of date or the server out of reach. */
   async function check() {
     try {
-      await Promise.race([api("POST", stateUrl, { after: savedCount, messages: [], files: {} }), aborted(halt.signal)]);
+      await Promise.race([Promise.all([api("POST", stateUrl, { after: savedCount, messages: [], files: {} }), harness.refresh()]), aborted(halt.signal)]);
     } catch (e) {
       throw Object.assign(e, { undone: true, reload: e.status === 409 });
     }
@@ -146,6 +157,7 @@ export async function createCoach({
     halt = new AbortController();
     waited = false;
     await check();
+    harness.hear(text, images);
     // Only the ids of the pictures travel and are saved; the server adds the pictures.
     await agent.prompt({ role: "user", content: [{ type: "text", text }], ...(images.length && { images }), timestamp: Date.now() });
     const problem = agent.state.errorMessage;
@@ -153,6 +165,7 @@ export async function createCoach({
     const error = refusal ?? streamError(problem);
     if (savedCount === savedBefore) {
       agent.state.messages = agent.state.messages.slice(0, before);
+      harness.unhear();
       error.undone = true; // the page gives the text back
     }
     throw error;
@@ -172,12 +185,12 @@ export async function createCoach({
           notes,
           model: MODEL,
           signal: AbortSignal.timeout(NOTE_TIMEOUT),
-          streamFn: async (model, context, options) =>
-            streamProxy(model, context, { ...options, authToken: await getToken(), proxyUrl: `${proxyUrl}/summary` }),
+          streamFn: proxied("/summary"),
         });
         if (!next) return;
         await api("POST", `/conversations/${conversationId}/summary`, { from: notes.summarySteps, ...next });
         notes = next;
+        harness.forgotGuide();
       } catch (e) {
         failed++;
         if (e.status === 409) { // another tab made them
@@ -188,12 +201,37 @@ export async function createCoach({
     }
   }
 
+  let reviewing = null; // the promise of the review under way
+  const review = () => (reviewing ??= makeReview().finally(() => (reviewing = null)));
+
+  async function makeReview() {
+    const prd = await api("GET", `/prds/${prdId}`);
+    const read = () => reviewPrd({
+      prd, facts: harness.coaching.facts, fieldTopics: harness.fieldTopics(), language: languageOf(locale), model: MODEL,
+      streamFn: proxied("/review"),
+    });
+    const findings = await read().catch(() => new Promise((ok) => setTimeout(ok, 4 * retryDelay)).then(read)); // busy, or lost in thought
+    harness.coaching = await api("POST", `/conversations/${conversationId}/review`, { findings });
+    emit({ type: "review" });
+    return harness.coaching.findings;
+  }
+
+  /** The first version with every section gets one review unasked. */
+  async function reviewFirst() {
+    if (harness.coaching.reviewed || reviewTried) return;
+    const { sections } = await api("GET", `/prds/${prdId}`);
+    if (!SECTIONS.every((s) => sections[s]?.trim())) return;
+    reviewTried = true;
+    await review();
+  }
+  let reviewTried = false;
+
   function stop() {
     halt.abort();
     agent.abort();
   }
 
-  return { prompt, stop, compact };
+  return { prompt, stop, compact, reviewFirst };
 }
 
 const aborted = (signal) =>

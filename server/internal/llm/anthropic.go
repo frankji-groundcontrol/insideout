@@ -52,7 +52,7 @@ func NewAnthropicStreamer(baseURL, authToken, model string) (*AnthropicStreamer,
 		baseURL:     strings.TrimSuffix(baseURL, "/"),
 		authToken:   authToken,
 		model:       model,
-		maxTokens:   4096,
+		maxTokens:   maxOutputTokens,
 		client:      &http.Client{Transport: transport}, // no overall Timeout: SSE streams legitimately run minutes; idleWatchdog covers stalls
 		idleTimeout: idleStreamTimeout,
 	}, nil
@@ -93,6 +93,10 @@ type anthropicToolChoice struct {
 	Type string `json:"type"`
 	Name string `json:"name,omitempty"`
 }
+
+// maxOutputTokens caps one answer. A model's thinking counts too: at 4096 a hard
+// question left no room for the answer itself.
+const maxOutputTokens = 16_000
 
 type anthropicRequest struct {
 	Model      string               `json:"model"`

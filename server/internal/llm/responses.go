@@ -139,7 +139,7 @@ func (s *ResponsesStreamer) doStream(ctx context.Context, system string, msgs []
 		Input:           toResponsesInput(msgs, ""),
 		Tools:           toResponsesTools(tools),
 		Stream:          true,
-		MaxOutputTokens: 4096, // matches the Anthropic streamer's maxTokens (anthropic.go)
+		MaxOutputTokens: maxOutputTokens,
 	}
 	if forceTool != "" {
 		reqBody.ToolChoice = map[string]any{"type": "function", "name": forceTool}

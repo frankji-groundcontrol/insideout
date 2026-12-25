@@ -26,6 +26,9 @@ type Coach interface {
 	// HandleSummaryStream makes one model call for the notes that agent keeps of
 	// a long conversation.
 	HandleSummaryStream(w http.ResponseWriter, r *http.Request, conversationID, userID uuid.UUID)
+	// HandleReviewStream makes one model call for the reviewer of the PRD, on
+	// the same terms but with a daily limit.
+	HandleReviewStream(w http.ResponseWriter, r *http.Request, conv *store.AgentConversation)
 	// ConfirmStage ratifies a proposed stage change: it advances the stage
 	// and, in the same transaction, applies whatever pending-confirm work
 	// the coach parked on the conversation (finding resolutions).
@@ -130,6 +133,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerConversationHistoryRoutes(mux)
 	s.registerConversationAgentRoutes(mux)
 	s.registerConversationPrdRoutes(mux)
+	s.registerPrdCoachingRoutes(mux)
 	s.registerConversationImageRoutes(mux)
 	s.registerRoadmapRoutes(mux)
 	s.registerDelegationRoutes(mux)

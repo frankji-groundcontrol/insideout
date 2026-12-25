@@ -87,6 +87,25 @@ mixin _PrdVerbs on _ApiCore {
     return res.data.toString();
   }
 
+  /// What the caller told the coach about a PRD, and the reviewer's findings.
+  Future<PrdCoaching> prdCoaching(String prdId) async {
+    final res = await _dio.get('/prds/$prdId/coaching');
+    return _parse(res, (d) => PrdCoaching.fromJson(d as Map<String, dynamic>));
+  }
+
+  /// Decides on one finding: "fixing" or "kept".
+  Future<PrdCoaching> answerFinding(
+    String prdId,
+    String findingId,
+    String status,
+  ) async {
+    final res = await _dio.post(
+      '/prds/$prdId/findings/$findingId',
+      data: {'status': status},
+    );
+    return _parse(res, (d) => PrdCoaching.fromJson(d as Map<String, dynamic>));
+  }
+
   Future<Conversation?> conversationForPrd(String prdId) async {
     final res = await _dio.get('/prds/$prdId/conversation');
     if (res.statusCode == 404) return null;

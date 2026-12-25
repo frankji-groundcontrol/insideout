@@ -136,7 +136,35 @@ asks, and shows what it reports.
   the `markdown` package's parser. Ready-made packages added 6.6 MB to the web
   build; this adds about 0.4 MB. Formulas are shown as typed.
 
-It uses neither the facts ledger, the stages nor the critic described below.
+- **The PRD harness** ([plan](../plans/2026-12-25-prd-harness.md)) keeps a PRD
+  good by code, not by the coach's goodwill:
+  - *Facts.* The coach notes what the person said with their exact words.
+    `POST /conversations/{id}/facts` refuses a quote that is in none of their
+    messages on this PRD (`agent/browser_facts.go`). `prd_facts` belongs to one
+    person and one PRD; `GET /prds/{id}/coaching` reads it.
+  - *Status.* Before every model call the worker adds what is known, unknown and
+    still missing (`src/harness.js`).
+  - *Gate.* `insideout draft` refuses a section while its topics are open, until
+    they are answered, the person does not know, they say to write, or they have
+    sent five messages. What stays open must stand in the text, marked.
+  - *Industries.* No draft before the coach picks the product's fields.
+    `src/fields.js` holds what 12 of them must settle; those topics count like
+    the general ones in `src/guide.js`.
+  - *Checks* (`src/checks.js`): numbers nobody gave, "everyone" as the user, goals
+    without a measure, vague words. The last is refused once only, and so are
+    numbers when the chat has pictures.
+  - *Reviewer* (`src/reviewer.js`): a second Pi agent sees only the PRD and the
+    facts and answers fixed questions. It starts by itself once, when every
+    section is filled. `POST /conversations/{id}/review/api/stream` allows 10
+    reviews a day, outside the message limit. `POST /conversations/{id}/review`
+    drops findings whose quote is not in the PRD and keeps the worst five in
+    `prd_reviews`. The page shows them one at a time; only the person answers
+    them (`POST /prds/{id}/findings/{fid}`).
+  - The gate and the checks run in the browser: a person who changes them there
+    only weakens their own PRD.
+
+It uses neither the ledger, the stages nor the critic described below, which are
+the server coach's.
 
 A reasoning model may refuse a tool call whose thinking is missing (DeepSeek
 answers 400). The browser sends the thinking back within a turn. When it is no

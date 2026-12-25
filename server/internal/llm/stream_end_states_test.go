@@ -72,6 +72,16 @@ func TestTrustParseAnthropic_ToolOnlyTurnCutAtTheCapIsTruncated(t *testing.T) {
 	}
 }
 
+// A model that thinks until the cap says nothing at all; that is no refusal.
+func TestParseAnthropic_NothingSaidAtTheCapIsTruncated(t *testing.T) {
+	thinking := `{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}`
+	stream := sseData(aStart, thinking, aTextStop, aStopReason("max_tokens"), aMsgStop)
+	turn, err := parseAnthropicStream(strings.NewReader(stream), nil, nil)
+	if err != nil || !turn.Truncated {
+		t.Fatalf("turn = %+v, err = %v, want a truncated turn", turn, err)
+	}
+}
+
 func TestTrustParseAnthropic_StreamWithoutMessageStopIsAnError(t *testing.T) {
 	cases := map[string]string{
 		"cut mid-answer":                 sseData(aStart, aTextOpen, aTextDelta),
@@ -168,6 +178,13 @@ func TestTrustParseResponses_ACutOffCallIsNotExecuted(t *testing.T) {
 				t.Fatal("turn.Truncated = false, want the cut-off surfaced")
 			}
 		})
+	}
+}
+
+func TestParseResponses_NothingSaidAtTheCapIsTruncated(t *testing.T) {
+	turn, err := parseResponsesStream(strings.NewReader(sseData(rEnd("response.incomplete", "incomplete"))), nil, nil)
+	if err != nil || !turn.Truncated {
+		t.Fatalf("turn = %+v, err = %v, want a truncated turn", turn, err)
 	}
 }
 
