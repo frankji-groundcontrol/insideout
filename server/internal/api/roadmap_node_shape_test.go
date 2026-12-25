@@ -8,7 +8,7 @@ import (
 
 // rv5-COMP-02: a roadmap node with every optional field set (a parent, an
 // owner, a deadline and its pressure, acceptance, a completion reason,
-// canWrite, a rollup with an earliest deadline, a dependency) keeps the shape
+// canWrite, a rollup with an earliest deadline, a dependency, a PRD link) keeps the shape
 // captured in testdata/roadmap_node_full.json from this same sequence.
 // client/test/api/roadmap_node_fixture_test.dart fails when
 // RoadmapNode.fromJson leaves a key of that fixture unread, so a field the
@@ -34,6 +34,10 @@ func TestRoadmapNodeWithEveryFieldKeepsItsCapturedShape(t *testing.T) {
 	patch(pilot, `{"status":"in_progress"}`)
 	// It waits on a node in another branch.
 	w.must(t, w.owner, http.MethodPost, "/api/v1/roadmap/"+pilot+"/dependencies", `{"dependsOnId":"`+w.roadmapNode(t, "Hiring")+`"}`, http.StatusCreated)
+
+	// It comes from a PRD section.
+	prd, _ := w.convertedPrd(t, w.owner, "Parser")
+	patch(pilot, `{"prdSection":"goals","prdId":"`+prd+`"}`)
 
 	var got any
 	for _, n := range decodeAs[[]map[string]any](t, w.must(t, w.owner, http.MethodGet, w.proj()+"/roadmap", "", http.StatusOK)) {

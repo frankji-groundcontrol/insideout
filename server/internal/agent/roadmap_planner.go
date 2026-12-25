@@ -29,6 +29,7 @@ type flatNode struct {
 	Parent      *string `json:"parent"`
 	Title       string  `json:"title"`
 	Description string  `json:"description"`
+	Section     string  `json:"section"`
 }
 
 var submitRoadmapTool = llm.Tool{
@@ -46,6 +47,7 @@ var submitRoadmapTool = llm.Tool{
 						"parent":      map[string]any{"type": []string{"string", "null"}},
 						"title":       map[string]any{"type": "string"},
 						"description": map[string]any{"type": "string"},
+						"section":     map[string]any{"type": "string", "enum": store.PrdSectionKeys},
 					},
 					"required": []string{"id", "parent", "title"},
 				},

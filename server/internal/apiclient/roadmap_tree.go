@@ -21,6 +21,16 @@ func (c *Client) RoadmapGlance(nodeID string) (json.RawMessage, error) {
 	return c.get(apiPath("roadmap", nodeID, "glance"))
 }
 
+// RoadmapPrd reads the PRD text behind a node (GET /roadmap/{id}/prd).
+func (c *Client) RoadmapPrd(nodeID string) (json.RawMessage, error) {
+	return c.get(apiPath("roadmap", nodeID, "prd"))
+}
+
+// PrdTasks lists the tasks linked to a PRD (GET /prds/{id}/tasks).
+func (c *Client) PrdTasks(prdID string) (json.RawMessage, error) {
+	return c.get(apiPath("prds", prdID, "tasks"))
+}
+
 // RoadmapMine lists the topmost nodes the caller is in charge of in a
 // workspace (GET /workspaces/{id}/roadmap/mine), or in every workspace of
 // theirs when workspaceID is "" (GET /roadmap/mine).

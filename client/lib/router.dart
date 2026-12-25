@@ -64,6 +64,7 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
   '/prd/:id': (c, s) => PrdPage(
     key: ValueKey(s.pathParameters['id']),
     id: s.pathParameters['id']!,
+    section: s.uri.queryParameters['section'],
   ),
   '/prd/:id/revisions': (c, s) => RevisionsPage(prdId: s.pathParameters['id']!),
   '/prd/:id/versions': (c, s) => VersionsPage(prdId: s.pathParameters['id']!),

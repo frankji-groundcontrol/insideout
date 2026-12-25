@@ -215,6 +215,22 @@ const enWorkspace = <String, String>{
   'roadmap.deleteHistoryConfirm':
       'Deleting it removes {nodes}, {evidence}, {done} done and {validated} validated items. This cannot be undone.',
   'roadmap.deleteHistoryAction': 'Delete anyway',
+  'roadmap.prdLink': 'PRD section…',
+  'roadmap.prdLinkHint':
+      'Pick the part of a PRD this task comes from. If a later version changes that text, the task says so.',
+  'roadmap.prdPick': 'PRD',
+  'roadmap.prdSectionPick': 'Section',
+  'roadmap.prdNone': 'There is no PRD in this workspace that you can open.',
+  'roadmap.prdUnlink': 'Remove link',
+  'roadmap.prdFrom': 'From the PRD',
+  'roadmap.prdOpen': 'Open the PRD',
+  'roadmap.prdEmpty': 'This section is empty.',
+  'roadmap.prdChanged':
+      'A newer PRD version changed this text. Check that the task still fits.',
+  'roadmap.prdBefore': 'Before',
+  'roadmap.prdChecked': 'Mark as checked',
+  'roadmap.prdMark': 'From the PRD: {section}',
+  'roadmap.prdChangedMark': 'The PRD changed: {section}',
   'roadmap.dependsOn': 'Depends on…',
   'roadmap.nextStep': 'Next step',
   'roadmap.addAfter': 'Add a step after',

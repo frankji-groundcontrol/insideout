@@ -140,6 +140,8 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `POST /api/v1/roadmap/{nid}/delegate`, `/handback` | Hand a node to a member (400 for a non-member), hand it back | `server/internal/api/roadmap_delegation.go` |
 | `GET /api/v1/roadmap/{nid}/assignments` | The node's owner history, newest first | `server/internal/api/roadmap_delegation.go` |
 | `POST /api/v1/roadmap/{nid}/dependencies`, `DELETE .../dependencies/{did}` | Make a node wait on another, or stop it (see Dependencies below) | `server/internal/api/roadmap_dependencies.go` |
+| `GET /api/v1/roadmap/{nid}/prd` | The PRD text behind a node (see PRD links below); 404 with no link, or when the caller cannot open the PRD | `server/internal/api/roadmap_prd_link.go` |
+| `GET /api/v1/prds/{id}/tasks` | The nodes linked to a PRD that the caller can open: `{id, projectId, projectName, title, status, section, ownerName?, deadline?, changed}` | `server/internal/api/roadmap_prd_link.go` |
 | `GET /api/v1/workspaces/{id}/roadmap/mine` | The topmost nodes the caller is in charge of in the workspace, each `{node, projectId, workspaceId, projectName, ancestors, now, waitsOn, blocking}`, by project then position (see People in charge below) | `server/internal/api/roadmap_mine.go`, `server/internal/store/roadmap_mine.go`, `roadmap_first_glance.go` |
 | `GET /api/v1/roadmap/mine` | The same across every workspace the caller is a member of | `server/internal/api/roadmap_mine.go` |
 | `GET /api/v1/roadmap/{nid}/glance` | One node as its person in charge sees it: `{node, inCharge, now, waitsOn, blocking}` (see People in charge below); 404 when not visible, 400 for a bad id; agent tokens may call it | `server/internal/api/roadmap_glance.go`, `server/internal/store/roadmap_glance.go` |
@@ -221,6 +223,31 @@ context focus below). The Go client has `AddRoadmapDependency` and
 Known limit: a move is not checked against existing links, so moving a node
 under the node it waits on (or the reverse) keeps a link the add would now
 refuse as `dependency_in_tree`.
+
+### PRD links
+
+A node can name the PRD section it comes from (`prd_id`, `prd_section`,
+`prd_revision`, migration `20261229100000_task_prd_link.sql`,
+`server/internal/store/roadmap_prd_link.go`). One link per node.
+
+- **Set** by `PATCH /roadmap/{nid}` with `prdSection` (a section key; `""` unlinks) and
+  `prdId`, which defaults to the linked PRD, else the one the project was built from. It
+  needs write on the node and view on a PRD of the same workspace, else 400 `prd_link`.
+  Building a roadmap from a PRD links each drafted node that carries a `section`.
+- **Changed**: the section's text in the PRD's latest commit differs from its text in the
+  commit the node was linked at (`prd_revision`; the first commit, for a node linked before
+  any). Working edits never count. Sending the same section again marks the new text as
+  checked.
+- **Who sees it**: every read joins `prds` under the caller's own rights, so node views carry
+  `prd {prdId, title, section, changed}` only for someone who can open the PRD. The text is
+  never copied onto the node; `GET /roadmap/{nid}/prd` answers it with `before` when it changed.
+- **On the web**: a mark on every card, box and My Work row; the text in the node's details
+  and behind a button on an opened node; the linked tasks under each section of the PRD page,
+  which opens at a section with `/prd/{id}?section={key}`.
+
+The Go client has `RoadmapPrd` and `PrdTasks`, the CLI `roadmap prd <node-id>`,
+`roadmap prd-tasks <prd-id>` and `roadmap update --prd-section KEY|clear [--prd <prd-id>]`,
+MCP `roadmap_prd`, `prd_tasks` and `roadmap_update(prd_section, prd_id)`.
 
 ### People in charge
 

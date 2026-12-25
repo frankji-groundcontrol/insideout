@@ -28,6 +28,7 @@ var storeErrors = []struct {
 	{store.ErrWorkspaceOwner, http.StatusConflict, "workspace_owner", "the workspace owner hands the workspace over first"},
 	{store.ErrGranteeNotMember, http.StatusBadRequest, "grantee_not_member", "a page is shared with members of its workspace"},
 	{store.ErrHiddenTasks, http.StatusConflict, "restricted_tasks", "this branch holds tasks you cannot open; ask a manager to delete it"},
+	{store.ErrPrdLink, http.StatusBadRequest, "prd_link", "prdSection must be a section of a PRD in this workspace that you can open"},
 	{store.ErrInvalidTransition, http.StatusBadRequest, "invalid_transition", ""},
 	{store.ErrRepoTaken, http.StatusConflict, "github_repo_already_linked", "this repository is already linked to another project"},
 	{store.ErrDependencySelf, http.StatusBadRequest, "dependency_self", "a node cannot depend on itself"},

@@ -24,7 +24,7 @@ func (templateRoadmapPlanner) PlanMVP(_ context.Context, _ string, prdTitle stri
 	// plan still carries the PRD's own words, not just its section keys;
 	// the full body rides the description. Empty sections are skipped —
 	// gaps are readiness's job, not the plan's.
-	add := func(key, body string) {
+	add := func(key, section, body string) {
 		body = strings.TrimSpace(body)
 		if body == "" || seen[key] {
 			return
@@ -38,11 +38,11 @@ func (templateRoadmapPlanner) PlanMVP(_ context.Context, _ string, prdTitle stri
 			firstLine = string(r[:60]) + "…"
 		}
 		root.Children = append(root.Children, store.RoadmapPlanNode{
-			Title: key + " — " + firstLine, Description: body,
+			Title: key + " — " + firstLine, Description: body, Section: section,
 		})
 	}
 	for _, key := range store.PrdSectionKeys {
-		add(key, sections[key])
+		add(key, key, sections[key])
 	}
 	extra := make([]string, 0, len(sections))
 	for key := range sections {
@@ -52,7 +52,7 @@ func (templateRoadmapPlanner) PlanMVP(_ context.Context, _ string, prdTitle stri
 	}
 	sort.Strings(extra)
 	for _, key := range extra {
-		add(key, sections[key])
+		add(key, "", sections[key])
 	}
 	return root, nil
 }

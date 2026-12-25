@@ -73,6 +73,7 @@ class _NodeMenu extends StatelessWidget {
           ],
           item('expand', 'roadmap.expandAI'),
           item('depends', 'roadmap.dependsOn'),
+          item('prd', 'roadmap.prdLink'),
           // The validation leg lives on leaves: observations name one
           // piece of shipped work, and only a done leaf has an outcome to
           // confirm — a plan writer's call.
@@ -106,6 +107,7 @@ class _NodeMenu extends StatelessWidget {
         context,
         node,
         inheritedOwner: inheritedOwner,
+        onReload: onReload,
       );
     } else if (value == 'access') {
       await _access(context);
@@ -160,6 +162,8 @@ class _NodeMenu extends StatelessWidget {
         node: node,
         onReload: onReload,
       );
+    } else if (value == 'prd') {
+      await editPrdLink(context, node: node, onReload: onReload);
     } else if (value == 'expand') {
       await _expandWithAI(context, node, onReload);
     } else if (value == 'observe') {

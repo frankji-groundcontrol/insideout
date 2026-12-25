@@ -2,6 +2,7 @@ package agent
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
 )
@@ -36,7 +37,10 @@ func assembleTree(nodes []flatNode, rootTitle string) (*store.RoadmapPlanNode, e
 		if _, dup := byID[n.ID]; dup {
 			continue // keep the first occurrence of a repeated id
 		}
-		byID[n.ID] = &store.RoadmapPlanNode{Title: n.Title, Description: n.Description}
+		if !slices.Contains(store.PrdSectionKeys, n.Section) {
+			n.Section = "" // a section the PRD does not have links to nothing
+		}
+		byID[n.ID] = &store.RoadmapPlanNode{Title: n.Title, Description: n.Description, Section: n.Section}
 		parent[n.ID] = n.Parent
 		order = append(order, n.ID)
 	}

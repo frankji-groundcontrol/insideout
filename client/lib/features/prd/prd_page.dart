@@ -23,9 +23,12 @@ import 'snapshot_flow.dart';
 import 'unsaved_edits.dart';
 
 class PrdPage extends StatefulWidget {
-  const PrdPage({super.key, required this.id});
+  const PrdPage({super.key, required this.id, this.section});
 
   final String id;
+
+  /// The section to open at.
+  final String? section;
 
   @override
   State<PrdPage> createState() => _PrdPageState();
@@ -40,6 +43,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
   String? myRole;
   Object? error;
   bool loading = true;
+  List<PrdTask> tasks = const [];
   int findings = 0; // open points of the last review: news for the bubble too
   final editors = PrdEditors();
   late final HasEdits _hasEdits = editors.holdsEdits;
@@ -86,8 +90,9 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
         error = null;
         loading = false;
       });
-      // After the page is up: it never waits on the role.
+      // After the page is up: it never waits on the role or the tasks.
       unawaited(_loadRole(api, loaded.workspaceId));
+      unawaited(_loadTasks(api));
     } catch (e) {
       // Keep the object, not its toString: localizedError maps ApiException
       // by status and a stringified error always falls through to generic.
@@ -105,6 +110,14 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
     try {
       final role = (await api.getWorkspace(workspaceId)).myRole;
       if (mounted) setState(() => myRole = role);
+    } catch (_) {}
+  }
+
+  /// Without them the PRD still reads; its sections name no tasks.
+  Future<void> _loadTasks(ApiClient api) async {
+    try {
+      final linked = await api.listPrdTasks(widget.id);
+      if (mounted) setState(() => tasks = linked);
     } catch (_) {}
   }
 
@@ -287,6 +300,8 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
     return PrdDeskColumn(
       prdId: widget.id,
       prd: prd,
+      tasks: tasks,
+      openAt: widget.section,
       titleCtrl: editors.title,
       sectionCtrls: editors.sections,
       onSave: _save,

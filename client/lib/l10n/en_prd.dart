@@ -33,6 +33,8 @@ const enPrd = <String, String>{
   'prd.buildMVP': 'Draft the roadmap',
   'prd.buildReplaceConfirm':
       'This project already has a roadmap with {nodes} and {evidence}. Replace it with the reviewed draft? The current tree and its evidence will be lost.',
+  'prd.sectionTasks': 'Tasks from this section ({n})',
+  'prd.sectionTaskBehind': 'this section changed since',
   'prd.nodeCount': '{n} nodes',
   'prd.nodeCountOne': '{n} node',
   'prd.evidenceCount': '{n} evidence records',

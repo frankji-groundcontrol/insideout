@@ -14,6 +14,7 @@ import (
 type RoadmapPlanNode struct {
 	Title       string
 	Description string
+	Section     string // the PRD section it comes from, a key of PrdSectionKeys, or ""
 	Children    []RoadmapPlanNode
 }
 
@@ -40,6 +41,8 @@ type ReplaceOptions struct {
 	// EmptyOnly refuses any non-empty roadmap with ErrRoadmapNotEmpty: an
 	// agent token builds only onto an empty roadmap (rv5-FEAT-02).
 	EmptyOnly bool
+	// PrdID is the PRD the tree was drafted from: what its sections link to.
+	PrdID *uuid.UUID
 }
 
 // ErrRoadmapNotEmpty is an EmptyOnly replace that met a live roadmap.
@@ -86,7 +89,7 @@ func (s *Store) ReplaceRoadmapTree(ctx context.Context, actorID, projectID uuid.
 			}
 		}
 
-		if count, err = insertPlanNode(ctx, tx, actorID, projectID, nil, root); err != nil {
+		if count, err = insertPlanNode(ctx, tx, actorID, projectID, nil, opts.PrdID, root); err != nil {
 			return err
 		}
 		return seedFirstLeaf(ctx, tx, actorID, projectID)
@@ -125,8 +128,8 @@ func checkReplaceAllowed(ctx context.Context, tx pgx.Tx, projectID uuid.UUID, op
 }
 
 // insertPlanNode writes n under parentID, then its children under it, each
-// after its existing siblings. It returns how many nodes it wrote.
-func insertPlanNode(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID, parentID *uuid.UUID, n RoadmapPlanNode) (int, error) {
+// after its existing siblings, linked to their sections of prdID. It returns how many nodes it wrote.
+func insertPlanNode(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID, parentID, prdID *uuid.UUID, n RoadmapPlanNode) (int, error) {
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		INSERT INTO insideout.roadmap_nodes (project_id, parent_id, title, description, position, created_by, updated_by)
@@ -139,9 +142,14 @@ func insertPlanNode(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID
 	if err != nil {
 		return 0, err
 	}
+	if prdID != nil && n.Section != "" {
+		if err := linkPrdTx(ctx, tx, id, prdID, &n.Section); err != nil {
+			return 0, err
+		}
+	}
 	count := 1
 	for _, c := range n.Children {
-		written, err := insertPlanNode(ctx, tx, actorID, projectID, &id, c)
+		written, err := insertPlanNode(ctx, tx, actorID, projectID, &id, prdID, c)
 		if err != nil {
 			return 0, err
 		}

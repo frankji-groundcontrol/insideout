@@ -13,6 +13,7 @@ import '../access/page_access_person.dart';
 import 'prd_desk_actions.dart';
 import 'prd_section_conflict.dart';
 import 'prd_section_field.dart';
+import 'prd_section_tasks.dart';
 
 /// Lock D — left half of the split desk: large type, section cards, not type-rows.
 class PrdDeskColumn extends StatelessWidget {
@@ -32,6 +33,8 @@ class PrdDeskColumn extends StatelessWidget {
     this.canEdit = true,
     this.isAuthor = true,
     this.onAccess,
+    this.tasks = const [],
+    this.openAt,
     this.conflicts = const {},
     this.onUseOther,
     this.onKeepMine,
@@ -60,6 +63,12 @@ class PrdDeskColumn extends StatelessWidget {
 
   /// Opens who can open the PRD; null for someone who may not change that.
   final VoidCallback? onAccess;
+
+  /// The roadmap tasks linked to the PRD's sections.
+  final List<PrdTask> tasks;
+
+  /// The section to scroll to when the page opens.
+  final String? openAt;
 
   /// The other version of each section changed while it was being edited here.
   final Map<String, String> conflicts;
@@ -95,96 +104,101 @@ class PrdDeskColumn extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
-        child: ListView(
+        // Every section is built, so the page can open at any of them.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             Cobalt.space6,
             64,
             Cobalt.space6,
             ProductDock.clearance,
           ),
-          children: [
-            Text(
-              l10n.t('prd.pageTitle').toUpperCase(),
-              style: narrow
-                  ? theme.textTheme.headlineLarge
-                  : theme.textTheme.displaySmall,
-            ),
-            const SizedBox(height: Cobalt.space6),
-            if (narrow)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  titleField,
-                  const SizedBox(height: Cobalt.space2),
-                  ?review,
-                ],
-              )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: titleField),
-                  const SizedBox(width: Cobalt.space3),
-                  ?review,
-                ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.t('prd.pageTitle').toUpperCase(),
+                style: narrow
+                    ? theme.textTheme.headlineLarge
+                    : theme.textTheme.displaySmall,
               ),
-            const SizedBox(height: Cobalt.space6),
-            Text(
-              l10n.t('prd.workingVersion'),
-              style: theme.textTheme.titleMedium,
-            ),
-            Container(
-              width: Cobalt.space10,
-              height: Cobalt.space1,
-              margin: const EdgeInsets.only(
-                top: Cobalt.space2,
-                bottom: Cobalt.space3,
-              ),
-              color: palette.brand,
-            ),
-            Row(
-              children: [
-                ShadeChip(
-                  label: l10n.t('prd.status.$status'),
-                  tone: _statusTone(status),
+              const SizedBox(height: Cobalt.space6),
+              if (narrow)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleField,
+                    const SizedBox(height: Cobalt.space2),
+                    ?review,
+                  ],
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: titleField),
+                    const SizedBox(width: Cobalt.space3),
+                    ?review,
+                  ],
                 ),
-                const SizedBox(width: Cobalt.space3),
-                if (prd?.restricted == true) ...[
-                  const RestrictedMark(),
-                  const SizedBox(width: Cobalt.space2),
+              const SizedBox(height: Cobalt.space6),
+              Text(
+                l10n.t('prd.workingVersion'),
+                style: theme.textTheme.titleMedium,
+              ),
+              Container(
+                width: Cobalt.space10,
+                height: Cobalt.space1,
+                margin: const EdgeInsets.only(
+                  top: Cobalt.space2,
+                  bottom: Cobalt.space3,
+                ),
+                color: palette.brand,
+              ),
+              Row(
+                children: [
+                  ShadeChip(
+                    label: l10n.t('prd.status.$status'),
+                    tone: _statusTone(status),
+                  ),
+                  const SizedBox(width: Cobalt.space3),
+                  if (prd?.restricted == true) ...[
+                    const RestrictedMark(),
+                    const SizedBox(width: Cobalt.space2),
+                  ],
+                  Expanded(
+                    child: Text(
+                      'v${prd?.currentRevision ?? 0} · ${timeAgo(prd?.updatedAt ?? '', l10n.t)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
                 ],
-                Expanded(
+              ),
+              const SizedBox(height: Cobalt.space4),
+              DeskActions(
+                prdId: prdId,
+                status: prd?.status,
+                onSave: onSave,
+                onSnapshot: onSnapshot,
+                onBuild: onBuild,
+                onStatus: onStatus,
+                canDecide: canDecide,
+                canEdit: canEdit,
+                isAuthor: isAuthor,
+                onAccess: onAccess,
+              ),
+              if (!canEdit)
+                Padding(
+                  padding: const EdgeInsets.only(top: Cobalt.space3),
                   child: Text(
-                    'v${prd?.currentRevision ?? 0} · ${timeAgo(prd?.updatedAt ?? '', l10n.t)}',
+                    l10n.t('access.readOnly'),
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: Cobalt.space4),
-            DeskActions(
-              prdId: prdId,
-              status: prd?.status,
-              onSave: onSave,
-              onSnapshot: onSnapshot,
-              onBuild: onBuild,
-              onStatus: onStatus,
-              canDecide: canDecide,
-              canEdit: canEdit,
-              isAuthor: isAuthor,
-              onAccess: onAccess,
-            ),
-            if (!canEdit)
-              Padding(
-                padding: const EdgeInsets.only(top: Cobalt.space3),
-                child: Text(
-                  l10n.t('access.readOnly'),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            const SizedBox(height: Cobalt.space6),
-            for (final key in prdSectionKeys) _section(context, key),
-          ],
+              const SizedBox(height: Cobalt.space6),
+              for (final key in prdSectionKeys)
+                ScrollHere(here: key == openAt, child: _section(context, key)),
+            ],
+          ),
         ),
       ),
     );
@@ -226,6 +240,10 @@ class PrdDeskColumn extends StatelessWidget {
                 onUse: () => onUseOther?.call(key),
                 onKeep: () => onKeepMine?.call(key),
               ),
+            PrdSectionTasks([
+              for (final task in tasks)
+                if (task.section == key) task,
+            ]),
           ],
         ),
       ),

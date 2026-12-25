@@ -10,7 +10,7 @@ path and current warnings, never history.
 
 ## What to do next
 
-**2026-12-26: page access is built** ([how it works](architecture/page-access.md)): run
+**2026-12-26: page access and PRD links on tasks are built** ([access](architecture/page-access.md), [links](architecture/roadmap-tree.md#prd-links)): run
 `insideout migrate` before starting a server with this code. Next are deadlines, in [task management](plans/2026-12-26-task-management.md).
 
 **2026-12-25: the web coach is an agent in the browser**

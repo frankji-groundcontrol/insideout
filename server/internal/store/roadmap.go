@@ -70,6 +70,10 @@ type RoadmapNode struct {
 	HiddenWaits []HiddenTask
 	// Leaf: nothing hangs below it, tasks the actor cannot see included.
 	Leaf bool
+	// PrdID is the PRD the task is linked to; Prd is the link as the actor may
+	// see it, nil when they cannot open that PRD.
+	PrdID *uuid.UUID
+	Prd   *PrdLink
 }
 
 // HiddenTask is a node the reader may know of but not open.
@@ -102,15 +106,18 @@ type RoadmapNodeFields struct {
 	// CompletionReason records the one-sentence override on in_progress →
 	// done. Nil leaves the column untouched.
 	CompletionReason *string
+	// PrdSection links the task to a section of PrdID (linkPrdTx); "" unlinks.
+	PrdSection *string
+	PrdID      *uuid.UUID
 }
 
-const roadmapNodeColumns = `id, project_id, parent_id, title, description, status, position, deadline, created_at, updated_at, created_by, updated_by, acceptance, owner_user_id, validation_reason, validated_by, validated_at, completion_reason, restricted`
+const roadmapNodeColumns = `id, project_id, parent_id, title, description, status, position, deadline, created_at, updated_at, created_by, updated_by, acceptance, owner_user_id, validation_reason, validated_by, validated_at, completion_reason, restricted, prd_id`
 
 // scanRoadmapNode reads the RETURNING row of a write: the bare columns. What
 // a caller is shown comes from readNodeViewTx after the write.
 func scanRoadmapNode(row pgx.Row) (*RoadmapNode, error) {
 	var n RoadmapNode
-	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason, &n.Restricted)
+	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason, &n.Restricted, &n.PrdID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -295,6 +302,9 @@ func (s *Store) UpdateRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID
 		)
 		written, err := scanRoadmapNode(row)
 		if err != nil {
+			return err
+		}
+		if err := linkPrdTx(ctx, tx, nodeID, f.PrdID, f.PrdSection); err != nil {
 			return err
 		}
 		if err := recordNodeUpdateTx(ctx, tx, actorID, written, current, owner); err != nil {

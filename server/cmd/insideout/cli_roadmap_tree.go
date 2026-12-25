@@ -3,7 +3,8 @@ package main
 // The task tree on the CLI (docs/architecture/roadmap-tree.md): a project's
 // tree or one subtree, one node with its breadcrumb, the caller's own nodes,
 // node edits with owner and acceptance, delegation and its history, and the
-// workspace members a node can be handed to, and the nodes one waits on.
+// workspace members a node can be handed to, the nodes one waits on, and the
+// PRD section one comes from.
 // Flags precede the positional id.
 
 import (
@@ -22,6 +23,8 @@ var treeUsage = map[string]string{
 	"progress":    "insideout roadmap progress [--root node-id] <project-id>",
 	"show":        "insideout roadmap show <node-id>",
 	"glance":      "insideout roadmap glance <node-id>",
+	"prd":         "insideout roadmap prd <node-id>",
+	"prd-tasks":   "insideout roadmap prd-tasks <prd-id>",
 	"mine":        "insideout roadmap mine [workspace-id]",
 	"assignments": "insideout roadmap assignments <node-id>",
 	"delegate":    "insideout roadmap delegate --to <user-id> [--note N] <node-id>",
@@ -29,7 +32,7 @@ var treeUsage = map[string]string{
 	"depend":      "insideout roadmap depend --on <node-id> <node-id>",
 	"undepend":    "insideout roadmap undepend --on <node-id> <node-id>",
 	"update": "insideout roadmap update [--title T] [--description D|clear] [--status S] [--deadline RFC3339|clear] " +
-		"[--acceptance A|clear] [--owner user-id|me|clear] [--completion-reason SENTENCE|clear] <node-id>",
+		"[--acceptance A|clear] [--owner user-id|me|clear] [--completion-reason SENTENCE|clear] [--prd-section KEY|clear [--prd prd-id]] <node-id>",
 }
 
 // runRoadmapTreeCommand runs `roadmap <sub>` when sub is a tree verb; handled
@@ -71,6 +74,10 @@ func runRoadmapTreeCommand(sub string, args []string) (handled bool, exitCode in
 		return printJSON(c.RoadmapNode(id))
 	case "glance":
 		return printJSON(c.RoadmapGlance(id))
+	case "prd":
+		return printJSON(c.RoadmapPrd(id))
+	case "prd-tasks":
+		return printJSON(c.PrdTasks(id))
 	case "mine":
 		return printJSON(c.RoadmapMine(id))
 	case "assignments":
@@ -102,11 +109,14 @@ func runRoadmapUpdate(fs *flag.FlagSet, api *string, args []string) (bool, int) 
 	acceptance := fs.String("acceptance", "", "what done means, or clear")
 	owner := fs.String("owner", "", "owner: a member's user id, me, or clear")
 	reason := fs.String("completion-reason", "", "one sentence when marking done with no evidence, or clear")
+	section := fs.String("prd-section", "", "the PRD section this task comes from, or clear; the same one again marks its text as checked")
+	prd := fs.String("prd", "", "the PRD of --prd-section (default: the linked one, else the one the project was built from)")
 	err := fs.Parse(args)
 	patch := apiclient.RoadmapPatch{Title: apiclient.NonEmpty(*title), Description: apiclient.PatchText(*description),
 		Status: apiclient.NonEmpty(*status), Deadline: apiclient.PatchText(*deadline),
 		Acceptance: apiclient.PatchText(*acceptance), OwnerID: apiclient.PatchText(*owner),
-		CompletionReason: apiclient.PatchText(*reason)}
+		CompletionReason: apiclient.PatchText(*reason),
+		PrdSection:       apiclient.PatchText(*section), PrdID: apiclient.NonEmpty(*prd)}
 	if err != nil || len(fs.Args()) != 1 || patch == (apiclient.RoadmapPatch{}) {
 		fmt.Fprintln(os.Stderr, "usage: "+treeUsage["update"])
 		return true, 2

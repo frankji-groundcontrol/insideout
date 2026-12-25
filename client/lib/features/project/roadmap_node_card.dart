@@ -21,6 +21,7 @@ import '../access/page_access_person.dart';
 import 'roadmap_completion_prompt.dart';
 import 'roadmap_dependency_picker.dart';
 import 'roadmap_node_detail.dart';
+import 'roadmap_prd_link.dart';
 import 'roadmap_window_layer.dart';
 
 part 'roadmap_expand_draft.dart';
@@ -89,6 +90,10 @@ class RoadmapNodeCard extends StatelessWidget {
               if (node.restricted) ...[
                 const SizedBox(width: Cobalt.space2),
                 const RestrictedMark(),
+              ],
+              if (node.prd case final link?) ...[
+                const SizedBox(width: Cobalt.space2),
+                PrdLinkMark(link),
               ],
               const Spacer(),
               _NodeMenu(

@@ -25,6 +25,7 @@ import 'roadmap_step_add.dart';
 import 'roadmap_step_flow.dart';
 import 'roadmap_tree.dart';
 import 'roadmap_window_layer.dart';
+import 'roadmap_prd_link.dart';
 
 part 'roadmap_page_views.dart';
 
@@ -228,10 +229,17 @@ class _RoadmapPageState extends State<RoadmapPage> {
               : null,
           breadcrumb: _c.read == null
               ? null
-              : RoadmapBreadcrumb(
-                  projectId: widget.projectId,
-                  read: _c.read!,
-                  onAncestor: widget.onReroot,
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RoadmapBreadcrumb(
+                      projectId: widget.projectId,
+                      read: _c.read!,
+                      onAncestor: widget.onReroot,
+                    ),
+                    if (_c.opened?.node.prd != null)
+                      PrdLinkButton(node: _c.opened!.node, onReload: _c.reload),
+                  ],
                 ),
           title: widget.rootId == null ? null : _c.opened?.node.title,
         ),
