@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
+import '../../theme/block_button.dart';
 import '../../theme/cobalt.dart';
 import 'my_work_root_card.dart';
 
@@ -45,9 +47,22 @@ class _MyWorkSectionState extends State<MyWorkSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                l10n.t('home.myWork'),
-                style: Theme.of(context).textTheme.titleLarge,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.t('home.myWork'),
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  BlockButton(
+                    label: l10n.t('myWork.open'),
+                    icon: Icons.account_tree_outlined,
+                    size: BlockButtonSize.sm,
+                    variant: BlockButtonVariant.secondary,
+                    onPressed: () => context.go('/my-work'),
+                  ),
+                ],
               ),
               for (final root in roots) ...[
                 const SizedBox(height: Cobalt.space3),

@@ -75,6 +75,7 @@ void main() {
       '/reset-password',
       '/magic-link',
       '/dashboard',
+      '/my-work',
       '/profile',
       '/workspace/:id',
       '/workspace/:id/ideas',
