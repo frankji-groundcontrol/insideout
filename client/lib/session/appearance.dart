@@ -61,8 +61,15 @@ class Appearance extends ChangeNotifier {
   List<String> suggestions(String stage) => coachSuggestions(locale, stage);
 
   Future<void> hydrate() async {
-    final savedLocale = await _store.read(localeKey);
-    final savedTheme = await _store.read(themeKey);
+    String? savedLocale;
+    String? savedTheme;
+    try {
+      savedLocale = await _store.read(localeKey);
+      savedTheme = await _store.read(themeKey);
+    } catch (_) {
+      // On plain-HTTP non-localhost web origins, crypto.subtle is unavailable
+      // so flutter_secure_storage throws; fall back to defaults cleanly.
+    }
     if (savedLocale == 'en-US' || savedLocale == 'zh-CN') {
       locale = savedLocale!;
     } else {
@@ -77,13 +84,21 @@ class Appearance extends ChangeNotifier {
 
   Future<void> toggleLocale() async {
     locale = locale == 'zh-CN' ? 'en-US' : 'zh-CN';
-    await _store.write(localeKey, locale);
     notifyListeners();
+    await _persist(localeKey, locale);
   }
 
   Future<void> toggleTheme() async {
     dark = !dark;
-    await _store.write(themeKey, dark ? 'dark' : 'light');
     notifyListeners();
+    await _persist(themeKey, dark ? 'dark' : 'light');
+  }
+
+  Future<void> _persist(String key, String value) async {
+    try {
+      await _store.write(key, value);
+    } catch (_) {
+      // Keep the in-memory toggle working even when web crypto storage fails.
+    }
   }
 }
