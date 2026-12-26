@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 import '../../api/models.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
+import '../../theme/block_button.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_icon_button.dart';
 import '../../theme/block_modal.dart';
+import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
@@ -25,17 +27,22 @@ Future<void> editRoadmapDependencies(
   final api = context.read<Session>().api;
   final t = context.read<Appearance>().t;
   // The whole project, so a node in an opened tree can wait on work outside.
-  var all = const <RoadmapNode>[];
-  try {
-    all = await api.listRoadmap(projectId);
-  } on Exception {
-    // An empty picker: it says nothing matches.
-  }
-  if (!context.mounted) return;
+  Future<List<RoadmapNode>>? future;
   final pick = await showBlockModal<({String id, bool remove})>(
     context: context,
     title: t('roadmap.dependsOn'),
-    body: _Picker(node: node, all: all),
+    body: StatefulBuilder(
+      builder: (context, update) => FutureBuilder(
+        future: future ??= api.listRoadmap(projectId),
+        builder: (context, snap) => snap.hasData
+            ? RoadmapDependencyPicker(node: node, all: snap.requireData)
+            : readGate(snap, () {
+                update(() {
+                  future = null;
+                });
+              }),
+      ),
+    ),
   );
   if (pick == null || !context.mounted) return;
   final done = await guardWrite(
@@ -47,17 +54,23 @@ Future<void> editRoadmapDependencies(
   if (done && context.mounted) await onReload();
 }
 
-class _Picker extends StatefulWidget {
-  const _Picker({required this.node, required this.all});
+class RoadmapDependencyPicker extends StatefulWidget {
+  const RoadmapDependencyPicker({
+    super.key,
+    required this.node,
+    required this.all,
+  });
 
   final RoadmapNode node;
   final List<RoadmapNode> all;
 
   @override
-  State<_Picker> createState() => _PickerState();
+  State<RoadmapDependencyPicker> createState() => _PickerState();
 }
 
-class _PickerState extends State<_Picker> {
+class _PickerState extends State<RoadmapDependencyPicker> {
+  static const _batch = 12;
+  int _shown = _batch;
   var _query = '';
 
   /// The node, its ancestors and its descendants: the tree already orders
@@ -121,18 +134,27 @@ class _PickerState extends State<_Picker> {
         BlockField(
           label: t('roadmap.dependencySearch'),
           autofocus: true,
-          onChanged: (v) => setState(() => _query = v),
+          onChanged: (v) => setState(() {
+            _query = v;
+            _shown = _batch;
+          }),
         ),
         if (options.isEmpty)
           Text(t('roadmap.dependencyNone'), style: theme.textTheme.bodySmall),
-        // shortcut: the first matches only; a project past a few dozen nodes
-        // wants a scrolled list here.
-        for (final n in options.take(12))
+        for (final n in options.take(_shown))
           FieldCard(
             key: Key('dependency-option-${n.id}'),
             padding: const EdgeInsets.all(Cobalt.space3),
             onTap: () => pop(n.id),
             child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        if (options.length > _shown)
+          BlockButton(
+            label: t('roadmap.dependencyMore', {'n': options.length - _shown}),
+            variant: BlockButtonVariant.secondary,
+            size: BlockButtonSize.sm,
+            expand: true,
+            onPressed: () => setState(() => _shown += _batch),
           ),
       ],
     );

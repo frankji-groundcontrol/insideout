@@ -26,22 +26,12 @@ void main() {
         value: zh,
         child: MaterialApp(
           home: Scaffold(
-            body: ProjectLeafEvidence(
-              future: Future.value((
-                leaves: [
-                  (
-                    title: 'Ship v1',
-                    rows: [
-                      evidenceRow({
-                        'kind': 'release',
-                        'detail': 'deploy succeeded',
-                      }),
-                      evidenceRow({'kind': 'webhook_x', 'detail': 'raw'}),
-                    ],
-                  ),
-                ],
-                more: 0,
-              )),
+            body: LeafEvidenceCard(
+              title: 'Ship v1',
+              rows: [
+                evidenceRow({'kind': 'release', 'detail': 'deploy succeeded'}),
+                evidenceRow({'kind': 'webhook_x', 'detail': 'raw'}),
+              ],
             ),
           ),
         ),

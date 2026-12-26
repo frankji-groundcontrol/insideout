@@ -25,6 +25,7 @@ class DeleteAccountSection extends StatelessWidget {
     final navigator = Navigator.of(context);
     // Not disposed: the pop animation keeps the field mounted past the await.
     final password = TextEditingController();
+    final missing = ValueNotifier<bool>(false);
     final ok = await showBlockModal<bool>(
       context: context,
       title: t('profile.deleteAccount'),
@@ -34,12 +35,19 @@ class DeleteAccountSection extends StatelessWidget {
         children: [
           Text(t('profile.deleteConfirm')),
           const SizedBox(height: Cobalt.space4),
-          BlockField(
-            controller: password,
-            label: t('profile.currentPassword'),
-            obscure: true,
-            revealLabel: t('login.showPassword'),
-            hideLabel: t('login.hidePassword'),
+          ValueListenableBuilder<bool>(
+            valueListenable: missing,
+            builder: (_, isMissing, _) => BlockField(
+              controller: password,
+              label: t('profile.currentPassword'),
+              obscure: true,
+              revealLabel: t('login.showPassword'),
+              hideLabel: t('login.hidePassword'),
+              errorText: isMissing ? t('common.fieldRequired') : null,
+              onChanged: (_) {
+                if (missing.value) missing.value = false;
+              },
+            ),
           ),
         ],
       ),
@@ -52,7 +60,13 @@ class DeleteAccountSection extends StatelessWidget {
         BlockButton(
           label: t('profile.deleteForever'),
           variant: BlockButtonVariant.danger,
-          onPressed: () => navigator.pop(true),
+          onPressed: () {
+            if (password.text.isEmpty) {
+              missing.value = true;
+              return;
+            }
+            navigator.pop(true);
+          },
         ),
       ],
     );

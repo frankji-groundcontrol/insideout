@@ -206,8 +206,8 @@ void main() {
     expect(api.created, isEmpty, reason: 'the server creates the nodes, once');
     expect(
       api.roadmapReads,
-      greaterThan(readsBefore),
-      reason: 'the page re-reads the roadmap after the decision',
+      readsBefore + 1,
+      reason: 'the evidence list refreshes once after the decision',
     );
   });
 

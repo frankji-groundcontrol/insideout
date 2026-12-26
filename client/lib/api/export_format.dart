@@ -13,10 +13,14 @@ const prdExportFormats = [
 
 /// Query parameters [ApiClient.exportPrd] sends. Only `markdown` and `print`
 /// are valid; `html` is rejected because the Go handler 400s it.
-Map<String, String> exportQueryParams(String format) {
+Map<String, String> exportQueryParams(
+  String format, {
+  String? audience,
+  String? locale,
+}) {
   final allowed = {for (final f in prdExportFormats) f.query};
   if (!allowed.contains(format)) {
     throw ArgumentError.value(format, 'format', 'must be markdown or print');
   }
-  return {'format': format};
+  return {'format': format, 'audience': ?audience, 'locale': ?locale};
 }

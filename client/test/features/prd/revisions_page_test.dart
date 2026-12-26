@@ -55,7 +55,9 @@ Future<void> _pump(WidgetTester tester, _FakeApi api) async {
               Appearance(store: MemorySettingsStore(), locale: 'en-US'),
         ),
       ],
-      child: const MaterialApp(home: RevisionsPage(prdId: 'prd-1')),
+      child: const MaterialApp(
+        home: RevisionsContent(prdId: 'prd-1', canSnapshot: true),
+      ),
     ),
   );
   await tester.pumpAndSettle();

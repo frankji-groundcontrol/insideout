@@ -14,7 +14,9 @@ void main() {
     () {
       String read(String path) => File(path).readAsStringSync();
       final settings = read('lib/features/workspace/settings_page.dart');
-      final workspace = read('lib/features/workspace/workspace_page.dart');
+      final workspace =
+          read('lib/features/workspace/workspace_page.dart') +
+          read('lib/features/workspace/workspace_invite_card.dart');
       final ideas = read('lib/features/workspace/ideas_page.dart');
       final project = read('lib/features/project/project_page.dart');
       final roadmap =

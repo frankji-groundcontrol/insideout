@@ -5,6 +5,7 @@ import '../../api/models.dart';
 import '../../chrome/product_dock.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
+import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
@@ -52,7 +53,7 @@ class RoadmapProgressView extends StatelessWidget {
       ),
       children: [
         if (empty)
-          Center(child: Text(emptyLabel, style: theme.textTheme.bodyLarge))
+          BlockEmpty(icon: Icons.account_tree_outlined, body: emptyLabel)
         else ...[
           RoadmapBandScaffold.capped(
             Align(

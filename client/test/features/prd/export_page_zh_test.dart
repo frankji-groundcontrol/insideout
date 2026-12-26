@@ -27,6 +27,7 @@ class _FakeApi extends ApiClient {
     String id,
     String format, {
     String? audience,
+    String? locale,
   }) async => '# 中文 PRD\n\n正文';
 }
 

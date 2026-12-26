@@ -13,6 +13,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/rich_markdown.dart';
 import 'audience_selector.dart';
+import 'audience_view_l10n.dart';
 import 'versions_gap_text.dart';
 
 const _audiences = ['decision', 'management', 'delivery', 'validation'];
@@ -38,13 +39,24 @@ class AudienceViewPage extends StatefulWidget {
 
 class _AudienceViewPageState extends State<AudienceViewPage> {
   late Future<(Map<String, dynamic>, Prd)> _future;
-  late String audience;
+  late String audience = widget.initialAudience;
+  String? _locale;
 
   @override
-  void initState() {
-    super.initState();
-    audience = widget.initialAudience;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = context.read<Appearance>().locale;
+    if (_locale == locale) return;
+    _locale = locale;
     _load();
+  }
+
+  void _select(String value) {
+    if (audience == value) return;
+    setState(() {
+      audience = value;
+      _load();
+    });
   }
 
   // The view carries the reading order and whys; the section text is the PRD's
@@ -52,7 +64,7 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
   void _load() {
     final api = context.read<Session>().api;
     _future = (
-      api.prdView(widget.prdId, audience),
+      api.prdView(widget.prdId, audience, locale: _locale),
       api.getPrd(widget.prdId),
     ).wait;
   }
@@ -63,55 +75,157 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
     return AppScaffold(
       title: l10n.t('view.title'),
       paintTitle: true,
-      body: FutureBuilder<(Map<String, dynamic>, Prd)>(
-        future: _future,
-        builder: (context, snap) {
-          if (!snap.hasData) {
-            return readGate(snap, () => setState(_load));
-          }
-          final (view, prd) = snap.data!;
-          return _Projection(
-            prdId: widget.prdId,
-            data: view,
-            prd: prd,
-            audience: audience,
-            onAudience: (a) => setState(() {
-              audience = a;
-              _load();
-            }),
-          );
-        },
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
+          child: FutureBuilder<(Map<String, dynamic>, Prd)>(
+            // FutureBuilder retains old data and errors when its future changes.
+            // Keep the selector usable but never mix two readers' sections.
+            key: ObjectKey(_future),
+            future: _future,
+            builder: (context, snap) => ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Cobalt.space6,
+                Cobalt.space4,
+                Cobalt.space6,
+                ProductDock.clearance,
+              ),
+              children: [
+                AudienceSelector(
+                  audiences: _audiences,
+                  selected: audience,
+                  onSelected: _select,
+                  labels: (a) => l10n.t('versions.audience.$a'),
+                  alignment: WrapAlignment.start,
+                ),
+                const SizedBox(height: Cobalt.space6),
+                if (snap.data case (final data, final prd))
+                  ..._projection(context, data, prd)
+                else
+                  readGate(snap, () => setState(_load)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
-}
 
-class _Projection extends StatelessWidget {
-  const _Projection({
-    required this.prdId,
-    required this.data,
-    required this.prd,
-    required this.audience,
-    required this.onAudience,
-  });
-
-  final String prdId;
-  final Map<String, dynamic> data;
-  final Prd prd;
-  final String audience;
-  final ValueChanged<String> onAudience;
-
-  @override
-  Widget build(BuildContext context) {
+  List<Widget> _projection(
+    BuildContext context,
+    Map<String, dynamic> data,
+    Prd prd,
+  ) {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
     final palette = Cobalt.of(context);
     final title = data['title'] as String? ?? '';
     final proj = data['projection'] as Map<String, dynamic>;
+    final serverLocale = data['locale'] as String?;
     // The server sends the reading order as a list of {section, why}.
     final picks = (proj['sections'] as List).cast<Map<String, dynamic>>();
     final readiness = data['readiness'] as Map<String, dynamic>;
     final gaps = (readiness['gaps'] as List? ?? const []);
+    final latest = data['latestCommit'] as Map<String, dynamic>?;
+    return [
+      Text(title, style: theme.textTheme.headlineSmall),
+      const SizedBox(height: Cobalt.space2),
+      Text(
+        audienceText(
+          l10n,
+          'view.purpose.$audience',
+          proj['purpose']?.toString(),
+          serverLocale,
+        ),
+        style: theme.textTheme.bodyMedium,
+      ),
+      const SizedBox(height: Cobalt.space2),
+      Text(l10n.t('view.projectionNote'), style: theme.textTheme.bodySmall),
+      if (latest != null)
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(top: Cobalt.space3),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Cobalt.space3,
+            vertical: Cobalt.space2,
+          ),
+          decoration: BoxDecoration(
+            color: palette.surfaceSunken,
+            border: Border(left: BorderSide(color: palette.brand, width: 4)),
+          ),
+          child: Text(
+            l10n.t('view.latestCommit', {
+              'n': latest['revision']?.toString() ?? '',
+              'name': latest['name']?.toString() ?? '',
+            }),
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+      const SizedBox(height: Cobalt.space6),
+      for (final pick in picks) _section(context, pick, prd, serverLocale),
+      if (gaps.isNotEmpty) ..._gaps(context, gaps),
+      const SizedBox(height: Cobalt.space6),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: BlockButton(
+          label: l10n.t('versions.entry'),
+          icon: Icons.layers_outlined,
+          variant: BlockButtonVariant.secondary,
+          onPressed: () => context.go('/prd/${prd.id}/versions'),
+        ),
+      ),
+    ];
+  }
+
+  Widget _section(
+    BuildContext context,
+    Map<String, dynamic> pick,
+    Prd prd,
+    String? serverLocale,
+  ) {
+    final l10n = context.watch<Appearance>();
+    final theme = Theme.of(context);
+    final palette = Cobalt.of(context);
+    final section = pick['section']?.toString() ?? '';
+    final why = audienceText(
+      l10n,
+      'view.why.$audience.$section',
+      pick['why']?.toString(),
+      serverLocale,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Cobalt.space4),
+      child: FieldCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.t('prd.sections.$section'),
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: Cobalt.space2),
+            Text(
+              '${l10n.t('view.whyYouRead')}: $why',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: Cobalt.space3),
+            Divider(
+              height: Cobalt.borderDivider,
+              thickness: Cobalt.borderDivider,
+              color: palette.strokeSubtle,
+            ),
+            const SizedBox(height: Cobalt.space3),
+            _SectionBody(content: prd.sections[section] ?? ''),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _gaps(BuildContext context, List<dynamic> gaps) {
+    final l10n = context.watch<Appearance>();
+    final theme = Theme.of(context);
+    final palette = Cobalt.of(context);
     final blocking = [
       for (final g in gaps)
         if (g is Map && g['priority']?.toString() == 'must_clarify_now') g,
@@ -120,138 +234,37 @@ class _Projection extends StatelessWidget {
       for (final g in gaps)
         if (g is! Map || g['priority']?.toString() != 'must_clarify_now') g,
     ];
-    final latest = data['latestCommit'] as Map<String, dynamic>?;
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Cobalt.space6,
-            Cobalt.space4,
-            Cobalt.space6,
-            ProductDock.clearance,
+    return [
+      const SizedBox(height: Cobalt.space4),
+      Container(
+        padding: const EdgeInsets.only(bottom: Cobalt.space2),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: palette.brand,
+              width: Cobalt.borderContainer,
+            ),
           ),
-          children: [
-            AudienceSelector(
-              audiences: _audiences,
-              selected: audience,
-              onSelected: onAudience,
-              labels: (a) => l10n.t('versions.audience.$a'),
-              alignment: WrapAlignment.start,
-            ),
-            const SizedBox(height: Cobalt.space6),
-            Text(title, style: theme.textTheme.headlineSmall),
-            const SizedBox(height: Cobalt.space2),
-            Text(
-              proj['purpose']?.toString() ?? '',
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: Cobalt.space2),
-            Text(
-              l10n.t('view.projectionNote'),
-              style: theme.textTheme.bodySmall,
-            ),
-            if (latest != null)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(top: Cobalt.space3),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Cobalt.space3,
-                  vertical: Cobalt.space2,
-                ),
-                decoration: BoxDecoration(
-                  color: palette.surfaceSunken,
-                  border: Border(
-                    left: BorderSide(color: palette.brand, width: 4),
-                  ),
-                ),
-                child: Text(
-                  l10n.t('view.latestCommit', {
-                    'n': latest['revision']?.toString() ?? '',
-                    'name': latest['name']?.toString() ?? '',
-                  }),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            const SizedBox(height: Cobalt.space6),
-            for (final pick in picks)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Cobalt.space4),
-                child: FieldCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.t('prd.sections.${pick['section']}'),
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: Cobalt.space2),
-                      Text(
-                        '${l10n.t('view.whyYouRead')}: ${pick['why']}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: Cobalt.space3),
-                      Divider(
-                        height: Cobalt.borderDivider,
-                        thickness: Cobalt.borderDivider,
-                        color: palette.strokeSubtle,
-                      ),
-                      const SizedBox(height: Cobalt.space3),
-                      _SectionBody(
-                        content: prd.sections[pick['section']] ?? '',
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            if (gaps.isNotEmpty) ...[
-              const SizedBox(height: Cobalt.space4),
-              Container(
-                padding: const EdgeInsets.only(bottom: Cobalt.space2),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: palette.brand,
-                      width: Cobalt.borderContainer,
-                    ),
-                  ),
-                ),
-                child: Text(
-                  l10n.t('view.gapsTitle'),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-              const SizedBox(height: Cobalt.space3),
-              for (final g in blocking)
-                _GapRow(gap: g, blocking: true, audience: audience),
-              if (later.isNotEmpty) ...[
-                const SizedBox(height: Cobalt.space4),
-                Text(
-                  l10n.t('roadmap.bandLater'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(height: Cobalt.space2),
-                for (final g in later)
-                  _GapRow(gap: g, blocking: false, audience: audience),
-              ],
-            ],
-            const SizedBox(height: Cobalt.space6),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: BlockButton(
-                label: l10n.t('versions.entry'),
-                icon: Icons.layers_outlined,
-                variant: BlockButtonVariant.secondary,
-                onPressed: () => context.go('/prd/$prdId/versions'),
-              ),
-            ),
-          ],
+        ),
+        child: Text(
+          l10n.t('view.gapsTitle'),
+          style: theme.textTheme.titleMedium,
         ),
       ),
-    );
+      const SizedBox(height: Cobalt.space3),
+      for (final g in blocking)
+        _GapRow(gap: g, blocking: true, audience: audience),
+      if (later.isNotEmpty) ...[
+        const SizedBox(height: Cobalt.space4),
+        Text(
+          l10n.t('roadmap.bandLater'),
+          style: theme.textTheme.titleSmall?.copyWith(letterSpacing: 0.6),
+        ),
+        const SizedBox(height: Cobalt.space2),
+        for (final g in later)
+          _GapRow(gap: g, blocking: false, audience: audience),
+      ],
+    ];
   }
 }
 

@@ -72,9 +72,17 @@ mixin _PrdVerbs on _ApiCore {
     await _parse(await _exec(req.postPrdRevision(id, note: note)), (d) => d);
   }
 
-  Future<String> exportPrd(String id, String format, {String? audience}) async {
-    final params = exportQueryParams(format);
-    if (audience != null) params['audience'] = audience;
+  Future<String> exportPrd(
+    String id,
+    String format, {
+    String? audience,
+    String? locale,
+  }) async {
+    final params = exportQueryParams(
+      format,
+      audience: audience,
+      locale: locale,
+    );
     final res = await _dio.get('/prds/$id/export', queryParameters: params);
     if (res.statusCode != null && res.statusCode! >= 400) {
       throw toApiError(
@@ -247,10 +255,14 @@ mixin _PrdVerbs on _ApiCore {
     return _parse(res, (d) => d as Map<String, dynamic>);
   }
 
-  Future<Map<String, dynamic>> prdView(String id, String audience) async {
+  Future<Map<String, dynamic>> prdView(
+    String id,
+    String audience, {
+    String? locale,
+  }) async {
     final res = await _dio.get(
       '/prds/$id/view',
-      queryParameters: {'audience': audience},
+      queryParameters: {'audience': audience, 'locale': ?locale},
     );
     return _parse(res, (d) => d as Map<String, dynamic>);
   }

@@ -102,17 +102,24 @@ extension _NodeEdit on _NodeMenu {
                     size: BlockButtonSize.sm,
                     variant: BlockButtonVariant.secondary,
                     onPressed: () async {
+                      final now = DateTime.now();
+                      final existing =
+                          (deadline != null && deadline!.isNotEmpty)
+                          ? DateTime.tryParse(deadline!)?.toLocal()
+                          : null;
+                      final first = DateTime(now.year - 2);
+                      final last = DateTime(now.year + 3, 12, 31);
+                      final seed = existing ?? now.add(const Duration(days: 7));
+                      final initial = seed.isBefore(first)
+                          ? first
+                          : seed.isAfter(last)
+                          ? last
+                          : seed;
                       final picked = await showDatePicker(
                         context: ctx,
-                        initialDate: DateTime.now().add(
-                          const Duration(days: 7),
-                        ),
-                        firstDate: DateTime.now().subtract(
-                          const Duration(days: 1),
-                        ),
-                        lastDate: DateTime.now().add(
-                          const Duration(days: 365 * 3),
-                        ),
+                        initialDate: initial,
+                        firstDate: first,
+                        lastDate: last,
                       );
                       if (picked != null) {
                         // A deadline is a calendar day. Noon UTC on that day
@@ -130,7 +137,7 @@ extension _NodeEdit on _NodeMenu {
                       }
                     },
                   ),
-                  if (deadline != null) ...[
+                  if (deadline != null && deadline!.isNotEmpty) ...[
                     const SizedBox(width: Cobalt.space2),
                     BlockIconButton(
                       icon: Icons.event_busy,

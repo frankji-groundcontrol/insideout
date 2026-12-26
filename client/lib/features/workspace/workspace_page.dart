@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -12,19 +11,18 @@ import '../../session/session.dart';
 import '../../session/time_zone.dart';
 import '../../theme/block_action_card.dart';
 import '../../theme/block_button.dart';
-import '../../theme/block_chrome.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
-import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
 import 'block_refresh.dart';
 import '../project/project_header.dart';
 import 'board_project_card.dart';
 import 'quick_capture_fab.dart';
 import 'time_zone_card.dart';
+import 'workspace_invite_card.dart';
 import 'workspace_prd_list.dart';
 
 // N1: the square quick-capture FAB floats over the dock's top-right corner.
@@ -32,7 +30,7 @@ import 'workspace_prd_list.dart';
 // whole FAB zone as scrollable inset — dock + FAB + the scaffold's FAB
 // margin + a breathing gap — or the last project card's date row slides
 // under the button.
-const double _bottomInset =
+const double _phoneBottomInset =
     ProductDock.height +
     quickCaptureSize +
     kFloatingActionButtonMargin +
@@ -99,6 +97,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
   }
 
   Future<void> _reload() async {
+    _progressFutures.clear();
     setState(() {
       _future = _load();
     });
@@ -179,13 +178,16 @@ class _WorkspacePageState extends State<WorkspacePage> {
       builder: (context, snap) {
         final l10n = context.watch<Appearance>();
         final title = snap.data?.ws.title ?? l10n.t('workspace.title');
+        final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
         return AppScaffold(
           title: title,
           paintTitle: true,
-          fab: QuickCaptureFab(
-            label: l10n.t('project.newProject'),
-            onPressed: _createProject,
-          ),
+          fab: narrow && snap.hasData
+              ? QuickCaptureFab(
+                  label: l10n.t('project.newProject'),
+                  onPressed: _createProject,
+                )
+              : null,
           body: !snap.hasData
               ? readGate(snap, _reload)
               : BlockRefresh(
@@ -201,6 +203,17 @@ class _WorkspacePageState extends State<WorkspacePage> {
   Widget _board(BuildContext context, _Board data) {
     final l10n = context.watch<Appearance>();
     final width = MediaQuery.sizeOf(context).width;
+    final narrow = width < Cobalt.bpNarrow;
+    final create = narrow
+        ? null
+        : BlockButton(
+            label: l10n.t('project.newProject'),
+            icon: Icons.add,
+            size: data.projects.isEmpty
+                ? BlockButtonSize.md
+                : BlockButtonSize.sm,
+            onPressed: _createProject,
+          );
     final hPad = width >= Cobalt.bpDesk
         ? Cobalt.space8
         : width >= Cobalt.bpNarrow
@@ -210,9 +223,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
         child: ListView(
-          padding: EdgeInsets.fromLTRB(hPad, Cobalt.space2, hPad, _bottomInset),
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            Cobalt.space2,
+            hPad,
+            narrow ? _phoneBottomInset : ProductDock.clearance,
+          ),
           children: [
-            _inviteCard(context, data.ws),
+            WorkspaceInviteCard(workspace: data.ws),
             const SizedBox(height: Cobalt.space3),
             BlockActionCard(
               icon: Icons.lightbulb_outline,
@@ -261,11 +279,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
                 icon: Icons.account_tree_outlined,
                 title: l10n.t('project.title'),
                 body: l10n.t('project.empty'),
-                action: BlockButton(
-                  label: l10n.t('project.newProject'),
-                  icon: Icons.add,
-                  onPressed: _createProject,
-                ),
+                action: create,
               )
             else ...[
               Row(
@@ -274,20 +288,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
                     l10n.t('project.title').toUpperCase(),
                     style: eyebrow(context),
                   ),
-                  const Spacer(),
-                  BlockButton(
-                    label: l10n.t('project.newProject'),
-                    icon: Icons.add,
-                    size: BlockButtonSize.sm,
-                    onPressed: _createProject,
-                  ),
+                  if (create != null) ...[const Spacer(), create],
                 ],
               ),
               const SizedBox(height: Cobalt.space3),
               for (final p in data.projects) ...[
                 BoardProjectCard(
                   project: p,
-                  progress: progressFutureFor(p.id),
+                  progressFor: progressFutureFor,
                   ownerName: projectOwnerName(p.ownerId, data.members),
                   onOpen: () {
                     context.read<LoopFocus>().rememberProject(
@@ -304,44 +312,6 @@ class _WorkspacePageState extends State<WorkspacePage> {
             WorkspacePrdList(prds: data.prds, projects: data.projects),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _inviteCard(BuildContext context, Workspace ws) {
-    final l10n = context.watch<Appearance>();
-    final theme = Theme.of(context);
-    return FieldCard(
-      padding: const EdgeInsets.all(Cobalt.space4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.t('workspace.inviteHint').toUpperCase(),
-                  style: eyebrow(context),
-                ),
-                const SizedBox(height: Cobalt.space1),
-                Text(
-                  l10n.t('workspace.inviteCode', {'code': ws.code}),
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: Cobalt.space2),
-                Text(
-                  l10n.t('workspace.inviteAccountHint'),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          BlockIconButton(
-            icon: Icons.copy,
-            tooltip: l10n.t('common.copy'),
-            onPressed: () => Clipboard.setData(ClipboardData(text: ws.code)),
-          ),
-        ],
       ),
     );
   }

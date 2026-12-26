@@ -9,6 +9,8 @@ const id = (start) => `${start}-1111-4111-8111-111111111111`;
 const task = (start, title, more) => ({ id: id(start), parentId: null, title, status: "pending", position: 0, dependsOn: [], access: "manage", updatedAt: "1", acceptance: "seen", ...more });
 const NOW = new Date(2026, 11, 26, 12);
 let nodes, handedIn, refusal, madeUp, harness, material, looks;
+const late = { kind: "late", id: id("aaaa0001"), title: "Checkout", deadline: "2026-12-20T12:00:00Z", inCharge: "Lee" };
+const blocked = { kind: "blocked", id: id("aaaa0002"), title: "Pay", waitsOn: [{ id: "x", restricted: true, ownerName: "Kim" }] };
 
 const api = async (method, path, body) => {
   if (method === "POST") {
@@ -19,7 +21,9 @@ const api = async (method, path, body) => {
   return {
     "/projects/p": { title: "Shop", workspaceId: "w", prdId: "d", access: "edit" },
     "/projects/p/roadmap": nodes,
-    "/projects/p/check": { findings: [{ kind: "late", id: id("aaaa0001"), title: "Checkout", deadline: "2026-12-20T12:00:00Z", inCharge: "Lee" }, { kind: "blocked", id: id("aaaa0002"), title: "Pay", waitsOn: [{ id: "x", restricted: true, ownerName: "Kim" }] }] },
+    "/projects/p/check": { findings: [late, blocked] },
+    [`/projects/p/check?root=${late.id}`]: { findings: [late, blocked] },
+    [`/projects/p/check?root=${blocked.id}`]: { findings: [blocked] },
     "/projects/p/changes": [{ state: "accepted", summary: "Before", changes: [{ action: "add", title: "Yes", ownerId: "u1", reason: "Shoppers asked", accepted: true }, { action: "add", title: "Gift wrap", accepted: false }] }],
     "/prds/d": { title: "Shop PRD", status: "approved", sections: { goals: "Sell" } },
     "/workspaces/w/members": [{ userId: "u1", username: "Lee", email: "lee@example.com", role: "member" }, { userId: "u2", username: "Leo", email: "leo@example.com", role: "admin" }],
@@ -56,6 +60,16 @@ test("the model is told what the server found and what the person decided", () =
   for (const part of ["Saturday, 2026-12-26", "#aaaa0001 Checkout and what is below it", "1 late:", "ask Kim", "accepted, except: add Gift wrap", '"Shop PRD", approved']) assert.ok(status.includes(part), part);
 });
 
+test("an opened task scopes findings but keeps dependencies elsewhere in the plan", async () => {
+  const pay = createPlanHarness({ api, projectId: "p", rootId: blocked.id, conversationId: "c" });
+  await pay.load();
+  await pay.refresh();
+  assert.match(pay.status(NOW), /check finds in #aaaa0002 Pay and its sub-tasks/);
+  assert.match(pay.findings(), /ask Kim/);
+  assert.doesNotMatch(pay.findings(), /Checkout/);
+  assert.equal(pay.view.find("bbbb").title, "Ship");
+});
+
 test("someone who may only view is told what they can change all the same", async () => {
   const viewer = async (method, path) => path === "/projects/p" ? { ...(await api(method, path)), access: "view" } : api(method, path);
   nodes[1].canWrite = true;
@@ -67,6 +81,7 @@ test("someone who may only view is told what they can change all the same", asyn
 test("on My Work the model is told which tasks are the person's own", async () => {
   const mine = createPlanHarness({ api, projectId: "p", mine: [id("aaaa0001"), id("bbbb0001"), id("eeee0001")], conversationId: "c" });
   await mine.load();
+  assert.match(mine.status(NOW), /check finds in the whole plan:\n1 late:/);
   assert.match(mine.status(NOW), /their own work\. "My tasks" means exactly these and their sub-tasks: #aaaa0001 Checkout \(sub-tasks: 1\), #bbbb0001 Ship \(sub-tasks: 0\)\./);
 });
 

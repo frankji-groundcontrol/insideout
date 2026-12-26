@@ -53,10 +53,22 @@ class _PlanCardState extends State<PlanCard> {
   /// These need someone today; a task without a date or a person can wait.
   static const _pressing = {'late', 'blocked', 'prd_changed'};
 
-  /// So many lists are named; the rest are counted.
+  /// Older lists stay folded until the person asks to see them.
   static const _named = 3;
 
   bool shown = false;
+  bool _older = false;
+
+  Widget _suggestion(TFn t, ChangeList list) => CoachLine(
+    list.summary.isEmpty
+        ? t('plan.suggested', {'n': list.changes.length})
+        : t('plan.suggestedFor', {
+            'n': list.changes.length,
+            'summary': list.summary,
+          }),
+    label: t('plan.review'),
+    onTap: () => widget.onReview(list),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -74,18 +86,15 @@ class _PlanCardState extends State<PlanCard> {
           label: t('coach.otherProject'),
           onTap: widget.onSwitch,
         ),
-      for (final list in widget.open.take(_named))
+      for (final list in widget.open.take(_named)) _suggestion(t, list),
+      if (more > 0)
         CoachLine(
-          list.summary.isEmpty
-              ? t('plan.suggested', {'n': list.changes.length})
-              : t('plan.suggestedFor', {
-                  'n': list.changes.length,
-                  'summary': list.summary,
-                }),
-          label: t('plan.review'),
-          onTap: () => widget.onReview(list),
+          t('plan.more', {'n': more}),
+          label: t(_older ? 'coach.review.hide' : 'coach.review.show'),
+          onTap: () => setState(() => _older = !_older),
         ),
-      if (more > 0) CoachLine(t('plan.more', {'n': more})),
+      if (_older)
+        for (final list in widget.open.skip(_named)) _suggestion(t, list),
       if (made != null)
         CoachLine(
           t('plan.made', {'n': made.made}),
@@ -101,12 +110,18 @@ class _PlanCardState extends State<PlanCard> {
       if (shown && pressing.isNotEmpty) _list(t, pressing),
     ];
     if (lines.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Cobalt.space3),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Cobalt.space2,
-        children: lines,
+    // Let long suggestion summaries and findings share one scrolling area
+    // so the composer stays reachable on phones.
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: widget.maxText + Cobalt.space10),
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.only(bottom: Cobalt.space3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: Cobalt.space2,
+          children: lines,
+        ),
       ),
     );
   }
@@ -117,34 +132,31 @@ class _PlanCardState extends State<PlanCard> {
     final undated = count('undated');
     final nobody = count('no_owner');
     final ask = widget.onAsk;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: widget.maxText),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: Cobalt.space6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: Cobalt.space2,
-          children: [
-            for (final f in pressing) _Finding(f),
-            if (undated + nobody > 0)
-              Text(
-                t('plan.unset', {'undated': undated, 'nobody': nobody}),
-                style: cobaltSerif(
-                  Cobalt.of(context),
-                  size: 14,
-                  color: coachInk(context),
-                ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Cobalt.space6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Cobalt.space2,
+        children: [
+          for (final f in pressing) _Finding(f),
+          if (undated + nobody > 0)
+            Text(
+              t('plan.unset', {'undated': undated, 'nobody': nobody}),
+              style: cobaltSerif(
+                Cobalt.of(context),
+                size: 14,
+                color: coachInk(context),
               ),
-            if (pressing.any((f) => f.kind == 'prd_changed') && ask != null)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: CoachPrompt(
-                  label: t('plan.askChanged'),
-                  onTap: () => ask(t('plan.askCommit')),
-                ),
+            ),
+          if (pressing.any((f) => f.kind == 'prd_changed') && ask != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CoachPrompt(
+                label: t('plan.askChanged'),
+                onTap: () => ask(t('plan.askCommit')),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

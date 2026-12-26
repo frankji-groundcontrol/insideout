@@ -23,13 +23,16 @@ class BoardProjectCard extends StatelessWidget {
   const BoardProjectCard({
     super.key,
     required this.project,
-    required this.progress,
+    required this.progressFor,
     required this.onOpen,
     this.ownerName,
   });
 
   final Project project;
-  final Future<RoadmapProgress> progress;
+
+  /// Resolve only when mounted. Offscreen cards do not yet have a
+  /// FutureBuilder that can handle a failed request.
+  final Future<RoadmapProgress> Function(String projectId) progressFor;
   final VoidCallback onOpen;
 
   /// The owner's name, from [projectOwnerName]; nothing shows for null or ''.
@@ -65,7 +68,10 @@ class BoardProjectCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Cobalt.space2),
-          Row(
+          Wrap(
+            spacing: Cobalt.space2,
+            runSpacing: Cobalt.space1,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               ShadeChip(
                 // Its status is withheld with the rest of it.
@@ -76,22 +82,20 @@ class BoardProjectCard extends StatelessWidget {
                 ),
                 tone: projectStatusTone(p.status),
               ),
-              FutureBuilder<RoadmapProgress>(
-                future: progress,
-                builder: (context, psnap) {
-                  if (!psnap.hasData) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(left: Cobalt.space2),
-                    child: Text(
+              if (p.access != 'none')
+                FutureBuilder<RoadmapProgress>(
+                  future: progressFor(p.id),
+                  builder: (context, psnap) {
+                    if (!psnap.hasData) return const SizedBox.shrink();
+                    return Text(
                       l10n.t('workspace.nowDone', {
                         'now': psnap.data!.now.length,
                         'done': psnap.data!.doneCount,
                       }),
                       style: theme.textTheme.bodySmall,
-                    ),
-                  );
-                },
-              ),
+                    );
+                  },
+                ),
             ],
           ),
           if (ownerName case final String name when name.isNotEmpty)

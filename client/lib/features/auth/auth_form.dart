@@ -9,8 +9,8 @@ import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/cobalt.dart';
 import 'auth_door.dart';
-import 'auth_divider.dart';
 import 'auth_form_errors.dart';
+import 'auth_login_ways.dart';
 import 'auth_sent_panels.dart';
 import 'mail_off_notice.dart';
 import 'remember_me_row.dart';
@@ -58,8 +58,26 @@ class _AuthFormState extends State<AuthForm> {
   @override
   void initState() {
     super.initState();
+    _syncPromptState();
+  }
+
+  @override
+  void didUpdateWidget(AuthForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.prompt != widget.prompt ||
+        oldWidget.inviteCode != widget.inviteCode) {
+      error = null;
+      linkSent = false;
+      codeSent = false;
+      mailWord = null;
+      _mode = _LoginMode.password;
+      _syncPromptState();
+    }
+  }
+
+  void _syncPromptState() {
     if (widget.prompt == AuthPrompt.register) {
-      if (widget.inviteCode.isNotEmpty) {
+      if (widget.inviteCode.isNotEmpty && invite.text.isEmpty) {
         invite.text = widget.inviteCode;
       }
       // Public config decides whether the invitation field shows; a fetch
@@ -69,7 +87,7 @@ class _AuthFormState extends State<AuthForm> {
           .api
           .authConfig()
           .then((mode) {
-            if (mounted) {
+            if (mounted && widget.prompt == AuthPrompt.register) {
               setState(() {
                 signupMode = mode;
                 inviteRequired = mode == 'invitation_only' || mode == 'closed';
@@ -79,7 +97,9 @@ class _AuthFormState extends State<AuthForm> {
           .catchError((_) {});
     } else {
       mailIsOff(context).then((off) {
-        if (mounted && off) setState(() => mailOff = true);
+        if (mounted && off && widget.prompt == AuthPrompt.login) {
+          setState(() => mailOff = true);
+        }
       });
     }
   }
@@ -226,7 +246,10 @@ class _AuthFormState extends State<AuthForm> {
           ),
           if (_register) ...[
             const SizedBox(height: Cobalt.space3),
-            BlockField(controller: username, label: l10n.t('register.username')),
+            BlockField(
+              controller: username,
+              label: l10n.t('register.username'),
+            ),
             if (inviteRequired) ...[
               const SizedBox(height: Cobalt.space3),
               BlockField(controller: invite, label: l10n.t('register.invite')),
@@ -270,74 +293,28 @@ class _AuthFormState extends State<AuthForm> {
             busy: busy,
             onPressed: _submit,
           ),
-        if (_magic || _code) ...[
-          const SizedBox(height: Cobalt.space1),
-          BlockButton(
-            label: l10n.t('login.magicBack'),
-            variant: BlockButtonVariant.ghost,
-            expand: true,
-            onPressed: _backToPassword,
-          ),
-        ] else if (!_register) ...[
-          const SizedBox(height: Cobalt.space6),
-          if (mailOff) ...[
-            const MailOffNotice(),
-            const SizedBox(height: Cobalt.space3),
-          ],
-          OtherWaysDivider(label: l10n.t('login.otherWays')),
-          const SizedBox(height: Cobalt.space3),
-          Row(
-            children: [
-              Expanded(
-                child: BlockButton(
-                  label: l10n.t('login.magicLinkShort'),
-                  variant: BlockButtonVariant.secondary,
-                  expand: true,
-                  onPressed: () => setState(() => _mode = _LoginMode.magic),
-                ),
-              ),
-              const SizedBox(width: Cobalt.space3),
-              Expanded(
-                child: BlockButton(
-                  label: l10n.t('login.codeLinkShort'),
-                  variant: BlockButtonVariant.secondary,
-                  expand: true,
-                  onPressed: () => setState(() => _mode = _LoginMode.code),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Cobalt.space1),
-          Row(
-            children: [
-              Expanded(
-                child: BlockButton(
-                  label: l10n.t('login.forgot'),
-                  variant: BlockButtonVariant.ghost,
-                  size: BlockButtonSize.sm,
-                  expand: true,
-                  onPressed: () => context.go('/forgot-password'),
-                ),
-              ),
-              Expanded(
-                child: BlockButton(
-                  label: l10n.t('login.noAccount'),
-                  variant: BlockButtonVariant.ghost,
-                  size: BlockButtonSize.sm,
-                  expand: true,
-                  onPressed: widget.onSwitch,
-                ),
-              ),
-            ],
-          ),
-        ],
-        if (_register)
-          BlockButton(
-            label: l10n.t('register.haveAccount'),
-            variant: BlockButtonVariant.ghost,
-            expand: true,
-            onPressed: widget.onSwitch,
-          ),
+          if (_magic || _code) ...[
+            const SizedBox(height: Cobalt.space1),
+            BlockButton(
+              label: l10n.t('login.magicBack'),
+              variant: BlockButtonVariant.ghost,
+              expand: true,
+              onPressed: _backToPassword,
+            ),
+          ] else if (!_register)
+            AuthLoginAlternatives(
+              mailOff: mailOff,
+              onMagic: () => setState(() => _mode = _LoginMode.magic),
+              onCode: () => setState(() => _mode = _LoginMode.code),
+              onSwitch: widget.onSwitch,
+            ),
+          if (_register)
+            BlockButton(
+              label: l10n.t('register.haveAccount'),
+              variant: BlockButtonVariant.ghost,
+              expand: true,
+              onPressed: widget.onSwitch,
+            ),
         ],
       ),
     );

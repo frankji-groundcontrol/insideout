@@ -115,7 +115,7 @@ void main() {
         expect(_sideColors(decos[0]), everyElement(Cobalt.lightInk));
         expect(decos[1].color, palette.surfaceRaised);
         expect(_sideColors(decos[1]), everyElement(palette.strokeSubtle));
-        expect(decos[2].color, palette.brandHover);
+        expect(decos[2].color, Cobalt.warnAmber);
         expect(_sideColors(decos[2]), everyElement(Cobalt.lightInk));
         expect(decos[3].border, isNull);
         expect(decos[3].boxShadow, isEmpty);

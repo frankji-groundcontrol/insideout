@@ -108,6 +108,27 @@ class _FakeApi extends ApiClient {
   ];
 }
 
+Future<void> _pumpDesktop(WidgetTester tester, Session session) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(1400, 900);
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: session),
+        ChangeNotifierProvider(
+          create: (_) =>
+              Appearance(store: MemorySettingsStore(), locale: 'en-US'),
+        ),
+        ChangeNotifierProvider(create: (_) => LoopFocus()),
+      ],
+      child: const MaterialApp(home: WorkspacePage(id: 'ws1')),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('board cards show the quiet badge and the latest update line', (
     tester,
@@ -115,23 +136,7 @@ void main() {
     final session = Session();
     session.ready = true;
     session.api = _FakeApi();
-    await tester.binding.setSurfaceSize(const Size(1400, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: session),
-          ChangeNotifierProvider(
-            create: (_) =>
-                Appearance(store: MemorySettingsStore(), locale: 'en-US'),
-          ),
-          ChangeNotifierProvider(create: (_) => LoopFocus()),
-        ],
-        child: const MaterialApp(home: WorkspacePage(id: 'ws1')),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _pumpDesktop(tester, session);
 
     // Both projects render with their status label.
     expect(find.text('Quiet Project'), findsOneWidget);
@@ -159,25 +164,10 @@ void main() {
     session.api = _FakeApi(
       onCreateProject: (_) => throw ApiException('boom', status: 500),
     );
-    await tester.binding.setSurfaceSize(const Size(1400, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pumpDesktop(tester, session);
 
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: session),
-          ChangeNotifierProvider(
-            create: (_) =>
-                Appearance(store: MemorySettingsStore(), locale: 'en-US'),
-          ),
-          ChangeNotifierProvider(create: (_) => LoopFocus()),
-        ],
-        child: const MaterialApp(home: WorkspacePage(id: 'ws1')),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('New project'));
+    expect(find.byTooltip('New project'), findsNothing);
+    await tester.tap(find.text('New project'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Failing Project');
     await tester.tap(find.text('Create'));
@@ -208,23 +198,7 @@ void main() {
         savedDescription = description;
       },
     );
-    await tester.binding.setSurfaceSize(const Size(1400, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: session),
-          ChangeNotifierProvider(
-            create: (_) =>
-                Appearance(store: MemorySettingsStore(), locale: 'en-US'),
-          ),
-          ChangeNotifierProvider(create: (_) => LoopFocus()),
-        ],
-        child: const MaterialApp(home: WorkspacePage(id: 'ws1')),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _pumpDesktop(tester, session);
 
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
@@ -261,8 +235,9 @@ void main() {
         bio: '',
         keywords: const [],
       );
-    await tester.binding.setSurfaceSize(const Size(900, 560));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 700);
+    addTearDown(tester.view.reset);
 
     final router = GoRouter(
       initialLocation: '/workspace/ws1',
@@ -291,6 +266,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('New project'), findsNothing);
     // Scroll to the absolute bottom of the board.
     await tester.drag(find.byType(ListView), const Offset(0, -4000));
     await tester.pumpAndSettle();

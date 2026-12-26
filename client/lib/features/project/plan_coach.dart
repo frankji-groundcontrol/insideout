@@ -24,6 +24,26 @@ import 'plan_changes_dialog.dart';
 import 'roadmap_controller.dart';
 import 'roadmap_window_layer.dart';
 
+/// Consume the prompt once, keeping the view and other link state.
+String consumePlanAsk(Uri location) {
+  final query = {...location.queryParametersAll}..remove('ask');
+  return Uri(
+    path: location.path,
+    queryParameters: query.isEmpty ? null : query,
+    fragment: location.hasFragment ? location.fragment : null,
+  ).toString();
+}
+
+/// Keep cross-branch suggestions intact, including their original indices.
+bool touchesTree(ChangeList list, Set<String>? tree) =>
+    tree == null ||
+    list.changes.any(
+      (c) =>
+          tree.contains(c.taskId) ||
+          tree.contains(c.parentId) ||
+          tree.contains(c.onId),
+    );
+
 /// The coach as the plan's project manager, as a bubble over the roadmap: the
 /// person's chats about this project, what needs attention in it, and the lists
 /// of changes that wait for their answer.
@@ -69,6 +89,7 @@ class PlanCoach extends StatefulWidget {
 class _PlanCoachState extends State<PlanCoach>
     with CoachConversation<PlanCoach> {
   List<ChangeList> lists = const [];
+  Set<String>? _tree;
   List<PlanFinding> findings = const [];
 
   String? _ask;
@@ -105,7 +126,7 @@ class _PlanCoachState extends State<PlanCoach>
     if (!mounted) return;
     final router = GoRouter.maybeOf(context);
     final at = router?.state.uri;
-    if (at != null) unawaited(router!.replace(at.path));
+    if (at != null) unawaited(router!.replace(consumePlanAsk(at)));
   }
 
   @override
@@ -124,13 +145,26 @@ class _PlanCoachState extends State<PlanCoach>
   /// What waits here. Unread, it leaves what is on screen.
   Future<void> _look() async {
     final api = context.read<Session>().api;
+    final root = _c.rootId;
+    final check = root == null
+        ? api.planCheck(_project)
+        : api.planSubtreeCheck(_project, root);
     await Future.wait([
       api
           .changeLists(_project)
-          .then((l) => mounted ? setState(() => lists = l) : null)
+          .then((l) async {
+            if (!mounted) return;
+            final tree = root == null
+                ? null
+                : {for (final node in await _c.nodes) node.id};
+            if (!mounted) return;
+            setState(() {
+              lists = l;
+              _tree = tree;
+            });
+          })
           .catchError((_) => null),
-      api
-          .planCheck(_project)
+      check
           .then((f) => mounted ? setState(() => findings = f) : null)
           .catchError((_) => null),
     ]);
@@ -158,7 +192,7 @@ class _PlanCoachState extends State<PlanCoach>
   }
 
   Future<void> _review(ChangeList list) async {
-    final nodes = await _c.nodes.catchError((_) => <RoadmapNode>[]);
+    final nodes = await _c.projectNodes.catchError((_) => <RoadmapNode>[]);
     if (!mounted) return;
     final decided = await showPlanChanges(context, list: list, nodes: nodes);
     if (decided == null || !mounted) return;
@@ -188,8 +222,7 @@ class _PlanCoachState extends State<PlanCoach>
       title: 'coach.planTitle',
       startOpen: widget.startOpen || widget.ask != null,
       nudge:
-          lists.any((l) => l.open) ||
-          findings.any((f) => f.kind == 'prd_changed'),
+          _openLists.isNotEmpty || findings.any((f) => f.kind == 'prd_changed'),
       replies: messages.where((m) => m.role != 'user').length,
       chatTitle: chat?.title,
       onNewChat: chat != null && messages.isNotEmpty ? newChat : null,
@@ -234,11 +267,20 @@ class _PlanCoachState extends State<PlanCoach>
     );
   }
 
+  Iterable<ChangeList> get _openLists =>
+      lists.where((l) => l.open && touchesTree(l, _tree));
+
+  ChangeList? get _undoable {
+    // Undo order belongs to the project, even in a task view.
+    final last = ChangeList.undoable(lists, DateTime.now());
+    return last != null && touchesTree(last, _tree) ? last : null;
+  }
+
   Widget _card(double maxText, ValueChanged<String>? send) => PlanCard(
     project: widget.project,
     onSwitch: coachBusy ? null : widget.onSwitch,
-    open: [...lists.where((l) => l.open)],
-    made: ChangeList.undoable(lists, DateTime.now()),
+    open: _openLists.toList(),
+    made: _undoable,
     findings: findings,
     maxText: maxText,
     onReview: _review,

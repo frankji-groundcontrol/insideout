@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +8,6 @@ import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
-import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
@@ -18,6 +16,7 @@ import '../../theme/cobalt_theme.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
 import 'time_zone_card.dart';
+import 'workspace_invite_card.dart';
 
 /// A settings form reads as a document, not a dashboard — the column stays
 /// narrower than the content cap.
@@ -169,7 +168,10 @@ class _SettingsPageState extends State<SettingsPage> {
                           onChanged: _reload,
                         ),
                         const SizedBox(height: Cobalt.space3),
-                        _inviteCard(context, snap.data!.ws),
+                        WorkspaceInviteCard(
+                          workspace: snap.data!.ws,
+                          showAccountHint: false,
+                        ),
                         const SizedBox(height: Cobalt.space8),
                         Text(
                           l10n.t('workspace.membersTitle').toUpperCase(),
@@ -195,39 +197,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
         );
       },
-    );
-  }
-
-  Widget _inviteCard(BuildContext context, Workspace ws) {
-    final l10n = context.watch<Appearance>();
-    final theme = Theme.of(context);
-    return FieldCard(
-      padding: const EdgeInsets.all(Cobalt.space4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.t('workspace.inviteHint').toUpperCase(),
-                  style: eyebrow(context),
-                ),
-                const SizedBox(height: Cobalt.space1),
-                Text(
-                  l10n.t('workspace.inviteCode', {'code': ws.code}),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ],
-            ),
-          ),
-          BlockIconButton(
-            icon: Icons.copy,
-            tooltip: l10n.t('common.copy'),
-            onPressed: () => Clipboard.setData(ClipboardData(text: ws.code)),
-          ),
-        ],
-      ),
     );
   }
 

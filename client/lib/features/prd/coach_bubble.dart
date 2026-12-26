@@ -34,36 +34,38 @@ class CoachBubble extends StatelessWidget {
     );
     return Tooltip(
       message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        child: PressableBlock(
-          onTap: onTap,
-          child: Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: palette.brand,
-              border: Border.all(
-                color: Cobalt.lightInk,
-                width: Cobalt.borderContainer,
+      excludeFromSemantics: true,
+      child: PressableBlock(
+        onTap: onTap,
+        child: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: palette.brand,
+            border: Border.all(
+              color: Cobalt.lightInk,
+              width: Cobalt.borderContainer,
+            ),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                Icons.chat_bubble,
+                semanticLabel: label,
+                color: palette.btnFg,
+                size: 24,
               ),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(Icons.chat_bubble, color: palette.btnFg, size: 24),
-                if (unread || nudge)
-                  const Positioned(
-                    top: Cobalt.space1,
-                    right: Cobalt.space1,
-                    child: SizedBox.square(
-                      dimension: Cobalt.space2,
-                      child: ColoredBox(color: Cobalt.warnAmber),
-                    ),
+              if (unread || nudge)
+                const Positioned(
+                  top: Cobalt.space1,
+                  right: Cobalt.space1,
+                  child: SizedBox.square(
+                    dimension: Cobalt.space2,
+                    child: ColoredBox(color: Cobalt.warnAmber),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),

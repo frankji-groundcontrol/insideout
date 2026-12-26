@@ -31,7 +31,12 @@ class _FakeApi extends ApiClient {
   final bodies = <String>[];
 
   @override
-  Future<String> exportPrd(String id, String format, {String? audience}) async {
+  Future<String> exportPrd(
+    String id,
+    String format, {
+    String? audience,
+    String? locale,
+  }) async {
     final failure = failWith;
     if (failure != null) {
       failWith = null;
@@ -89,6 +94,24 @@ Future<void> _chooseAudience(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('a language change invalidates the previous export', (
+    tester,
+  ) async {
+    await _pumpExport(tester);
+    await tester.tap(_runButton());
+    await tester.pumpAndSettle();
+    expect(find.text('# Full plan'), findsOneWidget);
+
+    final settings = tester.element(_runButton()).read<Appearance>();
+    await settings.toggleTheme();
+    await tester.pumpAndSettle();
+    expect(find.text('# Full plan'), findsOneWidget);
+    await settings.toggleLocale();
+    await tester.pumpAndSettle();
+    expect(find.text('# Full plan'), findsNothing);
+    expect(find.text('生成预览'), findsOneWidget);
+  });
+
   testWidgets('switching the format drops the stale preview', (tester) async {
     final api = await _pumpExport(tester);
     await tester.tap(_runButton());

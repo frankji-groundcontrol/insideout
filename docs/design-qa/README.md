@@ -21,6 +21,11 @@ English only.
 
 <!-- Entries are added here as QA threads accumulate; newest first. -->
 
+- [2026-12-26 — Full E2E audit report (functional & visual)](./2026-12-26-e2e-audit.md)
+  — `browser-use` live walkthrough across desktop, phone (`390×844`), light/dark,
+  and `en-US`/`zh-CN` plus 3 research subagents. Includes the follow-up fixes,
+  cross-account walkthroughs, PRD permission matrix and coverage limits.
+
 - [2026-12-25 — Back navigation & dimmed dock on `/prd/:id`](./2026-12-25-back-nav-and-dock-focus.md)
   — "I cannot go back to last page?": added persistent top-left Back +
   Dashboard block in `AppScaffold` with parent-route fallback and fixed silent

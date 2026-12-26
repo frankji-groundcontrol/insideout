@@ -187,8 +187,8 @@ class _ProjectUpdatesFeedState extends State<ProjectUpdatesFeed> {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  // FEAT-03: an agent proposal is decided, not
-                  // edited — Accept/Reject own the record.
+                  // FEAT-03: an agent proposal is decided, not edited; system
+                  // events are read-only history lines.
                   child: u.kind == 'agent_proposal' && u.decision.isEmpty
                       ? (widget.canDecide
                             ? _decision(u, l10n)
@@ -196,6 +196,14 @@ class _ProjectUpdatesFeedState extends State<ProjectUpdatesFeed> {
                                 l10n.t('proposal.pending'),
                                 style: theme.textTheme.bodySmall,
                               ))
+                      : (u.kind == 'agent_proposal' ||
+                            const {
+                              'node_delegated',
+                              'node_done',
+                              'node_handed_back',
+                              'node_deadline',
+                            }.contains(u.kind))
+                      ? const SizedBox.shrink()
                       : PopupMenuButton<String>(
                           onSelected: (value) async {
                             if (value == 'edit') {

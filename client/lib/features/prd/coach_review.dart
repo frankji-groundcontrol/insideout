@@ -107,7 +107,6 @@ class _CoachReviewCardState extends State<CoachReviewCard> {
       listenable: widget.review,
       builder: (context, _) {
         final open = widget.review.open;
-        if (widget.onFix == null) return const SizedBox.shrink();
         final line = switch (widget.review.state) {
           ReviewState.started => 'coach.doing.review',
           ReviewState.done when open.isEmpty => 'coach.review.clean',
@@ -115,7 +114,9 @@ class _CoachReviewCardState extends State<CoachReviewCard> {
           _ => null,
         };
         if (line != null) return CoachLine(t(line));
-        if (open.isEmpty) return const SizedBox.shrink();
+        if (open.isEmpty || widget.onFix == null) {
+          return const SizedBox.shrink();
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

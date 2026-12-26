@@ -30,7 +30,8 @@ owner and as member; in English and Chinese.
 
 ## Limits
 
-- The chat is per project: My Work has no coach.
+- A chat covers one project. [My Work](../../client/lib/features/my_work/my_work_coach.dart)
+  uses the open task's project or the only project, and otherwise asks which one.
 - The check of the coach's answers is done by a model too. It can miss a made-up fact or mark a
   true one.
 - The phone apps show the lists and the check, not the chat.

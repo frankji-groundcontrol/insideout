@@ -31,7 +31,6 @@ class RememberMeRow extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             child: Semantics(
               checked: value,
-              label: label,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: Cobalt.space1),
                 child: Row(

@@ -28,8 +28,10 @@ class _DockButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Cobalt.of(context);
+    final name = unfinished ? unfinishedLabel : label;
     return Tooltip(
-      message: unfinished ? unfinishedLabel : label,
+      message: name,
+      excludeFromSemantics: true,
       child: Opacity(
         opacity: enabled ? 1 : 0.5,
         child: PressableBlock(
@@ -71,13 +73,18 @@ class _DockButton extends StatelessWidget {
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(_icon(item), size: 20, color: palette.btnFg),
+                    Icon(
+                      _icon(item),
+                      size: 20,
+                      color: palette.btnFg,
+                      semanticLabel: iconOnly ? name : null,
+                    ),
                     if (!iconOnly) ...[
                       const SizedBox(height: Cobalt.space1),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 180),
                         child: Text(
-                          unfinished ? unfinishedLabel : label,
+                          name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           softWrap: false,

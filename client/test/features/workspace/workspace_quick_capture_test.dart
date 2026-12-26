@@ -53,8 +53,9 @@ Future<void> _pump(
   String locale = 'en-US',
   bool dark = false,
 }) async {
-  await tester.binding.setSurfaceSize(const Size(900, 700));
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(390, 844);
+  addTearDown(tester.view.reset);
   final session = Session()
     ..ready = true
     ..api = _FakeApi();
@@ -97,6 +98,7 @@ void main() {
         // The tooltip is the localized action name, not a hardcoded string.
         final control = find.byTooltip(label);
         expect(control, findsOneWidget);
+        expect(find.text(label), findsNothing);
 
         // And a screen reader gets the same name on an actionable button.
         final data = tester
@@ -197,5 +199,15 @@ void main() {
 
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Create'), findsOneWidget);
+  });
+
+  testWidgets('a wider empty board offers a single labeled action', (
+    tester,
+  ) async {
+    await _pump(tester);
+    tester.view.physicalSize = const Size(1000, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('New project'), findsOneWidget);
+    expect(find.byTooltip('New project'), findsNothing);
   });
 }

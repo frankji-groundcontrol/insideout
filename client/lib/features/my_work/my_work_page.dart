@@ -112,10 +112,28 @@ class _MyWorkPageState extends State<MyWorkPage> {
     if (_error != null) return BlockError(error: _error, onRetry: _load);
     if (work == null) return const BlockLoading();
     if (work.roots.isEmpty) {
-      return BlockEmpty(
-        icon: Icons.account_tree_outlined,
-        title: t('myWork.emptyTitle'),
-        body: t('myWork.emptyBody'),
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(
+          Cobalt.space4,
+          AppScaffold.utilityHeight + Cobalt.space2,
+          Cobalt.space4,
+          ProductDock.clearance,
+        ),
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              t('home.myWork'),
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+          ),
+          const SizedBox(height: Cobalt.space8),
+          BlockEmpty(
+            icon: Icons.account_tree_outlined,
+            title: t('myWork.emptyTitle'),
+            body: t('myWork.emptyBody'),
+          ),
+        ],
       );
     }
     final wide = MediaQuery.sizeOf(context).width >= Cobalt.bpWide;

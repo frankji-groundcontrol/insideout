@@ -89,6 +89,7 @@ class AppScaffold extends StatelessWidget {
     final appearance = context.watch<Appearance>();
     final signedIn = session.isSignedIn;
     final showNav = signedIn && AppNavBlock.visibleFor(context);
+    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
     final palette = Cobalt.of(context);
     return Scaffold(
       backgroundColor: palette.surfaceBase,
@@ -101,14 +102,22 @@ class AppScaffold extends StatelessWidget {
                 SafeArea(
                   bottom: false,
                   child: Padding(
-                    // Left inset clears the Back + Dashboard block when shown;
-                    // right inset clears the five-button utility block.
-                    padding: EdgeInsets.fromLTRB(
-                      showNav ? 112 : Cobalt.space6,
-                      Cobalt.space4,
-                      232,
-                      0,
-                    ),
+                    // On phones, sit below the top nav/utility row across the
+                    // full width so titles never crush to a sliver; on wide
+                    // screens clear the top-left nav and five-button utility pill.
+                    padding: narrow
+                        ? const EdgeInsets.fromLTRB(
+                            Cobalt.space4,
+                            AppScaffold.utilityHeight,
+                            Cobalt.space4,
+                            Cobalt.space2,
+                          )
+                        : EdgeInsets.fromLTRB(
+                            showNav ? 112 : Cobalt.space6,
+                            Cobalt.space4,
+                            signedIn ? 236 : 112,
+                            0,
+                          ),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(

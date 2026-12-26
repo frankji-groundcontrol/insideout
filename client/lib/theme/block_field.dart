@@ -160,7 +160,7 @@ class _RevealToggle extends StatelessWidget {
       ),
     );
     if (label == null || label!.isEmpty) return control;
-    return Tooltip(message: label!, child: control);
+    return Tooltip(message: label!, excludeFromSemantics: true, child: control);
   }
 }
 
