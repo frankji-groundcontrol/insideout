@@ -17,7 +17,7 @@ import 'package:provider/provider.dart';
 // converter's, so every other teammate opens the PRD with none. The panel then
 // showed one sentence and no composer: a dead end. It now offers to start one,
 // to the people the server lets (the PRD's author or a workspace admin).
-const _sentence = 'No coach conversation is linked to this PRD yet.';
+const _sentence = 'Start your own chat about this PRD. Others do not see it.';
 const _composerHint = 'Type your reply...';
 
 class _StartApi extends ApiClient {

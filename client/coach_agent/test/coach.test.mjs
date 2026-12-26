@@ -82,6 +82,7 @@ const server = createServer(async (req, res) => {
       if (i % 2) res.write(": ping\n\n");
       else send({ type: "text_delta", contentIndex: 0, delta: "." });
     }
+    if (step.pings) return void res.on("close", clearInterval.bind(null, setInterval(() => res.write(": ping\n\n"), 30)));
     if (step.hang) return;
     if (step.error) {
       send({ type: "error", reason: "error", errorMessage: step.error, usage });
@@ -245,7 +246,7 @@ test("a stopped reply, which nobody has checked, is not kept", async () => {
   while (script.length) await sleep(5);
   await sleep(50);
   coach.stop();
-  await turn;
+  assert.equal(await turn, true, "the page offers to ask again");
   assert.deepEqual(saved.map((m) => m.role), ["user"]);
   assert.deepEqual(output(), []);
 });
@@ -306,6 +307,16 @@ test("a silent reply ends as a lost connection; pings and slow text keep it goin
   await assert.rejects(coach.prompt("go"), { status: 0, undone: true });
   await coach.prompt("go");
   assert.match(JSON.stringify(saved.at(-1)), /Slow\.\.\./);
+});
+
+test("a reply that only pings is given up, and the question can be asked again", async () => {
+  script = [{ text: "Half a", pings: true, hang: true }];
+  const coach = await start(undefined, { quiet: 200, silence: 100 });
+  await assert.rejects(coach.prompt("go"), { code: "upstream_stall" });
+  assert.deepEqual(saved.map((m) => m.role), ["user"]);
+  script = [{ text: "Slow", slowly: 6 }];
+  await coach.prompt("go");
+  assert.equal(saved.length, 3);
 });
 
 test("the page hears what each command does and when it ends", async () => {
@@ -379,6 +390,47 @@ EOF` };
   assert.deepEqual(proof, [{ line: "Fewer gaps on the ward each night", quote: "we want fewer gaps on the ward, write it", from: "you" }]);
 });
 
+test("a question changes no section, whatever an old note allows, and the text stays the person's", async () => {
+  prd.sections = { goals: "", stories: "MY STORY twice" };
+  coaching.facts.push({ id: "zzzz-1", kind: "go", topic: "go", text: "", quote: "write only the background" });
+  const draft = { run: "insideout draft goals <<'EOF'\nx twice\nEOF\ninsideout draft stories <<'EOF'\ny twice\nEOF" };
+  script = [GUIDE, { run: "insideout prd" }, draft, { text: "Goals." }];
+  const coach = await start();
+  await coach.prompt("Which section of this PRD is weakest right now? One short paragraph.");
+  assert.deepEqual(prd.sections, { goals: "", stories: "MY STORY twice" });
+  const told = sent.findLast((m) => m.role === "toolResult").content[0].text;
+  assert.match(told, /goals was not written: .*does not ask for that\. /);
+  assert.match(told, /stories was not written: .*, and the section holds text already/);
+  assert.match(JSON.stringify(sent), /newest message is a question: answer it/);
+
+  // No question mark: a second agent decides, for each section.
+  objections = { '"用户故事': "they mean the goals" };
+  script = [draft, { text: "ok" }];
+  await coach.prompt("Write the goals");
+  assert.deepEqual(prd.sections, { goals: "x twice", stories: "MY STORY twice" });
+  objections = { "The author asks": "nothing" };
+  script = [draft, { text: "ok" }];
+  await coach.prompt("The goals look fine to me");
+  assert.equal(prd.sections.stories, "MY STORY twice");
+});
+
+test("a word to write now counts for that message only", async () => {
+  coaching.facts = coaching.facts.slice(0, 1); // the field
+  const note = { run: "insideout note <<'EOF'\ngo:\n> just write it now\nEOF" };
+  const draft = { run: "insideout draft goals <<'EOF'\nOPEN QUESTION: which goal twice (you)\nEOF" };
+  const last = () => sent.findLast((m) => m.role === "toolResult").content[0].text;
+  const coach = await start();
+  script = [GUIDE, note, draft, { text: "ok" }];
+  await coach.prompt("just write it now");
+  assert.match(last(), /wrote goals/);
+  script = [note, { text: "ok" }];
+  await coach.prompt("Change the goals again");
+  assert.match(last(), /not in their newest message/);
+  script = [draft, { text: "ok" }];
+  await coach.prompt("Change the goals again");
+  assert.match(last(), /too early to write goals/);
+});
+
 test("a draft that cannot be checked is not written, and an answer says so", async () => {
   checkDown = true;
   script = [GUIDE, { run: "insideout draft goals <<'EOF'\nNever a gap again\nEOF" }, { text: "All good." }];
@@ -392,9 +444,9 @@ test("what the coach states without backing is marked before anybody sees it", a
   objections = { "Most clinics": "most clinics" };
   script = [{ text: "I noted that. Most clinics use paper. Who fills it in?\n\nSee https://made.up/page for more." }];
   await (await start()).prompt("a diary for patients");
-  const shown = "I noted that. Most clinics use paper. *(I have nothing to back this up)* Who fills it in?\n\nSee https://made.up/page for more. *(I have nothing to back this up)*";
+  const shown = "I noted that. Most clinics use paper. Who fills it in? *(I cannot back up all of this)*\n\nSee https://made.up/page for more. *(I have nothing to back this up)*";
   assert.deepEqual(events.filter((e) => e.type === "message" || e.type === "delta"), [{ type: "message", text: shown }]);
-  assert.deepEqual(efforts, ["none"]); // quick, since every answer waits for it
+  assert.deepEqual(efforts, ["none", "low"]); // quick, since every answer waits for it; only what it doubts gets a careful look
   assert.equal(textOf(saved.at(-1)), shown); // the coach reads it like that later, too
 });
 

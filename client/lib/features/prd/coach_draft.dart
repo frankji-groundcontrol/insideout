@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../coach_agent/draft_store_stub.dart'
     if (dart.library.ui_web) '../../coach_agent/draft_store_web.dart';
+import '../../session/session.dart';
 import 'coach_pictures.dart';
 
 /// Whether [text] is the last thing the person said in [messages]. A picture is
@@ -33,6 +35,7 @@ class CoachDraft {
   }) : _key = userId == null ? null : 'coach.$userId.$about' {
     final unsent = _read('sending');
     if (unsent != null && !isLastQuestion(messages, unsent)) {
+      restored = true;
       box.text = _join(unsent, _read('text') ?? '');
       _write('text', box.text);
     } else {
@@ -42,7 +45,23 @@ class CoachDraft {
     box.addListener(() => _write('text', box.text.isEmpty ? null : box.text));
   }
 
+  /// Whether a message waits here that was on its way when the page closed.
+  static bool waits(
+    BuildContext context,
+    String about,
+    List<ChatMessage> messages,
+  ) {
+    final userId = context.read<Session>().user?.id;
+    final unsent = userId == null
+        ? null
+        : readDraft('coach.$userId.$about.sending');
+    return unsent != null && !isLastQuestion(messages, unsent);
+  }
+
   final box = TextEditingController();
+
+  /// Such a message is back in the box, until the next one goes out.
+  bool restored = false;
 
   /// Null where none can be sent.
   final CoachPictures? pictures;
@@ -55,6 +74,7 @@ class CoachDraft {
 
   /// Empties the box: what was in it is on its way.
   void take() {
+    restored = false;
     final text = box.text.trim();
     _sending = text;
     _write('sending', text.isEmpty ? null : text);

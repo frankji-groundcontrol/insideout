@@ -227,6 +227,7 @@ class _CoachWindowState extends State<CoachWindow> {
               child: CoachBubble(
                 unread: widget.replies > _seen,
                 nudge: widget.nudge,
+                busy: widget.busy,
                 onTap: () => _toggle(true),
               ),
             ),

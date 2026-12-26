@@ -74,8 +74,19 @@ class _Decision extends ChangeNotifier {
     _ => const {},
   };
 
+  /// What went with a change when it was unticked, to come back with it.
+  final _with = <int, Set<int>>{};
+
   void tick(int at, bool on) {
+    final before = ticked;
     ticked = list.tick(ticked, at, on);
+    if (on) {
+      for (final i in _with.remove(at) ?? const <int>{}) {
+        ticked = list.tick(ticked, i, true);
+      }
+    } else {
+      _with[at] = before.difference(ticked);
+    }
     notifyListeners();
   }
 

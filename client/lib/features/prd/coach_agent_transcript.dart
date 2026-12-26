@@ -5,6 +5,7 @@ import 'coach_chat.dart';
 import 'coach_picture_row.dart';
 import 'coach_pictures.dart';
 import 'coach_transcript.dart';
+import 'coach_unanswered.dart';
 
 /// The browser coach's transcript: the introduction until it has said
 /// something, and the chosen pictures at the end.
@@ -18,6 +19,7 @@ class CoachAgentTranscript extends StatelessWidget {
     this.onUndoWrite,
     this.onPick,
     this.about = CoachAbout.prd,
+    this.intro = true,
   });
 
   final List<ChatMessage> messages;
@@ -30,6 +32,9 @@ class CoachAgentTranscript extends StatelessWidget {
   final ValueChanged<String>? onPick;
   final CoachAbout about;
 
+  /// False once the panel itself says that an answer is missing.
+  final bool intro;
+
   @override
   Widget build(BuildContext context) => CoachTranscript(
     messages: messages,
@@ -37,8 +42,16 @@ class CoachAgentTranscript extends StatelessWidget {
     shelf: pictures.shelf,
     onUndoWrite: onUndoWrite,
     tail: [
-      if (!busy && messages.every((m) => m.role == 'user'))
-        CoachIntro(onPick: onPick, about: about),
+      if (intro &&
+          !busy &&
+          messages.every((m) => m.role == 'user') &&
+          !lacksAnswer(messages, about))
+        CoachIntro(
+          onPick: onPick,
+          about: about == CoachAbout.prd && messages.isNotEmpty
+              ? CoachAbout.idea
+              : about,
+        ),
     ],
     footer: CoachPictureRow(pictures: pictures, seesImages: seesImages),
   );

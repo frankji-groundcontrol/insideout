@@ -25,6 +25,7 @@ npm run check    # fails when they do not match the source
 | `src/workspace.js` | the shell and which files are kept |
 | `src/context.js` | how much history one model call carries, and the notes on the rest |
 | `src/harness.js` | facts, missing topics, and the gate every draft passes |
+| `src/permission.js` | whether the person asked for the change a draft makes |
 | `src/guide.js`, `src/fields.js` | how to write each section, and what single industries must settle |
 | `src/checks.js`, `src/numbers.js` | checks on a draft that need no model |
 | `src/proof.js` | the second agent that finds the person's words behind each line of a draft |

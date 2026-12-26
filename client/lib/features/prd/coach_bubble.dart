@@ -13,12 +13,16 @@ class CoachBubble extends StatelessWidget {
     required this.unread,
     required this.onTap,
     this.nudge = false,
+    this.busy = false,
   });
 
   final bool unread;
 
   /// Something else waits inside.
   final bool nudge;
+
+  /// A reply is under way.
+  final bool busy;
   final VoidCallback onTap;
 
   @override
@@ -26,7 +30,9 @@ class CoachBubble extends StatelessWidget {
     final palette = Cobalt.of(context);
     final t = context.watch<Appearance>().t;
     final label = t(
-      unread
+      busy
+          ? 'coach.openCoachBusy'
+          : unread
           ? 'coach.openCoachUnread'
           : nudge
           ? 'coach.openCoachWaiting'
@@ -50,11 +56,36 @@ class CoachBubble extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Icon(
-                Icons.chat_bubble,
-                semanticLabel: label,
-                color: palette.btnFg,
-                size: 24,
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    busy ? Icons.pending : Icons.chat_bubble,
+                    semanticLabel: label,
+                    color: palette.btnFg,
+                    size: 24,
+                  ),
+                  ExcludeSemantics(
+                    child: SizedBox(
+                      width: 48,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          t(busy ? 'coach.bubbleBusy' : 'coach.bubble'),
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(
+                            fontFamily: Cobalt.sans,
+                            fontFamilyFallback: Cobalt.sansFallback,
+                            fontSize: 12,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                            color: palette.btnFg,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               if (unread || nudge)
                 const Positioned(

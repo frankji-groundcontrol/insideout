@@ -21,6 +21,7 @@ class Conversation {
   final String projectId;
 
   bool get aboutPlan => projectId.isNotEmpty;
+  String get aboutId => aboutPlan ? projectId : prdId;
 
   final String stage;
   final String status;

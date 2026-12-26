@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
+import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
+import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
+import 'coach_column.dart';
 import 'coach_message.dart';
 import 'coach_pictures.dart';
 
@@ -44,11 +49,23 @@ class _CoachTranscriptState extends State<CoachTranscript> {
   static const _question = Key('coach-last-question');
 
   bool undoing = false;
+  Object? refused; // why the last Undo did nothing
+
+  @override
+  void didUpdateWidget(CoachTranscript old) {
+    super.didUpdateWidget(old);
+    if (widget.busy) refused = null; // the talk goes on
+  }
 
   Future<void> _undo(String writeId) async {
-    setState(() => undoing = true);
+    setState(() {
+      undoing = true;
+      refused = null;
+    });
     try {
       await widget.onUndoWrite!(writeId);
+    } catch (e) {
+      refused = e;
     } finally {
       if (mounted) setState(() => undoing = false);
     }
@@ -67,17 +84,37 @@ class _CoachTranscriptState extends State<CoachTranscript> {
   @override
   Widget build(BuildContext context) {
     final footer = widget.footer;
-    if (footer == null) return _messages();
+    final refused = this.refused;
+    if (footer == null && refused == null) return _messages();
     return LayoutBuilder(
       builder: (_, box) => Column(
         children: [
           Expanded(child: _messages()),
-          ConstrainedBox(
-            // Not all of it, on a phone with its keyboard up.
-            constraints: BoxConstraints(maxHeight: box.maxHeight * 0.7),
-            child: SingleChildScrollView(child: footer),
-          ),
+          if (refused != null) _notUndone(refused),
+          if (footer != null)
+            ConstrainedBox(
+              // Not all of it, on a phone with its keyboard up.
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.7),
+              child: SingleChildScrollView(child: footer),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _notUndone(Object error) {
+    final t = context.watch<Appearance>().t;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Cobalt.space6,
+        vertical: Cobalt.space2,
+      ),
+      child: Semantics(
+        liveRegion: true,
+        child: CoachNotice(
+          message: t('coach.notUndone', {'error': localizedError(error, t)}),
+          accent: Cobalt.warnAmber,
+        ),
       ),
     );
   }

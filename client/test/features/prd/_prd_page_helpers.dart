@@ -240,7 +240,10 @@ Future<void> pumpPrdPage(
     ),
   );
   await settle(tester);
-  if (!openCoach) return;
+  // Beside a PRD that is still an idea it opens by itself.
+  if (!openCoach || find.byTooltip('Close the coach').evaluate().isNotEmpty) {
+    return;
+  }
   await tester.tap(find.byIcon(Icons.chat_bubble));
   await settle(tester);
 }
