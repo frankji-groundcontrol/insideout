@@ -65,8 +65,9 @@ read `GET /projects/{pid}`, edit `PATCH /projects/{pid}`, the paged updates
 feed `GET /projects/{pid}/updates`, posting and editing an update);
 ideas (list, create, update, convert); PRDs (the workspace list
 `GET /workspaces/{id}/prds`, read, update, view, readiness, export,
-commits list, revisions list and create, move to another project, and
-`POST /prds/{id}/status` to `draft` or `reviewing` only); roadmap (list, with an optional `?root=` subtree, one-node
+commits list, revisions list, create and restore, move to another project, and
+`POST /prds/{id}/status` to `draft` or `reviewing` only; its text and status
+are closed to an agent while the PRD is approved: 403 `prd_approved`); roadmap (list, with an optional `?root=` subtree, one-node
 read `GET /roadmap/{nid}`, the caller's own tree `GET /workspaces/{id}/roadmap/mine`,
 a node's owner history `GET /roadmap/{nid}/assignments`, add, update, move,
 dependencies, guide, progress, the ordered steps `GET /projects/{pid}/roadmap/steps`,

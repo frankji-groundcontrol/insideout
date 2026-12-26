@@ -35,10 +35,12 @@ following actions also depend on authorship and workspace role. Granting
 | --- | --- |
 | Save a standalone snapshot | The PRD author |
 | Commit a named version | The PRD author or a workspace admin, using a human session |
+| Restore a revision | Anyone who may edit the PRD |
 
-Both require current workspace membership. The server checks each write.
+All require current workspace membership. The server checks each write.
 The [database policies](./database-and-rls.md#prd-history-writes)
-allow the revision that accompanies an admin's commit.
+allow the revision that accompanies an admin's commit, and those a restore
+writes.
 
 ## Where it lives
 

@@ -1,22 +1,26 @@
 package main
 
 // A PRD's history on the CLI: `insideout commit` (the human Commit of a
-// named, audience-specific version), `versions`, `revisions` and `snapshot`
+// named, audience-specific version), `versions`, `revisions`, `snapshot`
+// and `restore`
 // (docs/plans/2026-08-21-version-commit.md).
 
 import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
 )
 
-// runPrdVersionCommand runs commit, versions, revisions or snapshot.
+// runPrdVersionCommand runs commit, versions, revisions, snapshot or restore.
 func runPrdVersionCommand(cmd string, args []string) (bool, int) {
 	switch cmd {
 	case "commit":
 		return runPrdCommit(args)
 	case "snapshot":
 		return runPrdSnapshot(args)
+	case "restore":
+		return runPrdRestore(args)
 	}
 	// versions and revisions: one PRD id, the list printed as the API sends it.
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
@@ -42,6 +46,19 @@ func runPrdSnapshot(args []string) (bool, int) {
 		return true, 2
 	}
 	return printJSON(clientFromFlag(*api).SnapshotPrd(fs.Args()[0], *note))
+}
+
+// runPrdRestore is `insideout restore <prd-id> <revision>`.
+func runPrdRestore(args []string) (bool, int) {
+	fs := flag.NewFlagSet("restore", flag.ContinueOnError)
+	api := apiFlag(fs)
+	err := fs.Parse(args)
+	revision, notNumber := strconv.Atoi(fs.Arg(1))
+	if err != nil || notNumber != nil || fs.NArg() != 2 {
+		fmt.Fprintln(os.Stderr, "usage: insideout restore <prd-id> <revision>")
+		return true, 2
+	}
+	return printJSON(clientFromFlag(*api).RestorePrd(fs.Arg(0), revision))
 }
 
 // runPrdCommit is `insideout commit --name N --audience A … <prd-id>`.

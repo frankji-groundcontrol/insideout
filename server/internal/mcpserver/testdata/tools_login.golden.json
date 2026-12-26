@@ -846,6 +846,34 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "Make the title and sections of an earlier revision the PRD's text again. Recorded as a new revision; the text it replaces is kept in the history. Refused for an approved PRD: propose the change instead",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "prd_id": {
+          "description": "PRD id",
+          "type": "string"
+        },
+        "revision": {
+          "description": "revision number, from revisions",
+          "type": "number"
+        }
+      },
+      "required": [
+        "prd_id",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "name": "restore"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "List a PRD's revision snapshots",
     "inputSchema": {
       "additionalProperties": false,

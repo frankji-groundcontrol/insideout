@@ -18,9 +18,11 @@ bool downloadTextFile(
   return true;
 }
 
-bool openTextInNewTab(String text, {String mime = 'text/plain'}) {
-  final url = _objectUrl(text, mime);
+bool openPrintPage(String html) {
+  final url = _objectUrl(html, 'text/html');
   final tab = web.window.open(url, '_blank');
+  // Asked from here: the page itself has no script, nor may it run one.
+  tab?.addEventListener('load', ((web.Event _) => tab.print()).toJS);
   // The new tab loads the object URL asynchronously; revoking immediately
   // would cancel that load, so give it a beat.
   web.window.setTimeout(

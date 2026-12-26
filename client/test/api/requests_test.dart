@@ -112,6 +112,13 @@ void main() {
     expect(getConversation('c1').path, '/conversations/c1');
   });
 
+  test('a restore names the revision in its path', () {
+    final call = postRestoreRevision('prd1', 3);
+    expect(call.method, 'POST');
+    expect(call.path, '/prds/prd1/revisions/3/restore');
+    expect(call.body, isNull);
+  });
+
   test('revision snapshot omits body unless a note is set', () {
     final bare = postPrdRevision('prd1');
     expect(bare.method, 'POST');

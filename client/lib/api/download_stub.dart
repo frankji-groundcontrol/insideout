@@ -7,7 +7,6 @@ bool downloadTextFile(
   String mime = 'text/plain',
 }) => false;
 
-/// Opens [text] rendered as [mime] in a new browser tab (the print path:
-/// the browser's own print-to-PDF dialog is one keystroke away). Returns
+/// Opens [html] in a new browser tab with the browser's print dialog. Returns
 /// false when unavailable.
-bool openTextInNewTab(String text, {String mime = 'text/plain'}) => false;
+bool openPrintPage(String html) => false;

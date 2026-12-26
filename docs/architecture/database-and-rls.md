@@ -188,6 +188,17 @@ revision number in one transaction. The
 allows a workspace admin to insert a revision under their own identity only
 when a commit by that same person already matches the PRD and revision number.
 The author's existing policy still covers standalone snapshots.
+
+[RestoreRevision](../../server/internal/store/prd_restore.go)
+(`POST /prds/{id}/revisions/{revision}/restore`) writes the title and sections
+of a revision through `updateSections`, the path of every edit, so the rules of
+an edit hold for it. Under the same advisory lock and in the same transaction it
+records the text it replaced, unless a revision holds that already, and then the
+restored text. The handler hands over the `updated_at` it read: a PRD saved in
+between answers 409. Both rows carry `restore_of`, the revision asked for; the
+[restore policy](../../server/db/migrations/20270106110000_prd_restore.sql)
+lets an editor who is not the author insert only such rows. Revisions keep the
+title since that migration; restoring an older one leaves the title as it is.
 [BUG-032](../issues/2026-12-26-bug-032-prd-commit-permissions.md) records the
 failure cases and tests.
 

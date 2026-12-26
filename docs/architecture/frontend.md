@@ -106,7 +106,10 @@ client/lib/
                       prd_status_moves.dart mirrors the server's status moves,
                       each a button; coach, versions: the working version's
                       card over the stack of commits + commit details,
-                      revisions, export)
+                      revisions: text_diff.dart compares two texts, by
+                      lines and then words, with a cap on the work;
+                      revision_detail.dart picks the two, restore_flow.dart
+                      asks and restores; export, which opens the print dialog)
   coach_agent/        the line to the coach agent's Web Worker (its source is
                       client/coach_agent/); a stub where no worker can run
   l10n/               zh-CN + en-US; en.dart and zh.dart spread the namespace

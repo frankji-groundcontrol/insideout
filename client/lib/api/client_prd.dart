@@ -72,6 +72,12 @@ mixin _PrdVerbs on _ApiCore {
     await _parse(await _exec(req.postPrdRevision(id, note: note)), (d) => d);
   }
 
+  /// Makes the text of a revision the PRD's again; the answer is the PRD.
+  Future<Prd> restoreRevision(String id, int revision) async {
+    final res = await _exec(req.postRestoreRevision(id, revision));
+    return _parse(res, (d) => Prd.fromJson(d as Map<String, dynamic>));
+  }
+
   Future<String> exportPrd(
     String id,
     String format, {

@@ -146,6 +146,7 @@ var apiVerbs = []apiVerb{
 	{head: words("propose"), tail: words("p1", "summary")},
 	{head: words("revisions"), tail: words("p1")},
 	{head: words("snapshot"), tail: words("p1")},
+	{head: words("restore"), tail: words("p1", "2")},
 	{head: words("invite"), tail: words("invitee@example.com")},
 	{head: words("invite"), tail: words("revoke", "inv1")},
 	{head: words("invites")},

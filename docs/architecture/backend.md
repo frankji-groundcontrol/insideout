@@ -159,7 +159,8 @@ concern inside a family:
   `erasure.go` (the account tombstone behind `DELETE /me`)
 - teams: `workspaces.go`, `memberships.go`
 - work: `ideas.go`, `project*.go` (projects, updates, the linked repo), `prd*.go`
-  (PRDs, revisions, Commit; `prd_life.go` deletes and moves one)
+  (PRDs, revisions, Commit; `prd_life.go` deletes and moves one,
+  `prd_restore.go` brings back an earlier revision)
 - the coach: `agent_*.go` (conversations, messages, the context queries),
   `ai_runs.go` (the run lifecycle, the stale-run reaper, run events),
   `ai_ops.go` (the rate limiter and circuit breaker), `retention.go` (the
@@ -209,7 +210,8 @@ Domain handlers live in `internal/api`, grouped by resource:
 - teams and work: `workspaces.go`, `members.go`, `projects.go`,
   `project_updates.go` and `project_updates_page.go` (the paged feed,
   `GET /projects/{pid}/updates?before=&limit=&node=&pending=`), `ideas.go`, `guide.go`
-- PRDs: `prd*.go` (PRDs, audience views, readiness, Commit; `prd_list.go`
+- PRDs: `prd*.go` (PRDs, audience views, readiness, Commit; `prd_restore.go`
+  `POST /prds/{id}/revisions/{revision}/restore`; `prd_list.go`
   the workspace's PRD list, `GET /workspaces/{id}/prds`, member-visible and
   agent-allowed; a project view's `prdId` names the PRD it was built from;
   `prd_status.go` the review steps and what an agent token may not touch;

@@ -83,6 +83,7 @@ var sweep = []sweepCase{
 	{"IdeaConvert", "POST", "/ideas/{h}/convert", func(c *Client, h string) error { return drop(c.IdeaConvert(h)) }},
 	{"Prd", "GET", "/prds/{h}", func(c *Client, h string) error { return drop(c.Prd(h)) }},
 	{"PrdRevisions", "GET", "/prds/{h}/revisions", func(c *Client, h string) error { return drop(c.PrdRevisions(h)) }},
+	{"RestorePrd", "POST", "/prds/{h}/revisions/3/restore", func(c *Client, h string) error { return drop(c.RestorePrd(h, 3)) }},
 	{"SnapshotPrd", "POST", "/prds/{h}/revisions", func(c *Client, h string) error { return drop(c.SnapshotPrd(h, h)) }},
 	{"CommitPrd", "POST", "/prds/{h}/commit", func(c *Client, h string) error {
 		return drop(c.CommitPrd(h, h, h, h, []string{h}, h))

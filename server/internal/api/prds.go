@@ -23,6 +23,7 @@ func (s *Server) registerPrdRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/prds/{id}", s.requireAuth(s.handleUpdatePrd))
 	mux.HandleFunc("GET /api/v1/prds/{id}/revisions", s.requireAuth(s.handleListRevisions))
 	mux.HandleFunc("POST /api/v1/prds/{id}/revisions", s.requireAuth(s.handleCreateRevision))
+	mux.HandleFunc("POST /api/v1/prds/{id}/revisions/{revision}/restore", s.requireAuth(s.handleRestoreRevision))
 	mux.HandleFunc("POST /api/v1/prds/{id}/status", s.requireAuth(s.handleUpdatePrdStatus))
 	mux.HandleFunc("GET /api/v1/prds/{id}/contents", s.requireAuth(s.handlePrdContents))
 	mux.HandleFunc("DELETE /api/v1/prds/{id}", s.requireAuth(s.handleDeletePrd))
@@ -161,6 +162,7 @@ func (s *Server) writePrdWriteError(w http.ResponseWriter, op string, err error,
 type revisionView struct {
 	ID        string            `json:"id"`
 	Revision  int               `json:"revision"`
+	Title     *string           `json:"title,omitempty"` // absent before titles were kept
 	Sections  map[string]string `json:"sections"`
 	CreatedBy string            `json:"createdBy"`
 	// CreatedByName is in the list only; the answer to a new snapshot leaves it out.
@@ -171,7 +173,7 @@ type revisionView struct {
 
 func revisionResponse(rev store.PrdRevision) revisionView {
 	return revisionView{
-		ID: rev.ID.String(), Revision: rev.Revision, Sections: rev.Sections,
+		ID: rev.ID.String(), Revision: rev.Revision, Title: rev.Title, Sections: rev.Sections,
 		CreatedBy: rev.CreatedBy.String(), CreatedByName: rev.CreatedByName, Note: rev.Note, CreatedAt: rev.CreatedAt.Format(timeLayout),
 	}
 }

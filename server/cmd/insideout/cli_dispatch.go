@@ -66,7 +66,7 @@ func runClientCommand(args []string) (handled bool, exitCode int) {
 		return runGithubCommand(cmd, rest)
 	case "guide":
 		return runGuideCommand(rest)
-	case "commit", "versions", "revisions", "snapshot":
+	case "commit", "versions", "revisions", "snapshot", "restore":
 		return runPrdVersionCommand(cmd, rest)
 	case "view":
 		return runPrdView(rest)
