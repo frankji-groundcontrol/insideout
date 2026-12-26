@@ -88,9 +88,9 @@ The walk found six more faults, all fixed:
 - The coach doubted a correction it had just been told ("nothing says 2 days").
 - It marked true statements about the PRD's status and its earlier text.
 
-What is still open stands under [Not tested](#not-tested), and: one of ten
-corrections in the chat still got an open question nobody asked for. The coach
-says so when it does it, and Undo takes it back.
+One of ten corrections in the chat still got an open question nobody asked for.
+Code [refuses that now](../changelogs/2026-12-26-coach-no-extra-questions.md):
+0 of 18 afterwards. What is still open stands under [Not tested](#not-tested).
 
 ## Better, but not complete (before the decisions)
 

@@ -41,6 +41,20 @@ export function unmarked(markdown, mark = MARK) {
 /** How many lines are marked as a guess or an open question. */
 export const markedLines = (markdown) => pieces(markdown).split("\n").filter((l) => l.trim()).length - unmarked(markdown, GAP).length;
 
+/**
+ * The open questions `markdown` has beyond those of `was`. One that was only put
+ * in other words takes the place of the old one.
+ */
+export function addedQuestions(markdown, was) {
+  const open = (text) => {
+    const stated = unmarked(text, /OPEN QUESTION|待确认|待定/i);
+    return pieces(text).split("\n").filter((l) => l.trim() && !/^\s*(#|```)/.test(l) && !stated.includes(l)).map((l) => l.trim());
+  };
+  const [now, old] = [open(markdown), open(was)];
+  const fresh = now.filter((l) => !old.includes(l));
+  return fresh.length > old.filter((l) => !now.includes(l)).length ? fresh : [];
+}
+
 // What holds digits but states no number: the count of a line or a table row, a
 // name such as TLS1.3, a reference such as "story 3".
 const withoutNames = (line) => line
