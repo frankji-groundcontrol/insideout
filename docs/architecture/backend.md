@@ -169,6 +169,8 @@ concern inside a family:
   `roadmap_views.go` the node views with roll-ups, `roadmap_assignments.go`
   the owner history and delegation, `roadmap_mine.go` a person's own tree,
   `roadmap_delete.go` the guarded subtree delete)
+- who may open a page: `page_access.go` ([page access](./page-access.md))
+- alerts: `notices.go`, `alert_mail.go` ([alerts](./alerts.md))
 - GitHub: `github_webhook.go` (the system-run webhook path)
 - plumbing: `pool.go`, `errors.go` (the sentinels the api maps to statuses),
   `migrate*.go`, `serve_role.go`
@@ -221,6 +223,8 @@ Domain handlers live in `internal/api`, grouped by resource:
 - roadmap: `roadmap*.go` (nodes, reads and `mine`, drafting, evidence,
   progress, validation; `roadmap_delegation.go` delegate, hand-back and the
   owner history), `presence_routes.go`
+- who may open a page: `page_access.go` ([page access](./page-access.md))
+- alerts: `alerts.go`, `alert_mail.go` ([alerts](./alerts.md))
 - GitHub: `github*.go` (repo sync, the webhook and its evidence)
 
 The single-replica contract and its guard are in

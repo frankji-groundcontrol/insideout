@@ -52,9 +52,9 @@ export function createPlanView(nodes) {
     /** The whole plan, or one task and what is below it. */
     outline: (id = null) => (id ? [`- ${line(byId.get(id))}`, ...tree(id, 1)] : tree(null, 0)).join("\n") || "(no tasks yet)",
     details: (n) => `${line(n)}\nunder: ${above(n)}\nwhat it is: ${n.description || "(nothing written)"}\ndone when: ${n.acceptance || "(not said)"}\n${n.completionReason ? `finished: ${n.completionReason}\n` : ""}`,
-    /** The coach's task names as links the page can open; a made-up one leaves only its words. */
+    /** The coach's task names as links the page can open, always under the task's own name: a translated one cannot be found. A made-up one leaves only its words. */
     linked(text, projectId) {
-      const link = (words, id) => (find(id) ? `[${words}](/projects/${projectId}/roadmap/${find(id).id})` : words);
+      const link = (words, id) => (find(id) ? `[${title(find(id))}](/projects/${projectId}/roadmap/${find(id).id})` : words);
       return text
         .replace(/\[([^\]\n]+)\]\(\s*#([0-9a-f-]{4,36})\s*\)/gi, (_, words, id) => link(words, id))
         .replace(/(^|[^\w/&(#])#([0-9a-f]{4,32})\b/gim, (all, before, id) => (find(id) ? before + link(title(find(id)), id) : all));

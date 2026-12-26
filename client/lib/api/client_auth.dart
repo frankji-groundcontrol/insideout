@@ -169,10 +169,16 @@ mixin _AuthVerbs on _ApiCore {
     required String username,
     required String bio,
     required List<String> keywords,
+    bool? mailAlerts,
   }) async {
     final res = await _dio.patch(
       '/me',
-      data: {'username': username, 'bio': bio, 'keywords': keywords},
+      data: {
+        'username': username,
+        'bio': bio,
+        'keywords': keywords,
+        'mailAlerts': ?mailAlerts,
+      },
     );
     return _parse(res, (d) => UserProfile.fromJson(d as Map<String, dynamic>));
   }

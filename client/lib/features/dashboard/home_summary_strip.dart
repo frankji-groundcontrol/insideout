@@ -128,7 +128,7 @@ class _StatBlock extends StatelessWidget {
             child: Text(
               label,
               style: eyebrow(context).copyWith(letterSpacing: 0.4),
-              maxLines: 1,
+              maxLines: 2, // "Needs attention" on a small phone
               overflow: TextOverflow.ellipsis,
             ),
           ),

@@ -7,7 +7,7 @@ and the surrounding `AppScaffold` / `ProductDock` chrome.
 
 > "I am kind of confused here"
 >
-> *(Screenshot of `http://127.0.0.1:27173/workspace/185ae13a-8b88-4871-8626-ba74d592e7a3/ideas`.)*
+> *(Screenshot of `http://127.0.0.1:27173/workspace/<id>/ideas`.)*
 
 ## Observations confirmed in code
 

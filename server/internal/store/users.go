@@ -23,19 +23,20 @@ type User struct {
 	EmailVerifiedAt *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	MailAlerts      bool // an email when something urgent waits unread
 }
 
 // userColumns is every users column the app selects, password_hash left out:
 // insideout_app has no SELECT on it (20261018200000_users_read_grants.sql), so
 // no SELECT or RETURNING built from this list can leak it or fail on it. A
 // column added here needs its own GRANT SELECT in a migration.
-const userColumns = `id, email, username, avatar_url, bio, keywords, role, system_role, email_verified_at, created_at, updated_at`
+const userColumns = `id, email, username, avatar_url, bio, keywords, role, system_role, email_verified_at, created_at, updated_at, mail_alerts`
 
 // scanUser scans a userColumns row; extra are further destinations for columns
 // selected after them.
 func scanUser(row pgx.Row, extra ...any) (*User, error) {
 	var u User
-	err := row.Scan(append([]any{&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.Bio, &u.Keywords, &u.Role, &u.SystemRole, &u.EmailVerifiedAt, &u.CreatedAt, &u.UpdatedAt}, extra...)...)
+	err := row.Scan(append([]any{&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.Bio, &u.Keywords, &u.Role, &u.SystemRole, &u.EmailVerifiedAt, &u.CreatedAt, &u.UpdatedAt, &u.MailAlerts}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -118,9 +119,14 @@ func (s *Store) UpdatePasswordHash(ctx context.Context, id uuid.UUID, hash strin
 // expose a path to change Role through this function — role changes are
 // admin-only and have no user-facing endpoint in v1. A nil avatarURL keeps
 // the stored one and "" clears it (rv5-PARA-09).
-func (s *Store) UpdateProfile(ctx context.Context, id uuid.UUID, username, bio string, keywords []string, avatarURL *string) (*User, error) {
+func (s *Store) UpdateProfile(ctx context.Context, id uuid.UUID, username, bio string, keywords []string, avatarURL *string, mailAlerts *bool) (*User, error) {
 	var u *User
 	err := s.withUserContext(ctx, id, func(tx pgx.Tx) error {
+		if mailAlerts != nil {
+			if _, err := tx.Exec(ctx, `SELECT insideout._set_mail_alerts($1)`, *mailAlerts); err != nil {
+				return err
+			}
+		}
 		row := tx.QueryRow(ctx, `
 			UPDATE insideout.users
 			SET username = $2, bio = $3, keywords = $4, avatar_url = CASE WHEN $5::text IS NULL THEN avatar_url ELSE NULLIF($5, '') END

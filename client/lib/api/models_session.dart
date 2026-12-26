@@ -9,6 +9,7 @@ class UserProfile {
     this.accessToken,
     this.refreshToken,
     this.systemRole,
+    this.mailAlerts = true,
   });
 
   final String id;
@@ -20,6 +21,9 @@ class UserProfile {
   final String? accessToken;
   final String? refreshToken;
   final String? systemRole;
+
+  /// An email when something urgent waits unread.
+  final bool mailAlerts;
 
   bool get isAdmin => systemRole == 'admin';
 
@@ -33,6 +37,7 @@ class UserProfile {
     accessToken: j['accessToken'] as String?,
     refreshToken: j['refreshToken'] as String?,
     systemRole: j['systemRole'] as String?,
+    mailAlerts: (j['mailAlerts'] as bool?) ?? true,
   );
 }
 
