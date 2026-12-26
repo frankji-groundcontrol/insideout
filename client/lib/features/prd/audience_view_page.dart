@@ -286,8 +286,8 @@ class _GapRow extends StatelessWidget {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
     final palette = Cobalt.of(context);
-    // The reason arrives as the server's fixed English sentence; gapReason
-    // carries it into the reader's language, unknown pairs keep it as is.
+    // Translate known audience and section pairs; keep the server's wording
+    // for any new pairs the client does not yet recognize.
     final reason = gapReason(
       l10n,
       audience,

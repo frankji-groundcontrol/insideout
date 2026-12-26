@@ -63,7 +63,13 @@ the combined tree for conflicts.
 
 - [x] Review the API, client, worker and documentation boundaries.
 - [x] Publish the server changes for review (#77).
-- [x] Prepare the client PR against `main` with its own tests and documentation.
+- [x] Publish the client PR against `main` with its own tests and documentation (#78).
+- [x] Review both PRs and land the server changes first (#77).
+- [x] Reproduce the deadline shift on reopening the picker, preserve the displayed day, then verify the client and combined tree.
+
+Review found that the picker converted the stored timestamp to local time.
+It now uses the same calendar day as the label and save comparison, even
+outside the default window. The picker tests passed on both sides of UTC.
 
 ## Result
 

@@ -72,8 +72,9 @@ Follow-up fixes from the live `browser-use` E2E audit
   - [project_updates_feed.dart](../../client/lib/features/project/project_updates_feed.dart):
     hide Edit/Delete menu on read-only system events and decided proposals.
   - [roadmap_node_edit.dart](../../client/lib/features/project/roadmap_node_edit.dart):
-    hide clear-deadline icon when `deadline == ''`, seed `showDatePicker` from
-    existing deadline, and allow adjusting overdue dates.
+    hide the clear action for an empty deadline and allow overdue dates.
+    Reopening the picker uses the displayed day and expands the range to
+    include it, so accepting the date cannot silently reschedule the task.
 
 ## Follow-up changes
 
@@ -131,3 +132,9 @@ complete runs with both the server and client follow-up fixes applied:
   service. Both endpoints answered. Verified the migration and policy,
   then checked registration, login and PRD actions in Chromium. See the
   [scenario matrix and limits](../design-qa/2026-12-26-e2e-audit.md#follow-up-journeys).
+
+Review of #78 reproduced the [deadline picker regression](../../client/test/features/project/roadmap_deadline_tz_test.dart)
+with noon UTC in Auckland and midnight UTC in Los Angeles. All five picker
+cases passed in each zone after the fix, including dates on both sides of
+the default range. The full client suite then passed **1,066 tests** with
+the live invitation-only check enabled.

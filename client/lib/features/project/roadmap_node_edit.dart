@@ -103,29 +103,21 @@ extension _NodeEdit on _NodeMenu {
                     variant: BlockButtonVariant.secondary,
                     onPressed: () async {
                       final now = DateTime.now();
-                      final existing =
-                          (deadline != null && deadline!.isNotEmpty)
-                          ? DateTime.tryParse(deadline!)?.toLocal()
-                          : null;
+                      // Match the label's calendar day even when the stored
+                      // instant falls on a different day in this time zone.
+                      final initial =
+                          DateTime.tryParse(day(deadline)) ??
+                          now.add(const Duration(days: 7));
                       final first = DateTime(now.year - 2);
                       final last = DateTime(now.year + 3, 12, 31);
-                      final seed = existing ?? now.add(const Duration(days: 7));
-                      final initial = seed.isBefore(first)
-                          ? first
-                          : seed.isAfter(last)
-                          ? last
-                          : seed;
                       final picked = await showDatePicker(
                         context: ctx,
                         initialDate: initial,
-                        firstDate: first,
-                        lastDate: last,
+                        firstDate: initial.isBefore(first) ? initial : first,
+                        lastDate: initial.isAfter(last) ? initial : last,
                       );
                       if (picked != null) {
-                        // A deadline is a calendar day. Noon UTC on that day
-                        // reads as the picked date wherever the instant is
-                        // formatted (isoDate shows the UTC date) and never
-                        // lands before the picked day's local midnight.
+                        // Encode the chosen day as noon UTC, as the API does.
                         setLocal(
                           () => deadline = DateTime.utc(
                             picked.year,

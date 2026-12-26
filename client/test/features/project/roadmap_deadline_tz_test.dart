@@ -19,7 +19,8 @@ import '_project_model_helpers.dart';
 // what the dialog shows, save, read what was sent, and read it back the way
 // the node card does. Run it where the bug lives, as the wave gate does:
 //   TZ=Asia/Shanghai flutter test test/features/project/roadmap_deadline_tz_test.dart
-// It must also pass under TZ=UTC and TZ=America/New_York.
+// Run with TZ=Pacific/Auckland and TZ=America/Los_Angeles as well: noon UTC
+// can be tomorrow locally, and midnight UTC can be yesterday.
 
 class _Api extends ApiClient {
   _Api()
@@ -88,21 +89,57 @@ Widget _host(Session session, RoadmapNode node) => MultiProvider(
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
+Future<void> _openEdit(
+  WidgetTester tester,
+  Session session,
+  String? deadline,
+) async {
+  await tester.binding.setSurfaceSize(const Size(420, 900));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(_host(session, _node(deadline)));
+  await tester.tap(find.byType(PopupMenuButton<String>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Edit').last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  final year = DateTime.now().year;
+  for (final deadline in [
+    '$year-06-15T12:00:00Z',
+    '$year-06-15T00:00:00Z',
+    '${year - 4}-06-15T12:00:00Z',
+    '${year + 5}-06-15T12:00:00Z',
+  ]) {
+    testWidgets('accepting the displayed deadline keeps $deadline', (
+      tester,
+    ) async {
+      final api = _Api();
+      final session = Session()
+        ..ready = true
+        ..api = api;
+      await _openEdit(tester, session, deadline);
+
+      final date = deadline.substring(0, 10);
+      await tester.tap(find.widgetWithText(BlockButton, date));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(BlockButton, date), findsOneWidget);
+      await tester.tap(find.widgetWithText(BlockButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(api.sent, isEmpty, reason: 'an unchanged day needs no PATCH');
+    });
+  }
+
   testWidgets('the picked deadline day is the day that is shown and sent', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(420, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
     final api = _Api();
     final session = Session()
       ..ready = true
       ..api = api;
-    await tester.pumpWidget(_host(session, _node(null)));
-    await tester.tap(find.byType(PopupMenuButton<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit').last);
-    await tester.pumpAndSettle();
+    await _openEdit(tester, session, null);
 
     // The picker opens on a week from now and OK picks that calendar day.
     final day = DateTime.now().add(const Duration(days: 7));
