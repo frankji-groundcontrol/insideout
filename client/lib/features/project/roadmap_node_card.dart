@@ -41,6 +41,7 @@ class RoadmapNodeCard extends StatelessWidget {
     this.planWriter = false,
     this.parentWritable = false,
     this.inheritedOwner,
+    this.moves = (up: null, down: null),
     this.openedRoot = false,
   });
 
@@ -61,6 +62,9 @@ class RoadmapNodeCard extends StatelessWidget {
   /// The owner this node holds through an owned ancestor, when it has none
   /// of its own (roadmapInheritedOwner).
   final ({String name, String via})? inheritedOwner;
+
+  /// The places Move up and Move down lead to (roadmapMoves).
+  final ({int? up, int? down}) moves;
 
   /// This node is the root of the opened tree: deleting it leaves for the
   /// parent's tree, since this route no longer exists.
@@ -106,6 +110,7 @@ class RoadmapNodeCard extends StatelessWidget {
                 planWriter: planWriter,
                 parentWritable: parentWritable,
                 inheritedOwner: inheritedOwner,
+                moves: moves,
                 openedRoot: openedRoot,
               ),
             ],

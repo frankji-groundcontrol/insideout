@@ -114,3 +114,26 @@ func TestRoadmap_MoveShiftsSiblings(t *testing.T) {
 		}
 	}
 }
+
+// Past the last sibling is right after it, so the next move up shows.
+func TestRoadmap_MoveStopsAtTheLastPlace(t *testing.T) {
+	w := newDelegateWorld(t)
+	st, ctx, o := w.st, context.Background(), w.owner.ID
+	var n *RoadmapNode
+	for range 3 {
+		var err error
+		if n, err = st.MoveRoadmapNode(ctx, o, w.refunds.ID, &w.payments.ID, 6); err != nil {
+			t.Fatalf("move down: %v", err)
+		}
+	}
+	if n.Position != 1 {
+		t.Fatalf("position = %d, want 1, right after Card", n.Position)
+	}
+	if n, err := st.MoveRoadmapNode(ctx, o, w.refunds.ID, &w.payments.ID, 0); err != nil || n.Position != 0 {
+		t.Fatalf("move up: %+v, %v", n, err)
+	}
+	card, err := st.GetRoadmapNode(ctx, o, w.card.ID)
+	if err != nil || card.Position != 1 {
+		t.Fatalf("Card = %+v, %v; want it second", card, err)
+	}
+}

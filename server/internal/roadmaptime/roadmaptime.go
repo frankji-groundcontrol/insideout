@@ -105,7 +105,7 @@ type Progress struct {
 }
 
 // Assemble builds the Progress view. Now: in-progress leaves with a
-// deadline (pressure computed). Next: pending leaves with deadlines, the
+// deadline (pressure computed), the earliest first. Next: pending leaves with deadlines, the
 // ready ones (waiting on nothing unfinished) before the waiting ones, each
 // by deadline, first three. Done: the finished leaves, listed.
 func Assemble(nodes []Node, now time.Time) Progress {
@@ -132,6 +132,7 @@ func Assemble(nodes []Node, now time.Time) Progress {
 			p.DoneItems = append(p.DoneItems, item(n, now))
 		}
 	}
+	sort.SliceStable(p.Now, func(i, j int) bool { return p.Now[i].Deadline.Before(*p.Now[j].Deadline) })
 	sort.SliceStable(pending, func(i, j int) bool {
 		if ri, rj := len(pending[i].WaitsOn) == 0, len(pending[j].WaitsOn) == 0; ri != rj {
 			return ri
@@ -142,6 +143,23 @@ func Assemble(nodes []Node, now time.Time) Progress {
 		p.Next = append(p.Next, item(pending[i], now))
 	}
 	return p
+}
+
+// Glance is what an opened node shows first: Progress's Now, and any other
+// unfinished node that is late or due within a week, the earliest first.
+func Glance(nodes []Node, now time.Time) []ProgressItem {
+	out := []ProgressItem{}
+	for _, n := range nodes {
+		if n.Deadline == nil || Finished(n.Status) {
+			continue
+		}
+		it := item(n, now)
+		if (n.Leaf && n.Status == "in_progress") || it.Pressure != Normal {
+			out = append(out, it)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Deadline.Before(*out[j].Deadline) })
+	return out
 }
 
 // Finished reports whether a leaf's status is finished work. A validated leaf

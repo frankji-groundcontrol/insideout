@@ -100,6 +100,29 @@ func TestADependencyIsRefusedOnItselfInItsTreeOrAroundACycle(t *testing.T) {
 	}
 }
 
+// A task is finished only once those below it are: waiting on a parent whose
+// sub-task waits on you is a loop too, at any depth and either way round.
+func TestADependencyIsRefusedAroundACycleThroughSubTasks(t *testing.T) {
+	w := newDelegateWorld(t)
+	st, ctx, o := w.st, context.Background(), w.owner.ID
+	add := func(from, to *RoadmapNode) error {
+		_, err := st.AddRoadmapDependency(ctx, o, from.ID, to.ID)
+		return err
+	}
+	if err := add(w.card, w.shipLeaf); err != nil {
+		t.Fatalf("card on ship leaf: %v", err)
+	}
+	if err := add(w.shipLeaf, w.payments); !errors.Is(err, ErrDependencyCycle) {
+		t.Errorf("on the parent of a task that waits on it: %v, want ErrDependencyCycle", err)
+	}
+	if err := add(w.shipping, w.refunds); err != nil {
+		t.Errorf("a sibling of the waiting task closes no loop: %v", err)
+	}
+	if err := add(w.refunds, w.shipping); !errors.Is(err, ErrDependencyCycle) {
+		t.Errorf("direct cycle: %v, want ErrDependencyCycle", err)
+	}
+}
+
 func TestADependencyStaysInsideOneVisibleProject(t *testing.T) {
 	w := newDelegateWorld(t)
 	st, ctx := w.st, context.Background()

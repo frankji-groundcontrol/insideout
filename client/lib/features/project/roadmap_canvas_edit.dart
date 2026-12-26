@@ -42,9 +42,15 @@ extension _CanvasEdit on _RoadmapCanvasState {
     return () => add(_t('roadmap.stepBeside', {'title': s.title}), up, down);
   }
 
+  /// The caller may make [to] wait on [from]: the waiting step is written.
+  bool _mayLink(RoadmapNode from, RoadmapNode to) =>
+      to.id != from.id && to.canWrite;
+
   /// [box] with its link handle on the right edge, when links may be made.
   Widget _linkable(RoadmapNode s, Widget box) {
-    if (widget.onLink == null) return box;
+    if (widget.onLink == null || !widget.steps.any((to) => _mayLink(s, to))) {
+      return box;
+    }
     const half = RoadmapLinkHandle.size / 2;
     return Stack(
       children: [
@@ -76,13 +82,13 @@ extension _CanvasEdit on _RoadmapCanvasState {
     _redraw(() => _drag = (from: from, at: flow.globalToLocal(global)));
   }
 
-  /// The drag ends: the step under the pointer, if any other, waits on [s].
+  /// The drag ends: the step under the pointer, if any may, waits on [s].
   void _drop(RoadmapNode s) {
     final at = _drag?.at;
     _redraw(() => _drag = null);
     if (at == null) return;
     final to = widget.steps
-        .where((n) => n.id != s.id && (_rectOf(n.id)?.contains(at) ?? false))
+        .where((n) => _mayLink(s, n) && (_rectOf(n.id)?.contains(at) ?? false))
         .firstOrNull;
     if (to != null) widget.onLink?.call(s, to);
   }
@@ -107,7 +113,9 @@ extension _CanvasEdit on _RoadmapCanvasState {
 
   /// The steps, their lanes and the next-step slot, placed by the layered
   /// layout (RoadmapFlowLayoutBox): columns by dependency, each ordered to
-  /// cross as few links as it can, each box level with what it links to.
+  /// cross as few links as it can, each box level with what it links to. More
+  /// than a few steps without a link would make one long first column, so they
+  /// run in rows below the linked ones.
   Widget _laidOut(
     RoadmapStepFlow flow,
     ({Map<int, List<String>> byColumn, Map<FlowEdge, List<String>> byEdge})
@@ -116,9 +124,27 @@ extension _CanvasEdit on _RoadmapCanvasState {
   ) {
     const slot = 'roadmap-next-step';
     final add = widget.onAddStep != null;
+    final linked = {
+      for (final e in flow.edges) ...[e.from, e.to],
+      ...flow.loops.expand((l) => l),
+    };
+    final loose = [
+      for (final s in widget.steps)
+        if (!linked.contains(s.id)) s,
+    ];
+    final rows = loose.length > 4;
+    final alone = {
+      if (rows)
+        for (final s in loose) s.id,
+    };
+    Widget box(RoadmapNode s) => _linkable(s, _step(s, flow, title));
+    if (rows && linked.isEmpty) {
+      return _rows([for (final s in loose) box(s), if (add) _nextSlot(flow)]);
+    }
     final boxes = <String, Widget>{
       for (final column in flow.columns)
-        for (final s in column) s.id: _linkable(s, _step(s, flow, title)),
+        for (final s in column)
+          if (!alone.contains(s.id)) s.id: box(s),
       // Empty room a long link runs through, clear of every box.
       for (final lane in lanes.byColumn.values.expand((l) => l))
         lane: SizedBox(
@@ -128,11 +154,15 @@ extension _CanvasEdit on _RoadmapCanvasState {
         ),
       if (add) slot: _nextSlot(flow),
     };
-    return RoadmapFlowLayoutBox(
+    final laid = RoadmapFlowLayoutBox(
       ids: boxes.keys.toList(),
       columns: [
         for (final (c, column) in flow.columns.indexed)
-          [for (final s in column) s.id, ...?lanes.byColumn[c]],
+          [
+            for (final s in column)
+              if (!alone.contains(s.id)) s.id,
+            ...?lanes.byColumn[c],
+          ],
         if (add) [slot],
       ],
       links: [
@@ -142,6 +172,28 @@ extension _CanvasEdit on _RoadmapCanvasState {
       ],
       groups: flow.loops,
       children: boxes.values.toList(),
+    );
+    if (!rows) return laid;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: Cobalt.space10,
+      children: [
+        laid,
+        _rows([for (final s in loose) box(s)]),
+      ],
+    );
+  }
+
+  /// [cells] in rows, about twice as wide as high. The same on every screen,
+  /// since others' cursors are drawn at their place in the flow.
+  Widget _rows(List<Widget> cells) {
+    const gap = Cobalt.space6;
+    const cell = RoadmapStepBox.width + RoadmapLinkHandle.size / 2 + gap;
+    // shortcut: a step is taken as 170 high; measure them if rows ever look off.
+    final across = math.sqrt(cells.length * 2 * 170 / cell).ceil();
+    return SizedBox(
+      width: across * cell - gap,
+      child: Wrap(spacing: gap, runSpacing: gap, children: cells),
     );
   }
 }

@@ -11,6 +11,7 @@ import '../access/page_access_person.dart';
 import '../deadlines/deadline_answer.dart';
 import 'roadmap_node_detail.dart';
 import 'roadmap_prd_link.dart';
+import 'roadmap_step_link.dart';
 import 'roadmap_window_layer.dart';
 
 /// One step on the Canvas: a block as tall as its content, with the status,
@@ -62,7 +63,8 @@ class RoadmapStepBox extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(
           Cobalt.space3,
           Cobalt.space2,
-          Cobalt.space2,
+          // Clear of the link handle, which covers half its width.
+          Cobalt.space2 + RoadmapLinkHandle.size / 2,
           Cobalt.space3,
         ),
         child: Column(

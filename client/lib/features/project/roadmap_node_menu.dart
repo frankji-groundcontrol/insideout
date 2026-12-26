@@ -11,6 +11,7 @@ class RoadmapNodeMenu extends _NodeMenu {
     required super.planWriter,
     required super.parentWritable,
     required super.inheritedOwner,
+    required super.moves,
     required super.openedRoot,
     super.onAddAfter,
     super.onAddParallel,
@@ -27,6 +28,7 @@ class _NodeMenu extends StatelessWidget {
     required this.planWriter,
     required this.parentWritable,
     required this.inheritedOwner,
+    required this.moves,
     required this.openedRoot,
     this.onAddAfter,
     this.onAddParallel,
@@ -39,6 +41,7 @@ class _NodeMenu extends StatelessWidget {
   final bool planWriter;
   final bool parentWritable;
   final ({String name, String via})? inheritedOwner;
+  final ({int? up, int? down}) moves;
   final bool openedRoot;
 
   /// On the Canvas, where the caller may add to the step's layer: a step
@@ -68,8 +71,8 @@ class _NodeMenu extends StatelessWidget {
           item('edit', 'roadmap.edit'),
           item('child', 'roadmap.addChild'),
           if (_restructure) ...[
-            item('up', 'roadmap.moveUp'),
-            item('down', 'roadmap.moveDown'),
+            if (moves.up != null) item('up', 'roadmap.moveUp'),
+            if (moves.down != null) item('down', 'roadmap.moveDown'),
           ],
           item('expand', 'roadmap.expandAI'),
           item('depends', 'roadmap.dependsOn'),
@@ -135,23 +138,13 @@ class _NodeMenu extends StatelessWidget {
         () => api.createRoadmapNode(projectId, title, parentId: node.id),
       );
       if (done && context.mounted) await onReload();
-    } else if (value == 'up') {
+    } else if (value == 'up' || value == 'down') {
       final done = await guardWrite(
         context,
         () => api.moveRoadmapNode(
           node.id,
           parentId: node.parentId,
-          position: node.position == 0 ? 0 : node.position - 1,
-        ),
-      );
-      if (done && context.mounted) await onReload();
-    } else if (value == 'down') {
-      final done = await guardWrite(
-        context,
-        () => api.moveRoadmapNode(
-          node.id,
-          parentId: node.parentId,
-          position: node.position + 1,
+          position: (value == 'up' ? moves.up : moves.down)!,
         ),
       );
       if (done && context.mounted) await onReload();

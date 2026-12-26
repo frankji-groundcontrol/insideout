@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
 
 import '_roadmap_canvas_helpers.dart';
@@ -15,6 +16,7 @@ class _FlowApi extends TreeApi {
   _FlowApi({super.canWritePlan, super.canWrite, this.launchWritable = true});
 
   final bool launchWritable;
+  bool refuse = false;
   final created = <({String title, String? parentId})>[];
 
   RoadmapNode _step(String id, String title, int pos, List<String> on) =>
@@ -51,6 +53,7 @@ class _FlowApi extends TreeApi {
   /// The new step is not in [all], which the base fake answers from.
   @override
   Future<RoadmapNode> addRoadmapDependency(String nodeId, String on) async {
+    if (refuse) throw ApiException('no', status: 503);
     dependencyCalls.add((nodeId: nodeId, on: on, remove: false));
     return _step(nodeId, nodeId, 0, [on]);
   }
@@ -170,5 +173,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add a step after'), findsNothing);
     expect(find.text('Add a parallel step'), findsNothing);
+  });
+
+  testWidgets('no handle or drop where the link would be refused', (
+    tester,
+  ) async {
+    final reader = _FlowApi(canWritePlan: false, canWrite: false);
+    await _canvas(tester, reader);
+    expect(find.byKey(const Key('roadmap-link-a')), findsNothing);
+
+    // Launch is not the caller's: it may be waited on, but not made to wait.
+    final api = _FlowApi(launchWritable: false);
+    await _canvas(tester, api);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('roadmap-link-a'))),
+    );
+    await gesture.moveBy(const Offset(40, 0));
+    await gesture.moveTo(tester.getCenter(stepBox('c')));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(api.dependencyCalls, isEmpty);
+  });
+
+  testWidgets('a refused link keeps the form, and sent again it links the '
+      'step it made', (tester) async {
+    final api = _FlowApi()..refuse = true;
+    await _canvas(tester, api);
+    await _menu(tester, 'a', 'Add a step after');
+    await _name(tester, 'Payouts');
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('Payouts'), findsOneWidget);
+
+    api.refuse = false;
+    await tester.tap(find.text('Add').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(api.created, hasLength(1));
+    expect(_links(api), ['new->a']);
+  });
+
+  testWidgets('the first step has no Move up, the last no Move down', (
+    tester,
+  ) async {
+    await _canvas(tester, _FlowApi());
+    for (final (id, up) in [('a', false), ('b', true), ('c', true)]) {
+      await tester.tap(
+        find.descendant(
+          of: stepBox(id),
+          matching: find.byType(PopupMenuButton<String>),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Move up'), up ? findsOneWidget : findsNothing);
+      expect(find.text('Move down'), id == 'c' ? findsNothing : findsOneWidget);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+    }
   });
 }

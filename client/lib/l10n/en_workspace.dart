@@ -171,8 +171,7 @@ const enWorkspace = <String, String>{
   'roadmap.viewBands': 'Bands',
   'roadmap.viewProgress': 'Progress',
   'roadmap.newItem': 'New item',
-  'roadmap.lead':
-      'Plan the work, then write the cohort. Shade is distance, not decoration.',
+  'roadmap.moreInBands': '+{n} more in Bands',
   'evidence.title': 'Evidence',
   'evidence.lead': 'Git and project updates sit on the same field.',
   'proposal.pending': 'Awaiting a decision',
@@ -210,7 +209,7 @@ const enWorkspace = <String, String>{
   'roadmap.lens.inCharge': 'in charge',
   'roadmap.lens.via': 'via {title}',
   'roadmap.lens.projectOwner': 'project owner',
-  'roadmap.lens.quiet': 'Nothing due, waiting or blocked here.',
+  'roadmap.lens.quiet': 'Nothing due soon, waiting or blocked here.',
   'roadmap.window.open': 'Open roadmap',
   'roadmap.window.close': 'Close window',
   'roadmap.rollupShort': '{done} of {leaves} done',

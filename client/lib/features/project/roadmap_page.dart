@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
@@ -48,8 +49,9 @@ class RoadmapPage extends StatefulWidget {
   /// page shows it and the nodes below it. Null for the whole project.
   final String? rootId;
 
-  /// The view to open on (`?view=canvas`). Progress when absent or
-  /// unknown, as an opened node opens.
+  /// The view to open on (`?view=canvas`), and where a picked one is kept.
+  /// When absent or unknown: Progress, or on the way back to a project's
+  /// roadmap the view it was left in.
   final String? view;
 
   /// Opens the coach and asks it something: `commit` (`?ask=commit`), what the
@@ -76,15 +78,32 @@ class _RoadmapPageState extends State<RoadmapPage> {
   /// The nodes, progress, presence and cursors; this State keeps the layout
   /// and local UI state only.
   late final RoadmapController _c;
-  late _RoadmapView _view = _RoadmapView.values.firstWhere(
-    (v) => v.name == widget.view,
-    orElse: () => _RoadmapView.progress,
-  );
+  late _RoadmapView _view;
+
+  /// The view a project's roadmap was last left in, for the way back from an
+  /// opened task. Of this run of the app only: [LoopFocus] lives as long.
+  static (LoopFocus, String, _RoadmapView)? _left;
+
+  _RoadmapView? get _asked =>
+      _RoadmapView.values.where((v) => v.name == widget.view).firstOrNull;
 
   @override
   void initState() {
     super.initState();
-    context.read<LoopFocus>().rememberProject(widget.projectId);
+    final focus = context.read<LoopFocus>()..rememberProject(widget.projectId);
+    final back = switch (_left) {
+      (final f, final project, final view)
+          when widget.rootId == null &&
+              identical(f, focus) &&
+              project == widget.projectId =>
+        view,
+      _ => _RoadmapView.progress,
+    };
+    _view = _asked ?? back;
+    _leave();
+    if (_asked == null && _view != _RoadmapView.progress) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _address());
+    }
     _c = RoadmapController(
       context.read<Session>().api,
       projectId: widget.projectId,
@@ -113,9 +132,41 @@ class _RoadmapPageState extends State<RoadmapPage> {
       ?..addListener(_reloadFromPage);
   }
 
-  void _reloadFromPage() => _c.reload();
+  void _reloadFromPage() => _c.refresh();
 
   void _changed() => setState(() {});
+
+  @override
+  void didUpdateWidget(RoadmapPage old) {
+    super.didUpdateWidget(old);
+    // The browser's Back or a link changed the address under the page.
+    if (widget.view == old.view) return;
+    _view = _asked ?? _RoadmapView.progress;
+    _leave();
+  }
+
+  void _leave() {
+    if (widget.rootId != null) return;
+    _left = (context.read<LoopFocus>(), widget.projectId, _view);
+  }
+
+  void _pick(_RoadmapView view) {
+    setState(() => _view = view);
+    _leave();
+    _address();
+  }
+
+  /// Puts the view in the address, so a reload or a copied link keeps it. It
+  /// takes the place of the last one: Back leaves the page.
+  void _address() {
+    final router = mounted ? GoRouter.maybeOf(context) : null;
+    if (router == null || widget.embedded) return;
+    final at = GoRouterState.of(context).uri;
+    final to = at.replace(
+      queryParameters: {...at.queryParametersAll, 'view': _view.name},
+    );
+    Router.neglect(context, () => router.replace<void>('$to'));
+  }
 
   @override
   void dispose() {
@@ -129,6 +180,7 @@ class _RoadmapPageState extends State<RoadmapPage> {
   /// child of that node for whoever may write it.
   Future<void> _addRoot() async {
     final t = context.read<Appearance>().t;
+    final api = context.read<Session>().api;
     final values = await showBlockForm(
       context: context,
       title: t(widget.rootId == null ? 'roadmap.addRoot' : 'roadmap.addChild'),
@@ -136,19 +188,13 @@ class _RoadmapPageState extends State<RoadmapPage> {
       fields: [
         BlockFormField(label: t('roadmap.rootPlaceholder'), required: true),
       ],
-    );
-    if (values == null || !mounted) return;
-    final title = values.first.trim();
-    if (title.isEmpty) return;
-    final done = await guardWrite(
-      context,
-      () => context.read<Session>().api.createRoadmapNode(
+      onSubmit: (values) => api.createRoadmapNode(
         widget.projectId,
-        title,
+        values.first.trim(),
         parentId: widget.rootId,
       ),
     );
-    if (done && mounted) await _c.reload();
+    if (values != null && mounted) await _c.reload();
   }
 
   @override
@@ -224,7 +270,7 @@ class _RoadmapPageState extends State<RoadmapPage> {
             {'name': them?.firstName},
           ),
           selected: _view == view,
-          onTap: () => setState(() => _view = view),
+          onTap: () => _pick(view),
         ),
     ];
   }
@@ -259,7 +305,10 @@ class _RoadmapPageState extends State<RoadmapPage> {
                       PrdLinkButton(node: _c.opened!.node, onReload: _c.reload),
                   ],
                 ),
-          title: widget.rootId == null ? null : _c.opened?.node.title,
+          title: widget.rootId == null
+              ? _c.opening?.title
+              : _c.opened?.node.title,
+          about: widget.rootId == null ? _c.opening?.description : null,
         ),
         if (people.isNotEmpty)
           Padding(
