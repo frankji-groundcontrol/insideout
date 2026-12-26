@@ -9,11 +9,12 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
-
-	"github.com/mark3labs/mcp-go/server"
+	"os/signal"
+	"syscall"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/mcpserver"
 )
@@ -22,7 +23,9 @@ func main() {
 	api := flag.String("api", "", "API base URL (default: INSIDEOUT_API, the saved login, then the hosted API)")
 	flag.Parse()
 
-	if err := server.ServeStdio(mcpserver.Build(*api)); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	if err := mcpserver.Serve(ctx, mcpserver.Build(*api), os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "insideout-mcp:", err)
 		os.Exit(1)
 	}

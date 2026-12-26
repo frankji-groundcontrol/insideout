@@ -22,19 +22,22 @@ var sessionSwapTools = []string{
 
 // withholdSessionSwapTools drops sessionSwapTools from tools/list while this
 // process holds a JWT (saved login, INSIDEOUT_TOKEN, or an in-process
-// sign-in). auth_login_code_request and auth_magic_link_request stay.
-func withholdSessionSwapTools(api string) server.ToolFilterFunc {
-	return func(_ context.Context, tools []mcp.Tool) []mcp.Tool {
-		if _, jwt := apiclient.ParseTokenClaims(humanClient(api).Token()); !jwt {
-			return tools
-		}
-		kept := make([]mcp.Tool, 0, len(tools))
-		for _, tool := range tools {
-			if slices.Contains(sessionSwapTools, tool.Name) {
-				continue
+// sign-in). auth_login_code_request and auth_magic_link_request stay. It is a
+// hook on the list, not a tool filter: a filter also blocks the call, with
+// "not found" in place of the refusal that says what to do.
+func withholdSessionSwapTools(api string) *server.Hooks {
+	hooks := &server.Hooks{}
+	hooks.AddAfterListTools(func(_ context.Context, _ any, _ *mcp.ListToolsRequest, list *mcp.ListToolsResult) {
+		if _, jwt := apiclient.ParseTokenClaims(humanClient(api).Token()); jwt {
+			// A new slice: the library may keep the one it handed over.
+			kept := make([]mcp.Tool, 0, len(list.Tools))
+			for _, tool := range list.Tools {
+				if !slices.Contains(sessionSwapTools, tool.Name) {
+					kept = append(kept, tool)
+				}
 			}
-			kept = append(kept, tool)
+			list.Tools = kept
 		}
-		return kept
-	}
+	})
+	return hooks
 }
