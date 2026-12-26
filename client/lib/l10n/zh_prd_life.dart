@@ -10,6 +10,7 @@ const zhPrdLife = <String, String>{
   'prd.moveProject': '项目',
   'prd.moveNone': '不属于任何项目',
   'prd.moveHint': '能打开该项目的人就能打开这份 PRD，除非它自己限制了访问。任务与它的关联不变。',
+  'prd.moveNowhere': '这里没有其他你可以编辑的项目。请向管理员申请某个项目的编辑权限。',
   'prd.moveHidden': '已移动。只有之前能打开这份 PRD 的人才能打开它。可在“更多”的“访问权限”里修改。',
   'prd.delete': '删除 PRD',
   'prd.deleteTitle': '删除“{name}”？',

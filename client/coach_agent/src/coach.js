@@ -59,7 +59,7 @@ export async function createCoach({
   let done = []; // what the coach did for the current message, in words
   const wrote = new Set(); // the sections it wrote for it
   const told = (e) => {
-    if (e.type === "drafted") wrote.add(e.section), done.push(`The coach wrote or changed the section ${e.section}.`);
+    if (e.type === "drafted") wrote.add(e.section), done.push(`The coach wrote or changed the section ${e.section}. ${e.was ? `It said before:\n${e.was}` : "It was empty."}`);
     if (e.type === "source") done.push(`The coach read the PRD "${e.title}".`);
     if (e.type === "proposed") done.push(`The coach handed the person a list of ${e.count} suggested changes. The plan itself has not changed.`);
     if (e.what === "web") done.push("The coach searched or read the web.");

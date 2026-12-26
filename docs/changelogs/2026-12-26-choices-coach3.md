@@ -13,10 +13,15 @@ Date: 2026-12-26
   the sentence that nobody said, on a line of its own. The person's own words beside it
   stay as they are.
 - **A correction stays a correction.** "Put 2 working days into the goal" changes that and
-  adds no open questions to the section.
+  as a rule adds no open question: in ten later tries one was added, and said.
 - **No marks on headings, on sums of an example, or on "I chose the field".**
 - **Fast scrolling in a long chat logs no error**, and text can be selected over several
   messages at once, also over what the person wrote. Only what is near the window is built.
+
+- **A correction is taken at its word.** Told "2 working days, that is what we agreed",
+  the coach answered in 3 of 3 English chats on an approved PRD that nothing said so. After the fix in 0 of 10.
+- **True statements about the PRD itself carry no mark**: that it is approved, that a change
+  sends it back to draft, what a section said before. The check now sees these.
 
 ## Measured with the real model
 

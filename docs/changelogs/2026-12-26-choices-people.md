@@ -16,4 +16,4 @@ browser tabs: a page from before the update cannot read alerts that hold one of 
 and [page access](../architecture/page-access.md#workspace-owner).
 
 Checked with Go tests on real PostgreSQL (every way in and out, from both sides), Flutter tests of the
-alerts, workspace and settings pages, and the repository checks. Not walked in a browser yet.
+alerts, workspace and settings pages, and the repository checks. Walked in the merged app.

@@ -42,9 +42,9 @@ date", and the coach's own questions carry no mark.
 
 ## Steps
 
-- [ ] Build by area on own branches: PRD life, history, people, access, roadmap,
+- [x] Build by area on own branches: PRD life, history, people, access, roadmap,
       coach; the phone's top bar by the lead.
-- [ ] Merge, all Go tests on real PostgreSQL, Flutter, worker, repo checks.
-- [ ] Walk the new paths and the old ones again, in Chromium, Firefox and
+- [x] Merge, all Go tests on real PostgreSQL, Flutter, worker, repo checks.
+- [x] Walk the new paths and the old ones again, in Chromium, Firefox and
       WebKit, with touch.
-- [ ] Update report, changelog, architecture, usage; PR; the running app.
+- [x] Update report, changelog, architecture, usage; PR; the running app.

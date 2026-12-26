@@ -12,6 +12,11 @@ Part of [the owner's choices](../plans/2026-12-26-owner-choices.md).
   page now starts again once per tab with accessibility on
   (`client/lib/safari_accessibility_web.dart`). Unsaved PRD edits still make
   the browser ask first.
+- **Text to copy is read by screen readers.** Flutter's selectable text is an empty,
+  disabled box to them. Kept unsaved text, export, invitation links, the reset code and
+  diagram sources now use `theme/block_selectable.dart`.
+- The closed page that keeps unsaved text starts below the top bar, and "Move to a
+  project" says when there is no other project to choose.
 - The top bar's code moved from `app.dart` to `chrome/utility_block.dart`.
 
 Verification: `test/chrome/phone_targets_test.dart` at 320 and 360 px; live in

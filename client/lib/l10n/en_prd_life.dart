@@ -11,6 +11,8 @@ const enPrdLife = <String, String>{
   'prd.moveNone': 'No project',
   'prd.moveHint':
       'Whoever can open the project can open this PRD, unless its own access is restricted. Tasks keep their link to it.',
+  'prd.moveNowhere':
+      'There is no other project here that you may edit. Ask a manager for edit access to one.',
   'prd.moveHidden':
       'Moved. Only the people who could open this PRD before can open it. Change that under More, Access.',
   'prd.delete': 'Delete PRD',

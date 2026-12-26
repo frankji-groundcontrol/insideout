@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../app.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../theme/block_button.dart';
+import '../../theme/block_selectable.dart';
 import '../../theme/cobalt.dart';
 import 'prd_editors.dart';
 
@@ -30,7 +32,7 @@ class PrdClosed extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         Cobalt.space6,
-        Cobalt.space6,
+        AppScaffold.utilityHeight + Cobalt.space2,
         Cobalt.space6,
         ProductDock.clearance,
       ),
@@ -60,7 +62,7 @@ class PrdClosed extends StatelessWidget {
               ),
               for (final MapEntry(:key, value: text) in unsaved.entries) ...[
                 Text(name(key), style: styles.titleMedium),
-                SelectableText(text, style: styles.bodyLarge),
+                BlockSelectable(text, style: styles.bodyLarge),
               ],
             ],
           ),

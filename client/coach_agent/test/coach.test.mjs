@@ -147,7 +147,7 @@ test("drafts in Chinese, keeps a note and restores both", async () => {
   await (await start()).prompt("写目标：每天让老师按时收到通知");
   assert.equal(prd.sections.goals, "每天让老师按时收到通知");
   assert.deepEqual(files, { "notes.md": "用户是老师\n" });
-  assert.deepEqual(output(), [{ type: "drafted", section: "goals" }, { type: "message", text: "写好了目标。" }]);
+  assert.deepEqual(output(), [{ type: "drafted", section: "goals", was: "" }, { type: "message", text: "写好了目标。" }]);
   assert.deepEqual(saved.map((m) => m.role), ["user", "assistant", "toolResult", "assistant", "toolResult", "assistant", "toolResult", "assistant"]);
 
   script = [{ run: "cat notes.md" }, { text: "好" }];

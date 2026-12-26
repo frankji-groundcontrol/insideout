@@ -105,7 +105,13 @@ Future<Prd?> askPrdMove(BuildContext context, Prd prd) async {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Cobalt.space4,
         children: [
-          Text(t('prd.moveHint')),
+          Text(
+            t(
+              projects.any((p) => p.canWritePlan && p.id != prd.projectId)
+                  ? 'prd.moveHint'
+                  : 'prd.moveNowhere',
+            ),
+          ),
           BlockSelect<String>(
             label: t('prd.moveProject'),
             value: to,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/block_selectable.dart';
 import '../../theme/cobalt.dart';
 import '../enlarge.dart';
 import 'diagram_kinds.dart';
@@ -145,7 +146,7 @@ class _SourceText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
-    child: SelectableText(
+    child: BlockSelectable(
       source.trimRight(),
       style: TextStyle(
         fontFamily: 'monospace',

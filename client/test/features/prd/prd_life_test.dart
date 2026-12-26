@@ -19,9 +19,11 @@ class _LifeApi extends ChatsApi {
   @override
   Future<void> deletePrd(String id) async => calls.add('delete prd');
 
+  var mayWrite = true;
+
   @override
   Future<List<Project>> listProjects(String workspaceId) async => [
-    for (final (id, may) in [('mine', true), ('theirs', false)])
+    for (final (id, may) in [('mine', mayWrite), ('theirs', false)])
       Project.fromJson({
         'id': id,
         'workspaceId': workspaceId,
@@ -128,6 +130,16 @@ void main() {
     await tap(tester, 'Move');
     expect(api.calls, contains('move mine'));
     expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('without another project to write to, a move says so', (
+    tester,
+  ) async {
+    api.mayWrite = false;
+    await pumpPrdPage(tester, api, openCoach: false);
+    await tapTip(tester, 'More');
+    await tap(tester, 'Move to a project…');
+    expect(find.textContaining('no other project here'), findsOneWidget);
   });
 
   testWidgets('deleting names what goes, then leaves for the list', (

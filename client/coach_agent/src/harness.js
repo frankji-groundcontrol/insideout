@@ -225,7 +225,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
     const known = new Set([...pages.keys(), ...[...said, ...Object.values(prd.sections)].flatMap((t) => linksIn(t ?? "")).map(pageOf)]);
     return honest(text, (sentences) => twice(prove)({
       view: "chat", whole: text, pictures: pictures(), lines: sentences.map((line) => ({ line })),
-      material: [material(prd, text), "# The PRD now, with its open questions", ...Object.entries(prd.sections).map(([k, v]) => `## ${k}\n${v || "(empty)"}`),
+      material: [material(prd, text), "# The PRD now, with its open questions", `Status: ${prd.status}. A change to the text of an approved PRD sets it back to draft.`, ...Object.entries(prd.sections).map(([k, v]) => `## ${k}\n${v || "(empty)"}`),
         "# Known and not known", status(), "# What the coach did for this answer", ...(done.length || did.length ? [...done, ...did] : ["nothing"])].join("\n"),
     }), known);
   }

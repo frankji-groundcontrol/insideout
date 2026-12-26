@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:insideout/theme/block_selectable.dart';
 import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/chrome/loop_focus.dart';
@@ -125,7 +126,7 @@ void main() {
 
     expect(find.text(_closed), findsOneWidget);
     expect(find.text('Your unsaved text'), findsOneWidget);
-    expect(find.widgetWithText(SelectableText, 'A better title'), findsOne);
+    expect(find.widgetWithText(BlockSelectable, 'A better title'), findsOne);
     expect(find.byType(TextField), findsNothing);
 
     String? copied;

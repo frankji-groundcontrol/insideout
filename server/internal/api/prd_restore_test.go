@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -74,7 +75,9 @@ func TestRestoreOfAnApprovedPrdFollowsTheRuleOfEdits(t *testing.T) {
 
 	path, restore := approved()
 	status, body := w.call(w.asAgent(t, w.owner), "POST", restore, "")
-	requireScopeRefusal(t, "an agent restores an approved PRD", status, body)
+	if status != http.StatusForbidden || !strings.Contains(body, `"prd_approved"`) {
+		t.Fatalf("an agent restores an approved PRD: status %d body %s", status, body)
+	}
 	if got := decodeAs[prdView](t, w.must(t, w.owner, "GET", path, "", http.StatusOK)); got.Status != "approved" || got.Sections["goals"] == "" {
 		t.Fatalf("after the refused restore = %+v", got)
 	}

@@ -26,4 +26,4 @@ Migration `20270106140000_commit_dates.sql` adds `committed_at` to `roadmap_evid
   `rv5_discard_history_test.go` (the counts, and who may read them), on real PostgreSQL. GitHub is an
   in-process stand-in there; no real repository was synced.
 - `still_open_test.dart`, `roadmap_delete_history_test.dart`, `evidence_and_sync_test.dart`.
-- Not walked in a browser yet.
+- Walked in the merged app, except the commit dates: that needs a real GitHub repository.
