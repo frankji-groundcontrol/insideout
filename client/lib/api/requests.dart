@@ -4,6 +4,9 @@ export 'requests_plan.dart';
 export 'requests_roadmap.dart';
 export 'requests_prd.dart';
 
+/// Names one press of a button that creates something; see `_CreateOnce`.
+const idempotencyHeader = 'Idempotency-Key';
+
 /// One HTTP call the Dio wrapper issues. Tests assert method/path/body.
 class ApiCall {
   const ApiCall(this.method, this.path, [this.body]) : timeout = null;

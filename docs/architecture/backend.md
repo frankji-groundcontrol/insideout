@@ -164,6 +164,7 @@ concern inside a family:
   `ai_runs.go` (the run lifecycle, the stale-run reaper, run events),
   `ai_ops.go` (the rate limiter and circuit breaker), `retention.go` (the
   reaper's retention purge and the idle-conversation purge)
+- repeated requests: `kept_answers.go` ([below](#one-run-per-key))
 - proposals: `proposal_*.go` (the human decision, the structured items)
 - roadmap: `roadmap*.go` (nodes, reads, evidence, moves, plans, validation;
   `roadmap_views.go` the node views with roll-ups, `roadmap_assignments.go`
@@ -196,7 +197,8 @@ Domain handlers live in `internal/api`, grouped by resource:
   (the second-process guard, see the client doc below); `client_ip.go` (the
   trusted-proxy client address), `stream_caps.go` and `stream_recheck.go` (the
   SSE per-user/per-project caps and the heartbeat membership recheck),
-  `request_deadline.go` (the per-request deadline on non-stream routes)
+  `request_deadline.go` (the per-request deadline on non-stream routes),
+  `answer_once.go` (one run per `Idempotency-Key`, below)
 - accounts: `auth*.go` (sign-in, the emailed one-time flows and their
   templates, the throttle and resend cooldown; `auth_reset_watch.go` answers
   forgot-password with a watch id and serves `GET /auth/reset-watch/{id}`),
@@ -249,6 +251,31 @@ AI-specific throttling responses keep the
 that the frontend countdown reads; a provider-side rate limit hits after the
 SSE stream is already open, so it surfaces as an SSE `error` event with code
 `anthropic_rate_limit` rather than an HTTP status.
+
+### One run per key
+
+A `POST` may carry `Idempotency-Key`, up to 200 characters chosen by the caller.
+`answerOnce` in `answer_once.go`, called by `requireAuth`, then runs the request
+once per user and key and keeps its answer for 24 hours
+(`internal/store/kept_answers.go`, table `kept_answers`, purged by the reaper):
+
+| A repeat of the key | Answer |
+| --- | --- |
+| same path and body, first one done | the first answer, status and body |
+| same path and body, first one running | 409 `request_running` |
+| another path or body | 422 `idempotency_key_reused` |
+| first answer above 256 KiB, so not kept | 409 `already_done` |
+
+Only successes are kept; after a refusal or a fault the key is free again. The
+first request goes on when its caller hangs up. The write and the keeping of its
+answer are two transactions: after a crash between them a repeat runs again once
+a minute has passed, which can make a duplicate. Refusing for good would lose
+text instead. Without the header nothing changes. Streams, model calls, the
+agent token and invitations ignore it (`neverKept`, `deadlineExempt`), and
+`/auth/*` never gets there.
+
+The web client sends a key with each request that creates something
+(`client/lib/api/client_once.dart`); a new such route goes into its list.
 
 Response builders take the instant as a parameter instead of reading the wall
 clock: `Server` owns a `clock` behind `s.now()` (nil means the wall clock;

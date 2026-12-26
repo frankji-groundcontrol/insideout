@@ -70,7 +70,7 @@ lookups do not recurse under FORCE RLS.
 
 26 tables carry RLS, every one of them `FORCE`d (`workspace_memberships` too,
 since the 2026-08-19 role split): `agent_conversations`, `agent_files`, `agent_images`,
-`agent_messages`, `agent_prd_writes`, `ai_runs`, `ideas`, `notices`, `page_grants`, `prd_commits`, `prd_facts`, `prd_reviews`, `prd_revisions`, `prds`, `project_updates`,
+`agent_messages`, `agent_prd_writes`, `ai_runs`, `ideas`, `kept_answers`, `notices`, `page_grants`, `prd_commits`, `prd_facts`, `prd_reviews`, `prd_revisions`, `prds`, `project_updates`,
 `projects`, `proposal_decisions`, `proposal_items`, `roadmap_change_lists`, `roadmap_dependencies`,
 `roadmap_evidence`,
 `roadmap_node_assignments`, `roadmap_nodes`, `users`, `workspace_memberships`
@@ -81,7 +81,7 @@ and `workspaces`.
 intentionally left without RLS: backend-only auth plumbing, deployment
 settings, system telemetry and bookkeeping with no per-end-user access story.
 
-Four system-context exceptions are load-bearing and deliberate, and they are
+Five system-context exceptions are load-bearing and deliberate, and they are
 the only RLS tables that trust an unset `app.user_id`
 (`current_user_id() IS NULL`), since `insideout_app` is never called by
 anything but this repo's own backend. `users`: `CreateUser` (registration) and
@@ -94,7 +94,8 @@ reaper (`ReapStaleAIRuns`) is a background sweep with no acting user
 (migration `20260721160000`). `agent_conversations` and `agent_messages`: that
 same reaper deletes a coach conversation 365 days after its newest message, or
 after the conversation's own creation when it has none (migration
-`20261020140000`). Joining a workspace by its workspace code has a
+`20261020140000`). `kept_answers`: the reaper deletes answers kept for a repeated
+request after 24 hours (migration `20270106130000`). Joining a workspace by its workspace code has a
 similar, narrower exception: `JoinWorkspace` sets a second session variable,
 `app.join_code`, so the one-time "look up a workspace I'm not a member of yet,
 by the code I was given" read can pass RLS without a blanket bypass (see the

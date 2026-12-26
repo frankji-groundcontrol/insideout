@@ -142,7 +142,7 @@ server counts, because the hop count includes a proxy the caller skipped.
 The compose `server` port is already published on `127.0.0.1` only, which is
 the one place a client could write the header with no nginx in front.
 
-**Leaving the count at 0 behind a proxy shares one bucket.** Eight failed
+**Leaving the count at 0 behind a proxy shares one bucket.** Forty failed
 logins from anyone lock everyone out for 15 minutes, sign-in refresh is
 capped at 30 a minute for the whole population, and the resend cooldown is
 one shared key: one user's password-reset request makes the next person's
@@ -160,6 +160,10 @@ Bounds the server enforces on its own, whatever the proxy does:
   `expand/confirm`, which run under the 25 s deadline).
 - `GET /healthz` pings the database for at most **2 s** and answers 503
   `database unreachable` instead of hanging.
+- **8** wrong passwords or codes within 15 minutes lock one account at one
+  address for 15 minutes, and **40** from one address, whatever the accounts,
+  lock that address (`api/auth_throttle.go`). Behind a proxy that is not declared
+  (above) everyone shares one address, and so the 40.
 - At most **20** open SSE streams per user and **100** per project; the next
   one is refused with 429 `app_stream_limit` before any header is sent. Cursor
   posts are held to **25 a second** per user (429 `app_throttle`, `Retry-After: 1`).

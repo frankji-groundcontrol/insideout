@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/errors_l10n.dart';
+import 'package:insideout/api/requests.dart' show idempotencyHeader;
 import 'package:insideout/l10n/l10n.dart';
 
 // USER-11: the mapper is the single place raw errors become UI copy —
@@ -79,6 +80,10 @@ void main() {
     );
     expect(key(late('POST')), 'error.noAnswer');
     expect(writeError(late('POST'), (k, [a]) => k), 'error.noAnswer');
+    // With a key the server makes it once, so trying again is safe.
+    final once = late('POST');
+    once.requestOptions.headers[idempotencyHeader] = 'k';
+    expect(writeError(once, (k, [a]) => k), 'error.noAnswerOnce');
     expect(key(late('GET')), 'error.network');
     expect(writeError(late('GET'), (k, [a]) => k), 'write.failed');
   });

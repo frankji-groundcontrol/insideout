@@ -245,8 +245,8 @@ func TestRLSWriteWalk_NoRowChanges(t *testing.T) {
 			}
 			for who, actor := range map[string]uuid.UUID{"an outsider": outsider.ID, "no actor": uuid.Nil} {
 				switch {
-				case actor == uuid.Nil && (name == "ai_runs" || name == "agent_conversations" || name == "agent_messages" || name == "agent_images" && verb == "DELETE"):
-					continue // the reaper's deliberate actor-less policy (runs, idle conversations, unsent pictures)
+				case actor == uuid.Nil && (name == "ai_runs" || name == "agent_conversations" || name == "agent_messages" || (name == "agent_images" || name == "kept_answers") && verb == "DELETE"):
+					continue // the reaper's deliberate actor-less policy (runs, idle conversations, unsent pictures, kept answers)
 				case name == "users" && verb == "UPDATE" && actor != uuid.Nil:
 					continue // an outsider may edit their own row
 				}

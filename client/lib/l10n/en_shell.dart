@@ -121,6 +121,9 @@ const enShell = <String, String>{
   'error.network': 'Network problem — check the connection',
   'error.noAnswer':
       'No answer yet. It may have worked all the same: look before you try again',
+  'error.noAnswerOnce': 'No answer yet. Try again: nothing is saved twice',
+  'error.requestRunning':
+      'Your first try is still being saved. Try again in a moment',
   'error.generic': 'Something went wrong — try again',
   'write.failed': 'Save failed — {error}',
   'write.notDeleted': 'Not deleted — {error}',
