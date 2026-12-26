@@ -21,6 +21,8 @@ typedef TFn = String Function(String key, [Map<String, Object?>? args]);
 const _codeKeys = <String, String>{
   'github_repo_not_visible': 'error.githubRepoNotVisible',
   'github_repo_url_invalid': 'error.githubRepoUrlInvalid',
+  'github_not_found': 'error.githubRepoNotFound',
+  'github_no_repo': 'error.githubNoRepo',
   'github_repo_already_linked': 'error.githubRepoAlreadyLinked',
   // A 409 that a refresh cannot fix: the PRD needs an admin's approval.
   'prd_not_approved': 'error.prdNotApproved',
@@ -32,6 +34,7 @@ const _codeKeys = <String, String>{
   'conversation_ended': 'error.conversationEnded',
   'conversation_full': 'error.conversationFull',
   'section_changed': 'error.sectionChanged',
+  'section_too_long': 'error.sectionTooLong',
   'content_refusal': 'error.contentRefusal',
   'upstream_stall': 'error.upstreamStall',
   // About a picture for the coach. "too many" is this app's own.
@@ -40,12 +43,15 @@ const _codeKeys = <String, String>{
   'picture_quota': 'error.pictureQuota',
   'picture_gone': 'error.pictureGone',
   'picture_too_many': 'error.pictureTooMany',
+  'invalid_transition': 'error.invalidTransition',
+  'prd_changed': 'error.prdChanged',
   // A refused dependency link: the reason, since a refresh fixes nothing.
   'dependency_self': 'error.dependencySelf',
   'dependency_cycle': 'error.dependencyCycle',
   'dependency_in_tree': 'error.dependencyInTree',
   'deadline_suggest': 'error.deadlineSuggest',
   'deadline_reason': 'error.deadlineReason',
+  'node_changed': 'error.nodeChanged',
   'deadline_changed': 'error.deadlineChanged',
   'urgent_own': 'error.urgentOwn',
   'urgent_open': 'error.urgentOpen',
@@ -63,10 +69,48 @@ const _codeKeys = <String, String>{
   'change_holds': 'error.changeHolds',
 };
 
+/// The first failure of several reads awaited at once with `(a, b).wait`.
+Object _first(ParallelWaitError<Object?, Object?> error) {
+  final all = switch (error.errors) {
+    final List<AsyncError?> all => all,
+    (final AsyncError? a, final AsyncError? b) => [a, b],
+    (final AsyncError? a, final AsyncError? b, final AsyncError? c) => [
+      a,
+      b,
+      c,
+    ],
+    _ => const <AsyncError?>[],
+  };
+  return all.nonNulls.firstOrNull?.error ?? error.toString();
+}
+
+/// A write that got no answer in time. It may have reached the server, so it
+/// has not failed: a second try can do it twice.
+bool _unanswered(Object error) =>
+    error is DioException &&
+    error.requestOptions.method != 'GET' &&
+    const {
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.sendTimeout,
+      DioExceptionType.receiveTimeout,
+    }.contains(error.type);
+
+/// What to say after a write that threw: [failedKey] with the reason, or only
+/// that there was no answer.
+String writeError(Object error, TFn t, {String failedKey = 'write.failed'}) {
+  final why = localizedError(error, t);
+  return _unanswered(error) ? why : t(failedKey, {'error': why});
+}
+
 String localizedError(Object error, TFn t) {
+  if (error is ParallelWaitError) return localizedError(_first(error), t);
   if (error is ApiException) {
     final byCode = _codeKeys[error.code];
     if (byCode != null) return t(byCode);
+    final wait = error.retryAfterSeconds;
+    if (!isCoachBackoff(error) && error.status == 429 && wait != null) {
+      return t('error.throttledFor', {'n': (wait / 60).ceil()});
+    }
     if (isCoachBackoff(error) || error.status == 429) {
       return t('error.throttled');
     }
@@ -92,6 +136,7 @@ String localizedError(Object error, TFn t) {
   if (error is DioException && (error.response?.statusCode ?? 0) >= 500) {
     return t('error.server');
   }
+  if (_unanswered(error)) return t('error.noAnswer');
   if (error is DioException || error is TimeoutException) {
     return t('error.network');
   }

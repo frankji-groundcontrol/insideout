@@ -6,6 +6,7 @@ import { after, beforeEach, test } from "node:test";
 import { createApi } from "../src/api.js";
 import { SECTIONS } from "../src/commands.js";
 import { createCoach } from "../src/coach.js";
+import { createHarness } from "../src/harness.js";
 import { textOf } from "../src/context.js";
 import { TOPICS } from "../src/guide.js";
 
@@ -82,6 +83,7 @@ const server = createServer(async (req, res) => {
       if (i % 2) res.write(": ping\n\n");
       else send({ type: "text_delta", contentIndex: 0, delta: "." });
     }
+    if (step.pings) return void res.on("close", clearInterval.bind(null, setInterval(() => res.write(": ping\n\n"), 30)));
     if (step.hang) return;
     if (step.error) {
       send({ type: "error", reason: "error", errorMessage: step.error, usage });
@@ -245,7 +247,7 @@ test("a stopped reply, which nobody has checked, is not kept", async () => {
   while (script.length) await sleep(5);
   await sleep(50);
   coach.stop();
-  await turn;
+  assert.equal(await turn, true, "the page offers to ask again");
   assert.deepEqual(saved.map((m) => m.role), ["user"]);
   assert.deepEqual(output(), []);
 });
@@ -306,6 +308,16 @@ test("a silent reply ends as a lost connection; pings and slow text keep it goin
   await assert.rejects(coach.prompt("go"), { status: 0, undone: true });
   await coach.prompt("go");
   assert.match(JSON.stringify(saved.at(-1)), /Slow\.\.\./);
+});
+
+test("a reply that only pings is given up, and the question can be asked again", async () => {
+  script = [{ text: "Half a", pings: true, hang: true }];
+  const coach = await start(undefined, { quiet: 200, silence: 100 });
+  await assert.rejects(coach.prompt("go"), { code: "upstream_stall" });
+  assert.deepEqual(saved.map((m) => m.role), ["user"]);
+  script = [{ text: "Slow", slowly: 6 }];
+  await coach.prompt("go");
+  assert.equal(saved.length, 3);
 });
 
 test("the page hears what each command does and when it ends", async () => {
@@ -379,6 +391,47 @@ EOF` };
   assert.deepEqual(proof, [{ line: "Fewer gaps on the ward each night", quote: "we want fewer gaps on the ward, write it", from: "you" }]);
 });
 
+test("a question changes no section, whatever an old note allows, and the text stays the person's", async () => {
+  prd.sections = { goals: "", stories: "MY STORY twice" };
+  coaching.facts.push({ id: "zzzz-1", kind: "go", topic: "go", text: "", quote: "write only the background" });
+  const draft = { run: "insideout draft goals <<'EOF'\nx twice\nEOF\ninsideout draft stories <<'EOF'\ny twice\nEOF" };
+  script = [GUIDE, { run: "insideout prd" }, draft, { text: "Goals." }];
+  const coach = await start();
+  await coach.prompt("Which section of this PRD is weakest right now? One short paragraph.");
+  assert.deepEqual(prd.sections, { goals: "", stories: "MY STORY twice" });
+  const told = sent.findLast((m) => m.role === "toolResult").content[0].text;
+  assert.match(told, /goals was not written: .*does not ask for that\. /);
+  assert.match(told, /stories was not written: .*, and the section holds text already/);
+  assert.match(JSON.stringify(sent), /newest message is a question: answer it/);
+
+  // No question mark: a second agent decides, for each section.
+  objections = { '"用户故事': "they mean the goals" };
+  script = [draft, { text: "ok" }];
+  await coach.prompt("Write the goals");
+  assert.deepEqual(prd.sections, { goals: "x twice", stories: "MY STORY twice" });
+  objections = { "The author asks": "nothing" };
+  script = [draft, { text: "ok" }];
+  await coach.prompt("The goals look fine to me");
+  assert.equal(prd.sections.stories, "MY STORY twice");
+});
+
+test("a word to write now counts for that message only", async () => {
+  coaching.facts = coaching.facts.slice(0, 1); // the field
+  const note = { run: "insideout note <<'EOF'\ngo:\n> just write it now\nEOF" };
+  const draft = { run: "insideout draft goals <<'EOF'\nOPEN QUESTION: which goal twice (you)\nEOF" };
+  const last = () => sent.findLast((m) => m.role === "toolResult").content[0].text;
+  const coach = await start();
+  script = [GUIDE, note, draft, { text: "ok" }];
+  await coach.prompt("just write it now");
+  assert.match(last(), /wrote goals/);
+  script = [note, { text: "ok" }];
+  await coach.prompt("Change the goals again");
+  assert.match(last(), /not in their newest message/);
+  script = [draft, { text: "ok" }];
+  await coach.prompt("Change the goals again");
+  assert.match(last(), /too early to write goals/);
+});
+
 test("a draft that cannot be checked is not written, and an answer says so", async () => {
   checkDown = true;
   script = [GUIDE, { run: "insideout draft goals <<'EOF'\nNever a gap again\nEOF" }, { text: "All good." }];
@@ -392,9 +445,9 @@ test("what the coach states without backing is marked before anybody sees it", a
   objections = { "Most clinics": "most clinics" };
   script = [{ text: "I noted that. Most clinics use paper. Who fills it in?\n\nSee https://made.up/page for more." }];
   await (await start()).prompt("a diary for patients");
-  const shown = "I noted that. Most clinics use paper. *(I have nothing to back this up)* Who fills it in?\n\nSee https://made.up/page for more. *(I have nothing to back this up)*";
+  const shown = "I noted that. Most clinics use paper. Who fills it in? *(I cannot back up all of this)*\n\nSee https://made.up/page for more. *(I have nothing to back this up)*";
   assert.deepEqual(events.filter((e) => e.type === "message" || e.type === "delta"), [{ type: "message", text: shown }]);
-  assert.deepEqual(efforts, ["none"]); // quick, since every answer waits for it
+  assert.deepEqual(efforts, ["none", "low"]); // quick, since every answer waits for it; only what it doubts gets a careful look
   assert.equal(textOf(saved.at(-1)), shown); // the coach reads it like that later, too
 });
 
@@ -402,7 +455,7 @@ test("the first full version is reviewed once, by an agent that has to answer ev
   prd.sections = Object.fromEntries(SECTIONS.map((s) => [s, `Text of ${s}.`]));
   const coach = await start();
   const answers = Array.from({ length: 10 }, (_, i) => ({ question: i + 1, pass: i !== 2, quote: "Text of goals" }));
-  const bad = { question: 3, pass: false, section: "goals", severity: "major", quote: "Not there", issue: "No measure", suggestion: "Name one" };
+  const bad = { question: 3, pass: false, section: "goals", severity: "major", quote: "Not there", issue: "No measure", suggestion: "Name one, as nonGoals does" };
   reviews = [{ error: "model: said nothing" }, { report: answers }, { report: answers.with(2, { ...bad, quote: "Text of goals" }) }];
   await coach.reviewFirst();
   assert.deepEqual(coaching.findings.map((f) => [f.section, f.quote]), [["goals", "Text of goals"]]);
@@ -411,7 +464,7 @@ test("the first full version is reviewed once, by an agent that has to answer ev
   assert.equal(calls.filter((c) => c.endsWith("/review/api/stream")).length, 3);
   script = [{ text: "ok" }];
   await coach.prompt("go");
-  assert.match(JSON.stringify(sent), /reviewer's open points.*No measure/);
+  assert.match(JSON.stringify(sent), /reviewer's open points.*No measure Suggestion: Name one, as 非目标 does/);
 });
 
 test("a review that failed is told and tried again at the next occasion; one without facts never starts", async () => {
@@ -549,4 +602,67 @@ test("a reply waits for notes rather than leave messages out, and Stop ends the 
   while (asked.length === before) await new Promise((ok) => setTimeout(ok, 5));
   coach.stop();
   await turn;
+});
+
+test("a plain go-ahead lets the coach write what is empty, without a note or a second opinion", async () => {
+  coaching.facts = coaching.facts.slice(0, 1); // the field
+  prd.sections = { goals: "", users: "Mine twice" };
+  objections = { "The author asks": "no offer was made" };
+  const draft = "insideout draft goals <<'EOF'\nOPEN QUESTION: which goal twice (you)\nEOF";
+  script = [{ run: "insideout guide" }, { run: `${draft}\n${draft.replace("goals", "users")}` }, { run: draft.replace("goals", "users") }, { text: "ok" }];
+  await (await start()).prompt("yes, go ahead");
+  assert.match(JSON.stringify(sent), /plain go-ahead/);
+  assert.equal(prd.sections.goals, "OPEN QUESTION: which goal twice (you)");
+  assert.equal(prd.sections.users, "Mine twice");
+  const told = sent.filter((m) => m.role === "toolResult").map((m) => m.content[0].text);
+  assert.match(told[2], /users was not written: .*Neither another draft nor a note changes that/);
+  assert.equal(checked.filter((c) => c.includes("The author asks to change")).length, 1, "asked once for one message");
+});
+
+test("a draft for several sections is parted by its headings, and the names themselves are not stored", async () => {
+  prd.sections = { goals: "", nonGoals: "" };
+  const parts = "## goals\nReturns twice as fast\n\n**非目标**\n### Later\nNo printing";
+  script = [GUIDE, { run: `insideout draft goals nonGoals <<'EOF'\n${parts}\nEOF` }, { text: "ok" }];
+  const coach = await start();
+  await coach.prompt("write both");
+  assert.deepEqual(prd.sections, { goals: "Returns twice as fast", nonGoals: "### Later\nNo printing" });
+  script = [{ run: "insideout draft goals <<'EOF'\n## Goals & Success Metrics\n\nReturns twice\nEOF" }, { run: "insideout draft goals nonGoals <<'EOF'\n## goals\nReturns three times\nEOF" }, { text: "ok" }];
+  await coach.prompt("write it");
+  assert.equal(prd.sections.goals, "Returns twice");
+  assert.match(sent.at(-1).content[0].text, /nothing to write for nonGoals/);
+});
+
+test("a section that is refused again and again is left for this message", async () => {
+  const draft = { run: "insideout draft goals <<'EOF'\n77 returns\nEOF" };
+  script = [GUIDE, draft, draft, draft, draft, draft, { text: "ok" }];
+  const coach = await start();
+  await coach.prompt("write the goals");
+  const told = sent.filter((m) => m.role === "toolResult").map((m) => m.content[0].text);
+  assert.match(told[4], /never gave these numbers/);
+  assert.match(told[5], /refused 4 times and stays as it is/);
+  script = [draft, { text: "ok" }];
+  await coach.prompt("write the goals");
+  assert.match(sent.at(-1).content[0].text, /never gave these numbers/, "the next message starts anew");
+});
+
+test("out of steps, the coach says what it wrote and what is missing", async () => {
+  prd.sections = { goals: "", users: "" };
+  const spent = { status: 429, body: { error: "this message took too many steps", code: "too_many_steps" } };
+  script = [GUIDE, { run: "insideout draft goals <<'EOF'\nReturns twice\nEOF" }, spent];
+  const coach = await start(undefined, { locale: "en-US" });
+  assert.equal(await coach.prompt("write the goals"), false);
+  assert.match(output().at(-1).text, /Written: \*\*Goals & Success Metrics\*\*\.\n\nStill empty: .*Target Users/);
+  assert.equal(textOf(saved.at(-1)), output().at(-1).text);
+  script = [GUIDE, spent];
+  await assert.rejects(coach.prompt("write the goals"), { code: "too_many_steps" });
+});
+
+test("a quote that runs from the title into a section is the PRD's, and the coach's own words are nobody's", async () => {
+  prd = { ...prd, title: "Offline receipts", sections: { background: "Shoppers lose signal.", goals: "" } };
+  const harness = createHarness({ api: async (_m, path) => (path.endsWith("coaching") ? coaching : []), prdId: "p", conversationId: "c", locale: "en-US",
+    prove: async ({ lines, view }) => lines.map((l, i) => ({ ...l, quote: view === "ask" ? "write it" : ["Offline receipts\nShoppers lose", "Shall we say twice", "write it"][i] })) });
+  await harness.load();
+  harness.hear("write it", [], "Shall we say twice?");
+  const [{ proof }] = await harness.proven([{ section: "goals", markdown: "a one\nb two\nc three" }], prd);
+  assert.deepEqual(proof.map((p) => p.from), ["prd", "you"]);
 });

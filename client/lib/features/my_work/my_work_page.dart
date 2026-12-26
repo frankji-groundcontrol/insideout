@@ -6,6 +6,7 @@ import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/product_dock.dart';
+import '../../session/alerts.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
@@ -33,7 +34,7 @@ class MyWorkPage extends StatefulWidget {
   State<MyWorkPage> createState() => _MyWorkPageState();
 }
 
-class _MyWorkPageState extends State<MyWorkPage> {
+class _MyWorkPageState extends State<MyWorkPage> with FollowsAlerts {
   MyWork? _work;
   Object? _error;
   final _open = <String>{};
@@ -52,7 +53,11 @@ class _MyWorkPageState extends State<MyWorkPage> {
     _load();
   }
 
-  Future<void> _load() async {
+  @override
+  Future<void> onAlerts() => _load(quiet: true);
+
+  /// [quiet]: nobody asked for it, so a failure leaves the page as it is.
+  Future<void> _load({bool quiet = false}) async {
     final session = context.read<Session>();
     try {
       final work = await MyWork.load(session.api, session.user?.id ?? '');
@@ -67,7 +72,7 @@ class _MyWorkPageState extends State<MyWorkPage> {
         _error = null;
       });
     } on Exception catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted && !quiet) setState(() => _error = e);
     }
   }
 
@@ -317,7 +322,16 @@ class _MyWorkPageState extends State<MyWorkPage> {
           node,
           note: t('roadmap.waitsOn', {'titles': roadmapLinkNames(t, on)}),
         ),
-        AskAccessToLinks(on),
+        Padding(
+          padding: const EdgeInsets.only(left: MyWorkRow.textInset),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MyWorkBlockers(on, onReload: _load),
+              AskAccessToLinks(on),
+            ],
+          ),
+        ),
       ],
     ];
   }

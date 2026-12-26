@@ -250,7 +250,7 @@ def cli_and_docs_name_the_two_codes(failures):
     if workspace not in join.lower():
         fail(failures, f"server/cmd/insideout/cli_verbs.go: join summary {join!r} does not name the {workspace}")
     usage = next((line for line in read("server/cmd/insideout/cli_auth.go").splitlines()
-                  if "usage: insideout register" in line), "")
+                  if "insideout register [" in line), "")
     if not usage:
         print("no register usage line in server/cmd/insideout/cli_auth.go", file=sys.stderr)
         sys.exit(2)

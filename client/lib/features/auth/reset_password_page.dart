@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 
 import '../../api/errors.dart';
 import '../../api/errors_l10n.dart';
-import '../../secret_query_scrub.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
@@ -29,7 +28,7 @@ class ResetPasswordPage extends StatefulWidget {
   State<ResetPasswordPage> createState() => _ResetPasswordPageState();
 }
 
-enum _ResetStep { choose, web, cli, done }
+enum _ResetStep { choose, web, cli, done, dead }
 
 class _ResetPasswordPageState extends State<ResetPasswordPage> {
   final password = TextEditingController();
@@ -44,8 +43,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   void initState() {
     super.initState();
     _token = widget.token;
-    scrubSecretQueryKeys(const ['token']);
-    if (_token.isEmpty) step = _ResetStep.web;
+    if (_token.isEmpty) step = _ResetStep.dead;
   }
 
   @override
@@ -74,7 +72,14 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       await context.read<Session>().api.resetPassword(_token, password.text);
       if (mounted) setState(() => step = _ResetStep.done);
     } catch (e) {
-      if (mounted) setState(() => error = _failure(e, l10n));
+      if (!mounted) return;
+      setState(() {
+        if (_refused(e)) {
+          step = _ResetStep.dead;
+        } else {
+          error = _failure(e, l10n);
+        }
+      });
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -82,11 +87,11 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
   /// Only a refused token is a dead link: a throttle or a lost connection
   /// leaves the link usable, so saying it expired would send people away.
+  bool _refused(Object e) =>
+      e is ApiException && e.status != 429 && (e.status ?? 500) < 500;
+
   String _failure(Object e, Appearance l10n) {
     if (e is ApiException && e.status == 429) return l10n.t('reset.throttled');
-    if (e is ApiException && (e.status ?? 500) < 500) {
-      return l10n.t('reset.error');
-    }
     final serverFault =
         e is DioException && (e.response?.statusCode ?? 0) >= 500;
     if (!serverFault && (e is DioException || e is TimeoutException)) {
@@ -112,6 +117,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           _ResetStep.choose => _choose(l10n),
           _ResetStep.cli => _cli(context, l10n),
           _ResetStep.web => _web(l10n),
+          _ResetStep.dead => _dead(l10n),
         },
       ),
     );
@@ -197,7 +203,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           obscure: true,
           revealLabel: l10n.t('login.showPassword'),
           hideLabel: l10n.t('login.hidePassword'),
-          onSubmitted: _token.isEmpty ? null : (_) => _submit(),
+          onSubmitted: (_) => _submit(),
         ),
         if (error != null) ...[
           const SizedBox(height: Cobalt.space3),
@@ -208,24 +214,39 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           label: l10n.t('reset.submit'),
           expand: true,
           busy: busy,
-          onPressed: _token.isEmpty ? null : _submit,
+          onPressed: _submit,
         ),
         BlockButton(
-          label: _token.isEmpty
-              ? l10n.t('reset.back')
-              : l10n.t('reset.cliBack'),
+          label: l10n.t('reset.cliBack'),
           variant: BlockButtonVariant.ghost,
           expand: true,
-          onPressed: () {
-            if (_token.isEmpty) {
-              context.go('/login');
-            } else {
-              setState(() {
-                error = null;
-                step = _ResetStep.choose;
-              });
-            }
-          },
+          onPressed: () => setState(() {
+            error = null;
+            step = _ResetStep.choose;
+          }),
+        ),
+      ],
+    );
+  }
+
+  /// The link is incomplete, spent or too old: only a new one helps.
+  Widget _dead(Appearance l10n) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BlockBanner(message: l10n.t('reset.error')),
+        const SizedBox(height: Cobalt.space6),
+        BlockButton(
+          label: l10n.t('reset.requestNew'),
+          expand: true,
+          onPressed: () => context.go('/forgot-password'),
+        ),
+        BlockButton(
+          label: l10n.t('reset.back'),
+          variant: BlockButtonVariant.ghost,
+          expand: true,
+          onPressed: () => context.go('/login'),
         ),
       ],
     );

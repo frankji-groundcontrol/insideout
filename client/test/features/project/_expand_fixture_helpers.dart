@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -32,6 +33,9 @@ class ServerFixtures implements HttpClientAdapter {
   final Map<String, (int, String)> routes;
   final requests = <RequestOptions>[];
 
+  /// While set and open, no request is answered.
+  Completer<void>? hold;
+
   /// The sent calls as "METHOD /api/v1/path", in order.
   List<String> get calls => [
     for (final r in requests) '${r.method} ${r.uri.path}',
@@ -56,6 +60,7 @@ class ServerFixtures implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    await hold?.future;
     final (status, body) =
         routes['${options.method} ${options.uri.path}'] ??
         (404, '{"error":"no fixture for this call"}');

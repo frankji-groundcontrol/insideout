@@ -61,4 +61,51 @@ void main() {
     expect(find.textContaining('Show all'), findsNothing);
     expect(find.text('Show fewer'), findsNothing);
   });
+
+  testWidgets('the longest late leads, and no card names itself twice', (
+    tester,
+  ) async {
+    MyRoadmapRoot late(String title, String day, int days) =>
+        MyRoadmapRoot.fromJson({
+          'node': {
+            'id': title,
+            'projectId': 'project',
+            'title': title,
+            'status': 'in_progress',
+            'deadline': '${day}T12:00:00Z',
+            'daysLeft': -days,
+          },
+          'projectId': 'project',
+          'projectName': 'Studio',
+          'late': 1,
+          'now': [
+            {
+              'id': title,
+              'title': title,
+              'status': 'in_progress',
+              'pressure': 'overdue',
+            },
+          ],
+        });
+    await tester.pumpWidget(
+      host(
+        MyWorkPreview(
+          roots: [
+            late('three', '2026-12-23', 3),
+            late('one', '2026-12-25', 1),
+            late('eight', '2026-12-18', 8),
+          ],
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widgetList<MyWorkRootCard>(find.byType(MyWorkRootCard))
+          .map((card) => card.root.read.node.title),
+      ['eight', 'three', 'one'],
+    );
+    expect(find.text('eight'), findsOneWidget);
+    expect(find.text('8 days late'), findsOneWidget);
+    expect(find.text('overdue'), findsNothing);
+  });
 }

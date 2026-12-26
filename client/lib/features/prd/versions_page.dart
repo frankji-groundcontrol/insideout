@@ -7,8 +7,9 @@ import '../../app.dart';
 import '../../chrome/loop_focus.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
-import '../../theme/block_state.dart';
-import '../../widgets/guarded_action.dart';
+import '../../theme/cobalt.dart';
+import '../access/ask_access.dart';
+import 'audience_selector.dart';
 import 'history_access.dart';
 import 'versions_commit_dialog.dart';
 import 'versions_stack.dart';
@@ -23,7 +24,8 @@ class VersionsPage extends StatelessWidget {
   Widget build(BuildContext context) => HistoryAccess(
     action: HistoryAction.commit,
     prdId: prdId,
-    builder: (allowed) => VersionsContent(prdId: prdId, canCommit: allowed),
+    builder: (allowed, prd) =>
+        VersionsContent(prdId: prdId, canCommit: allowed, prdTitle: prd?.title),
   );
 }
 
@@ -32,10 +34,12 @@ class VersionsContent extends StatefulWidget {
     super.key,
     required this.prdId,
     required this.canCommit,
+    this.prdTitle,
   });
 
   final String prdId;
   final bool canCommit;
+  final String? prdTitle;
 
   @override
   State<VersionsContent> createState() => _VersionsContentState();
@@ -81,23 +85,20 @@ class _VersionsContentState extends State<VersionsContent> {
     // Per audience: the dialog lets the reader change it after it opens.
     List<String> carry(String a) => readiness[a]?.carryIntoCommit ?? const [];
     if (!mounted) return;
-    final result = await showVersionsCommit(
+    final api = context.read<Session>().api;
+    late final PrdCommit made;
+    final done = await showVersionsCommit(
       context: context,
       prdId: widget.prdId,
       initialAudience: audience,
       carryCounts: {for (final a in versionAudiences) a: carry(a).length},
-    );
-    if (result == null || result.name.isEmpty || !mounted) return;
-    late final PrdCommit made;
-    final done = await guardWrite(
-      context,
-      () async => made = await context.read<Session>().api.commitPrd(
+      write: (form) async => made = await api.commitPrd(
         widget.prdId,
-        name: result.name,
-        audience: result.audience,
-        summary: result.summary,
-        unresolved: carry(result.audience),
-        note: result.note,
+        name: form.name,
+        audience: form.audience,
+        summary: form.summary,
+        unresolved: carry(form.audience),
+        note: form.note,
       ),
     );
     if (!done || !mounted) return;
@@ -136,11 +137,21 @@ class _VersionsContentState extends State<VersionsContent> {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
+      title: context.watch<Appearance>().t('versions.entry'),
+      paintTitle: true,
+      titleInset: MediaQuery.sizeOf(context).width < Cobalt.bpNarrow
+          ? Cobalt.space4
+          : Cobalt.space6,
       body: FutureBuilder<List<Object>>(
         future: _both,
         builder: (context, snap) {
           if (!snap.hasData) {
-            return readGate(snap, () => setState(_reload));
+            return pageGate(
+              snap,
+              () => setState(_reload),
+              kind: PageKind.prd,
+              id: widget.prdId,
+            );
           }
           final readiness = snap.data![0] as PrdReadiness;
           final commits = snap.data![1] as List<PrdCommit>;
@@ -150,6 +161,7 @@ class _VersionsContentState extends State<VersionsContent> {
           );
           return VersionsStack(
             prdId: widget.prdId,
+            prdTitle: widget.prdTitle,
             commits: commits,
             selected: selected,
             readiness: readiness,

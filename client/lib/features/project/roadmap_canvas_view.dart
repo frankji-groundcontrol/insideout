@@ -9,7 +9,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
 
 /// How far the Canvas zooms, and the margin a fitted flow keeps.
-const roadmapMinScale = 0.3;
+const roadmapMinScale = 0.1;
 const roadmapMaxScale = 2.0;
 const roadmapViewMargin = 24.0;
 

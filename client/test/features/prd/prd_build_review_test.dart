@@ -72,8 +72,8 @@ class _BuildApi extends ApiClient {
 
   // The draft writes nothing and, for an unlinked PRD, names no project.
   @override
-  Future<Map<String, dynamic>> buildFromPrd(String id) async {
-    calls.add(postPrdBuild(id));
+  Future<Map<String, dynamic>> buildFromPrd(String id, String locale) async {
+    calls.add(postPrdBuild(id, locale));
     if (buildError != null) throw buildError!;
     return {'tree': _tree};
   }
@@ -169,7 +169,7 @@ void main() {
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(api.calls.map((c) => c.path), ['/prds/prd-1/build']);
+    expect(api.calls.map((c) => c.path), ['/prds/prd-1/build?locale=en-US']);
     expect(_path(router), '/prd/prd-1');
   });
 
@@ -241,8 +241,10 @@ void main() {
     final router = await _pump(tester, api);
     await _draft(tester);
     await _apply(tester);
-    await tester.tap(find.text('Cancel'));
+    // Of the two open dialogs, the question on top.
+    await tester.tap(find.text('Cancel').last);
     await tester.pumpAndSettle();
+    expect(find.text('Launch'), findsOneWidget, reason: 'the draft is kept');
 
     expect(api.calls, hasLength(2));
     expect(_path(router), '/prd/prd-1');

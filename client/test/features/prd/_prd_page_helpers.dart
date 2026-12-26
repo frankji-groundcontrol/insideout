@@ -30,14 +30,17 @@ Prd prdAt(
   int minute,
   Map<String, String> sections, {
   String access = 'manage',
+  String title = 'Ship a thing',
+  String status = 'draft',
+  String author = 'u-author',
 }) => Prd(
   id: 'prd-1',
   workspaceId: 'ws-1',
-  authorId: 'u-author',
-  title: 'Ship a thing',
+  authorId: author,
+  title: title,
   sections: sections,
   access: access,
-  status: 'draft',
+  status: status,
   currentRevision: 1,
   updatedAt: DateTime.utc(2026, 12, 1, 0, minute).toIso8601String(),
 );
@@ -63,6 +66,9 @@ class ChatsApi extends ApiClient {
   final saves = <({String? title, Map<String, String>? sections})>[];
   String role = 'admin';
   String access = 'manage';
+  String title = 'Ship a thing';
+  String status = 'draft';
+  String author = 'u-author'; // the page's person is u-me
   var sections = <String, String>{};
   var _minute = 0;
 
@@ -83,7 +89,14 @@ class ChatsApi extends ApiClient {
     _minute++;
   }
 
-  Prd _prd() => prdAt(_minute, sections, access: access);
+  Prd _prd() => prdAt(
+    _minute,
+    sections,
+    access: access,
+    title: title,
+    status: status,
+    author: author,
+  );
 
   @override
   Future<Prd> getPrd(String id) async {
@@ -99,9 +112,38 @@ class ChatsApi extends ApiClient {
   }) async {
     saves.add((title: title, sections: sections));
     await _call('updatePrd');
+    this.title = title ?? this.title;
     write(sections ?? const {});
     return _prd();
   }
+
+  @override
+  Future<Prd> updatePrdStatus(
+    String id,
+    String status, [
+    String? readAt,
+  ]) async {
+    await _call('status $status');
+    // As the server: a decision about older text is refused.
+    if (readAt != null && readAt != _prd().updatedAt) {
+      throw ApiException('changed', status: 409, code: 'prd_changed');
+    }
+    this.status = status;
+    write(const {});
+    return _prd();
+  }
+
+  @override
+  Future<Map<String, dynamic>> buildFromPrd(String id, String locale) async {
+    await _call('build $locale');
+    return {
+      'tree': {'title': 'The plan'},
+    };
+  }
+
+  @override
+  Future<void> createRevision(String id, {String? note}) =>
+      _call('snapshot ${note ?? ''}'.trim());
 
   @override
   Future<Prd> undoPrdWrite(String conversationId, String writeId) async {
@@ -240,7 +282,10 @@ Future<void> pumpPrdPage(
     ),
   );
   await settle(tester);
-  if (!openCoach) return;
+  // Beside a PRD that is still an idea it opens by itself.
+  if (!openCoach || find.byTooltip('Close the coach').evaluate().isNotEmpty) {
+    return;
+  }
   await tester.tap(find.byIcon(Icons.chat_bubble));
   await settle(tester);
 }

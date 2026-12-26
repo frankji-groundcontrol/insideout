@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/features/prd/coach_column.dart';
 
 import 'coach_agent_harness.dart';
 
-const _intro = 'I can read your PRDs';
 final _long = [
   for (var i = 0; i < 20; i++) ...[
     chat('user', 'Question $i'),
@@ -53,19 +53,23 @@ void main() {
     final page = AgentPage(shown: [chat('user', 'A shared grocery list')]);
     await page.open(tester);
     expect(find.text('A shared grocery list'), findsOneWidget);
-    expect(find.textContaining(_intro), findsOneWidget);
+    expect(
+      find.text('I can see your idea. Shall we start from it?'),
+      findsOneWidget,
+    );
+    expect(find.text('Send again'), findsNothing);
     await tester.enterText(find.byType(TextField), 'my own words');
-    await tester.tap(find.text('Who are the target users?'));
+    await tester.tap(find.text('Start from my idea'));
     await tester.pumpAndSettle();
-    expect(page.worker.prompts, ['Who are the target users?']);
+    expect(page.worker.prompts, ['Start from my idea']);
     expect(composer(tester).text, 'my own words');
 
     await page.say(tester, [
       {'type': 'message', 'text': 'Families.'},
       {'type': 'done'},
     ]);
-    expect(find.textContaining(_intro), findsNothing);
-    expect(find.text('What problem is this really solving?'), findsNothing);
+    expect(find.textContaining('I can see your idea'), findsNothing);
+    expect(find.text('Start from my idea'), findsOneWidget, reason: 'as sent');
   });
 
   testWidgets('the working line says what the coach does, in words', (
@@ -140,6 +144,32 @@ void main() {
     ]);
     expect(find.text('Undo'), findsNothing);
     expect(find.text('Undone'), findsOneWidget);
+  });
+
+  testWidgets('an undo that is refused says why, above the reply box', (
+    tester,
+  ) async {
+    const write = PrdWrite(id: 'w1', section: 'goals');
+    final page = AgentPage(
+      shown: [
+        chat('user', 'Go'),
+        chat('assistant', 'Done.', changes: [write]),
+      ],
+      undo: (_) async =>
+          throw ApiException('x', status: 409, code: 'section_changed'),
+    );
+    await page.open(tester);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    final notice = find.text('Not undone. You changed this section since.');
+    expect(notice, findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(
+      tester.getBottomLeft(notice).dy,
+      lessThan(tester.getTopLeft(find.byType(TextField)).dy),
+    );
+    await typeAndSend(tester, 'Fine');
+    expect(notice, findsNothing);
   });
 
   testWidgets('the words behind a line can be looked at', (tester) async {

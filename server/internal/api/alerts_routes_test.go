@@ -40,3 +40,42 @@ func TestAlertsWaitForThePerson(t *testing.T) {
 	w.must(t, w.member, "DELETE", urgent, "", http.StatusNotFound)
 	w.must(t, w.member, "POST", "/api/v1/roadmap/"+late+"/access/ask", `{"note":""}`, http.StatusAccepted)
 }
+
+func TestAskedPagesAreListedUntilAnswered(t *testing.T) {
+	w := newRouteWorld(t)
+	node := w.roadmapNode(t, "Secret")
+	w.must(t, w.owner, "PATCH", "/api/v1/roadmap/"+node+"/access", `{"restricted":true}`, http.StatusOK)
+	alerts := func(as routeUser) alertsView {
+		t.Helper()
+		return decodeAs[alertsView](t, w.must(t, as, "GET", "/api/v1/alerts", "", http.StatusOK))
+	}
+	for _, as := range []routeUser{w.member, w.outsider} {
+		w.must(t, as, "POST", "/api/v1/roadmap/"+node+"/access/ask", `{"note":""}`, http.StatusAccepted)
+	}
+	if a := alerts(w.member); len(a.Asked) != 1 || a.Asked[0] != node {
+		t.Fatalf("member asked = %v, want the task", a.Asked)
+	}
+	if a := alerts(w.outsider); len(a.Asked) != 0 {
+		t.Fatalf("outsider asked = %v, want nothing", a.Asked)
+	}
+	quiet := alerts(w.owner).Quiet
+	if len(quiet) != 1 {
+		t.Fatalf("owner = %+v, want one request", quiet)
+	}
+	refuse := "/api/v1/alerts/" + quiet[0].ID + "/refuse"
+	w.must(t, w.outsider, "POST", refuse, "", http.StatusNotFound)
+	w.must(t, w.owner, "POST", refuse, "", http.StatusOK)
+	a := alerts(w.member)
+	if len(a.Asked) != 0 || len(a.Quiet) != 1 || a.Quiet[0].Kind != "access_refused" || a.Quiet[0].Page.Title != "" {
+		t.Fatalf("member = %+v, want the answer without a title", a)
+	}
+}
+
+func TestABadRepositoryAddressSaysSo(t *testing.T) {
+	w := newRouteWorld(t)
+	code, body := putRepo(t, w, "https://gitlab.com/foo/bar")
+	expect(t, "a GitLab address", code, body, http.StatusBadRequest)
+	if got := decodeAs[struct{ Code string }](t, body).Code; got != "github_repo_url_invalid" {
+		t.Errorf("code = %q, want github_repo_url_invalid", got)
+	}
+}

@@ -1,34 +1,36 @@
 part of 'roadmap_node_card.dart';
 
 /// "Break down with AI". The AI only drafts: the server's expand route writes
-/// nothing and answers `{children: [...]}`. The person reads the draft here and
-/// only confirming sends it to the confirm route, the one call that creates the
-/// sub-tasks. The web client once read the draft as the created nodes and never
-/// confirmed, so the action failed every time (rv4-FULL-01).
+/// nothing and answers `{children: [...]}`. A dialog says so while it waits,
+/// which can take minutes. Then the person reads the draft, and only
+/// confirming sends it to the confirm route, the one call that creates the
+/// sub-tasks (rv4-FULL-01).
 Future<void> _expandWithAI(
   BuildContext context,
   RoadmapNode node,
   Future<void> Function() onReload,
 ) async {
   final api = context.read<Session>().api;
-  final t = context.read<Appearance>().t;
-  var draft = const <DraftSubtask>[];
-  final drafted = await guardWrite(context, () async {
-    draft = await api.expandRoadmapNode(node.id);
-  });
-  if (!drafted || !context.mounted) return;
-  if (draft.isEmpty) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(t('roadmap.expandEmpty'))));
-    return;
-  }
+  final l10n = context.read<Appearance>();
+  final t = l10n.t;
+  final draft = await showBlockModal<List<DraftSubtask>>(
+    context: context,
+    title: t('roadmap.expandAI'),
+    // A stray click must not throw away a draft that is minutes in the making.
+    barrierDismissible: false,
+    body: _Drafting(draft: () => api.expandRoadmapNode(node.id, l10n.locale)),
+  );
+  if (draft == null || !context.mounted) return;
 
   final theme = Theme.of(context);
-  final navigator = Navigator.of(context);
-  final confirmed = await showBlockModal<bool>(
+  final done = await showWriteDialog(
     context: context,
     title: t('roadmap.expandReview'),
+    confirmLabel: t('roadmap.expandConfirm', {'n': draft.length}),
+    write: () async {
+      await api.confirmExpandRoadmapNode(node.id, draft);
+      return true;
+    },
     body: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -46,22 +48,58 @@ Future<void> _expandWithAI(
           ),
       ],
     ),
-    footer: [
-      BlockButton(
-        label: t('common.cancel'),
-        variant: BlockButtonVariant.secondary,
-        onPressed: () => navigator.pop(false),
-      ),
-      BlockButton(
-        label: t('roadmap.expandConfirm', {'n': draft.length}),
-        onPressed: () => navigator.pop(true),
-      ),
-    ],
-  );
-  if (confirmed != true || !context.mounted) return;
-  final done = await guardWrite(
-    context,
-    () => api.confirmExpandRoadmapNode(node.id, draft),
   );
   if (done && context.mounted) await onReload();
+}
+
+/// Waits for [draft] and closes the dialog with it; an empty or failed one
+/// says so in place.
+class _Drafting extends StatefulWidget {
+  const _Drafting({required this.draft});
+
+  final Future<List<DraftSubtask>> Function() draft;
+
+  @override
+  State<_Drafting> createState() => _DraftingState();
+}
+
+class _DraftingState extends State<_Drafting> {
+  Object? _error;
+  var _empty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft();
+  }
+
+  Future<void> _draft() async {
+    try {
+      final draft = await widget.draft();
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      if (draft.isNotEmpty) {
+        closeModal(context, draft);
+        return;
+      }
+      setState(() => _empty = true);
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.watch<Appearance>().t;
+    if (_empty) return Text(t('roadmap.expandEmpty'));
+    final error = _error;
+    if (error == null) return BlockLoading(label: t('roadmap.expandWaiting'));
+    return BlockError(
+      title: t('roadmap.expandFailed'),
+      error: error,
+      onRetry: () {
+        setState(() => _error = null);
+        _draft();
+      },
+    );
+  }
 }

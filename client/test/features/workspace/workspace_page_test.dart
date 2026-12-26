@@ -8,7 +8,7 @@ import 'package:insideout/chrome/loop_focus.dart';
 import 'package:insideout/features/workspace/workspace_page.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
-import 'package:insideout/theme/field_card.dart';
+import 'package:insideout/theme/block_button.dart';
 import 'package:provider/provider.dart';
 
 // FEAT-01/FEAT-02 behavioral coverage for the board: quiet badge, the
@@ -90,6 +90,7 @@ class _FakeApi extends ApiClient {
       'flagged': true,
       'latestUpdateKind': 'progress',
       'latestUpdateContent': 'shipped the invitation flow',
+      'latestUpdateAuthor': 'Olive',
       'latestUpdateAt': DateTime.now()
           .toUtc()
           .subtract(const Duration(days: 3))
@@ -106,6 +107,12 @@ class _FakeApi extends ApiClient {
       'flagged': false,
     }),
   ];
+}
+
+class _ClosedApi extends _FakeApi {
+  @override
+  Future<Workspace> getWorkspace(String id) async =>
+      throw ApiException('not found', status: 404, code: 'not_found');
 }
 
 Future<void> _pumpDesktop(WidgetTester tester, Session session) async {
@@ -149,16 +156,28 @@ void main() {
     // The latest update line: kind tag (uppercase micro tag), content,
     // relative time.
     expect(find.text('PROGRESS'), findsOneWidget);
-    expect(find.text('shipped the invitation flow'), findsOneWidget);
+    expect(find.text('Olive · shipped the invitation flow'), findsOneWidget);
     expect(find.text('3d ago'), findsOneWidget);
 
     // A board refresh affordance exists (FEAT-02: nothing refreshed before).
     expect(find.byType(RefreshIndicator), findsOneWidget);
   });
 
+  // tea12: "not found" also stands for "not yours", and names the next step.
+  testWidgets('a closed workspace says how to get in', (tester) async {
+    final session = Session()
+      ..ready = true
+      ..api = _ClosedApi();
+    await _pumpDesktop(tester, session);
+    expect(find.text('You cannot open this workspace'), findsOneWidget);
+    expect(find.textContaining('ask someone in it for its code'), findsOne);
+  });
+
   // 4.1: a failing create must surface the localized error and leave the
   // board untouched instead of navigating or silently closing.
-  testWidgets('failed project create shows the error SnackBar', (tester) async {
+  testWidgets('failed project create keeps the dialog and says why', (
+    tester,
+  ) async {
     final session = Session();
     session.ready = true;
     session.api = _FakeApi(
@@ -173,11 +192,19 @@ void main() {
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
 
+    // The dialog stays, with the reason and the name still in it.
+    final dialog = find.byType(Dialog);
     expect(
-      find.text('Save failed — Server hiccup — try again'),
+      find.descendant(
+        of: dialog,
+        matching: find.text('Server hiccup — try again'),
+      ),
       findsOneWidget,
     );
-    expect(find.text('Failing Project'), findsNothing);
+    expect(
+      find.descendant(of: dialog, matching: find.text('Failing Project')),
+      findsOneWidget,
+    );
   });
 
   // CQ-02: workspace rename used to be guarded only by a substring grep —
@@ -221,69 +248,67 @@ void main() {
 
   // N1: with the dock mounted (signed-in chrome) the quick-capture FAB
   // floats over the list's bottom-right; the reserved bottom inset must
-  // keep the last project card fully clear of it at max scroll.
-  testWidgets('last project card clears the quick-capture FAB at max scroll', (
-    tester,
-  ) async {
-    final session = Session()
-      ..ready = true
-      ..api = _FakeApi()
-      ..user = UserProfile(
-        id: 'u1',
-        email: 'a@b.c',
-        username: 'tester',
-        bio: '',
-        keywords: const [],
-      );
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 700);
-    addTearDown(tester.view.reset);
+  // keep the end of the page (the controls; projects come first on a phone)
+  // fully clear of it at max scroll.
+  testWidgets(
+    'the end of the board clears the quick-capture FAB at max scroll',
+    (tester) async {
+      final session = Session()
+        ..ready = true
+        ..api = _FakeApi()
+        ..user = UserProfile(
+          id: 'u1',
+          email: 'a@b.c',
+          username: 'tester',
+          bio: '',
+          keywords: const [],
+        );
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 700);
+      addTearDown(tester.view.reset);
 
-    final router = GoRouter(
-      initialLocation: '/workspace/ws1',
-      routes: [
-        GoRoute(
-          path: '/workspace/:id',
-          builder: (_, s) => WorkspacePage(id: s.pathParameters['id']!),
-        ),
-        GoRoute(path: '/dashboard', builder: (_, _) => const Scaffold()),
-      ],
-    );
-    addTearDown(router.dispose);
-
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: session),
-          ChangeNotifierProvider(
-            create: (_) =>
-                Appearance(store: MemorySettingsStore(), locale: 'en-US'),
+      final router = GoRouter(
+        initialLocation: '/workspace/ws1',
+        routes: [
+          GoRoute(
+            path: '/workspace/:id',
+            builder: (_, s) => WorkspacePage(id: s.pathParameters['id']!),
           ),
-          ChangeNotifierProvider(create: (_) => LoopFocus()),
+          GoRoute(path: '/dashboard', builder: (_, _) => const Scaffold()),
         ],
-        child: MaterialApp.router(routerConfig: router),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      addTearDown(router.dispose);
 
-    expect(find.text('New project'), findsNothing);
-    // Scroll to the absolute bottom of the board.
-    await tester.drag(find.byType(ListView), const Offset(0, -4000));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: session),
+            ChangeNotifierProvider(
+              create: (_) =>
+                  Appearance(store: MemorySettingsStore(), locale: 'en-US'),
+            ),
+            ChangeNotifierProvider(create: (_) => LoopFocus()),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    final cardRect = tester.getRect(
-      find.ancestor(
-        of: find.text('Fresh Project'),
-        matching: find.byType(FieldCard),
-      ),
-    );
-    final fabRect = tester.getRect(find.byTooltip('New project'));
-    expect(
-      cardRect.bottom,
-      lessThanOrEqualTo(fabRect.top),
-      reason: 'the last card must never slide under the quick-capture FAB',
-    );
-  });
+      expect(find.text('New project'), findsNothing);
+      expect(tester.getTopLeft(find.text('Quiet Project')).dy, lessThan(250));
+      // Scroll to the absolute bottom of the board.
+      await tester.drag(find.byType(ListView), const Offset(0, -4000));
+      await tester.pumpAndSettle();
+
+      final cardRect = tester.getRect(find.widgetWithText(BlockButton, 'Edit'));
+      final fabRect = tester.getRect(find.byTooltip('New project'));
+      expect(
+        cardRect.bottom,
+        lessThanOrEqualTo(fabRect.top),
+        reason: 'the last control must never slide under the quick-capture FAB',
+      );
+    },
+  );
 
   // USER-15: the invite card showed only the bare code. Nothing said a
   // teammate needs an account first, or that on an invitation-only install a

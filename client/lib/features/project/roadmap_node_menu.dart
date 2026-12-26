@@ -11,10 +11,16 @@ class RoadmapNodeMenu extends _NodeMenu {
     required super.planWriter,
     required super.parentWritable,
     required super.inheritedOwner,
+    required super.moves,
     required super.openedRoot,
     super.onAddAfter,
     super.onAddParallel,
+    super.onDeleted,
   });
+
+  /// The menu's Edit, for a page that shows it as a button.
+  Future<void> edit(BuildContext context) =>
+      _edit(context, context.read<Appearance>());
 }
 
 class _NodeMenu extends StatelessWidget {
@@ -27,9 +33,11 @@ class _NodeMenu extends StatelessWidget {
     required this.planWriter,
     required this.parentWritable,
     required this.inheritedOwner,
+    required this.moves,
     required this.openedRoot,
     this.onAddAfter,
     this.onAddParallel,
+    this.onDeleted,
   });
 
   final String projectId;
@@ -39,12 +47,16 @@ class _NodeMenu extends StatelessWidget {
   final bool planWriter;
   final bool parentWritable;
   final ({String name, String via})? inheritedOwner;
+  final ({int? up, int? down}) moves;
   final bool openedRoot;
 
   /// On the Canvas, where the caller may add to the step's layer: a step
   /// that waits on this one, and one beside it.
   final VoidCallback? onAddAfter;
   final VoidCallback? onAddParallel;
+
+  /// In the node's own window, which then closes instead of leaving the page.
+  final VoidCallback? onDeleted;
 
   /// Move, delete and change the owner: a plan writer, or the owner of a
   /// branch above this node — a delegate keeps the root they were handed.
@@ -53,44 +65,81 @@ class _NodeMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
-    PopupMenuItem<String> item(String value, String key) =>
-        PopupMenuItem(value: value, child: Text(l10n.t(key)));
+    BlockMenuItem<String> item(String value, String key) =>
+        BlockMenuItem(value: value, child: Text(l10n.t(key)));
+    final mine =
+        node.ownerId != null &&
+        node.ownerId == context.read<Session>().user?.id;
     return PopupMenuButton<String>(
+      tooltip: context.watch<Appearance>().t('roadmap.menuOf', {
+        'title': node.title,
+      }),
       onSelected: (value) => _act(context, value),
       // Read items for everyone; write items only where the server's
-      // authority rule (canWrite) says they would succeed.
-      itemBuilder: (_) => [
-        item('open', 'roadmap.openTree'),
-        item('details', 'roadmap.details'),
-        if (onAddAfter != null) item('after', 'roadmap.addAfter'),
-        if (onAddParallel != null) item('parallel', 'roadmap.addParallel'),
-        if (node.canWrite) ...[
-          item('edit', 'roadmap.edit'),
-          item('child', 'roadmap.addChild'),
+      // authority rule (canWrite) says they would succeed. In groups: the task
+      // itself, more tasks, its place, its outcome, its people, its end.
+      itemBuilder: (_) => _grouped([
+        [
+          item('open', 'roadmap.openTree'),
+          item('details', 'roadmap.details'),
+          if (node.canWrite) item('edit', 'roadmap.edit'),
+        ],
+        [
+          if (node.canWrite) item('child', 'roadmap.addChild'),
+          if (onAddAfter != null) item('after', 'roadmap.addAfter'),
+          if (onAddParallel != null) item('parallel', 'roadmap.addParallel'),
+          if (node.canWrite) item('expand', 'roadmap.expandAI'),
+        ],
+        [
           if (_restructure) ...[
-            item('up', 'roadmap.moveUp'),
-            item('down', 'roadmap.moveDown'),
+            if (moves.up != null) item('up', 'roadmap.moveUp'),
+            if (moves.down != null) item('down', 'roadmap.moveDown'),
           ],
-          item('expand', 'roadmap.expandAI'),
-          item('depends', 'roadmap.dependsOn'),
-          item('prd', 'roadmap.prdLink'),
+          if (node.canWrite) ...[
+            item('depends', 'roadmap.dependsOn'),
+            item('prd', 'roadmap.prdLink'),
+          ],
+        ],
+        [
           // The validation leg lives on leaves: observations name one
           // piece of shipped work, and only a done leaf has an outcome to
           // confirm — a plan writer's call.
-          if (descendants == 0) ...[
+          if (node.canWrite && descendants == 0) ...[
             item('observe', 'roadmap.observe'),
             if (node.status == 'done' && planWriter)
               item('validate', 'roadmap.validate'),
           ],
-          if (_restructure) item('delegate', 'roadmap.delegate'),
         ],
-        if (node.access == 'manage') item('access', 'access.title'),
-        if (node.ownerId != null &&
-            node.ownerId == context.read<Session>().user?.id)
-          item('handback', 'roadmap.handBack'),
-        if (_restructure) item('delete', 'roadmap.delete'),
-      ],
+        [
+          if (_restructure) item('delegate', 'roadmap.delegate'),
+          if (mine) item('handback', 'roadmap.handBack'),
+          if (node.access == 'manage') item('access', 'access.title'),
+        ],
+        [
+          if (_restructure)
+            BlockMenuItem(
+              value: 'delete',
+              child: Text(
+                l10n.t('roadmap.delete'),
+                style: TextStyle(color: Cobalt.of(context).fgDanger),
+              ),
+            ),
+        ],
+      ]),
     );
+  }
+
+  /// The groups that hold something, with a line between each two.
+  static List<PopupMenuEntry<String>> _grouped(
+    List<List<PopupMenuEntry<String>>> groups,
+  ) {
+    final shown = groups.where((g) => g.isNotEmpty);
+    return [
+      for (final (i, g) in shown.indexed) ...[
+        if (i > 0) const PopupMenuDivider(),
+        ...g,
+      ],
+    ];
   }
 
   Future<void> _act(BuildContext context, String value) async {
@@ -108,6 +157,7 @@ class _NodeMenu extends StatelessWidget {
         node,
         inheritedOwner: inheritedOwner,
         onReload: onReload,
+        onEdit: node.canWrite ? () => _edit(context, l10n) : null,
       );
     } else if (value == 'access') {
       await _access(context);
@@ -124,35 +174,28 @@ class _NodeMenu extends StatelessWidget {
         title: t('roadmap.addChild'),
         confirmLabel: t('roadmap.add'),
         fields: [
-          BlockFormField(label: t('roadmap.childPlaceholder'), required: true),
+          BlockFormField(
+            label: t('roadmap.titleLabel'),
+            required: true,
+            maxLength: 200,
+          ),
         ],
+        onSubmit: (values) => api.createRoadmapNode(
+          projectId,
+          values.first.trim(),
+          parentId: node.id,
+        ),
       );
-      if (values == null || !context.mounted) return;
-      final title = values.first.trim();
-      if (title.isEmpty) return;
-      final done = await guardWrite(
-        context,
-        () => api.createRoadmapNode(projectId, title, parentId: node.id),
-      );
-      if (done && context.mounted) await onReload();
-    } else if (value == 'up') {
+      if (values != null && context.mounted) await onReload();
+    } else if (value == 'up' || value == 'down') {
       final done = await guardWrite(
         context,
         () => api.moveRoadmapNode(
           node.id,
           parentId: node.parentId,
-          position: node.position == 0 ? 0 : node.position - 1,
+          position: (value == 'up' ? moves.up : moves.down)!,
         ),
-      );
-      if (done && context.mounted) await onReload();
-    } else if (value == 'down') {
-      final done = await guardWrite(
-        context,
-        () => api.moveRoadmapNode(
-          node.id,
-          parentId: node.parentId,
-          position: node.position + 1,
-        ),
+        failedKey: 'roadmap.moveFailed',
       );
       if (done && context.mounted) await onReload();
     } else if (value == 'depends') {
@@ -175,114 +218,6 @@ class _NodeMenu extends StatelessWidget {
     }
   }
 
-  /// Delete the node and its branch. A branch with history answers 409
-  /// roadmap_delete_has_history with what it would lose; that is shown in
-  /// the build flow's words, and force goes only after the person agrees.
-  Future<void> _delete(BuildContext context, Appearance l10n) async {
-    final api = context.read<Session>().api;
-    final t = l10n.t;
-    final ok = await showBlockConfirm(
-      context: context,
-      title: t('roadmap.delete'),
-      message: descendants == 0
-          ? t('roadmap.deleteConfirm')
-          : t('roadmap.deleteConfirmMany', {'n': descendants + 1}),
-      confirmText: t('common.delete'),
-      danger: true,
-    );
-    if (!ok || !context.mounted) return;
-    var deleted = false;
-    final done = await guardWrite(context, () async {
-      try {
-        await api.deleteRoadmapNode(node.id);
-      } on ApiException catch (e) {
-        if (e.code != 'roadmap_delete_has_history' || !context.mounted) {
-          rethrow;
-        }
-        String count(String many, String one, int n) =>
-            t(n == 1 ? one : many, {'n': n});
-        final lose = await showBlockConfirm(
-          context: context,
-          title: t('roadmap.deleteHistoryTitle'),
-          message: t('roadmap.deleteHistoryConfirm', {
-            'nodes': count(
-              'prd.nodeCount',
-              'prd.nodeCountOne',
-              e.liveCount ?? descendants + 1,
-            ),
-            'evidence': count(
-              'prd.evidenceCount',
-              'prd.evidenceCountOne',
-              e.evidenceCount ?? 0,
-            ),
-            'done': e.doneCount ?? 0,
-            'validated': e.validatedCount ?? 0,
-          }),
-          confirmText: t('roadmap.deleteHistoryAction'),
-          danger: true,
-        );
-        if (!lose || !context.mounted) return;
-        await api.deleteRoadmapNode(node.id, force: true);
-      }
-      deleted = true;
-    });
-    if (!done || !deleted || !context.mounted) return;
-    if (openedRoot) {
-      // This route's node is gone: open the parent's tree, or the whole one.
-      final parent = node.parentId == null ? '' : '/${node.parentId}';
-      GoRouter.maybeOf(context)?.go('/projects/$projectId/roadmap$parent');
-    } else {
-      await onReload();
-    }
-  }
-
-  /// The validation observation form: what was observed, its source, and
-  /// the date it was seen. Typed by a human — nothing invites users or
-  /// collects metrics.
-  Future<void> _observe(BuildContext context, Appearance l10n) async {
-    final api = context.read<Session>().api;
-    final t = l10n.t;
-    final today = DateTime.now();
-    final values = await showBlockForm(
-      context: context,
-      title: t('roadmap.observe'),
-      confirmLabel: t('roadmap.observeSave'),
-      fields: [
-        BlockFormField(
-          label: t('roadmap.observeHint'),
-          multiline: true,
-          required: true,
-        ),
-        BlockFormField(label: t('roadmap.observeSourceHint')),
-        // The field carries the date, not a picker: one fewer surface, and
-        // the server states the format it wants.
-        BlockFormField(
-          label: t('roadmap.observeDate'),
-          initial:
-              '${today.year.toString().padLeft(4, '0')}-'
-              '${today.month.toString().padLeft(2, '0')}-'
-              '${today.day.toString().padLeft(2, '0')}',
-        ),
-      ],
-    );
-    if (values == null || !context.mounted) return;
-    final detail = values[0].trim();
-    if (detail.isEmpty) return;
-    // An unparsable date falls back to today: the field was prefilled
-    // with it, so clearing it reads as "seen today".
-    final observedAt = DateTime.tryParse(values[2].trim()) ?? today;
-    final done = await guardWrite(
-      context,
-      () => api.addValidationObservation(
-        node.id,
-        detail: detail,
-        source: values[1].trim(),
-        observedAt: observedAt,
-      ),
-    );
-    if (done && context.mounted) await onReload();
-  }
-
   /// The human confirm into validated: the reason is the form's one
   /// required field — a confirm that says nothing is refused.
   Future<void> _validate(BuildContext context, Appearance l10n) async {
@@ -297,16 +232,41 @@ class _NodeMenu extends StatelessWidget {
           label: t('roadmap.validateHint'),
           multiline: true,
           required: true,
+          maxLength: 2000,
         ),
       ],
+      onSubmit: (values) =>
+          api.validateRoadmapNode(node.id, values.first.trim()),
     );
-    if (values == null || !context.mounted) return;
-    final reason = values.first.trim();
-    if (reason.isEmpty) return;
-    final done = await guardWrite(
-      context,
-      () => api.validateRoadmapNode(node.id, reason),
+    if (values != null && context.mounted) await onReload();
+  }
+}
+
+extension _NodeEdit on _NodeMenu {
+  Future<void> _edit(BuildContext context, Appearance l10n) async {
+    final api = context.read<Session>().api;
+    List<WorkspaceMember> members = const [];
+    try {
+      final project = await api.getProject(projectId);
+      members = await api.listMembers(project.project.workspaceId);
+    } on Exception {
+      // Owner picker stays empty; the rest of the edit still works.
+    }
+    if (!context.mounted) return;
+    final form = GlobalKey<_NodeEditFormState>();
+    final saved = await showWriteDialog(
+      context: context,
+      title: l10n.t('roadmap.edit'),
+      confirmLabel: l10n.t('roadmap.save'),
+      body: _NodeEditForm(
+        key: form,
+        node: node,
+        // A delegate keeps the root they were handed: no owner picker.
+        members: _restructure ? members : null,
+        inheritedOwner: inheritedOwner,
+      ),
+      write: () async => await form.currentState?.save() ?? false,
     );
-    if (done && context.mounted) await onReload();
+    if (saved && context.mounted) await onReload();
   }
 }

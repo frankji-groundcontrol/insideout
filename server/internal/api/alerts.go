@@ -15,6 +15,7 @@ import (
 func (s *Server) registerAlertRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/alerts", s.requireAuth(s.handleListAlerts))
 	mux.HandleFunc("POST /api/v1/alerts/{id}/read", s.requireAuth(s.handleReadAlert))
+	mux.HandleFunc("POST /api/v1/alerts/{id}/refuse", s.requireAuth(s.handleRefuseAccess))
 	mux.HandleFunc("POST /api/v1/roadmap/{nid}/urgent", s.requireAuth(s.handleAskUrgently))
 	mux.HandleFunc("DELETE /api/v1/roadmap/{nid}/urgent", s.requireAuth(s.handleWithdrawUrgent))
 	mux.HandleFunc("POST /api/v1/projects/{pid}/access/ask", s.requireAuth(s.handleAskAccess))
@@ -25,7 +26,8 @@ func (s *Server) registerAlertRoutes(mux *http.ServeMux) {
 type noticeView struct {
 	ID string `json:"id"`
 	// Kind: urgent, finished, assigned, returned, accepted, declined,
-	// access_asked or shared.
+	// access_asked, access_refused (its page has no title), shared,
+	// review_asked, review_approved or review_rejected.
 	Kind        string      `json:"kind"`
 	FromID      string      `json:"fromId"`
 	From        string      `json:"from"`
@@ -55,6 +57,8 @@ type alertsView struct {
 	Quiet   []noticeView   `json:"quiet"`
 	// Sent: the caller's own open urgent requests.
 	Sent []noticeView `json:"sent"`
+	// Asked: ids of the closed pages the caller asked for, not answered yet.
+	Asked []string `json:"asked"`
 }
 
 func (s *Server) handleListAlerts(w http.ResponseWriter, r *http.Request) {
@@ -64,12 +68,20 @@ func (s *Server) handleListAlerts(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, "list alerts", err, nil)
 		return
 	}
+	asked, err := s.store.AskedAccess(r.Context(), userID)
+	if err != nil {
+		s.writeStoreError(w, "list alerts", err, nil)
+		return
+	}
 	items, err := s.store.ListDeadlines(r.Context(), userID, store.DeadlineFilter{})
 	if err != nil {
 		s.writeStoreError(w, "list alerts", err, nil)
 		return
 	}
-	out := alertsView{Urgent: []noticeView{}, Late: []deadlineView{}, LateRead: true, Answers: []deadlineView{}, Quiet: []noticeView{}, Sent: []noticeView{}}
+	out := alertsView{Urgent: []noticeView{}, Late: []deadlineView{}, LateRead: true, Answers: []deadlineView{}, Quiet: []noticeView{}, Sent: []noticeView{}, Asked: []string{}}
+	for _, id := range asked {
+		out.Asked = append(out.Asked, id.String())
+	}
 	for _, n := range notices {
 		switch {
 		case n.Kind != "urgent":
@@ -153,6 +165,20 @@ func (s *Server) handleWithdrawUrgent(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.store.WithdrawUrgent(r.Context(), userID, nid); err != nil {
 		s.writeStoreError(w, "withdraw urgent request", err, errMsgs{store.ErrNotFound: "you have no open urgent request for this task"})
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// handleRefuseAccess is "not now" to a request for access.
+func (s *Server) handleRefuseAccess(w http.ResponseWriter, r *http.Request) {
+	userID, _ := UserID(r.Context())
+	id, ok := pathUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := s.store.RefuseAccess(r.Context(), userID, id); err != nil {
+		s.writeStoreError(w, "refuse access", err, errMsgs{store.ErrNotFound: "alert not found"})
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})

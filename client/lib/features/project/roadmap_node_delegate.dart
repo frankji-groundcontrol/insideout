@@ -8,7 +8,7 @@ extension _NodeDelegate on _NodeMenu {
     String? workspaceId;
     final read = await guardWrite(context, () async {
       workspaceId = (await api.getProject(projectId)).project.workspaceId;
-    });
+    }, failedKey: 'myWork.openFailed');
     if (!read || !context.mounted) return;
     await showPageAccess(
       context,
@@ -24,7 +24,6 @@ extension _NodeDelegate on _NodeMenu {
   Future<void> _delegate(BuildContext context, Appearance l10n) async {
     final api = context.read<Session>().api;
     final t = l10n.t;
-    final navigator = Navigator.of(context);
     List<WorkspaceMember> members = const [];
     try {
       final project = await api.getProject(projectId);
@@ -34,72 +33,86 @@ extension _NodeDelegate on _NodeMenu {
     }
     if (!context.mounted) return;
     String? to;
+    final missing = ValueNotifier(false);
     final note = TextEditingController();
-    final ok = await showBlockModal<bool>(
+    final done = await showWriteDialog(
       context: context,
-      title: t('roadmap.delegate'),
-      body: StatefulBuilder(
-        builder: (ctx, setLocal) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            BlockSelect<String?>(
-              key: const Key('delegate-picker'),
-              value: to,
-              placeholder: t('roadmap.delegatePick'),
-              options: [
-                for (final m in members)
-                  if (m.userId != node.ownerId)
-                    (value: m.userId, label: m.username),
-              ],
-              onChanged: (v) => setLocal(() => to = v),
+      title: t('roadmap.delegateTitle', {'title': node.title}),
+      confirmLabel: t('roadmap.delegateConfirm'),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Cobalt.space4,
+        children: [
+          ValueListenableBuilder(
+            valueListenable: missing,
+            builder: (ctx, none, _) => StatefulBuilder(
+              builder: (ctx, setLocal) => BlockSelect<String?>(
+                key: const Key('delegate-picker'),
+                label: t('roadmap.delegatePick'),
+                value: to,
+                errorText: none ? t('common.fieldRequired') : null,
+                options: [
+                  for (final m in members)
+                    if (m.userId != node.ownerId)
+                      (value: m.userId, label: m.username),
+                ],
+                onChanged: (v) {
+                  setLocal(() => to = v);
+                  missing.value = false;
+                },
+              ),
             ),
-            const SizedBox(height: Cobalt.space4),
-            BlockField(
-              key: const Key('delegate-note'),
-              controller: note,
-              label: t('roadmap.assignNote'),
-            ),
-          ],
-        ),
+          ),
+          BlockField(
+            key: const Key('delegate-note'),
+            controller: note,
+            label: t('roadmap.assignNote'),
+            maxLength: 500,
+          ),
+        ],
       ),
-      footer: [
-        BlockButton(
-          label: t('common.cancel'),
-          variant: BlockButtonVariant.secondary,
-          onPressed: () => navigator.pop(false),
-        ),
-        BlockButton(
-          label: t('roadmap.delegateConfirm'),
-          onPressed: () => navigator.pop(to != null),
-        ),
-      ],
-    );
-    final target = to;
-    if (ok != true || target == null || !context.mounted) return;
-    final done = await guardWrite(
-      context,
-      () => api.delegateRoadmapNode(node.id, target, note: note.text.trim()),
+      write: () async {
+        final target = to;
+        missing.value = target == null;
+        if (target == null) return false;
+        await api.delegateRoadmapNode(node.id, target, note: note.text.trim());
+        return true;
+      },
     );
     if (done && context.mounted) await onReload();
-    // The note controller is left to GC, as in the edit dialog: the pop
-    // animation still holds its field.
+    // The note controller is left to GC: the pop animation still holds its
+    // field.
   }
 
   Future<void> _handBack(BuildContext context, Appearance l10n) async {
     final t = l10n.t;
+    final session = context.read<Session>();
+    final api = session.api;
+    // Whoever made the latest hand-over gets it back; the server decides.
+    NodeAssignment? handed;
+    try {
+      handed = (await api.listNodeAssignments(
+        node.id,
+      )).where((a) => a.kind == 'delegate').firstOrNull;
+    } on Exception {
+      // Unnamed, the dialog names the task alone.
+    }
+    if (!context.mounted) return;
+    final to = handed?.assignedBy == session.user?.id
+        ? null
+        : handed?.assignedByName;
     final values = await showBlockForm(
       context: context,
-      title: t('roadmap.handBack'),
+      title: t(to == null ? 'roadmap.handBackTitle' : 'roadmap.handBackTo', {
+        'title': node.title,
+        'name': to,
+      }),
       confirmLabel: t('roadmap.handBack'),
-      fields: [BlockFormField(label: t('roadmap.assignNote'))],
+      fields: [BlockFormField(label: t('roadmap.assignNote'), maxLength: 500)],
+      onSubmit: (values) =>
+          api.handBackRoadmapNode(node.id, note: values.first.trim()),
     );
-    if (values == null || !context.mounted) return;
-    final api = context.read<Session>().api;
-    final done = await guardWrite(
-      context,
-      () => api.handBackRoadmapNode(node.id, note: values.first.trim()),
-    );
-    if (done && context.mounted) await onReload();
+    if (values != null && context.mounted) await onReload();
   }
 }

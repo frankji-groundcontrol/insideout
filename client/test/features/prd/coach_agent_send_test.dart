@@ -161,4 +161,53 @@ void main() {
     expect(find.text('Hello'), findsOneWidget);
     expect(page.busy, [true, false]);
   });
+
+  testWidgets('a stopped or lost answer can be asked for again', (
+    tester,
+  ) async {
+    final page = AgentPage(
+      shown: [chat('user', 'Hi'), chat('assistant', 'Yo')],
+    );
+    await page.open(tester);
+    expect(find.text('Send again'), findsNothing);
+    await typeAndSend(tester, 'Hello');
+    expect(find.text('Send again'), findsNothing, reason: 'under way');
+    await page.say(tester, [
+      {'type': 'done', 'stopped': true},
+    ]);
+    expect(
+      find.text('Stopped. Your last message has no full answer.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Send again'));
+    await tester.pumpAndSettle();
+    expect(page.worker.prompts, ['Hello', 'Hello']);
+
+    // Half of it came: a stall says so, too.
+    await page.say(tester, [
+      _reply('I will look.'),
+      {'type': 'failed', 'error': 'x', 'code': 'upstream_stall'},
+    ]);
+    expect(
+      find.text('The coach stopped responding. Try again.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Send again'));
+    await page.say(tester, [_reply('Here.'), _done]);
+    expect(page.worker.prompts, hasLength(3));
+    expect(find.text('Send again'), findsNothing);
+  });
+
+  testWidgets('a question without an answer offers it after a reload', (
+    tester,
+  ) async {
+    final page = AgentPage(
+      shown: [chat('user', 'Hi'), chat('assistant', 'Yo'), chat('user', '')],
+    );
+    await page.open(tester);
+    expect(find.text('Your last message has no full answer.'), findsOneWidget);
+    await tester.tap(find.text('Send again'));
+    await tester.pumpAndSettle();
+    expect(page.worker.prompts, ['Please answer my last message.']);
+  });
 }

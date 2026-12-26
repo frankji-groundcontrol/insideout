@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
+import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/chrome/loop_focus.dart';
 import 'package:insideout/features/workspace/settings_page.dart';
@@ -41,6 +42,14 @@ class _Api extends ApiClient {
   });
 
   @override
+  Future<Workspace> updateWorkspace(
+    String id, {
+    required String title,
+    required String description,
+    String? coverUrl,
+  }) async => throw ApiException('boom', status: 500);
+
+  @override
   Future<List<Project>> listProjects(String workspaceId) async => [];
 
   @override
@@ -76,11 +85,14 @@ Future<void> _pump(WidgetTester tester, _Api api, Widget page) async {
 const _delete = 'Delete this workspace';
 
 void main() {
-  testWidgets('the creator edits and deletes the workspace', (tester) async {
+  testWidgets('the creator edits, and deletes only in the settings', (
+    tester,
+  ) async {
     final api = _Api('admin', canEdit: true, canDelete: true);
     await _pump(tester, api, const WorkspacePage(id: 'ws1'));
     expect(find.text('Edit'), findsOneWidget);
-    expect(find.text(_delete), findsOneWidget);
+    // Too loud, and too near, on the page people use every day.
+    expect(find.text(_delete), findsNothing);
     await _pump(tester, api, const SettingsPage(workspaceId: 'ws1'));
     expect(find.text('Save'), findsOneWidget);
     expect(find.text(_delete), findsOneWidget);
@@ -109,6 +121,21 @@ void main() {
     expect(find.text('Team'), findsOneWidget);
     expect(find.text('What we build'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
+    expect(find.text('New code'), findsNothing);
     expect(find.text(_delete), findsNothing);
+  });
+
+  testWidgets('a refused edit keeps the dialog with the typed text', (
+    tester,
+  ) async {
+    final api = _Api('admin', canEdit: true, canDelete: false);
+    await _pump(tester, api, const WorkspacePage(id: 'ws1'));
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'A long description');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('A long description'), findsOneWidget);
+    expect(find.text('Server hiccup — try again'), findsOneWidget);
   });
 }

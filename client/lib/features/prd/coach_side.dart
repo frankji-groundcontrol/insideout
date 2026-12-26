@@ -10,6 +10,7 @@ import '../../coach_agent/picture_input_stub.dart'
     if (dart.library.ui_web) '../../coach_agent/picture_input_web.dart'
     as pictures;
 import 'coach_agent_panel.dart';
+import 'coach_chat.dart';
 import 'coach_plan_side.dart';
 
 /// The coach that fits the device: the agent where a browser can run it, the
@@ -28,6 +29,7 @@ class CoachSide extends StatelessWidget {
     this.onBusy,
     this.onUndoWrite,
     this.onFindings,
+    this.hasIdea = false,
     this.plan,
     this.openWorker = platformWorker,
     this.openPictures = pictures.openPictureInput,
@@ -52,8 +54,13 @@ class CoachSide extends StatelessWidget {
   final Future<void> Function(String writeId)? onUndoWrite;
   final ValueChanged<int>? onFindings;
 
+  /// The PRD is still the idea it was made from.
+  final bool hasIdea;
+
   /// Set where the coach works on a project's plan instead of a PRD.
   final PlanSide? plan;
+
+  CoachAbout get about => plan?.about ?? CoachAbout.prd;
 
   /// Null where no agent can run.
   final OpenAgentWorker? openWorker;

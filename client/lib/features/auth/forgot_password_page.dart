@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/errors_l10n.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
-import '../../theme/block_field.dart';
 import '../../theme/cobalt.dart';
 import 'auth_door.dart';
+import 'auth_email_field.dart';
+import 'auth_form_errors.dart';
 import 'mail_off_notice.dart';
 
 /// `/forgot-password`: requests the emailed password-reset link.
@@ -22,6 +24,7 @@ class ForgotPasswordPage extends StatefulWidget {
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   final email = TextEditingController();
   String? error;
+  String? emailError; // its key
   bool busy = false;
   bool sent = false;
 
@@ -46,9 +49,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   Future<void> _submit() async {
     if (busy) return;
     setState(() {
-      busy = true;
       error = null;
+      emailError = emailErrorKey(email.text);
+      busy = emailError == null;
     });
+    if (!busy) return;
     final l10n = context.read<Appearance>();
     try {
       final word = await context.read<Session>().api.forgotPassword(
@@ -61,7 +66,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = l10n.t('forgot.error'));
+      if (mounted) setState(() => error = localizedError(e, l10n.t));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -106,10 +111,13 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     const MailOffNotice(),
                     const SizedBox(height: Cobalt.space3),
                   ],
-                  BlockField(
+                  AuthEmailField(
                     controller: email,
                     label: l10n.t('forgot.email'),
-                    autofillHints: const [AutofillHints.email],
+                    errorText: emailError == null ? null : l10n.t(emailError!),
+                    onChanged: (_) {
+                      if (emailError != null) setState(() => emailError = null);
+                    },
                     onSubmitted: (_) => _submit(),
                   ),
                   if (error != null) ...[

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/errors.dart';
 import 'package:insideout/chrome/loop_focus.dart';
+import 'package:insideout/api/models.dart';
 import 'package:insideout/features/prd/export_page.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
@@ -29,6 +30,17 @@ class _FakeApi extends ApiClient {
 
   int get calls => bodies.length;
   final bodies = <String>[];
+
+  @override
+  Future<Prd> getPrd(String id) async => Prd(
+    id: id,
+    workspaceId: 'ws1',
+    title: 'Parser',
+    sections: const {},
+    status: 'draft',
+    currentRevision: 1,
+    updatedAt: '2026-10-01T00:00:00Z',
+  );
 
   @override
   Future<String> exportPrd(
@@ -76,13 +88,8 @@ Future<_FakeApi> _pumpExport(WidgetTester tester, {_FakeApi? api}) async {
   return session.api as _FakeApi;
 }
 
-/// The page's primary action, found by its icon so these tests do not depend
-/// on what the button is called.
-Finder _runButton() =>
-    find.byWidgetPredicate((w) => w is BlockButton && w.icon == Icons.bolt);
-
 Future<void> _chooseFormat(WidgetTester tester, String label) async {
-  await tester.tap(find.widgetWithText(BlockButton, label));
+  await tester.tap(find.widgetWithText(BlockChoice, label));
   await tester.pumpAndSettle();
 }
 
@@ -97,38 +104,34 @@ void main() {
   testWidgets('a language change invalidates the previous export', (
     tester,
   ) async {
-    await _pumpExport(tester);
-    await tester.tap(_runButton());
-    await tester.pumpAndSettle();
+    final api = await _pumpExport(tester);
     expect(find.text('# Full plan'), findsOneWidget);
 
-    final settings = tester.element(_runButton()).read<Appearance>();
+    final settings = tester
+        .element(find.text('# Full plan'))
+        .read<Appearance>();
     await settings.toggleTheme();
     await tester.pumpAndSettle();
     expect(find.text('# Full plan'), findsOneWidget);
     await settings.toggleLocale();
     await tester.pumpAndSettle();
-    expect(find.text('# Full plan'), findsNothing);
-    expect(find.text('生成预览'), findsOneWidget);
+    // Read again: the server writes the headings in the reader's language.
+    expect(api.calls, 2);
   });
 
   testWidgets('switching the format drops the stale preview', (tester) async {
     final api = await _pumpExport(tester);
-    await tester.tap(_runButton());
-    await tester.pumpAndSettle();
     expect(find.text('# Full plan'), findsOneWidget);
 
-    await _chooseFormat(tester, 'Print / Save as PDF');
+    await _chooseFormat(tester, 'Print or PDF');
 
     expect(find.text('# Full plan'), findsNothing);
-    // Merely switching options must not fetch anything either.
-    expect(api.calls, 1);
+    expect(find.text('Print'), findsOneWidget);
+    expect(api.calls, 2);
   });
 
   testWidgets('picking an audience drops the stale preview', (tester) async {
     await _pumpExport(tester);
-    await tester.tap(_runButton());
-    await tester.pumpAndSettle();
     expect(find.text('# Full plan'), findsOneWidget);
 
     await _chooseAudience(tester, 'Delivery');
@@ -141,11 +144,9 @@ void main() {
       tester,
       api: _FakeApi(failWith: ApiException('boom', status: 500)),
     );
-    await tester.tap(_runButton());
-    await tester.pumpAndSettle();
     expect(find.byType(BlockBanner), findsOneWidget);
 
-    await _chooseFormat(tester, 'Print / Save as PDF');
+    await _chooseFormat(tester, 'Print or PDF');
 
     expect(find.byType(BlockBanner), findsNothing);
   });

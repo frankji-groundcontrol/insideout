@@ -3,6 +3,28 @@ part of 'roadmap_page.dart';
 /// The roadmap page's view bodies: the Progress reading, and the Bands,
 /// Canvas and Mine views over the node list.
 extension _RoadmapViews on _RoadmapPageState {
+  /// Progress, Bands, Canvas, and Mine or the person in charge's.
+  List<Widget> _choices(Appearance l10n) {
+    final them = _theirs;
+    return [
+      for (final view in _RoadmapView.values)
+        BlockChoice(
+          label: l10n.t(
+            switch (view) {
+              _RoadmapView.progress => 'roadmap.viewProgress',
+              _RoadmapView.bands => 'roadmap.viewBands',
+              _RoadmapView.canvas => 'roadmap.viewCanvas',
+              _RoadmapView.mine =>
+                them == null ? 'roadmap.viewMine' : 'roadmap.viewTheirs',
+            },
+            {'name': them?.firstName},
+          ),
+          selected: _view == view,
+          onTap: () => _pick(view),
+        ),
+    ];
+  }
+
   /// Loading, an error, or a page that is closed to the reader.
   Widget _gate(AsyncSnapshot<Object?> snap) => pageGate(
     snap,
@@ -26,6 +48,15 @@ extension _RoadmapViews on _RoadmapPageState {
           builder: (context, nodes) => RoadmapProgressView(
             docked: !widget.embedded,
             progress: progress,
+            more: _unlisted(nodes.data ?? const [], progress),
+            onMore: () => _pick(_RoadmapView.bands),
+            ownerOf: (id) {
+              final all = nodes.data ?? const <RoadmapNode>[];
+              final node = all.where((n) => n.id == id).firstOrNull;
+              return node == null
+                  ? null
+                  : roadmapOwnerLabel(l10n.t, node, _inherited(node, all));
+            },
             // Blank until the goals are known, so the wrong
             // sentence never flashes.
             emptyLabel: nodes.hasData
@@ -39,6 +70,21 @@ extension _RoadmapViews on _RoadmapPageState {
         );
       },
     );
+  }
+
+  /// How many of [all], the opened node aside, no list of [progress] shows.
+  int _unlisted(List<RoadmapNode> all, RoadmapProgress progress) {
+    final listed = {
+      widget.rootId,
+      for (final items in [
+        progress.now,
+        progress.needsDeadline,
+        progress.next,
+        progress.doneItems,
+      ])
+        for (final i in items) i.id,
+    };
+    return all.where((n) => !listed.contains(n.id)).length;
   }
 
   Widget _treeBody(Appearance l10n) {
@@ -109,9 +155,13 @@ extension _RoadmapViews on _RoadmapPageState {
             : l10n.t('roadmap.theirsEmpty', {'name': them.firstName}),
       );
     }
-    final steps = mine ? roadmapRoots(shown) : roadmapSteps(all);
+    final steps = mine
+        ? roadmapOpenFirst(roadmapRoots(shown))
+        : roadmapSteps(all);
     final layer = mine ? null : _layerParent(steps, all);
     return RoadmapCanvas(
+      // Mine shows other steps, so it keeps a zoom of its own.
+      key: ValueKey(mine),
       projectId: widget.projectId,
       steps: steps,
       all: all,
@@ -135,6 +185,7 @@ extension _RoadmapViews on _RoadmapPageState {
           projectEditor: _c.projectEditor,
         ),
         inheritedOwner: _inherited(n, all),
+        moves: roadmapMoves(all, n),
         openedRoot: n.id == widget.rootId,
         onAddAfter: addAfter,
         onAddParallel: addParallel,
@@ -228,6 +279,7 @@ extension _RoadmapViews on _RoadmapPageState {
       projectEditor: _c.projectEditor,
     ),
     inheritedOwner: _inherited(node, all),
+    moves: roadmapMoves(all, node),
     openedRoot: node.id == widget.rootId,
   );
 }

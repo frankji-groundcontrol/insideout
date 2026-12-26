@@ -25,6 +25,23 @@ void main() {
     expect(key(ApiException('weird', status: 418)), 'error.generic');
   });
 
+  test(
+    'reads awaited together tell the first failure, not a generic one',
+    () async {
+      Future<int> no() async => throw ApiException('nope', status: 403);
+      Future<int> yes() async => 1;
+      for (final both in <Future<Object?> Function()>[
+        () => (yes(), no()).wait,
+        () => (yes(), yes(), no()).wait,
+        () => [yes(), no()].wait,
+      ]) {
+        final failure = await both().then<Object>((_) => '', onError: (e) => e);
+        expect(failure, isA<ParallelWaitError>());
+        expect(key(failure), 'error.forbidden');
+      }
+    },
+  );
+
   test('backoff codes and 429 collapse to throttled', () {
     expect(
       key(ApiException('slow down', status: 429, code: 'app_throttle')),
@@ -39,6 +56,31 @@ void main() {
       'error.throttled',
     );
     expect(key(ApiException('plain 429', status: 429)), 'error.throttled');
+  });
+
+  // R7.6: "retry shortly" stood for a lock of 15 minutes.
+  test('a lock says how long it lasts', () {
+    final wait = ApiException('locked', status: 429, retryAfterSeconds: 376);
+    expect(
+      localizedError(wait, (k, [a]) => lookup('en-US', k, a)),
+      'Too many attempts. Try again in 7 min',
+    );
+    expect(
+      localizedError(wait, (k, [a]) => lookup('zh-CN', k, a)),
+      contains('7 分钟'),
+    );
+  });
+
+  // R7.3: a slow save was called failed, and trying again made a second one.
+  test('a write with no answer in time has not failed', () {
+    DioException late(String method) => DioException(
+      requestOptions: RequestOptions(method: method),
+      type: DioExceptionType.connectionTimeout,
+    );
+    expect(key(late('POST')), 'error.noAnswer');
+    expect(writeError(late('POST'), (k, [a]) => k), 'error.noAnswer');
+    expect(key(late('GET')), 'error.network');
+    expect(writeError(late('GET'), (k, [a]) => k), 'write.failed');
   });
 
   test('transport failures read as network, everything else as generic', () {

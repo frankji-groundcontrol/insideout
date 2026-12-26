@@ -32,10 +32,15 @@ void main() {
     expect(find.text('Yes, in'), findsOneWidget);
 
     w.say({'type': 'drafted', 'section': 'goals'});
+    w.say({'type': 'drafted', 'section': 'goals'});
+    await tester.pumpAndSettle();
+    expect(find.text('Changed: Goals & Success Metrics'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget, reason: 'it still works');
     w.say({'type': 'message', 'text': 'Yes, in spring.'});
     w.say({'type': 'done'});
     await tester.pumpAndSettle();
-    expect(page.drafted, ['PRD']);
+    expect(page.drafted, ['PRD', 'PRD']);
+    expect(find.text('Changed: Goals & Success Metrics'), findsOneWidget);
     expect(find.text('Yes, in spring.'), findsOneWidget);
     expect(find.text('Read: Old plan'), findsOneWidget);
     expect(find.text('Stop'), findsNothing);

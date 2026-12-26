@@ -23,16 +23,15 @@ class _LoginApi extends ApiClient {
   Future<bool> authMailEnabled() async => true;
 
   @override
-  Future<UserProfile> login(String email, String password) async =>
-      UserProfile(
-        id: 'u1',
-        email: email,
-        username: 'Demo',
-        bio: '',
-        keywords: const [],
-        accessToken: 'acc-1',
-        refreshToken: 'ref-1',
-      );
+  Future<UserProfile> login(String email, String password) async => UserProfile(
+    id: 'u1',
+    email: email,
+    username: 'Demo',
+    bio: '',
+    keywords: const [],
+    accessToken: 'acc-1',
+    refreshToken: 'ref-1',
+  );
 }
 
 class _ThrowingTokenStore implements TokenStore {
@@ -80,18 +79,15 @@ void main() {
     expect(await session.readRefreshToken(), 'ref-1');
   });
 
-  test(
-    'login still succeeds in memory when secure storage throws '
-    '(e.g. plain HTTP LAN origin)',
-    () async {
-      final session = Session(store: _ThrowingTokenStore())..api = _LoginApi();
+  test('login still succeeds in memory when secure storage throws '
+      '(e.g. plain HTTP LAN origin)', () async {
+    final session = Session(store: _ThrowingTokenStore())..api = _LoginApi();
 
-      await session.login('demo@insideout.local', 'secret123');
+    await session.login('demo@insideout.local', 'secret123');
 
-      expect(session.isSignedIn, isTrue);
-      expect(await session.readAccessToken(), 'acc-1');
-    },
-  );
+    expect(session.isSignedIn, isTrue);
+    expect(await session.readAccessToken(), 'acc-1');
+  });
 
   testWidgets('login form shows Remember me checkbox checked by default', (
     tester,
@@ -123,6 +119,7 @@ void main() {
     expect(checkboxTop, lessThan(loginTop));
 
     // Enter in the password field logs in, as the button does.
+    await tester.enterText(find.byType(TextField).first, 'demo@x.test');
     await tester.enterText(find.byType(TextField).last, 'secret123');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();

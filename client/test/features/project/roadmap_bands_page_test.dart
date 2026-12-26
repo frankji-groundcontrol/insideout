@@ -107,8 +107,8 @@ void main() {
     expect(dy('Shipped thing'), greaterThan(dy('LATER')));
   });
 
-  testWidgets('Bands keeps an undated in-progress item out of Now, as the '
-      'Progress tab does', (tester) async {
+  testWidgets('Bands lists undated work under way as needing a deadline, as '
+      'the Progress tab does', (tester) async {
     final docs = _node('w', 'Docs pass', 'in_progress', 0);
     await _openBands(
       tester,
@@ -124,6 +124,63 @@ void main() {
     );
 
     double dy(String text) => tester.getTopLeft(find.text(text)).dy;
-    expect(dy('Docs pass'), greaterThan(dy('LATER')));
+    // Not Now, and not Later either: it is under way.
+    expect(dy('Docs pass'), greaterThanOrEqualTo(dy('NEEDS DEADLINE')));
+    expect(dy('Docs pass'), lessThan(dy('NEXT')));
+    expect(dy('NEEDS DEADLINE'), greaterThan(dy('NOW')));
+  });
+
+  testWidgets('Now keeps the reading\'s order and takes a branch under way', (
+    tester,
+  ) async {
+    ProgressItem item(String id) =>
+        ProgressItem(id: id, title: id, status: 'in_progress');
+    await _openBands(
+      tester,
+      [
+        _node('soon', 'Due later', 'in_progress', 0),
+        _node('late', 'Late one', 'in_progress', 1),
+        _node('up', 'Refund flow', 'in_progress', 2),
+      ],
+      RoadmapProgress(
+        now: [item('late'), item('soon')],
+        needsDeadline: const [],
+        next: const [],
+        doneCount: 0,
+      ),
+    );
+
+    double dx(String text) => tester.getTopLeft(find.text(text)).dx;
+    expect(dx('Late one'), lessThan(dx('Due later')));
+    expect(
+      tester.getTopLeft(find.text('Refund flow')).dy,
+      lessThan(tester.getTopLeft(find.text('NEXT')).dy),
+    );
+  });
+
+  testWidgets('Progress says how many tasks it leaves out, and opens them', (
+    tester,
+  ) async {
+    await _openBands(
+      tester,
+      [
+        _node('a', 'Dated', 'pending', 0),
+        _node('b', 'Footer', 'pending', 1),
+        _node('c', 'No date either', 'pending', 2),
+      ],
+      RoadmapProgress(
+        now: const [],
+        needsDeadline: const [],
+        next: [ProgressItem(id: 'a', title: 'Dated', status: 'pending')],
+        doneCount: 0,
+      ),
+    );
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(find.text('Footer'), findsNothing);
+
+    await tester.tap(find.text('+2 more in Bands'));
+    await tester.pumpAndSettle();
+    expect(find.text('Footer'), findsWidgets);
   });
 }

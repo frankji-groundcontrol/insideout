@@ -123,7 +123,7 @@ void main() {
     (tester) async {
       await _open(
         tester,
-        '/projects/p1/roadmap/a1',
+        '/projects/p1/roadmap/a',
         glance: _glance(via: {'id': 'a', 'title': 'Payments'}),
       );
       expect(
@@ -133,7 +133,7 @@ void main() {
 
       await _open(
         tester,
-        '/projects/p1/roadmap/a1',
+        '/projects/p1/roadmap/a',
         glance: _glance(projectOwner: true),
       );
       expect(
@@ -146,7 +146,10 @@ void main() {
   testWidgets('an empty glance reads one quiet line', (tester) async {
     await _open(tester, '/projects/p1/roadmap/a', glance: _glance(quiet: true));
 
-    expect(find.text('Nothing due, waiting or blocked here.'), findsOneWidget);
+    expect(
+      find.text('Nothing due soon, waiting or blocked here.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Waits on:'), findsNothing);
     expect(find.textContaining('Blocking:'), findsNothing);
   });
@@ -218,10 +221,10 @@ void main() {
   testWidgets('a level narrower than the view opens centred across it', (
     tester,
   ) async {
-    // Twelve steps with no links stand in one tall column.
+    // Four steps with no links still stand in one column.
     await pumpCanvas(tester, [
       canvasNode('R', null),
-      for (var i = 0; i < 12; i++) canvasNode('S$i', 'R', position: i),
+      for (var i = 0; i < 4; i++) canvasNode('S$i', 'R', position: i),
     ], size: const Size(1400, 600));
     final view = tester.getRect(find.byType(InteractiveViewer));
     final card = stepCard(tester, 'S0');

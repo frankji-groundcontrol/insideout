@@ -1,13 +1,16 @@
+import { withoutWorn, worn } from "./asked.js";
 import { checkDraft, claims, linksIn, markedLines, markLine, pageOf, strangeNumbers, unmarked } from "./checks.js";
 import { FIELDS, fieldMenu } from "./fields.js";
 import { GUIDES, TOPICS } from "./guide.js";
-import { honest } from "./reply.js";
+import { goesAhead, onlyAsks, opened, permitted, titlesFor } from "./permission.js";
+import { honest, PICTURE, twice } from "./reply.js";
 import { plain } from "./reviewer.js";
 
 /** After this many messages of the person a draft may leave topics open. */
 export const PATIENCE = 5;
 const ASK_AT_ONCE = 3;
 const MENDS = 1; // chances to mend lines nobody said, before they are marked
+const MAX_REFUSALS = 4; // of one section for one message: after that only steps are lost
 const MAX_PAGE = 30_000; // characters of a cited page that a line is checked against
 const MAX_FIELDS = 2; // each brings three questions
 
@@ -23,11 +26,17 @@ const AGREES = /^\s*((yes|yep|yeah|sure|ok(ay)?|exactly|correct|agreed|sounds go
  * topics still open, and the rules a draft has to pass. The rules hold in code;
  * the coach only reads the reasons.
  */
-export function createHarness({ api, prdId, conversationId, prove }) {
+export function createHarness({ api, prdId, conversationId, locale, prove }) {
   let state = { facts: [], reviewed: false, findings: [] };
   let guided = false; // the writing guide is among what the model still sees
   let pictures = false;
+  let hurried = false; // the newest message tells the coach to write now
+  let before = ""; // what the coach had said before it
+  const granted = new Set(); // the sections it lets the coach change
+  const denied = new Set(); // and those it does not
+  const refusals = {}; // how often a draft of a section was refused for it
   const said = []; // the person's messages in this chat
+  const told = []; // the coach's
   const talk = []; // the same, each with what the coach had said before
   const unsaid = {}; // how often a section came back for lines nobody said
   const read = []; // texts of other PRDs handed over, and proposals the person agreed to
@@ -40,7 +49,9 @@ export function createHarness({ api, prdId, conversationId, prove }) {
   const isKnown = ([name]) => of("said").some((f) => f.topic === name);
   const isUnknown = ([name]) => of("unknown").some((f) => f.topic === name);
   const missing = () => topics().filter((t) => !isKnown(t) && !isUnknown(t));
-  const free = () => of("go").length > 0 || said.length >= PATIENCE;
+  const free = () => hurried || said.length >= PATIENCE;
+  /** The newest message asks something and wants nothing written. */
+  const asksOnly = () => onlyAsks(said.at(-1) ?? "") && !AGREES.test(said.at(-1));
 
   async function load() {
     const [coaching, messages] = await Promise.all([
@@ -54,8 +65,14 @@ export function createHarness({ api, prdId, conversationId, prove }) {
   /** The person may have answered a finding or talked in another chat meanwhile. */
   const refresh = async () => (state = await api("GET", `/prds/${prdId}/coaching`));
 
-  /** `before` is what the coach had said last. */
-  function hear(text, images = [], before = "") {
+  /** `last` is what the coach had said last. */
+  function hear(text, images = [], last = "") {
+    before = last;
+    hurried = goesAhead(text);
+    granted.clear();
+    denied.clear();
+    for (const section in refusals) delete refusals[section];
+    if (last && last !== told.at(-1)) told.push(last);
     said.push(text);
     talk.push(`COACH: ${before.slice(-3_000)}\nAUTHOR: ${text}`);
     if (AGREES.test(text)) read.push(before);
@@ -75,6 +92,7 @@ export function createHarness({ api, prdId, conversationId, prove }) {
     for (const n of parseNotes(text).sort((a, b) => /^[?？]/.test(a.body) - /^[?？]/.test(b.body))) {
       try {
         const fact = checkNote(n);
+        if (fact.kind === "go") hurried = true;
         if (fact.kind !== "go" || !of("go").some((f) => f.quote === fact.quote)) await record(fact);
         kept++;
       } catch (e) {
@@ -83,13 +101,17 @@ export function createHarness({ api, prdId, conversationId, prove }) {
     }
     if (problems.length) throw new Error(`noted ${kept}, but not:\n${problems.join("\n")}`);
     if (!kept) throw new Error("nothing noted: write TOPIC: the fact, and below it > their exact words");
-    return `noted ${kept}\n\n${status()}\n`;
+    return `noted ${kept}\n\n${hurried && chosen() && !guided ? `${guide()}\n\n` : ""}${status()}\n`;
   }
 
   /** The fact to record, or an error that says how to put it. */
   function checkNote({ topic, id, body, quote }) {
     // "who: go" is said of a topic, but it settles none: they only want the text now.
-    if (topic === "go" || /^go\s*([:：]|$)/i.test(body)) return { kind: "go", topic: "go", text: "", quote };
+    if (topic === "go" || /^go\s*([:：]|$)/i.test(body)) {
+      quote ||= body.replace(/^go\s*[:：]/i, "").trim(); // "go: write it" without a line of its own
+      if (!plain(quote) || !plain(said.at(-1)).includes(plain(quote))) throw new Error("that is not in their newest message, and an earlier one counts no longer");
+      return { kind: "go", topic: "go", text: "", quote };
+    }
     const kind = /^[?？]/.test(body) ? "unknown" : "said";
     if (!topics().some(([name]) => name === topic)) throw new Error(`no such topic; use ${topics().map(([n]) => n).join(", ")}`);
     if (kind === "unknown" && !(UNSURE.test(quote) && said.some((m) => plain(m).includes(plain(quote))))) throw new Error("they did not say that they do not know this: quote the words that say so, or ask them");
@@ -136,11 +158,28 @@ export function createHarness({ api, prdId, conversationId, prove }) {
       ...cited.map((l) => `# Web page ${l}\n${pages.get(l).slice(0, MAX_PAGE)}`)].join("\n");
   }
 
+  /** Splits the drafts into those the newest message asks for and the others, which get the reason as `refused`. */
+  async function sorted(drafts, prd) {
+    if (goesAhead(said.at(-1) ?? "")) opened(prd, before, titlesFor(locale)).forEach((s) => granted.add(s));
+    const open = drafts.map((d) => d.section).filter((s) => !granted.has(s));
+    if (open.length) for (const s of await permitted({ sections: open, prd, said: said.at(-1) ?? "", before, titles: titlesFor(locale), prove })) granted.add(s);
+    open.forEach((s) => granted.has(s) || denied.add(s));
+    return drafts.map((d) => (granted.has(d.section) ? d : { ...d, refused: unasked(d.section, prd) }));
+  }
+
+  const unasked = (section, prd) => `${section} was not written: their newest message does not ask for that${prd.sections[section]?.trim() ? ", and the section holds text already" : ""}. Neither another draft nor a note changes that. Answer what they said. If writing it would help, offer that in one sentence with the section's name, and write once they agree.`;
+
   /**
    * Checks drafts, {section, markdown}, together. Resolves to them with `text`,
    * in which every plain line is proven or marked by us, or with `refused`.
    */
-  async function proven(drafts, prd) {
+  async function proven(all, prd) {
+    const looked = await sorted(all, prd);
+    const checked = await backed(looked.filter((d) => !d.refused), prd);
+    return looked.map((d) => (d.refused ? d : checked.shift()));
+  }
+
+  async function backed(drafts, prd) {
     const old = Object.values(prd.sections).flatMap((text) => unmarked(text ?? "")).map(plain);
     const lines = drafts.flatMap(({ section, markdown }) => claims(markdown).filter((l) => !old.includes(plain(l))).map((line) => ({ section, line })));
     const all = lines.length ? await prove({ lines, material: material(prd, drafts.map((d) => d.markdown).join("\n")) }) : [];
@@ -149,37 +188,43 @@ export function createHarness({ api, prdId, conversationId, prove }) {
       const mine = all.filter((l) => l.section === section);
       const bad = mine.filter((l) => l.why);
       if (bad.length && (unsaid[section] = (unsaid[section] ?? 0) + 1) <= MENDS) {
+        refusals[section] = (refusals[section] ?? 0) + 1;
         return { ...draft, refused: `${section} was not written. The person did not say this:\n${bad.map(({ line, why }) => `- ${line.trim().slice(0, 160)}\n  not said: ${why}`).join("\n")}\nTake out what they did not say, or begin the line with "Proposed:" or [ASSUMPTION], or make it an OPEN QUESTION:. Leave the other lines as they are.` };
       }
       unsaid[section] = 0;
       return {
         ...draft,
         text: bad.reduce((text, { line }) => markLine(text, line), markdown),
-        proof: mine.filter((l) => !l.why).map(({ line, quote }) => ({ line: line.trim(), quote, from: origin(quote, prd) })),
+        proof: mine.filter((l) => !l.why).map(({ line, quote }) => ({ line: line.trim(), quote, from: origin(quote, prd) })).filter((p) => p.from),
       };
     });
   }
 
-  /** Whose words a quote is; the person sees them beside the line. */
+  /** Whose words a quote is; the person sees them beside the line. Undefined for what is none of these, such as the coach's own. */
   function origin(quote, prd) {
     const stands = (text) => plain(text).includes(plain(quote));
     if ([...said, ...state.facts.map((f) => f.quote)].some(stands)) return "you";
-    return [prd.title, ...Object.values(prd.sections)].some(stands) ? "prd" : "page";
+    const texts = Object.values(prd.sections).map((text) => text ?? "");
+    if ([[prd.title, ...texts], [prd.title, ...texts.flatMap((text) => unmarked(text))]].some((all) => stands(all.join("\n")))) return "prd"; // it may run on from one to the next
+    return [...pages.values()].some(stands) ? "page" : undefined;
   }
 
   /** The coach's answer, with what it states and nobody can back marked. `done` is what it did for it. */
-  async function reply(text, done) {
+  async function reply(answer, done) {
+    const text = withoutWorn(answer, worn(told), said.at(-1) ?? "");
     const prd = await api("GET", `/prds/${prdId}`);
     const known = new Set([...pages.keys(), ...[...said, ...Object.values(prd.sections)].flatMap((t) => linksIn(t ?? "")).map(pageOf)]);
-    return honest(text, (sentences) => prove({
+    return honest(text, (sentences) => twice(prove)({
       view: "chat", lines: sentences.map((line) => ({ line })),
-      material: [material(prd, text), "# The PRD now, with its open questions", ...Object.entries(prd.sections).map(([k, v]) => `## ${k}\n${v || "(empty)"}`),
+      material: [...(pictures ? [PICTURE] : []), material(prd, text), "# The PRD now, with its open questions", ...Object.entries(prd.sections).map(([k, v]) => `## ${k}\n${v || "(empty)"}`),
         "# Known and not known", status(), "# What the coach did for this answer", ...(done.length ? done : ["nothing"])].join("\n"),
     }), known);
   }
 
   /** Throws, with what to do, when the rules that need no model refuse the text. Returns a remark or "". */
   function admit(section, markdown, prd) {
+    if (asksOnly() || denied.has(section)) throw new Error(unasked(section, prd));
+    if (refusals[section] >= MAX_REFUSALS) throw new Error(`${section} was refused ${MAX_REFUSALS} times and stays as it is for this message. Do not draft it again: go on with the other sections, then tell the person that it is not written and what is missing for it.`);
     if (!chosen()) throw new Error(`first say which fields this product belongs to, with insideout field NAME...:\n${fieldMenu()}`);
     const open = missing().filter(([, , sections]) => sections.includes(section));
     if (open.length && !free()) {
@@ -196,6 +241,7 @@ export function createHarness({ api, prdId, conversationId, prove }) {
     const once = should.filter((s) => !warned.has(section + s));
     if (must.length || once.length) {
       once.forEach((s) => warned.add(section + s));
+      refusals[section] = (refusals[section] ?? 0) + 1;
       throw new Error(`${section} was not written:\n${[...must, ...once].map((s) => `- ${s}`).join("\n")}`);
     }
     return should.length ? `Tell the person this is still weak: ${should.join(" ")}\n` : "";
@@ -205,7 +251,8 @@ export function createHarness({ api, prdId, conversationId, prove }) {
   function status() {
     const fields = chosen();
     const open = missing();
-    const lines = [];
+    const lines = asksOnly() ? ["Their newest message is a question: answer it. No section can be changed for it."] : [];
+    if (goesAhead(said.at(-1) ?? "")) lines.push(`Their newest message is a plain go-ahead. Do what you had offered. If you had offered nothing, write the sections that are still empty, now, with an open question for what is not settled. It needs no go: note.${guided ? "" : " Before the first draft run insideout prd, insideout chat and insideout guide."}`);
     if (!fields) lines.push(`Field: not chosen yet. Choose with insideout field NAME...:\n${fieldMenu()}`);
     else lines.push(`Field: ${fields.join(", ") || "none"} (choose again if it does not fit the product)`);
     const facts = topics().flatMap(([name]) => of("said").filter((f) => f.topic === name));
@@ -215,8 +262,10 @@ export function createHarness({ api, prdId, conversationId, prove }) {
     if (open.length) {
       const hurry = of("go").length > 0;
       lines.push(`Not settled yet, ${hurry ? "and they are in a hurry: ask only this one, not an idea of your own, and nothing when they are done" : `ask about the first ones next, at most ${ASK_AT_ONCE} at once`}:\n${list(hurry ? open.slice(0, 1) : open)}`);
-      lines.push(free() ? "You may write now; what is not settled goes in as an open question. Ask about it afterwards." : "Too early to write the sections that rest on these.");
-    } else lines.push("Every topic is settled: write all sections that are still empty, now. Once they are written, ask nothing more.");
+      lines.push(free() ? "What is not settled does not hold you up: when they ask you to write, it goes in as an open question. Ask about it afterwards." : "Too early to write the sections that rest on these, unless their newest message tells you to write or to fill in the rest: then note go:, with those words, and write with open questions.");
+      const again = worn(told);
+      if (again.length) lines.push(`You asked these twice without an answer. Each is an open question of the PRD now: do not put it again, in no other words either. Ask about another topic, or nothing.\n${again.map((q) => `- ${q}`).join("\n")}`);
+    } else lines.push("Every topic is settled. If their newest message asks you to write or agrees to your offer, write all sections that are still empty, now. If not, answer it and offer to write them. Once they are written, ask nothing more.");
     if (state.findings.length) {
       lines.push("The reviewer's open points. The person sees them; change the PRD for one only when they ask:", ...state.findings.map((f) => `- ${f.section}: ${f.issue}${f.suggestion ? ` Suggestion: ${f.suggestion}` : ""}`));
     }
@@ -224,7 +273,7 @@ export function createHarness({ api, prdId, conversationId, prove }) {
   }
 
   return {
-    load, refresh, hear, unhear, note, choose, admit, proven, reply, status,
+    load, refresh, hear, unhear, note, choose, guide, admit, proven, reply, status,
     sawOther: (texts) => read.push(...texts),
     /** A page of the web: its numbers count on a line that links to it. */
     sawPage: (link, text) => pages.set(pageOf(link), `${pages.get(pageOf(link)) ?? ""}\n${text}`),

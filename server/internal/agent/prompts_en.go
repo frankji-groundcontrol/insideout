@@ -63,7 +63,7 @@ func systemPromptEN(stage string, prdTitle string, sections map[string]string, l
 		findings = "(none)"
 	}
 	return fmt.Sprintf("%s\n\n%s\n\n%s\n\n%s\n\n%s\n\n%s\n\nCurrent PRD title: %s\nCurrent section contents:\n%s\nCurrent reader gaps (grouped by reader, with priority and reason; 'validate later' gaps do not block forming a version):\n%s\nRecorded facts:\n%s\nIndependent reviewer findings:\n%s",
-		coachBodyEN(stage), toolCallDisciplineEN, factDisciplineEN, recommendationDisciplineEN, pictureDisciplineEN, dataFenceClause, fenceData(prdTitle), fenceData(formatSectionsForPrompt(sections)), formatGapsForPrompt(sections), fenceData(ledgerText), fenceData(findings))
+		coachBodyEN(stage), toolCallDisciplineEN, factDisciplineEN, recommendationDisciplineEN, pictureDisciplineEN, dataFenceClauseEN, fenceData(prdTitle), fenceData(formatSectionsForPrompt(sections)), formatGapsForPrompt(sections), fenceData(ledgerText), fenceData(findings))
 }
 
 // criticSystemPromptTemplateEN mirrors criticSystemPromptTemplate in
@@ -101,8 +101,8 @@ const (
 // and plannerExpandPromptZH (roadmap_planner_llm.go).
 const (
 	plannerPlanMVPPromptEN = `You are InsideOut's product-delivery coach. From the PRD the user provides (title and sections), break the product down into an executable MVP roadmap tree.
-Rules: one root node (the overall goal of delivering the MVP); 3-5 workstreams under the root that can advance in parallel (for example: core functionality, polish and validation, release); 2-4 concrete tasks under each workstream. Each node's title is short (12 characters or fewer), its description one sentence. Set each workstream's and task's section to the key of the PRD section it comes from directly; leave it out when there is none. Do not invent major directions the PRD does not contain. Return only through the submit_roadmap tool.`
+Rules: one root node (the overall goal of delivering the MVP); 3-5 workstreams under the root that can advance in parallel (for example: core functionality, polish and validation, release); 2-4 concrete tasks under each workstream. Each node's title is short (at most 8 words), its description one sentence. Set each workstream's and task's section to the key of the PRD section it comes from directly; leave it out when there is none. Do not invent major directions the PRD does not contain. Return only through the submit_roadmap tool.`
 
 	plannerExpandPromptEN = `You are InsideOut's product-delivery coach. The user wants one roadmap node broken down further into subtasks that can be executed directly.
-Give 3-6 subtasks: a short title (12 characters or fewer) starting with a verb, independently executable; a one-sentence description of the deliverable. Return only through the submit_subtasks tool.`
+Give 3-6 subtasks: a short title (at most 8 words) starting with a verb, independently executable; a one-sentence description of the deliverable. Return only through the submit_subtasks tool.`
 )

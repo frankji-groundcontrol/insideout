@@ -1,11 +1,18 @@
 export 'requests_access.dart';
 export 'requests_alerts.dart';
 export 'requests_plan.dart';
+export 'requests_roadmap.dart';
+export 'requests_prd.dart';
 
 /// One HTTP call the Dio wrapper issues. Tests assert method/path/body.
 class ApiCall {
-  const ApiCall(this.method, this.path, [this.body]);
+  const ApiCall(this.method, this.path, [this.body]) : timeout = null;
 
+  /// Waits for a model; on the web the connect timeout covers that wait too.
+  const ApiCall.slow(this.method, this.path, [this.body])
+    : timeout = const Duration(minutes: 5);
+
+  final Duration? timeout;
   final String method;
   final String path;
   final Map<String, dynamic>? body;
@@ -75,14 +82,6 @@ ApiCall deleteConversation(String id) =>
 ApiCall postUndoPrdWrite(String conversationId, String writeId) =>
     ApiCall('POST', '/conversations/$conversationId/writes/$writeId/undo');
 
-ApiCall postPrdRevision(String id, {String? note}) {
-  return ApiCall(
-    'POST',
-    '/prds/$id/revisions',
-    note == null ? null : {'note': note},
-  );
-}
-
 ApiCall postRoadmapNode(String projectId, String title, {String? parentId}) {
   return ApiCall('POST', '/projects/$projectId/roadmap', {
     'title': title,
@@ -115,108 +114,6 @@ ApiCall patchProjectUpdate(String updateId, String content) {
 ApiCall deleteProjectUpdate(String updateId) =>
     ApiCall('DELETE', '/updates/$updateId');
 
-ApiCall patchRoadmapNode(
-  String nodeId, {
-  String? title,
-  String? description,
-  String? status,
-  String? deadline,
-  String? deadlineReason,
-  String? acceptance,
-  String? ownerId,
-  String? completionReason,
-}) {
-  return ApiCall('PATCH', '/roadmap/$nodeId', {
-    'title': ?title,
-    'description': ?description,
-    'status': ?status,
-    'deadline': ?deadline,
-    'deadlineReason': ?deadlineReason,
-    'acceptance': ?acceptance,
-    'ownerId': ?ownerId,
-    'completionReason': ?completionReason,
-  });
-}
-
-/// One side's answer on a node's date: agree, suggest, accept or decline.
-ApiCall answerDeadline(
-  String nodeId,
-  String action,
-  String date,
-  String note,
-) => ApiCall('POST', '/roadmap/$nodeId/deadline', {
-  'action': action,
-  'date': date,
-  'note': note,
-});
-
-/// An empty [section] drops the link; without [prdId] the server keeps the
-/// linked PRD.
-ApiCall patchNodePrd(String nodeId, String section, [String? prdId]) => ApiCall(
-  'PATCH',
-  '/roadmap/$nodeId',
-  {'prdSection': section, 'prdId': ?prdId},
-);
-
-ApiCall moveRoadmapNode(
-  String nodeId, {
-  String? parentId,
-  required int position,
-}) {
-  return ApiCall('POST', '/roadmap/$nodeId/move', {
-    'parentId': parentId,
-    'position': position,
-  });
-}
-
-/// Deletes a node and its subtree. A subtree with evidence or done or
-/// validated nodes answers 409 `roadmap_delete_has_history` with the counts;
-/// [force] accepts that loss.
-ApiCall deleteRoadmapNode(String nodeId, {bool force = false}) =>
-    ApiCall('DELETE', '/roadmap/$nodeId${force ? '?force=true' : ''}');
-
-/// Makes [nodeId] wait on [dependsOnId]; the server answers the node view.
-/// It refuses a link to the node itself (400 `dependency_self`), to its own
-/// ancestor or descendant (409 `dependency_in_tree`) and one that closes a
-/// loop (409 `dependency_cycle`).
-ApiCall postRoadmapDependency(String nodeId, String dependsOnId) => ApiCall(
-  'POST',
-  '/roadmap/$nodeId/dependencies',
-  {'dependsOnId': dependsOnId},
-);
-
-ApiCall deleteRoadmapDependency(String nodeId, String dependsOnId) =>
-    ApiCall('DELETE', '/roadmap/$nodeId/dependencies/$dependsOnId');
-
-/// Hands a node to a workspace member, on the record (an assignment row and
-/// a feed update); the server answers the node view.
-ApiCall delegateRoadmapNode(String nodeId, String toUserId, String note) =>
-    ApiCall('POST', '/roadmap/$nodeId/delegate', {
-      'toUserId': toUserId,
-      'note': note,
-    });
-
-/// The current owner returns the node to whoever delegated it.
-ApiCall handBackRoadmapNode(String nodeId, String note) =>
-    ApiCall('POST', '/roadmap/$nodeId/handback', {'note': note});
-
-/// Drafts sub-tasks for a node with the AI. Nothing is written: the response
-/// is `{children: [{title, description?}]}`, to be sent on through
-/// [confirmExpandRoadmapNode].
-ApiCall expandRoadmapNode(String nodeId) =>
-    ApiCall('POST', '/roadmap/$nodeId/expand');
-
-/// Writes the [children] a person confirmed from the draft under the node
-/// (`/expand` only drafts); the server answers 201 with the created nodes.
-ApiCall confirmExpandRoadmapNode(
-  String nodeId,
-  List<Map<String, dynamic>> children,
-) => ApiCall('POST', '/roadmap/$nodeId/expand/confirm', {'children': children});
-
-ApiCall postPrdStatus(String id, String status) {
-  return ApiCall('POST', '/prds/$id/status', {'status': status});
-}
-
 /// Starts the caller's own coach conversation on the PRD, or returns the one
 /// they already have: 201 when new, 200 when resumed. Conversations are
 /// owner-only, so `GET /prds/{id}/conversation` finds nothing for a teammate
@@ -233,11 +130,11 @@ ApiCall postPrdConversation(String id, String locale) =>
 ApiCall postConversationStage(String id, String stage) =>
     ApiCall('POST', '/conversations/$id/stage', {'stage': stage});
 
-/// Drafts a branched roadmap from the PRD. Nothing is written: the response
-/// is `{tree}` (plus `projectId` only when the PRD is already linked), to be
-/// sent on through [postPrdBuildConfirm]. An unapproved PRD answers 409
-/// `prd_not_approved`.
-ApiCall postPrdBuild(String id) => ApiCall('POST', '/prds/$id/build');
+/// Drafts a roadmap from the PRD in [locale] and writes nothing: `{tree}` (plus
+/// `projectId` when the PRD is already linked) goes on through
+/// [postPrdBuildConfirm]. An unapproved PRD answers 409 `prd_not_approved`.
+ApiCall postPrdBuild(String id, String locale) =>
+    ApiCall.slow('POST', '/prds/$id/build?locale=$locale');
 
 /// Writes a drafted [tree] (`/build` only drafts). When the project already
 /// has roadmap nodes the server answers 409 `replace_conflict` with

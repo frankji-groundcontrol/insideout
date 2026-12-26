@@ -130,6 +130,10 @@ void announceReply(BuildContext context) => unawaited(
 /// suggested first messages that fit.
 enum CoachAbout {
   prd('coach.agentIntro', 'clarify'),
+
+  /// A PRD made from an idea; what was written under its title stands in the
+  /// chat as the first message.
+  idea('coach.ideaIntro', ''),
   plan('coach.planIntro', 'plan'),
   task('coach.taskIntro', 'task');
 
@@ -201,7 +205,9 @@ class CoachIntro extends StatelessWidget {
             Divider(height: 1, thickness: 1, color: Cobalt.dark.strokeSubtle),
             const SizedBox(height: Cobalt.space3),
             CoachSuggestions(
-              suggestions: l10n.suggestions(about.suggestions),
+              suggestions: about == CoachAbout.idea
+                  ? [l10n.t('coach.ideaStart')]
+                  : l10n.suggestions(about.suggestions),
               onPick: onPick,
               padding: EdgeInsets.zero,
             ),

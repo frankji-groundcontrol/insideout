@@ -49,6 +49,7 @@ class _Api extends TreeApi {
     String? acceptance,
     String? ownerId,
     String? completionReason,
+    Map<String, String>? base,
   }) async {
     edits.add((deadline, deadlineReason));
     return RoadmapNode.fromJson(_node(agreement));
@@ -197,13 +198,38 @@ void main() {
     await tester.pumpAndSettle();
     final (id, action, _, note) = api.answers.single;
     expect((id, action, note), ('a', 'suggest', 'Away'));
+    expect(find.textContaining('Waiting for leo.'), findsOneWidget);
 
-    await tester.tap(_button('Focus'));
+    await tester.tap(_button('Open in roadmap'));
     await tester.pumpAndSettle();
     expect(
       router.routeInformationProvider.value.uri.toString(),
-      '/projects/Shop/roadmap/Refunds?view=canvas',
+      // The project the task was read from (the fixture's node is in p1).
+      '/projects/p1/roadmap/Refunds?view=canvas',
     );
+  });
+
+  testWidgets('the details say how close the date is, and offer Edit', (
+    tester,
+  ) async {
+    final (_, api) = await _open(tester);
+    await tester.tap(find.text('Refunds'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Due 2026-12-30'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(_button('Edit'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Clear deadline'));
+    await tester.tap(find.byTooltip('Clear deadline'));
+    await tester.tap(_button('Save'));
+    await tester.pumpAndSettle();
+    expect(api.edits, [('', null)]);
   });
 
   testWidgets('it fits a phone', (tester) async {
@@ -232,6 +258,7 @@ void main() {
       'maySet': true,
     });
     expect(find.byKey(const Key('deadline-why')), findsNothing);
+    await tester.ensureVisible(find.byTooltip('Clear deadline'));
     await tester.tap(find.byTooltip('Clear deadline'));
     await tester.pumpAndSettle();
     await tester.tap(_button('Save'));

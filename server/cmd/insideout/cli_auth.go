@@ -20,6 +20,14 @@ import (
 	"golang.org/x/term"
 )
 
+var authUsage = map[string]string{
+	"login":           "insideout login [--code|--magic] <email>  (secrets are read from stdin)",
+	"register":        "insideout register [--invite <invitation-code>] <email> [display-name]  (password is read from stdin; the invitation code is required when signup is invitation-only)",
+	"logout":          "insideout logout",
+	"forgot-password": "insideout forgot-password <email>",
+	"reset-password":  "insideout reset-password  (the link and the new password are read from stdin)",
+}
+
 func runAuthCommand(cmd string, args []string) (bool, int) {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	api := apiFlag(fs)
@@ -27,6 +35,7 @@ func runAuthCommand(cmd string, args []string) (bool, int) {
 	useMagic := fs.Bool("magic", false, "email a sign-in link and read the pasted link/token from stdin")
 	invite := fs.String("invite", "", "invitation code (required when signup is invitation-only)")
 	if err := fs.Parse(args); err != nil {
+		fmt.Fprintln(os.Stderr, "usage: "+authUsage[cmd])
 		return true, 2
 	}
 	positional := fs.Args()
@@ -49,7 +58,7 @@ func runAuthCommand(cmd string, args []string) (bool, int) {
 	case "forgot-password":
 		email := argAt(positional, 0)
 		if email == "" {
-			fmt.Fprintln(os.Stderr, "usage: insideout forgot-password <email>")
+			fmt.Fprintln(os.Stderr, "usage: "+authUsage[cmd])
 			return true, 2
 		}
 		if term.IsTerminal(int(os.Stdin.Fd())) && !confirmMailSend(email) {
@@ -138,7 +147,7 @@ func logoutCommand(base string) (bool, int) {
 func loginCommand(c *apiclient.Client, base string, positional []string, useCode, useMagic bool) (bool, int) {
 	email := argAt(positional, 0)
 	if email == "" {
-		fmt.Fprintln(os.Stderr, "usage: insideout login [--code|--magic] <email>  (secrets are read from stdin)")
+		fmt.Fprintln(os.Stderr, "usage: "+authUsage["login"])
 		return true, 2
 	}
 	var err error
@@ -200,7 +209,7 @@ func loginCommand(c *apiclient.Client, base string, positional []string, useCode
 func registerCommand(c *apiclient.Client, base string, positional []string, inviteCode string) (bool, int) {
 	email := argAt(positional, 0)
 	if email == "" {
-		fmt.Fprintln(os.Stderr, "usage: insideout register [--invite <invitation-code>] <email> [display-name]  (password is read from stdin; the invitation code is required when signup is invitation-only)")
+		fmt.Fprintln(os.Stderr, "usage: "+authUsage["register"])
 		return true, 2
 	}
 	username := argAt(positional, 1)

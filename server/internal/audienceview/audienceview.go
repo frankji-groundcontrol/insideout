@@ -30,7 +30,7 @@ var projections = map[string]Projection{
 			{"background", "the why-this, why-now argument"},
 			{"goals", "the investment and the return being decided on"},
 			{"nonGoals", "what this bet deliberately does not include"},
-			{"risks", "the decisions the answer requires now"},
+			{"risks", "the decisions you need from the reader"},
 		},
 	},
 	"management": {

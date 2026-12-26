@@ -58,7 +58,7 @@ void main() {
       // Icon-only items still navigate.
       await tester.tap(find.byIcon(Icons.description_outlined));
       await tester.pumpAndSettle();
-      expect(find.text('Commit prd-1'), findsOneWidget);
+      expect(find.text('Version prd-1'), findsOneWidget);
     },
   );
 

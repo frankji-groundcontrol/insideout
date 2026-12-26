@@ -66,7 +66,8 @@ void main() {
     final scrollable = find.byType(Scrollable).first;
     await tester.drag(scrollable, const Offset(0, -2000));
     await tester.pumpAndSettle();
-    expect(find.byType(EditableText), findsNothing);
+    // The wall's own search stays; the capture field is out of sight.
+    expect(find.text('Capture an idea…'), findsNothing);
 
     focus.pulseIdeas();
     await tester.pumpAndSettle();

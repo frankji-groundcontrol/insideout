@@ -104,6 +104,9 @@ func TestPrdRevisionsAreSnapshotsTakenByTheAuthor(t *testing.T) {
 		if len(list) != 2 || list[0].Revision != on+2 || list[1].Revision != on+1 || list[1].Sections["background"] != "first words" {
 			t.Fatalf("revisions = %+v, want the newer then the older, the older still holding its own words", list)
 		}
+		if list[0].CreatedByName == "" || list[0].CreatedByName != w.member.Username {
+			t.Fatalf("author = %q, want %q", list[0].CreatedByName, w.member.Username)
+		}
 	}
 	if got := decodeAs[prdView](t, w.must(t, w.member, "GET", "/api/v1/prds/"+id, "", http.StatusOK)); got.CurrentRevision != on+2 {
 		t.Fatalf("currentRevision = %d, want %d", got.CurrentRevision, on+2)
@@ -126,10 +129,14 @@ func TestPrdStatusLifecycleSplitsAuthorAndAdmin(t *testing.T) {
 		return decodeAs[prdView](t, w.must(t, w.member, "GET", "/api/v1/prds/"+id, "", http.StatusOK)).Status
 	}
 
-	move(w.member, "published", http.StatusBadRequest) // not a status at all
+	if body := move(w.member, "published", http.StatusBadRequest); !strings.Contains(body, "draft, reviewing, approved or rejected") {
+		t.Errorf("no status at all answers %s, want the four that are", body)
+	}
 	w.must(t, w.member, "POST", path, `{"status":`, http.StatusBadRequest)
 	w.must(t, w.member, "POST", path, `{"status":"reviewing","reason":"x"}`, http.StatusBadRequest)
-	move(w.member, "approved", http.StatusBadRequest) // a draft cannot skip review
+	if body := move(w.member, "approved", http.StatusBadRequest); !strings.Contains(body, "from draft you can go to reviewing") {
+		t.Errorf("a draft that skips review answers %s, want the step it may take", body)
+	}
 	move(w.outsider, "reviewing", http.StatusNotFound)
 	w.must(t, w.member, "POST", "/api/v1/prds/"+uuid.NewString()+"/status", `{"status":"reviewing"}`, http.StatusNotFound)
 	w.must(t, w.member, "POST", "/api/v1/prds/not-a-uuid/status", `{"status":"reviewing"}`, http.StatusBadRequest)
@@ -144,22 +151,49 @@ func TestPrdStatusLifecycleSplitsAuthorAndAdmin(t *testing.T) {
 	}
 	move(w.member, "approved", http.StatusForbidden) // never the author alone
 	move(other, "rejected", http.StatusForbidden)
-	move(w.member, "draft", http.StatusBadRequest) // reviewing does not go back to draft
+	move(w.owner, "draft", http.StatusForbidden) // taking it back is the author's
 	if got := status(); got != "reviewing" {
 		t.Fatalf("PRD = %q after refused decisions, want reviewing", got)
 	}
+
+	move(w.member, "draft", http.StatusOK)
+	move(w.member, "reviewing", http.StatusOK)
 
 	move(w.owner, "rejected", http.StatusOK)
 	move(w.owner, "draft", http.StatusForbidden) // reopening is the author's
 	move(w.member, "draft", http.StatusOK)
 	move(w.member, "reviewing", http.StatusOK)
 	move(w.owner, "approved", http.StatusOK)
-	for _, next := range []string{"draft", "reviewing", "rejected", "approved"} {
-		move(w.owner, next, http.StatusBadRequest) // approved is final
+	for _, next := range []string{"draft", "rejected", "approved"} {
+		move(w.member, next, http.StatusBadRequest) // approved goes only to a new review
 	}
+	move(w.owner, "reviewing", http.StatusForbidden)
+	move(w.member, "reviewing", http.StatusOK)
+	move(w.owner, "approved", http.StatusOK)
 	if got := status(); got != "approved" {
 		t.Fatalf("PRD = %q at the end, want approved", got)
 	}
+}
+
+// An admin decides about the text on their page: once it has changed they are
+// told so. A caller that does not say what it read, as the CLI, still decides.
+func TestAPrdChangedSinceItWasReadIsNotApproved(t *testing.T) {
+	w := newCoverageWorld(t)
+	id, _ := w.convertedPrd(t, w.member, "Receipts")
+	prd := "/api/v1/prds/" + id
+	w.must(t, w.member, "POST", prd+"/status", `{"status":"reviewing"}`, http.StatusOK)
+	approve := func() string {
+		return `{"status":"approved","updatedAt":"` + decodeAs[prdView](t, w.must(t, w.owner, "GET", prd, "", http.StatusOK)).UpdatedAt + `"}`
+	}
+	read := approve()
+	w.must(t, w.member, "PATCH", prd, `{"sections":{"goals":"share card data"}}`, http.StatusOK)
+	if body := w.must(t, w.owner, "POST", prd+"/status", read, http.StatusConflict); !strings.Contains(body, `"prd_changed"`) {
+		t.Errorf("approval of changed text answers %s, want prd_changed", body)
+	}
+	w.must(t, w.owner, "POST", prd+"/status", approve(), http.StatusOK)
+
+	w.must(t, w.member, "POST", prd+"/status", `{"status":"reviewing"}`, http.StatusOK)
+	w.must(t, w.owner, "POST", prd+"/status", `{"status":"approved"}`, http.StatusOK)
 }
 
 // A coach conversation belongs to the one who started it; conversion starts the

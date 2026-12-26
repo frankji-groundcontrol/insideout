@@ -45,11 +45,13 @@ void checkApiBase(String base, {bool releaseMode = kReleaseMode}) {
 class Session extends ChangeNotifier {
   Session({
     TokenStore? store,
+    TokenStore? tabStore,
     String? apiBase,
     Future<UserProfile> Function()? fetchMe,
     Future<void> Function()? refreshSession,
     bool releaseMode = kReleaseMode,
-  }) : _store = store ?? SecureTokenStore() {
+  }) : _store = store ?? SecureTokenStore(),
+       _tabStore = tabStore ?? TabTokenStore() {
     _fetchMe = fetchMe;
     _refreshSession = refreshSession;
     final base = apiBase ?? defaultApiBase;
@@ -59,11 +61,14 @@ class Session extends ChangeNotifier {
       readAccess: readAccessToken,
       readRefresh: readRefreshToken,
       writeTokens: saveTokens,
-      clearTokens: clear,
+      clearTokens: _end,
     );
   }
 
   final TokenStore _store;
+
+  /// Holds the pair instead of [_store] while "Remember me" is off.
+  final TokenStore _tabStore;
   // Non-final for widget tests: a page under test can inject a fake.
   late ApiClient api;
   late final Future<UserProfile> Function()? _fetchMe;
@@ -71,28 +76,79 @@ class Session extends ChangeNotifier {
 
   UserProfile? user;
   bool ready = false;
+
+  /// Why a stored login could not be checked at start (offline, a server
+  /// fault). It may still be good, so nobody is sent to sign in for it.
+  Object? unreachable;
+
+  /// The server refused to go on with the session of someone at work. [user]
+  /// stays, so their page and what they typed in it do too; no request carries
+  /// a token until [signInAgain] or [clear].
+  bool ended = false;
+
+  /// [ended] because of a sign-out in another tab: what the page shows is then
+  /// hidden until they are back.
+  bool endedElsewhere = false;
+
   bool _persistSession = true;
+  bool _stored = true; // false while the store does not hold the pair
   String? _memAccess;
   String? _memRefresh;
 
   bool get isSignedIn => user != null;
 
-  Future<String?> readAccessToken() async {
-    if (_memAccess != null) return _memAccess;
+  TokenStore get _current => _persistSession ? _store : _tabStore;
+
+  Future<String?> readAccessToken() async => (await _tokens())?.access;
+
+  Future<String?> readRefreshToken() async => (await _tokens())?.refresh;
+
+  /// The pair to use now. Another tab may have renewed it in the shared store,
+  /// and offering a spent refresh token again ends the session in every tab,
+  /// so the store wins unless it holds someone else's. Emptied by another tab,
+  /// it ends this session too.
+  Future<TokenPair?> _tokens() async {
+    if (ended) return null;
+    final stored = _stored ? await _read(_current) : null;
+    if (stored == null) {
+      await noticeSignOut();
+      if (ended) return null;
+    }
+    final (access, refresh) = (_memAccess, _memRefresh);
+    if (stored != null &&
+        (access == null || tokenUser(access) == tokenUser(stored.access))) {
+      return stored;
+    }
+    if (access == null || refresh == null) return null;
+    return TokenPair(access, refresh);
+  }
+
+  Future<TokenPair?> _read(TokenStore store) async {
     try {
-      return await _store.readAccess();
+      final access = await store.readAccess() ?? '';
+      final refresh = await store.readRefresh() ?? '';
+      return access.isEmpty ? null : TokenPair(access, refresh);
     } catch (_) {
       return null;
     }
   }
 
-  Future<String?> readRefreshToken() async {
-    if (_memRefresh != null) return _memRefresh;
-    try {
-      return await _store.readRefresh();
-    } catch (_) {
-      return null;
+  /// Whether another tab emptied the shared store. A store that cannot be read
+  /// says nothing, and the one of this tab alone is never emptied elsewhere.
+  Future<bool> _signedOutElsewhere() async {
+    if (user == null || _memAccess == null || !_persistSession || !_stored) {
+      return false;
     }
+    try {
+      return (await _store.readAccess() ?? '').isEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Ends the session here too once it was signed out in another tab.
+  Future<void> noticeSignOut() async {
+    if (!ended && await _signedOutElsewhere()) await _end();
   }
 
   Future<UserProfile> _me() => (_fetchMe ?? api.me)();
@@ -100,27 +156,33 @@ class Session extends ChangeNotifier {
   Future<void> _refresh() => (_refreshSession ?? api.refresh)();
 
   Future<void> hydrate() async {
+    Object? failure;
     try {
       await _hydrate().timeout(const Duration(seconds: 15));
-    } on ApiException catch (e) {
+    } on Object catch (e) {
       user = null;
-      if (e.status == 401 || e.status == 403) {
+      if (e is ApiException && (e.status == 401 || e.status == 403)) {
         await clear();
+      } else if (_memAccess != null) {
+        failure = e;
       }
-    } catch (_) {
-      user = null;
     } finally {
+      unreachable = failure;
       ready = true;
       notifyListeners();
     }
   }
 
   Future<void> _hydrate() async {
-    final token = await _store.readAccess();
-    if (token == null || token.isEmpty) {
+    var pair = await _read(_tabStore);
+    _persistSession = pair == null;
+    pair ??= await _read(_store);
+    if (pair == null) {
       user = null;
       return;
     }
+    _memAccess = pair.access;
+    _memRefresh = pair.refresh;
     try {
       user = await _me();
     } catch (_) {
@@ -132,14 +194,10 @@ class Session extends ChangeNotifier {
   Future<void> saveTokens(String access, String refresh) async {
     _memAccess = access;
     _memRefresh = refresh;
-    if (!_persistSession) {
-      try {
-        await _store.delete();
-      } catch (_) {}
-      return;
-    }
+    _stored = false; // until it is
     try {
-      await _store.write(access, refresh);
+      await _current.write(access, refresh);
+      _stored = true;
     } catch (_) {
       // On plain-HTTP non-localhost web origins, crypto.subtle is unavailable;
       // keep the tokens in memory for this tab rather than failing login.
@@ -151,6 +209,9 @@ class Session extends ChangeNotifier {
     bool rememberMe = true,
   }) async {
     _persistSession = rememberMe;
+    try {
+      await (rememberMe ? _tabStore : _store).delete();
+    } catch (_) {}
     final pair = tokensFromAuthBody({
       'accessToken': profile.accessToken,
       'refreshToken': profile.refreshToken,
@@ -159,6 +220,9 @@ class Session extends ChangeNotifier {
       await saveTokens(pair.access, pair.refresh);
     }
     user = profile;
+    ended = false;
+    endedElsewhere = false;
+    unreachable = null;
     notifyListeners();
   }
 
@@ -189,6 +253,10 @@ class Session extends ChangeNotifier {
     );
   }
 
+  /// Goes on with an [ended] session as the same person.
+  Future<void> signInAgain(String password) =>
+      login(user!.email, password, rememberMe: _persistSession);
+
   /// Signs in from an emailed magic-link token — same session state as a
   /// password login once the server accepts the token.
   Future<void> consumeMagicLink(String token) async {
@@ -202,12 +270,11 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    user = null; // on purpose: this is no session that [_end]s under someone
     try {
       await api.logout();
     } finally {
-      user = null;
       await clear();
-      notifyListeners();
     }
   }
 
@@ -216,14 +283,32 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The server refuses this session for good. The page of someone at work stays
+  /// ([ended]), and so does the stored pair: without it the other tabs would
+  /// take this for a sign-out.
+  Future<void> _end() async {
+    if (user == null) return clear();
+    if (!ended) {
+      endedElsewhere = await _signedOutElsewhere();
+      ended = true;
+    }
+    notifyListeners();
+  }
+
   Future<void> clear() async {
     user = null;
+    ended = false;
+    endedElsewhere = false;
+    unreachable = null;
     _memAccess = null;
     _memRefresh = null;
     _persistSession = true;
-    try {
-      await _store.delete();
-    } catch (_) {}
+    _stored = true;
+    for (final store in [_store, _tabStore]) {
+      try {
+        await store.delete();
+      } catch (_) {}
+    }
     notifyListeners();
   }
 }

@@ -14,7 +14,8 @@ import 'package:provider/provider.dart';
 import '_project_model_helpers.dart';
 
 // The server deletes a node's whole branch (roadmap_nodes.parent_id is
-// ON DELETE CASCADE), so the confirm must say how many nodes go with it.
+// ON DELETE CASCADE), so the confirm names it and says how
+// many sub-tasks go with it.
 
 RoadmapNode _node(String id, String? parent, int position) => RoadmapNode(
   canWrite: true,
@@ -128,12 +129,12 @@ Future<void> _cancel(WidgetTester tester) async {
 }
 
 const _branchWording =
-    'This deletes 3 nodes: this one and everything beneath it.';
-const _leafWording = 'Delete this node and its whole branch?';
+    'Delete “Root” and its 2 sub-tasks? You cannot undo this.';
+const _leafWording = 'Delete “Leaf”? You cannot undo this.';
 
 void main() {
   for (final view in ['Bands', 'Canvas']) {
-    testWidgets('$view: deleting a branch root names every node it takes', (
+    testWidgets('$view: deleting a branch root counts the sub-tasks it takes', (
       tester,
     ) async {
       await _pumpPage(tester);
@@ -149,9 +150,7 @@ void main() {
       if (view == 'Bands') {
         await _askToDelete(tester, 'Child');
         expect(
-          find.text(
-            'This deletes 2 nodes: this one and everything beneath it.',
-          ),
+          find.text('Delete “Child” and its sub-task? You cannot undo this.'),
           findsOneWidget,
         );
         await _cancel(tester);

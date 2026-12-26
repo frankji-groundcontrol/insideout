@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insideout/theme/block_menu_item.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
@@ -82,6 +83,30 @@ class _FakeApi extends ApiClient {
   @override
   Future<void> transferWorkspace(String id, String userId) async =>
       calls.add('transferWorkspace($id, $userId)');
+
+  @override
+  Future<void> renewWorkspaceCode(String id) async =>
+      calls.add('renewWorkspaceCode($id)');
+
+  @override
+  Future<void> deleteWorkspace(String id) async =>
+      throw ApiException('boom', status: 500);
+
+  @override
+  Future<List<Project>> listProjects(String id) async => [
+    for (final p in ['p1', 'p2'])
+      Project.fromJson({
+        'id': p,
+        'workspaceId': id,
+        'title': p,
+        'status': 'active',
+        'createdAt': '2026-01-01T00:00:00Z',
+        'flagged': false,
+      }),
+  ];
+
+  @override
+  Future<List<WorkspacePrd>> listWorkspacePrds(String id) async => const [];
 
   @override
   Future<void> removeMember(String workspaceId, String userId) async {
@@ -179,7 +204,7 @@ void main() {
       await tester.tap(_menuOf('teammate'));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.widgetWithText(PopupMenuItem<String>, 'Make manager'),
+        find.widgetWithText(BlockMenuItem<String>, 'Make manager'),
       );
       await tester.pumpAndSettle();
 
@@ -189,16 +214,30 @@ void main() {
     },
   );
 
-  testWidgets('removing a member calls removeMember and drops the row', (
+  testWidgets('removing a member asks first, naming what is lost', (
     tester,
   ) async {
-    final api = _FakeApi(_ws(), _pair());
+    final api = _FakeApi(_ws(), [
+      _member('u1', 'me', 'admin'),
+      WorkspaceMember.fromJson({
+        'userId': 'u2',
+        'username': 'teammate',
+        'email': 'teammate@example.net',
+        'role': 'member',
+        'taskCount': 40,
+      }),
+    ]);
     await _pump(tester, api);
 
     await tester.ensureVisible(find.text('teammate'));
     await tester.tap(_menuOf('teammate'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Remove'));
+    await tester.tap(find.widgetWithText(BlockMenuItem<String>, 'Remove'));
+    await tester.pumpAndSettle();
+    expect(api.calls, isEmpty);
+    expect(find.text('Remove teammate?'), findsOneWidget);
+    expect(find.textContaining('40 tasks will have no owner.'), findsOneWidget);
+    await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
 
     expect(api.calls, ['removeMember(ws1, u2)']);
@@ -232,6 +271,36 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     expect(api.calls, ['transferWorkspace(ws1, u2)']);
+  });
+
+  testWidgets('a manager makes a new code after a question', (tester) async {
+    final api = _FakeApi(_ws(), _pair());
+    await _pump(tester, api);
+    await tester.tap(find.text('New code'));
+    await tester.pumpAndSettle();
+    expect(api.calls, isEmpty);
+    await tester.tap(find.text('New code').last);
+    await tester.pumpAndSettle();
+    expect(api.calls, ['renewWorkspaceCode(ws1)']);
+  });
+
+  testWidgets('deleting names the workspace and counts what goes', (
+    tester,
+  ) async {
+    await _pump(tester, _FakeApi(_ws(), _pair()));
+    await tester.scrollUntilVisible(
+      find.text('Delete this workspace'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Delete this workspace'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('“Settings Test WS” (2 members)'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('2 projects'), findsOneWidget);
+    expect(find.textContaining('0 PRDs'), findsOneWidget);
   });
 
   // Register 4.1 pattern: a failing write must surface the localized banner,

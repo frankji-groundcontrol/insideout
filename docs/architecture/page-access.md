@@ -93,6 +93,13 @@ Project, PRD and task views carry `access` (`none`, `view`, `edit`, `manage`) an
 they cannot leave (409 `workspace_owner`) before `POST /workspaces/{id}/transfer {userId}`.
 Only they can delete the workspace.
 
+The workspace code lets anyone who has it join. Removing somebody replaces it in the same
+transaction, since they know it; leaving does not. A manager replaces it with
+`POST /workspaces/{id}/code` (a person only, never an agent), which the web calls "New code".
+`GET /workspaces/{id}/members` carries `taskCount`, the tasks each member owns, for the question
+before a removal: everyone's to a manager, else only one's own
+(`insideout._member_task_counts`).
+
 ## Checks
 
 `server/internal/store/page_access_test.go` (the rule, on PostgreSQL),

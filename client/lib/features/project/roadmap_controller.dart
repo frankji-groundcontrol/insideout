@@ -8,6 +8,8 @@ import '../../api/models.dart';
 import 'roadmap_canvas.dart';
 import 'roadmap_tree.dart';
 
+part 'roadmap_controller_live.dart';
+
 /// The roadmap page's data between its State and the API client (STRC-05):
 /// the nodes, the progress reading, the opened node's read, the project
 /// view, and the live half — the progress and presence streams with their
@@ -26,6 +28,7 @@ class RoadmapController extends ChangeNotifier {
     project
         .then((p) {
           if (_stop.isCompleted) return;
+          opening = p.project;
           planWriter = p.project.canWritePlan;
           projectEditor = p.project.canEdit;
           notifyListeners();
@@ -36,8 +39,7 @@ class RoadmapController extends ChangeNotifier {
     // A node's window holds no stream: a browser gives one server only six
     // connections, and every open stream keeps one (BUG 2026-11-22).
     if (!live) return;
-    // The live progress reading is project-wide: a subtree keeps its own.
-    if (rootId == null) _progressLoop();
+    _progressLoop();
     _presenceLoop();
   }
 
@@ -61,6 +63,9 @@ class RoadmapController extends ChangeNotifier {
   Future<RoadmapNodeRead>? read;
   late final Future<ProjectDetail> project;
 
+  /// The project once it landed: its name titles the whole tree.
+  Project? opening;
+
   /// The caller writes the whole plan (GET /projects/{pid} canWritePlan).
   bool planWriter = false;
 
@@ -69,6 +74,12 @@ class RoadmapController extends ChangeNotifier {
 
   /// The opened node's canWrite: "New item" adds under it.
   bool rootWritable = false;
+
+  /// The opened node when nothing hangs below it: there is no roadmap to show.
+  RoadmapNode? single;
+
+  /// The roadmap was refused or is gone: there is nothing here to work on.
+  bool closed = false;
 
   /// The opened node's read once it landed: its ancestors carry the owners
   /// its tree inherits, for Mine and the inherited owner label.
@@ -100,6 +111,11 @@ class RoadmapController extends ChangeNotifier {
 
   DateTime _lastCursorSent = DateTime.fromMillisecondsSinceEpoch(0);
   final _retryTimers = <Timer>{};
+
+  /// The reading that follows a change, and whether the stream has spoken:
+  /// its first message is what the page has just read.
+  Timer? _soon;
+  var _heard = false;
 
   /// Completed on dispose: the live streams close their connections with it.
   final _stop = Completer<void>();
@@ -142,7 +158,14 @@ class RoadmapController extends ChangeNotifier {
         ? _api.roadmapProgress(projectId)
         : _api.roadmapSubtreeProgress(projectId, root);
     read = root == null ? null : _api.readRoadmapNode(root);
-    nodes.then(_nameOutside, onError: (_) {});
+    nodes.then(
+      _landed,
+      onError: (Object e) {
+        if (!_isClosed(e)) return;
+        closed = true;
+        _changed();
+      },
+    );
     if (root != null) {
       _api
           .roadmapGlance(root)
@@ -164,6 +187,13 @@ class RoadmapController extends ChangeNotifier {
           }
         })
         .catchError((_) {});
+  }
+
+  void _landed(List<RoadmapNode> loaded) {
+    closed = false;
+    single = rootId != null && loaded.length == 1 ? loaded.single : null;
+    _changed();
+    _nameOutside(loaded);
   }
 
   void _nameOutside(List<RoadmapNode> loaded) {
@@ -204,6 +234,33 @@ class RoadmapController extends ChangeNotifier {
     await Future.wait([nodes, progress, ?read]);
   }
 
+  static bool _isClosed(Object e) =>
+      e is ApiException && (e.status == 403 || e.status == 404);
+
+  /// Reads everything again behind what is on screen, which stays when the
+  /// server cannot be reached. A page that is closed by now says so.
+  Future<void> refresh() async {
+    if (!_live) return;
+    final was = (nodes, progress, read, _projectNodes);
+    _fetch();
+    final asked = nodes;
+    try {
+      await Future.wait([nodes, progress, ?read]);
+    } on Object catch (e) {
+      if (!identical(nodes, asked)) return; // read again since
+      if (_isClosed(e)) {
+        planWriter = projectEditor = rootWritable = false;
+        liveProgress = null;
+      } else {
+        nodes = was.$1;
+        progress = was.$2;
+        read = was.$3;
+        _projectNodes = was.$4;
+      }
+    }
+    _changed();
+  }
+
   /// Mine over [all]: the caller's branches, or the whole opened tree when
   /// an ancestor above it is theirs.
   List<RoadmapNode> mine(List<RoadmapNode> all, String userId) =>
@@ -231,7 +288,8 @@ class RoadmapController extends ChangeNotifier {
   }
 
   /// Runs [session] again each time it ends, until dispose: wait 500ms,
-  /// doubling to 5s, between runs; 401/403/404 are final.
+  /// doubling to 5s, between runs; 401/403/404 are final. The last two mean the
+  /// page was closed to the reader or is gone: it is read again to show that.
   Future<void> _retrying(Future<void> Function() session) async {
     var backoff = const Duration(milliseconds: 500);
     while (_live) {
@@ -243,7 +301,8 @@ class RoadmapController extends ChangeNotifier {
       try {
         await session();
       } on ApiException catch (e) {
-        if (e.status == 401 || e.status == 403 || e.status == 404) return;
+        if (e.status == 401) return;
+        if (_isClosed(e)) return refresh();
       } catch (_) {}
       if (!_live) return;
       if (!_shown.isCompleted) continue;
@@ -254,43 +313,13 @@ class RoadmapController extends ChangeNotifier {
     }
   }
 
-  Future<void> _progressLoop() => _retrying(
-    () => _api.progressStream(projectId, (p) {
-      liveProgress = p;
-      changes.value++;
-      _changed();
-    }, stop: _sessionStop),
-  );
-
-  Future<void> _presenceLoop() => _retrying(
-    () => _api.presenceStream(
-      projectId,
-      _clientId,
-      (entries) {
-        final live = entries.map((e) => e.sessionId).toSet();
-        cursors.removeWhere((id, _) => !live.contains(id));
-        presence = entries;
-        _changed();
-      },
-      onCursor: (sessionId, name, x, y) {
-        cursors[sessionId] = CursorDot(
-          sessionId: sessionId,
-          name: name,
-          x: x,
-          y: y,
-        );
-        _changed();
-      },
-      stop: _sessionStop,
-    ),
-  );
-
   @override
   void dispose() {
     _stop.complete();
     for (final t in _retryTimers) {
       t.cancel();
     }
+    _soon?.cancel();
     changes.dispose();
     super.dispose();
   }

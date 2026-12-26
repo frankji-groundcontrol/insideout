@@ -9,7 +9,8 @@ flag) and then removes the saved login. MCP has no tool for it.
 
 On the web, the profile page ends with a danger block: Delete my account asks
 for the current password, sends this request, signs the browser out and returns
-to the landing page.
+to the landing page. The dialog names the workspaces that have no other
+member, since they go too.
 
 What goes: that person's coach conversations and messages, run records, ideas
 of every status, sessions, one-time tokens and workspace memberships. The

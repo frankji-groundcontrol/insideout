@@ -53,13 +53,19 @@ class _LeafMineApi extends TreeApi {
   ];
 }
 
+/// Refunds with a sub-task: a task without one shows itself, not a tree.
+class _DeeperApi extends TreeApi {
+  @override
+  List<RoadmapNode> get all => [...super.all, node('a2', 'Policy', 'a1')];
+}
+
 void main() {
   testWidgets('Mine in an opened tree below an owned ancestor shows it all', (
     tester,
   ) async {
     final router = await pumpTreeRouter(
       tester,
-      treeSession(TreeApi(), userId: 'u-dana'),
+      treeSession(_DeeperApi(), userId: 'u-dana'),
     );
     router.go('/projects/p1/roadmap/a1');
     await tester.pumpAndSettle();
@@ -80,15 +86,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Owner: dana (via Payments)'), findsOneWidget);
 
-    // The leaf's window, on its Canvas, says the same.
+    // The leaf's window shows its details, which say the same.
     await tapNode(tester, find.text('Refunds'));
     Finder inside(Finder f) => find.descendant(
       of: find.byKey(const Key('roadmap-window-a1')),
       matching: f,
     );
-    await tester.tap(inside(find.text('Canvas')));
-    await tester.pumpAndSettle();
-    expect(inside(find.text('Owner: dana (via Payments)')), findsOneWidget);
+    expect(inside(find.text('dana (via Payments)')), findsOneWidget);
   });
 
   testWidgets('an opened tree inherits from an ancestor above it', (
@@ -97,9 +101,8 @@ void main() {
     final router = await pumpTreeRouter(tester, treeSession(TreeApi()));
     router.go('/projects/p1/roadmap/a1');
     await tester.pumpAndSettle();
-    await _view(tester, 'Canvas');
 
-    expect(find.text('Owner: dana (via Payments)'), findsOneWidget);
+    expect(find.text('dana (via Payments)'), findsOneWidget);
   });
 
   testWidgets('the roll-up bar reads its numbers', (tester) async {

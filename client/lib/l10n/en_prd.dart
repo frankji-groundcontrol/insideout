@@ -5,10 +5,10 @@ const enPrd = <String, String>{
   'prd.status.approved': 'Approved',
   'prd.status.rejected': 'Rejected',
   'prd.leaveTitle': 'Leave without saving?',
-  'prd.leaveMessage': 'Your changes to this PRD are not saved.',
+  'prd.leaveMessage': 'Your changes are not saved.',
   'prd.leave': 'Leave',
   'prd.stay': 'Stay',
-  'prd.snapshotRevision': 'Save a version snapshot',
+  'prd.snapshotRevision': 'Save a revision',
   'prd.revisionHistory': 'Revision history',
   'prd.sections.background': 'Background & Problem Statement',
   'prd.sections.users': 'Target Users & Personas',
@@ -27,7 +27,7 @@ const enPrd = <String, String>{
   'prd.sectionHint.constraints':
       'What limits the work: time, budget, tech, dependencies?',
   'prd.sectionHint.risks': 'What could go wrong, and what is still unanswered?',
-  'prd.exportMarkdown': 'Download Markdown',
+  'prd.exportMarkdown': 'Markdown',
   'prd.exportTitle': 'Export',
   'prd.buildMVP': 'Draft the roadmap',
   'prd.buildReplaceConfirm':
@@ -46,17 +46,16 @@ const enPrd = <String, String>{
   'prd.buildHistoryConfirm':
       'Replacing it deletes {nodes}, {evidence}, {done} done and {validated} validated items. This cannot be undone.',
   'prd.buildHistoryAction': 'Delete and replace',
-  'prd.exportPrint': 'Print / Save as PDF',
-  'prd.revisionsTitle': 'Version history',
-  'prd.revisionN': 'Version {n}',
-  'prd.snapshotLabel': 'Snapshot',
-  'prd.emptyRevisions': 'No snapshots yet.',
+  'prd.exportPrint': 'Print or PDF',
+  'prd.revisionN': 'Revision {n}',
+  'prd.revisionCommit': 'Committed version: {name}',
+  'prd.emptyRevisions': 'No revisions yet.',
   'prd.backToPrd': 'Back to PRD',
   'prd.revisionNote': 'Optional note',
   'versions.entry': 'Committed versions',
   'prd.exportAudience': 'Audience view (optional)',
   'prd.exportFull': 'Full document',
-  'prd.exportRun': 'Generate preview',
+  'prd.exportOpenPrint': 'Open the page to print',
   'prd.exportCopied': 'Copied to the clipboard — paste it into a file',
   'versions.commitTitle': 'Commit this version',
   'versions.commitNow': 'Commit version',
@@ -71,6 +70,8 @@ const enPrd = <String, String>{
   'versions.noteLabel': 'Decision note (optional)',
   'versions.carryInfo':
       '{n} open item(s) will be carried as unresolved — forming a version now keeps gaps visible.',
+  'versions.workingNow': 'Working version now',
+  'versions.readText': 'Read the text of this version',
   'versions.ready': 'Ready for this audience',
   'versions.notReady':
       'Gaps for this audience — you can still form a version now',
@@ -82,7 +83,7 @@ const enPrd = <String, String>{
   'versions.gap.decision.background':
       'the why-this, why-now argument a decision maker needs',
   'versions.gap.decision.goals': 'the investment and return being decided on',
-  'versions.gap.decision.risks': 'the decisions the answer requires now',
+  'versions.gap.decision.risks': 'the decisions you need from the reader',
   'versions.gap.management.users': 'persona paths set priorities',
   'versions.gap.management.goals': 'priorities need stated goals',
   'versions.gap.management.requirements':
@@ -125,7 +126,8 @@ const enPrd = <String, String>{
   'coach.openCoachUnread': 'Open the coach: new reply',
   'coach.closeCoach': 'Close the coach',
   'coach.suggestTitle': 'Try asking',
-  'coach.noConversation': 'No coach conversation is linked to this PRD yet.',
+  'coach.noConversation':
+      'Start your own chat about this PRD. Others do not see it.',
   'coach.start': 'Start coaching',
   'coach.factRecorded': 'Recorded fact: {fact}',
   'coach.sourceRead': 'Read: {title}',
@@ -135,6 +137,17 @@ const enPrd = <String, String>{
   'coach.stop': 'Stop',
   'coach.agentIntro':
       'I can read your PRDs, always showing which, and draft this one. What are you working on?',
+  'coach.ideaIntro': 'I can see your idea. Shall we start from it?',
+  'coach.ideaStart': 'Start from my idea',
+  'coach.bubble': 'Coach',
+  'coach.bubbleBusy': 'Working',
+  'coach.openCoachBusy': 'Open the coach: it is working',
+  'coach.unanswered': 'Your last message has no full answer.',
+  'coach.stopped': 'Stopped. Your last message has no full answer.',
+  'coach.sendAgain': 'Send again',
+  'coach.answerThat': 'Please answer my last message.',
+  'coach.unsent': 'This message was not sent. Press Send to try again.',
+  'coach.notUndone': 'Not undone. {error}',
   'coach.finding.label': 'Review finding',
   'coach.finding.severity.blocking': 'Blocking',
   'coach.finding.severity.major': 'Major',
@@ -156,7 +169,30 @@ const enPrd = <String, String>{
   'prd.workingVersion': 'Working version',
   'prd.requestReview': 'Request review',
   'prd.next.requestReview': 'Next: Request review',
-  'versions.stackEyebrow': 'Commit {n} of {total}',
+  'prd.approve': 'Approve',
+  'prd.reject': 'Reject',
+  'prd.backToDraft': 'Back to draft',
+  'prd.reviewEmpty': 'These sections are still empty:',
+  'prd.reviewAgain':
+      'This PRD goes back to review. It is not approved again until a workspace admin approves it.',
+  'prd.inReviewNote': 'In review: a workspace admin approves or rejects it.',
+  'prd.buildLater': 'You can draft the roadmap once this PRD is approved.',
+  'prd.drafting': 'Drafting…',
+  'prd.buildFailed': 'No roadmap was drafted — {error}',
+  'prd.unsaved': 'Unsaved changes',
+  'prd.saving': 'Saving…',
+  'prd.saved': 'Saved',
+  'prd.snapshotSaved': 'Revision saved',
+  'prd.titleName': 'Title',
+  'prd.held.changed':
+      'Not saved: “{section}” was changed meanwhile. Choose which text to keep.',
+  'prd.moveFailed': 'Not done. {error}',
+  'prd.changedSince':
+      'Not done: {sections} changed after you opened this PRD. Read it, then decide again.',
+  'prd.held.noTitle': 'Not saved: give this PRD a title.',
+  'prd.held.tooLong':
+      'Not saved: “{section}” is too long, {n} of {max} characters.',
+  'versions.stackEyebrow': 'Version {n} of {total}',
   'versions.details': 'Details',
   'coach.newChat': 'New chat',
   'coach.chats': 'Chats',
@@ -195,7 +231,7 @@ const enPrd = <String, String>{
   'coach.notAllowed':
       'Only people who can edit this PRD can work on it with the coach.',
   'prd.conflict.notice':
-      'This section changed while you were editing. Saving keeps your text.',
+      'This text changed while you were editing. Yours is not saved until you choose.',
   'prd.conflict.use': 'Use the other version',
   'prd.conflict.keep': 'Keep mine',
   'error.conversationBusy':
@@ -204,7 +240,9 @@ const enPrd = <String, String>{
       'This chat is finished. Start a new one with the + button.',
   'error.conversationFull':
       'This chat is full. Start a new one with the + button.',
-  'error.sectionChanged': 'You changed this section since. Nothing was undone.',
+  'error.sectionTooLong':
+      'That section is too long: 10,000 characters is the most.',
+  'error.sectionChanged': 'You changed this section since.',
   'error.contentRefusal':
       'The coach could not answer that. Try saying it another way.',
   'error.upstreamStall': 'The coach stopped responding. Try again.',
@@ -261,7 +299,7 @@ const enPrd = <String, String>{
   'view.why.decision.background': 'the why-this, why-now argument',
   'view.why.decision.goals': 'the investment and the return being decided on',
   'view.why.decision.nonGoals': 'what this bet deliberately does not include',
-  'view.why.decision.risks': 'the decisions the answer requires now',
+  'view.why.decision.risks': 'the decisions you need from the reader',
   'view.why.management.users': 'concrete people and their paths',
   'view.why.management.goals': 'priorities against stated goals',
   'view.why.management.requirements': 'scope and sequence',

@@ -8,6 +8,7 @@ class _DockButton extends StatelessWidget {
     required this.unfinished,
     required this.enabled,
     required this.iconOnly,
+    required this.spellUnfinished,
     required this.label,
     required this.unfinishedLabel,
     required this.onTap,
@@ -21,6 +22,9 @@ class _DockButton extends StatelessWidget {
   /// Narrow dock: icon + warn square only; the label moves to the tooltip
   /// and semantics so six items always fit.
   final bool iconOnly;
+
+  /// Whether the painted label has room for the unfinished wording.
+  final bool spellUnfinished;
   final String label;
   final String unfinishedLabel;
   final VoidCallback? onTap;
@@ -33,7 +37,7 @@ class _DockButton extends StatelessWidget {
       message: name,
       excludeFromSemantics: true,
       child: Opacity(
-        opacity: enabled ? 1 : 0.5,
+        opacity: enabled || selected ? 1 : 0.5,
         child: PressableBlock(
           key: unfinished ? ValueKey('dock-unfinished-${item.name}') : null,
           onTap: onTap,
@@ -84,7 +88,8 @@ class _DockButton extends StatelessWidget {
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 180),
                         child: Text(
-                          name,
+                          spellUnfinished ? name : label,
+                          semanticsLabel: name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           softWrap: false,

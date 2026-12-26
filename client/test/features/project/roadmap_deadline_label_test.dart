@@ -71,6 +71,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(BlockButton, '2026-12-01'), findsOneWidget);
 
+    await tester.ensureVisible(find.byTooltip('Clear deadline'));
     await tester.tap(find.byTooltip('Clear deadline'));
     await tester.pumpAndSettle();
 

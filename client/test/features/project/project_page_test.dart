@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
@@ -116,7 +117,23 @@ Future<LoopFocus> _pump(WidgetTester tester, _FakeApi api) async {
   final session = Session();
   session.ready = true;
   session.api = api;
+  session.user = UserProfile(
+    id: 'agent', // wrote the notes, so has their menu
+    email: '',
+    username: 'agent',
+    bio: '',
+    keywords: const [],
+  );
   final focus = LoopFocus();
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const ProjectPage(id: 'p1'),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
   await tester.binding.setSurfaceSize(const Size(1400, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
@@ -129,7 +146,7 @@ Future<LoopFocus> _pump(WidgetTester tester, _FakeApi api) async {
         ),
         ChangeNotifierProvider.value(value: focus),
       ],
-      child: const MaterialApp(home: ProjectPage(id: 'p1')),
+      child: MaterialApp.router(routerConfig: router),
     ),
   );
   await tester.pumpAndSettle();
@@ -226,10 +243,8 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Save failed — Server hiccup — try again'),
-      findsOneWidget,
-    );
+    // Under the field, where the address is corrected (pro22).
+    expect(find.text('Server hiccup — try again'), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'owner/repo',
@@ -248,7 +263,7 @@ void main() {
     (
       400,
       'github_repo_url_invalid',
-      'That is not a GitHub repository address — check it, then link the repository again',
+      'Only GitHub repositories work: owner/repo or a github.com address',
     ),
     (
       409,
@@ -270,7 +285,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Save failed — $advice'), findsOneWidget);
+      expect(find.text(advice), findsOneWidget);
     });
   }
 

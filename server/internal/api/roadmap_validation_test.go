@@ -108,6 +108,13 @@ func TestValidationObservationEndpoint(t *testing.T) {
 		"/api/v1/roadmap/"+leaf.ID.String()+"/evidence", `{"detail":"   ","observedAt":"2026-10-02"}`)
 	validationStatus(t, ts, token, http.StatusBadRequest, http.MethodPost,
 		"/api/v1/roadmap/"+leaf.ID.String()+"/evidence", `{"detail":"seen","observedAt":"Oct 2"}`)
+	// Nobody has seen a day that has not come: a future date counted as proof
+	// (age19). Today is a day ahead of UTC for some.
+	for days, want := range map[int]int{0: http.StatusCreated, 2: http.StatusBadRequest} {
+		day := time.Now().UTC().AddDate(0, 0, days).Format(time.DateOnly)
+		validationStatus(t, ts, token, want, http.MethodPost,
+			"/api/v1/roadmap/"+leaf.ID.String()+"/evidence", `{"detail":"seen","observedAt":"`+day+`"}`)
+	}
 }
 
 func TestValidateNodeConfirmEndpoint(t *testing.T) {

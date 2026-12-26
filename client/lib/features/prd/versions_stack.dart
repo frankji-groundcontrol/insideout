@@ -2,22 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
-import '../../app.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../theme/block_field.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/pressable_block.dart';
-import 'audience_selector.dart';
-import 'versions_commit_dialog.dart' show versionAudiences;
 import 'versions_front_card.dart';
+import 'versions_working_card.dart';
 
 /// Lock C — centered fanned commit stack, not a 300px list + detail row.
 class VersionsStack extends StatelessWidget {
   const VersionsStack({
     super.key,
     required this.prdId,
+    this.prdTitle,
     required this.commits,
     required this.selected,
     required this.readiness,
@@ -28,6 +27,7 @@ class VersionsStack extends StatelessWidget {
   });
 
   final String prdId;
+  final String? prdTitle;
   final List<PrdCommit> commits;
   final PrdCommit? selected;
   final PrdReadiness? readiness;
@@ -40,7 +40,10 @@ class VersionsStack extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
-    final behind = commits.where((c) => c.id != selected?.id).take(2).toList();
+    // Farthest back first: the newest of them is the one closest to the front.
+    final behind = [
+      ...commits.where((c) => c.id != selected?.id).take(2),
+    ].reversed.toList();
     // Every edit is a revision, so commits pin numbers with gaps: the position
     // is how many commits are at or before the front one, not its revision.
     final rev = selected?.revision;
@@ -54,40 +57,51 @@ class VersionsStack extends StatelessWidget {
         child: ListView(
           padding: EdgeInsets.fromLTRB(
             narrow ? Cobalt.space4 : Cobalt.space6,
-            AppScaffold.utilityHeight + Cobalt.space2,
+            Cobalt.space4,
             narrow ? Cobalt.space4 : Cobalt.space6,
             ProductDock.clearance,
           ),
           children: [
-            if (readiness != null)
-              AudienceSelector(
-                audiences: versionAudiences,
-                selected: audience,
-                onSelected: onAudience,
-                labels: (a) => l10n.t('versions.audience.$a'),
-              ),
-            const SizedBox(height: Cobalt.space4),
-            Text(
-              l10n.t('versions.stackEyebrow', {
-                'n': position,
-                'total': commits.length,
-              }),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelSmall,
-            ),
-            const SizedBox(height: Cobalt.space6),
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (prdTitle case final title?) ...[
+                      Text(title, style: theme.textTheme.titleLarge),
+                      const SizedBox(height: Cobalt.space3),
+                    ],
+                    WorkingVersionCard(
+                      prdId: prdId,
+                      readiness: readiness,
+                      audience: audience,
+                      onAudience: onAudience,
+                      onCommit: onCommit,
+                    ),
+                    const SizedBox(height: Cobalt.space6),
+                    Text(
+                      selected == null
+                          ? l10n.t('versions.empty')
+                          : l10n.t('versions.stackEyebrow', {
+                              'n': position,
+                              'total': commits.length,
+                            }),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall,
+                    ),
+                    const SizedBox(height: Cobalt.space3),
                     if (commits.length > 3) ...[
                       BlockSelect<String>(
                         dense: true,
                         value: selected?.id,
                         options: [
                           for (final c in commits)
-                            (value: c.id, label: '${c.revision} · ${c.name}'),
+                            (
+                              value: c.id,
+                              label:
+                                  '${c.name} · ${l10n.t('prd.revisionN', {'n': c.revision})}',
+                            ),
                         ],
                         onChanged: (id) {
                           if (id != null) onSelect(id);
@@ -95,7 +109,7 @@ class VersionsStack extends StatelessWidget {
                       ),
                       const SizedBox(height: Cobalt.space3),
                     ],
-                    _cards(behind),
+                    if (selected case final front?) _cards(front, behind),
                   ],
                 ),
               ),
@@ -106,37 +120,25 @@ class VersionsStack extends StatelessWidget {
     );
   }
 
-  Widget _cards(List<PrdCommit> behind) => SizedBox(
-    height: 580,
-    child: Stack(
-      alignment: Alignment.topCenter,
-      children: [
-        for (var i = 0; i < behind.length; i++)
-          Positioned(
-            top: i * 36.0,
-            left: Cobalt.space8 + i * Cobalt.space2,
-            right: Cobalt.space8 + i * Cobalt.space2,
-            child: _PeekCard(
-              name: behind[i].name,
-              onTap: () => onSelect(behind[i].id),
-            ),
-          ),
+  /// The front card gives the stack its height.
+  Widget _cards(PrdCommit front, List<PrdCommit> behind) => Stack(
+    children: [
+      for (final (i, commit) in behind.indexed)
         Positioned(
-          top: behind.length * Cobalt.controlHeight,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: VersionFrontCard(
-            key: ValueKey(selected?.id),
-            prdId: prdId,
-            commit: selected,
-            readiness: readiness,
-            audience: audience,
-            onCommit: onCommit,
-          ),
+          top: i * 36.0,
+          left: Cobalt.space8 + (behind.length - 1 - i) * Cobalt.space2,
+          right: Cobalt.space8 + (behind.length - 1 - i) * Cobalt.space2,
+          child: _PeekCard(name: commit.name, onTap: () => onSelect(commit.id)),
         ),
-      ],
-    ),
+      Padding(
+        padding: EdgeInsets.only(top: behind.length * Cobalt.controlHeight),
+        child: VersionFrontCard(
+          key: ValueKey(front.id),
+          prdId: prdId,
+          commit: front,
+        ),
+      ),
+    ],
   );
 }
 

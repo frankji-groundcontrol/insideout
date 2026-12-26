@@ -21,6 +21,13 @@ English only.
 
 <!-- Entries are added here as QA threads accumulate; newest first. -->
 
+- [2026-12-26 — Seven people walk the app](./2026-12-26-e2e-persona-pass.md)
+  — the same request, second pass: whole journeys with real accounts, a real
+  model, a team, keyboard, phone, CLI and MCP. 107 use cases, 227 findings in two
+  rounds, what was fixed, and 17 choices for the owner
+  ([use cases](./2026-12-26-e2e-persona-pass/use-cases.md),
+  [findings](./2026-12-26-e2e-persona-pass/findings.md)).
+
 - [2026-12-26 — Full E2E audit report (functional & visual)](./2026-12-26-e2e-audit.md)
   — `browser-use` live walkthrough across desktop, phone (`390×844`), light/dark,
   and `en-US`/`zh-CN` plus 3 research subagents. Includes the follow-up fixes,

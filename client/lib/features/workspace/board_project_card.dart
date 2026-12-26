@@ -9,6 +9,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import '../access/page_access_person.dart';
+import '../project/project_update_text.dart';
 
 ShadeTone projectStatusTone(String status) => switch (status) {
   'done' => ShadeTone.done,
@@ -117,7 +118,11 @@ class BoardProjectCard extends StatelessWidget {
                   const SizedBox(width: Cobalt.space2),
                   Expanded(
                     child: Text(
-                      p.latestUpdateContent ?? '',
+                      [
+                        if (p.latestUpdateAuthor.isNotEmpty)
+                          p.latestUpdateAuthor,
+                        updateText(p.latestUpdateContent ?? '', l10n.t),
+                      ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall,

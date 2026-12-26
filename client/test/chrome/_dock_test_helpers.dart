@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:insideout/api/models.dart';
 import 'package:insideout/chrome/loop_focus.dart';
 import 'package:insideout/chrome/product_dock.dart';
 import 'package:insideout/session/appearance.dart';
@@ -11,14 +12,25 @@ import 'package:provider/provider.dart';
 /// remembers nothing by default; tests pass a seeded [LoopFocus] to model
 /// warm (pages loaded ids) or cold (fresh dashboard) states. [theme] defaults
 /// to Material's; pass a `cobaltTheme` to see the dock in either palette.
+/// [roadmap] replaces the roadmap page, for a signed-in person.
 Future<void> pumpDock(
   WidgetTester tester, {
   required LoopFocus focus,
   String initialLocation = '/projects/proj-1/roadmap',
   ThemeData? theme,
+  Widget? roadmap,
 }) async {
   final session = Session();
   session.ready = true;
+  if (roadmap != null) {
+    session.user = UserProfile(
+      id: 'u1',
+      email: 'a@b.c',
+      username: 'tester',
+      bio: '',
+      keywords: const [],
+    );
+  }
 
   Widget page(String label) =>
       Scaffold(body: Text(label), bottomNavigationBar: const ProductDock());
@@ -41,7 +53,7 @@ Future<void> pumpDock(
       ),
       GoRoute(
         path: '/projects/:id/roadmap',
-        builder: (_, s) => page('Roadmap ${s.pathParameters['id']}'),
+        builder: (_, s) => roadmap ?? page('Roadmap ${s.pathParameters['id']}'),
       ),
       GoRoute(
         path: '/projects/:id',

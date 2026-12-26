@@ -6,17 +6,17 @@ import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/product_dock.dart';
+import '../../session/alerts.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
-import '../../widgets/guarded_action.dart';
-import '../project/roadmap_node_detail.dart';
-import '../project/roadmap_tree.dart';
 import 'deadline_answer.dart';
+import 'deadline_answers.dart';
 import 'due.dart';
+import 'show_task.dart';
 
 enum _By { date, person, project }
 
@@ -37,7 +37,7 @@ class DeadlinesPage extends StatefulWidget {
   State<DeadlinesPage> createState() => _DeadlinesPageState();
 }
 
-class _DeadlinesPageState extends State<DeadlinesPage> {
+class _DeadlinesPageState extends State<DeadlinesPage> with FollowsAlerts {
   List<DeadlineItem>? _items;
   Object? _error;
 
@@ -50,7 +50,11 @@ class _DeadlinesPageState extends State<DeadlinesPage> {
     _load();
   }
 
-  Future<void> _load() async {
+  @override
+  Future<void> onAlerts() => _load(quiet: true);
+
+  /// [quiet]: nobody asked for it, so a failure leaves the page as it is.
+  Future<void> _load({bool quiet = false}) async {
     try {
       final items = await context.read<Session>().api.listDeadlines();
       if (!mounted) return;
@@ -59,7 +63,7 @@ class _DeadlinesPageState extends State<DeadlinesPage> {
         _error = null;
       });
     } on Exception catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted && !quiet) setState(() => _error = e);
     }
   }
 
@@ -70,29 +74,12 @@ class _DeadlinesPageState extends State<DeadlinesPage> {
     ).toString(),
   );
 
-  /// The task's details, with the way to its own tree.
-  Future<void> _open(DeadlineItem item) async {
-    RoadmapNodeRead? read;
-    final done = await guardWrite(context, () async {
-      read = await context.read<Session>().api.readRoadmapNode(item.id);
-    });
-    if (!done || !mounted) return;
-    final node = read!.node;
-    await showRoadmapNodeDetail(
-      context,
-      node,
-      inheritedOwner: roadmapInheritedOwner(
-        [node],
-        node,
-        above: read!.ancestors,
-        names: {?item.inChargeId: item.inCharge},
-      ),
-      onReload: _load,
-      onFocus: () => context.go(
-        '/projects/${item.projectId}/roadmap/${item.id}?view=canvas',
-      ),
-    );
-  }
+  Future<void> _open(DeadlineItem item) => showTask(
+    context,
+    item.id,
+    names: {?item.inChargeId: item.inCharge},
+    onReload: _load,
+  );
 
   @override
   Widget build(BuildContext context) => AppScaffold(
@@ -129,7 +116,7 @@ class _DeadlinesPageState extends State<DeadlinesPage> {
         ),
       if (asked.isNotEmpty) ...[
         _heading(t('deadline.yourAnswer', {'n': asked.length})),
-        for (final i in asked) _row(i, answer: true),
+        DeadlineAnswers(items: asked, onOpen: _open, onAnswered: _load),
       ],
       ..._groups(rest, t),
     ];
@@ -235,11 +222,10 @@ class _DeadlinesPageState extends State<DeadlinesPage> {
     ];
   }
 
-  Widget _row(DeadlineItem item, {bool answer = false}) => DeadlineRow(
-    key: ValueKey((item.id, answer)),
+  Widget _row(DeadlineItem item) => DeadlineRow(
+    key: ValueKey(item.id),
     item: item,
     onOpen: () => _open(item),
-    onAnswered: answer ? (_) => _load() : null,
   );
 }
 
@@ -312,7 +298,7 @@ class DeadlineRow extends StatelessWidget {
         if (onAnswered case final onAnswered? when agreement != null)
           Padding(
             padding: const EdgeInsets.only(
-              left: Cobalt.space8,
+              left: 10 + Cobalt.space3, // the mark and its gap
               bottom: Cobalt.space3,
             ),
             child: DeadlineAnswer(

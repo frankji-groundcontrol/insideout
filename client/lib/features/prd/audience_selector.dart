@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../theme/block_button.dart';
 import '../../theme/cobalt.dart';
 
+/// The readers a PRD is written for, in the order every page shows them.
+const versionAudiences = ['decision', 'management', 'delivery', 'validation'];
+
 /// The audience switcher shared by the Versions stack and the Audience view —
 /// [BlockChoice] blocks on the one selection grammar, never Material
 /// `ChoiceChip` ripples.

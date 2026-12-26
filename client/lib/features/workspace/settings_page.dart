@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../app.dart';
+import '../../chrome/loop_focus.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
@@ -13,10 +14,11 @@ import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
-import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
+import 'member_card.dart';
 import 'time_zone_card.dart';
 import 'workspace_invite_card.dart';
+import 'workspace_questions.dart';
 
 /// A settings form reads as a document, not a dashboard — the column stays
 /// narrower than the content cap.
@@ -92,28 +94,33 @@ class _SettingsPageState extends State<SettingsPage> {
     if (done && mounted) await _reload();
   }
 
-  Future<void> _delete() async {
-    final t = context.read<Appearance>().t;
-    final ok = await showBlockConfirm(
-      context: context,
-      title: t('workspace.deleteWorkspace'),
-      message: t('workspace.deleteWorkspaceConfirm'),
-      confirmText: t('common.delete'),
-      danger: true,
-    );
-    if (!ok || !mounted) return;
+  void _goHome() {
+    context.read<LoopFocus>().forgetWorkspace(widget.workspaceId);
+    context.go('/dashboard');
+  }
+
+  Future<void> _delete(Workspace ws) async {
+    if (!await askDeletion(context, ws) || !mounted) return;
     final done = await guardWrite(
       context,
       () => context.read<Session>().api.deleteWorkspace(widget.workspaceId),
     );
-    if (done && mounted) context.go('/dashboard');
+    if (done && mounted) _goHome();
   }
 
-  Future<void> _memberAction(WorkspaceMember m, String value) async {
+  Future<void> _memberAction(
+    Workspace ws,
+    WorkspaceMember m,
+    String value,
+  ) async {
     final api = context.read<Session>().api;
     final leaving = value == 'remove' && _self(m);
-    if (value == 'owner' && !await _confirmHandOver(m)) return;
-    if (!mounted) return;
+    final ok = await switch (value) {
+      'owner' => _confirmHandOver(m),
+      'remove' => askRemoval(context, ws, m, leaving: leaving),
+      _ => Future.value(true),
+    };
+    if (!ok || !mounted) return;
     final done = await guardWrite(
       context,
       () => switch (value) {
@@ -124,8 +131,24 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (!done || !mounted) return;
     // Someone who left can no longer read this page.
-    if (leaving) return context.go('/dashboard');
+    if (leaving) return _goHome();
     await _reload();
+  }
+
+  Future<void> _newCode() async {
+    final t = context.read<Appearance>().t;
+    final ok = await showBlockConfirm(
+      context: context,
+      title: t('workspace.newCodeTitle'),
+      message: t('workspace.newCodeConfirm'),
+      confirmText: t('workspace.newCode'),
+    );
+    if (!ok || !mounted) return;
+    final done = await guardWrite(
+      context,
+      () => context.read<Session>().api.renewWorkspaceCode(widget.workspaceId),
+    );
+    if (done && mounted) await _reload();
   }
 
   Future<bool> _confirmHandOver(WorkspaceMember m) {
@@ -146,6 +169,8 @@ class _SettingsPageState extends State<SettingsPage> {
         return AppScaffold(
           title: l10n.t('workspace.settingsTitle'),
           paintTitle: true,
+          titleInset: Cobalt.space4,
+          titleWidth: _formColumnWidth,
           body: !snap.hasData
               ? readGate(snap, _reload)
               : Center(
@@ -171,6 +196,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         WorkspaceInviteCard(
                           workspace: snap.data!.ws,
                           showAccountHint: false,
+                          onNewCode: snap.data!.ws.canEdit ? _newCode : null,
                         ),
                         const SizedBox(height: Cobalt.space8),
                         Text(
@@ -179,7 +205,13 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                         const SizedBox(height: Cobalt.space3),
                         for (final m in snap.data!.members) ...[
-                          _memberCard(context, m, snap.data!.ws),
+                          MemberCard(
+                            member: m,
+                            workspace: snap.data!.ws,
+                            self: _self(m),
+                            onAction: (value) =>
+                                _memberAction(snap.data!.ws, m, value),
+                          ),
                           const SizedBox(height: Cobalt.space3),
                         ],
                         const SizedBox(height: Cobalt.space4),
@@ -189,7 +221,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             icon: Icons.delete_outline,
                             variant: BlockButtonVariant.danger,
                             expand: true,
-                            onPressed: _delete,
+                            onPressed: () => _delete(snap.data!.ws),
                           ),
                       ],
                     ),
@@ -234,70 +266,5 @@ class _SettingsPageState extends State<SettingsPage> {
     ];
   }
 
-  /// Member management is an admin's (FE-05).
-  bool _admin(Workspace ws) => ws.myRole == 'admin';
-
   bool _self(WorkspaceMember m) => m.userId == context.read<Session>().user?.id;
-
-  /// A manager manages everyone but the owner, who hands the workspace over
-  /// before leaving; anyone else only leaves (removes themselves).
-  Widget _memberCard(BuildContext context, WorkspaceMember m, Workspace ws) {
-    final self = _self(m);
-    final admin = _admin(ws);
-    final l10n = context.watch<Appearance>();
-    final theme = Theme.of(context);
-    return FieldCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Cobalt.space4,
-        vertical: Cobalt.space3,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(m.username, style: theme.textTheme.titleSmall),
-                Text(
-                  '${m.email} · ${l10n.t('workspace.role.${m.roleKey}')}',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          if (!m.isOwner && (admin || self))
-            PopupMenuButton<String>(
-              tooltip: l10n.t('common.moreActions'),
-              onSelected: (value) => _memberAction(m, value),
-              itemBuilder: (_) => [
-                if (admin) ...[
-                  if (m.role == 'admin')
-                    PopupMenuItem(
-                      value: 'member',
-                      child: Text(l10n.t('workspace.makeMember')),
-                    )
-                  else
-                    PopupMenuItem(
-                      value: 'admin',
-                      child: Text(l10n.t('workspace.makeManager')),
-                    ),
-                  // Only the owner deletes, and only they hand over.
-                  if (ws.canDelete)
-                    PopupMenuItem(
-                      value: 'owner',
-                      child: Text(l10n.t('workspace.handOver')),
-                    ),
-                ],
-                PopupMenuItem(
-                  value: 'remove',
-                  child: Text(
-                    l10n.t(self ? 'workspace.leave' : 'workspace.removeMember'),
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
 }

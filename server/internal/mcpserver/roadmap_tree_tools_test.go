@@ -70,10 +70,6 @@ func TestRoadmapTreeToolsSendTheirRequests(t *testing.T) {
 			treeRequest{"PATCH /roadmap/n1", map[string]any{"deadline": ""}}},
 		{"roadmap_update", `{"node_id":"n1","title":"T","deadline":"","acceptance":""}`,
 			treeRequest{"PATCH /roadmap/n1", map[string]any{"title": "T"}}},
-		// An owner and a completion reason are a human's: the tool takes neither,
-		// so a model that passes them anyway sends nothing the server must refuse.
-		{"roadmap_update", `{"node_id":"n1","title":"T","owner_id":"u2","completion_reason":"why"}`,
-			treeRequest{"PATCH /roadmap/n1", map[string]any{"title": "T"}}},
 		{"roadmap_update", `{"node_id":"n1","title":"T"}`,
 			treeRequest{"PATCH /roadmap/n1", map[string]any{"title": "T"}}},
 		{"idea_update", `{"idea_id":"i1","title":"T","content":""}`, treeRequest{"PATCH /ideas/i1", map[string]any{"title": "T"}}},
@@ -91,13 +87,15 @@ func TestRoadmapTreeToolsSendTheirRequests(t *testing.T) {
 		{"roadmap_glance", `{"node_id":"n1"}`, treeRequest{"GET /roadmap/n1/glance", nil}},
 		{"roadmap_mine", `{"workspace_id":"ws1"}`, treeRequest{"GET /workspaces/ws1/roadmap/mine", nil}},
 		{"roadmap_mine", `{}`, treeRequest{"GET /roadmap/mine", nil}},
+		{"roadmap_mine", `null`, treeRequest{"GET /roadmap/mine", nil}},
+		{"roadmap_mine", `{"workspace_id":null}`, treeRequest{"GET /roadmap/mine", nil}},
 		{"roadmap_assignments", `{"node_id":"n1"}`, treeRequest{"GET /roadmap/n1/assignments", nil}},
 		{"roadmap_list", `{"project_id":"p1","root":"r1"}`, treeRequest{"GET /projects/p1/roadmap?root=r1", nil}},
 		{"roadmap_list", `{"project_id":"p1"}`, treeRequest{"GET /projects/p1/roadmap", nil}},
 		{"progress", `{"project_id":"p1","root":"r1"}`, treeRequest{"GET /projects/p1/roadmap/progress?root=r1", nil}},
 		{"roadmap_check", `{"project_id":"p1","root":"r1"}`, treeRequest{"GET /projects/p1/check?root=r1", nil}},
-		{"roadmap_propose", `{"project_id":"p1","summary":"S","changes":[{"action":"move","taskId":"n1"}]}`,
-			treeRequest{"POST /projects/p1/changes", map[string]any{"summary": "S", "changes": []any{map[string]any{"action": "move", "taskId": "n1"}}}}},
+		{"roadmap_propose", `{"project_id":"p1","summary":"S","changes":[{"action":"move","taskId":"n1","reason":"R","source":{"kind":"said"}}]}`,
+			treeRequest{"POST /projects/p1/changes", map[string]any{"summary": "S", "changes": []any{map[string]any{"action": "move", "taskId": "n1", "reason": "R", "source": map[string]any{"kind": "said"}}}}}},
 		{"workspace_members", `{"workspace_id":"w1"}`, treeRequest{"GET /workspaces/w1/members", nil}},
 		{"roadmap_changes", `{"project_id":"p1"}`, treeRequest{"GET /projects/p1/changes", nil}},
 		{"roadmap_steps", `{"project_id":"p1","root":"r1"}`, treeRequest{"GET /projects/p1/roadmap/steps?root=r1", nil}},
@@ -111,6 +109,25 @@ func TestRoadmapTreeToolsSendTheirRequests(t *testing.T) {
 		}
 		if !reflect.DeepEqual(got, []treeRequest{tc.want}) {
 			t.Errorf("%s %s sent %v, want %v", tc.tool, tc.args, got, tc.want)
+		}
+	}
+}
+
+// What a tool cannot do is an error that sends nothing: an argument it does not
+// have, and an edit with nothing to change. It used to answer as if saved.
+func TestToolsRefuseWhatTheyWouldDrop(t *testing.T) {
+	api, requests := treeRecorder(t)
+	for _, tc := range [][3]string{
+		{"prd_update", `{"prd_id":"p1","content":"lost"}`, "content"},
+		{"prd_update", `{"prd_id":"p1","title":"T","content":"lost"}`, "content"},
+		{"prd_update", `{"prd_id":"p1"}`, "nothing to change"},
+		{"prd_update", `{"prd_id":"p1","sections_json":"{}"}`, "nothing to change"},
+		{"roadmap_move", `{"node_id":"n1"}`, "nothing to change"},
+		{"roadmap_update", `{"node_id":"n1","title":"T","owner_id":"u2","completion_reason":"why"}`, "owner_id"},
+	} {
+		res := drive(t, api.URL, []string{toolCall(1, tc[0], tc[1])})[1].Result
+		if got := requests(); !res.IsError || !strings.Contains(res.Content[0].Text, tc[2]) || len(got) != 0 {
+			t.Errorf("%s %s = %+v and sent %v, want an error naming %q and no request", tc[0], tc[1], res, got, tc[2])
 		}
 	}
 }

@@ -17,12 +17,22 @@ func (c *Client) BuildFromPrd(prdID string) (json.RawMessage, error) {
 	return out, nil
 }
 
+// member is the value under key when raw is an object that has it, as the draft
+// calls answer, else raw itself: a confirm takes either.
+func member(raw json.RawMessage, key string) json.RawMessage {
+	var draft map[string]json.RawMessage
+	if json.Unmarshal(raw, &draft) == nil && draft[key] != nil {
+		return draft[key]
+	}
+	return raw
+}
+
 // ConfirmBuildFromPrd writes a previously drafted tree
 // (POST /prds/{id}/build/confirm). force discards nodes that have evidence or
 // are done or validated, which the server otherwise refuses with 409
 // roadmap_replace_has_history.
 func (c *Client) ConfirmBuildFromPrd(prdID string, tree json.RawMessage, expectedCount int, force bool) (json.RawMessage, error) {
-	body := map[string]any{"tree": json.RawMessage(tree)}
+	body := map[string]any{"tree": member(tree, "tree")}
 	if expectedCount > 0 {
 		body["expectedCount"] = expectedCount
 	}
@@ -50,7 +60,7 @@ func (c *Client) ExpandNode(nodeID string) (json.RawMessage, error) {
 // (POST /roadmap/{id}/expand/confirm).
 func (c *Client) ConfirmExpandNode(nodeID string, children json.RawMessage) (json.RawMessage, error) {
 	var out json.RawMessage
-	body := map[string]any{"children": json.RawMessage(children)}
+	body := map[string]any{"children": member(children, "children")}
 	if err := c.do(http.MethodPost, apiPath("roadmap", nodeID, "expand", "confirm"), body, &out); err != nil {
 		return nil, err
 	}

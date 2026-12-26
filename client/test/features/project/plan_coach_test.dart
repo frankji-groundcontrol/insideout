@@ -240,6 +240,10 @@ void main() {
 
     await page.tap(tester, 'Add “Refunds” at the top');
     expect(_accept(tester).label, 'Accept 1');
+    // Ticked again, it brings back what went with it.
+    await page.tap(tester, 'Add “Refunds” at the top');
+    expect(_accept(tester).label, 'Accept 3');
+    await page.tap(tester, 'Add “Refunds” at the top');
     await page.tap(tester, 'Accept 1');
     expect(page.api.accepted, [2]);
     expect(find.byType(PlanChangeRow), findsNothing);

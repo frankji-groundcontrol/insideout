@@ -18,6 +18,9 @@ const (
 给出 3-6 个子任务：title 简洁（12 字以内）、动词开头、可独立执行；description 一句话说明产出。只通过 submit_subtasks 工具返回。`
 )
 
+// plannerInEnglish ends both English prompts.
+const plannerInEnglish = " Write every title and description in English."
+
 // anthropicRoadmapPlanner plans through the configured model with a forced
 // tool call.
 type anthropicRoadmapPlanner struct {
@@ -33,7 +36,7 @@ func (p *anthropicRoadmapPlanner) PlanMVP(ctx context.Context, locale, prdTitle 
 	system := plannerPlanMVPPromptZH + "\n\n" + dataFenceClause
 	user := "PRD 标题：" + fenceData(prdTitle) + "\n\n各章节内容：\n" + fenceData(formatSectionsForPrompt(sections))
 	if locale == localeEN {
-		system = plannerPlanMVPPromptEN + "\n\n" + dataFenceClause
+		system = plannerPlanMVPPromptEN + plannerInEnglish + "\n\n" + dataFenceClauseEN
 		user = "PRD title: " + fenceData(prdTitle) + "\n\nSection contents:\n" + fenceData(formatSectionsForPrompt(sections))
 	}
 
@@ -57,7 +60,7 @@ func (p *anthropicRoadmapPlanner) ExpandNode(ctx context.Context, locale, projec
 	system := plannerExpandPromptZH + "\n\n" + dataFenceClause
 	user := fmt.Sprintf("项目：%s\n要拆解的节点：%s\n节点说明：%s", fenceData(projectTitle), fenceData(nodeTitle), fenceData(nodeDesc))
 	if locale == localeEN {
-		system = plannerExpandPromptEN + "\n\n" + dataFenceClause
+		system = plannerExpandPromptEN + plannerInEnglish + "\n\n" + dataFenceClauseEN
 		user = fmt.Sprintf("Project: %s\nNode to break down: %s\nNode description: %s", fenceData(projectTitle), fenceData(nodeTitle), fenceData(nodeDesc))
 	}
 

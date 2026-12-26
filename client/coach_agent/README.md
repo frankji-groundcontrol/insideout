@@ -25,10 +25,12 @@ npm run check    # fails when they do not match the source
 | `src/workspace.js` | the shell and which files are kept |
 | `src/context.js` | how much history one model call carries, and the notes on the rest |
 | `src/harness.js` | facts, missing topics, and the gate every draft passes |
+| `src/permission.js` | whether the person asked for the change a draft makes |
 | `src/guide.js`, `src/fields.js` | how to write each section, and what single industries must settle |
 | `src/checks.js`, `src/numbers.js` | checks on a draft that need no model |
 | `src/proof.js` | the second agent that finds the person's words behind each line of a draft |
 | `src/reply.js` | which sentences of an answer are checked, and the mark behind one without backing |
+| `src/asked.js` | which questions the coach has put twice, and keeps to itself from then on |
 | `src/plan_harness.js`, `src/plan_checks.js`, `src/plan_view.js` | on a roadmap: where the plan stands, and the rules a list of suggested changes passes |
 | `src/plan_commands.js`, `src/plan_prompt.js` | the same command and instructions for the project manager |
 | `src/reviewer.js` | the second agent, which reads the finished PRD |

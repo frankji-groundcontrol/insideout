@@ -31,7 +31,7 @@ func TestPrdSectionCap_RefusesAnOversizeSectionAndNamesIt(t *testing.T) {
 		if code != http.StatusBadRequest {
 			t.Fatalf("a %d-character section: status %d, want 400: the save stored it and every coach turn will carry it", n, code)
 		}
-		for _, want := range []string{"background", "10000"} {
+		for _, want := range []string{`"section":"background"`, `"limit":10000`, `"code":"section_too_long"`} {
 			if !strings.Contains(body, want) {
 				t.Errorf("a %d-character section: the answer %q does not name %q", n, body, want)
 			}

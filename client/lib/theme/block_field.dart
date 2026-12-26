@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'block_focus.dart';
@@ -59,6 +61,30 @@ class _BlockFieldState extends State<BlockField> {
 
   void _toggleReveal() => setState(() => _revealed = !_revealed);
 
+  /// Enter drops the cursor; it comes back, so a refusal can be typed over.
+  /// Holding on to it instead loses the browser's own focus.
+  void _submit(String text, FocusNode? node) {
+    widget.onSubmitted!(text);
+    if ((widget.textInputAction ?? TextInputAction.done) !=
+        TextInputAction.done) {
+      return;
+    }
+    // The browser needs to see it leave before it can come back.
+    _back?.cancel();
+    _back = Timer(const Duration(milliseconds: 100), () {
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      if (FocusScope.of(context).focusedChild == null) node?.requestFocus();
+    });
+  }
+
+  Timer? _back;
+
+  @override
+  void dispose() {
+    _back?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = Cobalt.of(context);
@@ -98,7 +124,9 @@ class _BlockFieldState extends State<BlockField> {
                 autofocus: widget.autofocus,
                 maxLength: widget.maxLength,
                 onChanged: widget.onChanged,
-                onSubmitted: widget.onSubmitted,
+                onSubmitted: widget.onSubmitted == null
+                    ? null
+                    : (text) => _submit(text, node),
                 style: _inputStyle(palette),
                 decoration: decoration,
               ),
@@ -176,6 +204,7 @@ class BlockTextarea extends StatelessWidget {
     this.enabled = true,
     this.minLines = 2,
     this.maxLines = 6,
+    this.maxLength,
     this.onChanged,
   });
 
@@ -187,6 +216,7 @@ class BlockTextarea extends StatelessWidget {
   final bool enabled;
   final int minLines;
   final int maxLines;
+  final int? maxLength;
   final ValueChanged<String>? onChanged;
 
   @override
@@ -205,6 +235,7 @@ class BlockTextarea extends StatelessWidget {
           enabled: enabled,
           minLines: minLines,
           maxLines: maxLines,
+          maxLength: maxLength,
           onChanged: onChanged,
           style: _inputStyle(palette),
           decoration: InputDecoration(

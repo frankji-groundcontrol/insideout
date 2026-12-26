@@ -9,6 +9,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/cobalt_theme.dart';
 import '../../theme/field_card.dart';
+import '../project/project_update_text.dart';
 import 'dashboard_data.dart';
 
 /// Unified ledger card merging project updates, PRDs, and ideas newest-first,
@@ -59,6 +60,8 @@ class _HomeHistorySectionState extends State<HomeHistorySection> {
         const SizedBox(height: Cobalt.space3),
         if (!summary.loaded)
           const BlockLoading()
+        else if (summary.history.isEmpty && summary.failed.isNotEmpty)
+          Text(l10n.t('home.partialEmpty'))
         else if (summary.history.isEmpty)
           BlockEmpty(
             icon: Icons.history,
@@ -75,6 +78,8 @@ class _HomeHistorySectionState extends State<HomeHistorySection> {
                 thumbVisibility: true,
                 child: ListView.separated(
                   controller: _scroll,
+                  // Else it keeps room for the bottom bar, as a page does.
+                  padding: EdgeInsets.zero,
                   shrinkWrap: true,
                   primary: false,
                   itemCount: summary.history.length,
@@ -160,7 +165,11 @@ class _HistoryRow extends StatelessWidget {
                   child: Text(
                     [
                       if (showWorkspace) item.workspaceTitle,
-                      if (item.detail.isNotEmpty) item.detail,
+                      if (item.author.isNotEmpty) item.author,
+                      if (item.detail.isNotEmpty)
+                        item.kind == HistoryKind.update
+                            ? updateText(item.detail, l10n.t)
+                            : item.detail,
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

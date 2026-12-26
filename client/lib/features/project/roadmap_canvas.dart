@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -103,6 +105,9 @@ class _RoadmapCanvasState extends State<RoadmapCanvas> {
   final _view = TransformationController();
   final _flowKey = GlobalKey();
   final _keys = <String, GlobalKey>{};
+
+  /// The dock's room, the coach's button (56) and the zoom block (150).
+  static const _shortView = ProductDock.clearance + 56 + 150;
   var _viewport = Size.zero;
   var _placed = false;
 
@@ -157,6 +162,9 @@ class _RoadmapCanvasState extends State<RoadmapCanvas> {
             ? ProductDock.height + MediaQuery.paddingOf(context).bottom
             : 0.0;
         _viewport = Size(box.maxWidth, box.maxHeight - dock);
+        // On a short view the coach's button, at the right above the dock,
+        // reaches up to the zoom block, which then goes to the left.
+        final short = widget.docked && box.maxHeight < _shortView;
         return Stack(
           children: [
             Positioned.fill(
@@ -171,7 +179,8 @@ class _RoadmapCanvasState extends State<RoadmapCanvas> {
             ),
             Positioned(
               top: Cobalt.space3,
-              right: Cobalt.space3,
+              left: short ? Cobalt.space3 : null,
+              right: short ? null : Cobalt.space3,
               child: RoadmapZoomControls(
                 onZoomIn: () => _zoom(1.25),
                 onZoomOut: () => _zoom(0.8),

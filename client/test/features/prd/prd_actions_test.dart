@@ -46,7 +46,8 @@ class _RecordingApi extends ApiClient {
     id: 'prd-1',
     workspaceId: 'ws-1',
     title: 'Ship a thing',
-    sections: const {},
+    // None is empty, so sending it for review asks nothing.
+    sections: {for (final key in prdSectionKeys) key: 'text'},
     status: status,
     currentRevision: 1,
     updatedAt: '2026-10-05T00:00:00Z',
@@ -85,15 +86,15 @@ class _RecordingApi extends ApiClient {
   }
 
   @override
-  Future<Prd> updatePrdStatus(String id, String status) async {
-    calls.add(postPrdStatus(id, status));
+  Future<Prd> updatePrdStatus(String id, String status, [String? at]) async {
+    calls.add(postPrdStatus(id, status, at));
     return _prd(status: 'approved');
   }
 
   // The server's draft: nothing is written, the tree comes back to be sent on.
   @override
-  Future<Map<String, dynamic>> buildFromPrd(String id) async {
-    calls.add(postPrdBuild(id));
+  Future<Map<String, dynamic>> buildFromPrd(String id, String locale) async {
+    calls.add(postPrdBuild(id, locale));
     if (buildError != null) throw buildError!;
     return {'tree': _tree};
   }
@@ -182,7 +183,7 @@ void main() {
     expect(api.calls[0].path, '/prds/prd-1/status');
     expect(api.calls[0].body, {'status': 'reviewing'});
     expect(api.calls[1].method, 'POST');
-    expect(api.calls[1].path, '/prds/prd-1/build');
+    expect(api.calls[1].path, '/prds/prd-1/build?locale=en-US');
     expect(api.calls[1].body, isNull);
     expect(api.calls[2].method, 'POST');
     expect(api.calls[2].path, '/prds/prd-1/build/confirm');
@@ -270,7 +271,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Cancel').last);
     await tester.pumpAndSettle();
 
     expect(api.calls, hasLength(3), reason: 'no second confirm');
@@ -292,14 +293,14 @@ void main() {
     await tester.pump();
 
     expect(
-      find.text('Save failed — Server hiccup — try again'),
+      find.text('No roadmap was drafted — Server hiccup — try again'),
       findsOneWidget,
     );
     expect(_path(router), '/prd/prd-1');
     expect(api.calls.any((c) => c.path.endsWith('/confirm')), isFalse);
   });
 
-  testWidgets('failing confirm shows the error SnackBar and stays on the PRD', (
+  testWidgets('a failing confirm keeps the draft open and says why', (
     tester,
   ) async {
     final api = _RecordingApi(
@@ -315,11 +316,12 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(
-      find.text('Save failed — Server hiccup — try again'),
-      findsOneWidget,
-    );
-    expect(_path(router), '/prd/prd-1');
+    // The draft cost a model call: it is there to be applied again.
+    expect(find.text('Server hiccup — try again'), findsOneWidget);
+    expect(find.text('Scope'), findsOneWidget);
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(_path(router), '/projects/proj-1/roadmap');
   });
 
   // Register 4.1: a failing save must surface the localized error and keep
@@ -331,6 +333,7 @@ void main() {
     await _pumpPrd(tester, api);
 
     await tester.enterText(find.byType(TextField).first, 'Ship it now');
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pump();
     await tester.pump();

@@ -98,6 +98,8 @@ func runReadCommand(cmd string, rest []string) (bool, int) {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	api := apiFlag(fs)
 	if err := fs.Parse(rest); err != nil {
+		id := map[string]string{"projects": " <workspace-id>", "prd": " <prd-id>"}
+		fmt.Fprintln(os.Stderr, "usage: insideout "+cmd+id[cmd])
 		return true, 2
 	}
 	c := clientFromFlag(*api)

@@ -29,7 +29,7 @@ later migrations:
 | `acceptance` | The sentence that says what done means | `20261005120000_roadmap_acceptance_owner.sql:7` |
 | `owner_user_id` | The one human owner, nullable, `ON DELETE SET NULL` | `20261005120000_roadmap_acceptance_owner.sql:8` |
 | `validation_reason`, `validated_by`, `validated_at` | The human validation milestone | `20261011140000_roadmap_validation.sql:24-29` |
-| `completion_reason` | The override sentence for done without evidence | `20261020150000_roadmap_completion_reason.sql:6-7` |
+| `completion_reason` | The person's reason for done without evidence, in any words | `20261020150000_roadmap_completion_reason.sql:6-7` |
 
 The store selects every column except `meta`
 (`server/internal/store/roadmap.go`). Evidence rows hang off a node in
@@ -97,7 +97,7 @@ store's predicates live in `server/internal/store/authz.go`:
 | Break a node down (expand and its confirm) | `requireNodeWriter` on the node; the draft route refuses before the planner runs. The steps take over the node's PRD link |
 | Add a validation observation | `requireNodeWriter` on the node |
 | Validate a node | `requirePlanWriter` |
-| Replace the whole tree (Build) | `requirePlanWriter` |
+| Replace the whole tree (Build) | `requirePlanWriter`; before a project is linked, the PRD's author or a workspace admin. The draft route refuses the others before the planner runs |
 | File an agent proposal about no node | `requirePlanWriter` (project-level writes) |
 | File an agent proposal about a node (`nodeId`) | `requireNodeWriter` on that node, which must be in the project (owner decision 7); a root-scoped agent token must name a node inside its root |
 | Decide a proposal, apply proposal items | `requirePlanWriter` |
@@ -136,9 +136,9 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `GET /api/v1/projects/{pid}/roadmap/steps` | One level in dependency order (see Steps below); `?root={nid}` opens that node | `server/internal/api/roadmap_steps.go`, `server/internal/roadmaptime/steps.go` |
 | `GET /api/v1/roadmap/{nid}` | One node: `{node, ancestors: [{id, title, ownerId}] root first, projectId, projectName}` (`ownerId` is a user id or null, so a client sees that the caller owns the opened tree through an ancestor; `mine` ancestors carry it too); 404 when not visible | `server/internal/api/roadmap_read.go` |
 | `POST /api/v1/projects/{pid}/roadmap` | Create a node | `server/internal/api/roadmap.go` |
-| `PATCH /api/v1/roadmap/{nid}` | Edit fields, status and owner | `server/internal/api/roadmap.go` |
-| `POST /api/v1/roadmap/{nid}/move` | Re-parent or reorder | `server/internal/api/roadmap_move.go` |
-| `DELETE /api/v1/roadmap/{nid}` | Delete with subtree; 409 `roadmap_delete_has_history` with the counts unless `?force=true` (the CLI: `roadmap delete --force`) | `server/internal/api/roadmap.go`, `server/internal/store/roadmap_delete.go` |
+| `PATCH /api/v1/roadmap/{nid}` | Edit fields, status and owner. `base: {title, description, acceptance}`, optional, says what a written text was based on: when somebody else changed that text since, nothing is written (409 `node_changed`). The web sends it for each text it writes; the CLI and MCP do not | `server/internal/api/roadmap.go` |
+| `POST /api/v1/roadmap/{nid}/move` | Re-parent or reorder; a `position` past the last sibling is the place right after it | `server/internal/api/roadmap_move.go` |
+| `DELETE /api/v1/roadmap/{nid}` | Delete with subtree; 409 `roadmap_delete_has_history` with the counts unless `?force=true` (the CLI: `roadmap delete --force`) | `server/internal/api/roadmap_delete.go`, `server/internal/store/roadmap_delete.go` |
 | `POST /api/v1/roadmap/{nid}/delegate`, `/handback` | Hand a node to a member (400 for a non-member), hand it back | `server/internal/api/roadmap_delegation.go` |
 | `GET /api/v1/roadmap/{nid}/assignments` | The node's owner history, newest first | `server/internal/api/roadmap_delegation.go` |
 | `POST /api/v1/roadmap/{nid}/dependencies`, `DELETE .../dependencies/{did}` | Make a node wait on another, or stop it (see Dependencies below) | `server/internal/api/roadmap_dependencies.go` |
@@ -155,8 +155,8 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `POST /api/v1/changes/{id}/decision` and `/undo` | Make the ticked changes `{accept: [0, 2]}`, or take them back; human-only | `server/internal/api/roadmap_changes.go` |
 | `GET`, `POST /api/v1/roadmap/{nid}/evidence` | Read evidence, add an observation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/roadmap/{nid}/validate` | Human validation | `server/internal/api/roadmap_validation.go` |
-| `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
-| `POST /api/v1/roadmap/{nid}/expand` and `/confirm` | Break a node down | `server/internal/api/roadmap_ai.go` |
+| `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only; `?locale=` is its language, else that of the caller's coach chats) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
+| `POST /api/v1/roadmap/{nid}/expand` and `/confirm` | Break a node down; `locale` in the draft request sets its language, else the PRD chat's, else the task's own text | `server/internal/api/roadmap_expand.go` |
 | `GET /api/v1/agent/context` | Agent briefing; with no focus it opens on what the caller is in charge of (see Agent context focus below) | `server/internal/api/agent_routes.go`, `server/internal/api/agent_context_charge.go` |
 
 Every node view carries `dependsOn` (see Dependencies below), `canWrite`, the
@@ -205,7 +205,9 @@ The store (`server/internal/store/roadmap_dependencies.go`) adds and removes a
 link behind the per-project advisory lock and pings the progress streams. It
 refuses a link between a node and its own ancestor or descendant (the tree
 already says that, `ErrDependencyInTree`) and one that closes a cycle of
-waiting (`ErrDependencyCycle`); re-adding an existing link is no change. The
+waiting (`ErrDependencyCycle`), also through sub-tasks: a node is finished only
+once those below it are, so waiting on the parent of a node that waits on you is
+a cycle (`20270105130000_dependency_through_subtasks.sql`); re-adding an existing link is no change. The
 writer of the waiting node decides; any node of the project the caller can see
 may be waited on.
 
@@ -347,7 +349,8 @@ the one the project was built from), `{kind: "task", taskId}` or `{kind: "said",
   looked up when the list comes with the `conversationId` of a chat of its person: words they did
   not write there are refused, and the source is stored as `checked`. Without a chat it cannot be
   checked, and the web says "your agent quotes you".
-- **Decided once**, all accepted changes or none of them. `change_stale`: a task was changed since
+- **Decided once**, all accepted changes or none of them. A place the list does not have answers
+  400 `change_place` and leaves the list open. `change_stale`: a task was changed since
   the list was made. `change_ref`: the change needs an added task that was not accepted.
 - **Undone** last change first, while no touched task has changed and no work has gathered on an
   added one (`change_stale`). An edit's undo brings back where the date stood, agreement included.
@@ -371,7 +374,7 @@ Each person sees what they are in charge of at the first glance (owner,
   gets Matching and Chat, Sam his three branches and leaves
   (`server/internal/store/roadmap_mine.go`).
 - **First glance.** Each `mine` root carries `workspaceId`, `now` (the
-  in-progress dated leaves at or below it, as Progress picks its Now, earliest
+  in-progress dated nodes at or below it, as Progress picks its Now, earliest
   deadline first, each a Progress item with `pressure`, `ownerName` and
   `waitsOn`), `waitsOn` (unfinished nodes outside the root that unfinished
   work inside waits on) and `blocking` (unfinished nodes outside that wait on
@@ -389,8 +392,10 @@ Each person sees what they are in charge of at the first glance (owner,
   answers any visible node with `inCharge {userId, name, via, projectOwner}`:
   the node's owner, else the nearest owned ancestor's owner with `via`
   `{id, title}` naming that ancestor, else the project owner with
-  `projectOwner: true`, `null` only when none exists; `now`, `waitsOn` and
-  `blocking` mean what they mean on a `mine` root, for the node's subtree.
+  `projectOwner: true`, `null` only when none exists; `waitsOn` and
+  `blocking` mean what they mean on a `mine` root, for the node's subtree. Its
+  `now` also holds every other unfinished node there, itself included, that is
+  late or due within a week (`roadmaptime.Glance`).
   On Spark, Profile builder answers Priya via Onboarding & profiles and Spark
   MVP answers Maya as project owner. The Go client's `RoadmapGlance`, the CLI
   `roadmap glance <node>` and MCP `roadmap_glance` read it
@@ -398,6 +403,7 @@ Each person sees what they are in charge of at the first glance (owner,
 - **Narrow first.** Lists across workspaces (`mine`, `/deadlines`) take only nodes of
   `insideout._my_project_ids()`. The read policy cannot use an index: alone, it would weigh
   every task in the database.
+- **Now order.** Now is sorted by deadline, so late work leads.
 - **Next order.** Every Progress item carries `waitsOn`, the unfinished nodes
   it waits on as `{id, title}`, omitted when none. Next puts the ready items
   (nothing unfinished to wait on) before the waiting ones, each group by
@@ -412,7 +418,10 @@ Each person sees what they are in charge of at the first glance (owner,
   another project answers 404. `?pending=true` keeps the agent proposals
   with no decision yet, and only for a caller who may decide them (a plan
   writer); anyone else gets an empty page. Both combine with `before` and
-  `limit` (`server/internal/store/project_updates.go`).
+  `limit` (`server/internal/store/project_updates.go`). Each row has
+  `authorName`, and `toName` when it is about a handover. The server writes
+  these sentences in English; `client/lib/features/project/project_update_text.dart`
+  words them in the reader's language, so a changed sentence changes there too.
 
 ### Agent context focus
 
@@ -563,7 +572,8 @@ root node, and the history guard on a subtree delete; on the Go client, the
 CLI and MCP, owner and acceptance edits, the subtree root, the node and `mine`
 reads, delegation, its history and the member list. On the web: the
 `/projects/:id/roadmap/:nodeId` route with its breadcrumb, a card tap that
-opens a branch as its tree (a leaf opens its read-only detail), the "Open as
+opens a node window (a task without sub-tasks shows its details there, with
+Edit and Add sub-task; `roadmap_page_task.dart`), the "Open as
 tree", "Details", "Delegate to…" and "Hand back" menu items, and write items
 shown only where `canWrite` (and, for move, delete, delegate and validate, the
 plan-writer or parent rule) says they succeed

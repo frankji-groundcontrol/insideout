@@ -63,6 +63,15 @@ func (s *Server) conversationLocale(ctx context.Context, userID, prdID uuid.UUID
 	return locale
 }
 
+// requestLocale is the language a draft is asked for (?locale=, the app's), or
+// what fallback finds when the request names none.
+func requestLocale(r *http.Request, fallback func() string) string {
+	if tag := r.URL.Query().Get("locale"); tag != "" {
+		return store.NormalizeLocale(tag)
+	}
+	return fallback()
+}
+
 func (s *Server) registerRoadmapAIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/prds/{pid}/build", s.requireAuth(s.handleBuildFromPrd))
 	mux.HandleFunc("POST /api/v1/prds/{pid}/build/confirm", s.requireAuth(s.handleConfirmBuildFromPrd))
@@ -86,7 +95,7 @@ func (s *Server) handleBuildFromPrd(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prd, ok := s.loadBuildablePrd(w, r, userID, prdID)
-	if !ok {
+	if !ok || !s.mayBuildPrd(w, r, userID, prd) {
 		return
 	}
 
@@ -99,7 +108,8 @@ func (s *Server) handleBuildFromPrd(w http.ResponseWriter, r *http.Request) {
 	// errPlannerUnwound instead of staying "running".
 	planErr := errPlannerUnwound
 	defer func() { done(planErr) }()
-	tree, err := s.planner.PlanMVP(r.Context(), s.conversationLocale(r.Context(), userID, prdID), prd.Title, prd.Sections)
+	locale := requestLocale(r, func() string { return s.conversationLocale(r.Context(), userID, prdID) })
+	tree, err := s.planner.PlanMVP(r.Context(), locale, prd.Title, prd.Sections)
 	planErr = err
 	if err != nil {
 		s.log.Error("plan mvp", "error", err)
@@ -172,7 +182,7 @@ func (s *Server) handleConfirmBuildFromPrd(w http.ResponseWriter, r *http.Reques
 	}
 	if err != nil {
 		s.writeStoreError(w, "replace roadmap tree", err, errMsgs{
-			store.ErrForbidden: "only the project owner or a workspace admin can change the roadmap",
+			store.ErrForbidden: planReplaceDenied,
 		})
 		return
 	}
@@ -180,139 +190,13 @@ func (s *Server) handleConfirmBuildFromPrd(w http.ResponseWriter, r *http.Reques
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"projectId": project.ID.String(), "nodeCount": count})
 }
 
+type expandRequest struct {
+	// Locale is the language to draft in ('en-US', 'zh-CN', ...); a caller that
+	// leaves it out gets the language of the PRD's chat, else the task's own.
+	Locale string `json:"locale"`
+}
+
 type expandDraftView struct {
 	Title       string `json:"title"`
 	Description string `json:"description,omitempty"`
-}
-
-// handleExpandNode drafts subtasks for one roadmap node. It does not write
-// them; the caller confirms with handleConfirmExpandNode.
-func (s *Server) handleExpandNode(w http.ResponseWriter, r *http.Request) {
-	userID, _ := UserID(r.Context())
-	nid, ok := pathUUID(w, r, "nid")
-	if !ok || s.agentRootRefuses(w, r, &nid) {
-		return
-	}
-	if s.planner == nil {
-		httpx.WriteError(w, http.StatusServiceUnavailable, "roadmap planner is not configured", "", nil)
-		return
-	}
-
-	node, err := s.store.GetRoadmapNode(r.Context(), userID, nid)
-	if err != nil {
-		s.writeStoreError(w, "get roadmap node", err, errMsgs{store.ErrNotFound: "node not found"})
-		return
-	}
-	// Refuse before the planner runs: a draft the caller could never confirm
-	// would only spend a model call (rv5-TREEX-07).
-	if !node.CanWrite {
-		httpx.WriteError(w, http.StatusForbidden, nodeWriteDenied, "", nil)
-		return
-	}
-
-	project, err := s.store.GetProjectForMember(r.Context(), node.ProjectID, userID)
-	if err != nil {
-		s.writeStoreError(w, "get project for expand", err, nil)
-		return
-	}
-
-	done, ok := s.admitAI(w, r, project.WorkspaceID, userID, "roadmap:expand")
-	if !ok {
-		return
-	}
-	// Same deferred-done shape as the build handler: a panicking planner
-	// still releases the permit and fails the run.
-	expandErr := errPlannerUnwound
-	defer func() { done(expandErr) }()
-	// A node's language follows the PRD its project was built from: the
-	// conversation that coached that PRD chose it. A project with no PRD
-	// behind it (never built) has no conversation, so zh — the planner's
-	// long-standing only language.
-	locale := store.LocaleZH
-	if prdID, err := s.store.PrdIDForProject(r.Context(), userID, project.ID); err == nil {
-		locale = s.conversationLocale(r.Context(), userID, prdID)
-	}
-	children, err := s.planner.ExpandNode(r.Context(), locale, project.Title, node.Title, node.Description)
-	expandErr = err
-	// A fallback-served expand answers with the planner's built-in template
-	// but still reports the provider error: done must count the failure for
-	// the breaker, and the HTTP answer stays the template.
-	var fromTemplate templateExpandDraft
-	if errors.As(err, &fromTemplate) {
-		children = fromTemplate.TemplateDraft()
-	}
-	if err != nil && fromTemplate == nil {
-		s.log.Error("expand node", "error", err)
-		httpx.WriteError(w, http.StatusInternalServerError, "internal error", "", nil)
-		return
-	}
-
-	views := make([]expandDraftView, len(children))
-	for i, c := range children {
-		views[i] = expandDraftView{Title: c.Title, Description: c.Description}
-	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"children": views})
-}
-
-type confirmExpandRequest struct {
-	Children []expandDraftView `json:"children"`
-}
-
-// handleConfirmExpandNode writes subtasks the caller already drafted.
-func (s *Server) handleConfirmExpandNode(w http.ResponseWriter, r *http.Request) {
-	userID, _ := UserID(r.Context())
-	nid, ok := pathUUID(w, r, "nid")
-	if !ok || s.agentRootRefuses(w, r, &nid) {
-		return
-	}
-
-	var req confirmExpandRequest
-	if err := httpx.DecodeJSON(r, &req); err != nil && !errors.Is(err, io.EOF) {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
-		return
-	}
-	if len(req.Children) == 0 {
-		httpx.WriteError(w, http.StatusBadRequest, "drafted subtasks are required", "", nil)
-		return
-	}
-	// The planner's own bounds (40 subtasks, 200-character titles), so no honest
-	// draft is refused, and the 2000 the other free-text fields carry. Counted in
-	// characters, like every cap (COMP-01).
-	const maxChildren, maxTitle, maxDescription = 40, 200, 2000
-	if len(req.Children) > maxChildren {
-		httpx.WriteError(w, http.StatusBadRequest, "too many drafted subtasks (max 40)", "", nil)
-		return
-	}
-
-	children := make([]store.RoadmapPlanNode, len(req.Children))
-	for i, c := range req.Children {
-		if c.Title == "" {
-			httpx.WriteError(w, http.StatusBadRequest, "each drafted subtask needs a title", "", nil)
-			return
-		}
-		if tooLong(c.Title, maxTitle) {
-			httpx.WriteError(w, http.StatusBadRequest, "a drafted subtask title is too long (max 200 characters)", "", nil)
-			return
-		}
-		if tooLong(c.Description, maxDescription) {
-			httpx.WriteError(w, http.StatusBadRequest, "a drafted subtask description is too long (max 2000 characters)", "", nil)
-			return
-		}
-		children[i] = store.RoadmapPlanNode{Title: c.Title, Description: c.Description}
-	}
-
-	created, err := s.store.ExpandRoadmapNode(r.Context(), userID, nid, children)
-	if err != nil {
-		s.writeStoreError(w, "expand roadmap node", err, errMsgs{
-			store.ErrNotFound:  "node not found",
-			store.ErrForbidden: nodeWriteDenied,
-		})
-		return
-	}
-	now := s.now()
-	views := make([]roadmapNodeView, len(created))
-	for i, n := range created {
-		views[i] = roadmapNodeResponse(n, now)
-	}
-	httpx.WriteJSON(w, http.StatusCreated, views)
 }

@@ -10,6 +10,7 @@ import '../../theme/block_field.dart';
 import '../../theme/block_focus.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_icon_button.dart';
+import '../../theme/block_menu_item.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
@@ -39,6 +40,8 @@ class CoachHistory extends StatefulWidget {
 
   /// False when the chat could not be opened.
   final Future<bool> Function(Conversation chat) onOpen;
+
+  /// Throws when the name was not saved.
   final Future<void> Function(String id, String title) onRename;
   final Future<void> Function(String id) onDelete;
   final VoidCallback onBack;
@@ -94,13 +97,20 @@ class _CoachHistoryState extends State<CoachHistory> {
       context: context,
       title: t('coach.renameChat'),
       confirmLabel: t('common.save'),
-      fields: [BlockFormField(label: t('coach.chatName'), initial: chat.title)],
+      fields: [
+        BlockFormField(
+          label: t('coach.chatName'),
+          initial: chat.title,
+          maxLength: 120, // the server's limit
+        ),
+      ],
+      onSubmit: (values) async {
+        final title = values.single.trim();
+        // Unchanged is no name of their own: it may be the first message.
+        if (title != chat.title) await widget.onRename(chat.id, title);
+      },
     );
-    final title = values?.single.trim();
-    // Unchanged is no name of their own: it may be the first message.
-    if (title == null || title == chat.title) return;
-    await widget.onRename(chat.id, title);
-    _reload();
+    if (values != null) _reload();
   }
 
   Future<void> _delete(Conversation chat) async {
@@ -275,11 +285,11 @@ class _ChatRow extends StatelessWidget {
             tooltip: t('coach.chatMenu'),
             onSelected: (act) => act(),
             itemBuilder: (_) => [
-              PopupMenuItem(
+              BlockMenuItem(
                 value: onRename,
                 child: Text(t('coach.renameChat')),
               ),
-              PopupMenuItem(
+              BlockMenuItem(
                 value: onDelete,
                 enabled: onDelete != null,
                 child: Text(t('coach.deleteChat')),

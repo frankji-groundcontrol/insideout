@@ -37,11 +37,52 @@ void main() {
     );
     expect(
       authRedirect(ready: true, signedIn: false, location: '/workspace/1'),
-      '/login',
+      '/login?from=%2Fworkspace%2F1',
     );
     expect(
       authRedirect(ready: true, signedIn: false, location: '/prd/1'),
+      '/login?from=%2Fprd%2F1',
+    );
+  });
+
+  test('the page asked for opens after signing in, its query included', () {
+    final login = authRedirect(
+      ready: true,
+      signedIn: false,
+      location: '/projects/p/roadmap?view=bands&ask=1',
+    );
+    expect(
+      authRedirect(ready: true, signedIn: true, location: login!),
+      '/projects/p/roadmap?view=bands&ask=1',
+    );
+  });
+
+  test('only a page of this app is taken as the way back', () {
+    for (final from in [
+      'https://evil.example/x',
+      '//evil.example',
+      r'/\evil.example',
+      'javascript:alert(1)',
+      'dashboard',
+      '',
       '/login',
+      '/magic-link',
+    ]) {
+      final at = Uri(path: '/login', queryParameters: {'from': from});
+      expect(afterSignIn(at), '/dashboard', reason: from);
+    }
+    expect(afterSignIn(null), '/dashboard');
+  });
+
+  test('a login that could not be checked keeps its address', () {
+    expect(
+      authRedirect(
+        ready: true,
+        signedIn: false,
+        unreachable: true,
+        location: '/prd/1',
+      ),
+      isNull,
     );
   });
 

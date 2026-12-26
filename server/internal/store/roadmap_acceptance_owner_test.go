@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -100,8 +101,9 @@ func TestRoadmapOwner_MustBeMember(t *testing.T) {
 	}
 }
 
-// Gap slice 8: status moves only through the documented flow; a jump from
-// pending straight to done is refused.
+// Gap slice 8: status moves only through the documented flow. A task nobody
+// marked as started may go straight to done, under the same rule as any other
+// (pro3); a locked one may not.
 func TestRoadmap_StatusTransitions(t *testing.T) {
 	st := newTestStore(t)
 	ctx := context.Background()
@@ -121,7 +123,21 @@ func TestRoadmap_StatusTransitions(t *testing.T) {
 	}
 
 	if _, err := st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: sptr("done")}); err == nil {
-		t.Fatal("pending → done must be refused")
+		t.Fatal("pending → done without evidence or a reason must be refused")
+	}
+	if _, err := st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: sptr("done"), CompletionReason: sptr("It was already there")}); err != nil {
+		t.Fatalf("pending → done with a reason: %v", err)
+	}
+	for _, back := range []string{"in_progress", "pending", "locked"} {
+		if _, err := st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: &back}); err != nil {
+			t.Fatalf("back to %s: %v", back, err)
+		}
+	}
+	if _, err := st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: sptr("done"), CompletionReason: sptr("Skipped")}); !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("locked → done: err = %v, want ErrInvalidTransition", err)
+	}
+	if _, err := st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: sptr("pending")}); err != nil {
+		t.Fatalf("unlock: %v", err)
 	}
 	moved, err := st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: sptr("in_progress")})
 	if err != nil {

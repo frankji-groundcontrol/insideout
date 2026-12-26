@@ -7,7 +7,7 @@ void main() {
   test('default locale is zh-CN', () {
     expect(defaultLocale, 'zh-CN');
     expect(lookup(defaultLocale, 'login.title'), '登录');
-    expect(lookup(defaultLocale, 'coach.noConversation'), '这份 PRD 还没有关联教练对话。');
+    expect(lookup(defaultLocale, 'coach.start'), '开始教练对话');
   });
 
   test('en-US and zh-CN catalogs share the same keys', () {

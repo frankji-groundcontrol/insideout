@@ -44,8 +44,8 @@ type RoadmapNode struct {
 	ValidationReason string
 	ValidatedBy      *uuid.UUID
 	ValidatedAt      *time.Time
-	// CompletionReason is the one-sentence override for an in_progress →
-	// done move that had no linked evidence ('' when unset).
+	// CompletionReason is the person's word for a move to done that had no
+	// linked evidence ('' when unset).
 	CompletionReason string
 	// Display names resolved by ListRoadmap's LEFT JOIN (never stored on the
 	// row). Single-node reads leave them nil; the canvas re-lists after every
@@ -109,13 +109,25 @@ type RoadmapNodeFields struct {
 	// assigned owner must be a member of the node's workspace.
 	OwnerID    *uuid.UUID
 	ClearOwner bool
-	// CompletionReason records the one-sentence override on in_progress →
-	// done. Nil leaves the column untouched.
+	// Base holds the texts the edit started from. One that is not the stored text
+	// any more refuses the write of its field with ErrNodeChanged.
+	Base NodeTexts
+	// CompletionReason records why a node is done without evidence. Nil leaves the column untouched.
 	CompletionReason *string
 	// PrdSection links the task to a section of PrdID (linkPrdTx); "" unlinks.
 	PrdSection *string
 	PrdID      *uuid.UUID
 }
+
+// NodeTexts are a node's texts as an editor last read them; nil is unknown.
+type NodeTexts struct {
+	Title       *string `json:"title"`
+	Description *string `json:"description"`
+	Acceptance  *string `json:"acceptance"`
+}
+
+// ErrNodeChanged: somebody else changed the same text since the editor read it.
+var ErrNodeChanged = fmt.Errorf("%w: this text was changed since it was read", ErrConflict)
 
 const roadmapNodeColumns = `id, project_id, parent_id, title, description, status, position, deadline, created_at, updated_at, created_by, updated_by, acceptance, owner_user_id, validation_reason, validated_by, validated_at, completion_reason, restricted, prd_id`
 
@@ -216,31 +228,6 @@ func createRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, projectID uuid
 	))
 }
 
-// legalStatusTransitions is the node status machine: the documented flow a
-// leaf may walk. Unchanged status is always allowed; anything else must be
-// listed here or the update is refused. 'validated' is deliberately absent
-// as a target: entering it takes the human confirm in ValidateRoadmapNode
-// (with a reason); leaving it reopens the node like done.
-var legalStatusTransitions = map[string][]string{
-	"locked":      {"pending"},
-	"pending":     {"in_progress", "locked"},
-	"in_progress": {"done", "pending"},
-	"done":        {"in_progress"},
-	"validated":   {"in_progress"},
-}
-
-func statusTransitionAllowed(from, to string) bool {
-	if from == to {
-		return true
-	}
-	for _, next := range legalStatusTransitions[from] {
-		if next == to {
-			return true
-		}
-	}
-	return false
-}
-
 // UpdateRoadmapNode edits a node's content/status. The actor must be a writer
 // of the node (requireNodeWriter); changing its owner takes a manager of the
 // node (requireNodeManager), so a delegate re-delegates below the node they
@@ -326,10 +313,18 @@ func updateRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UU
 		    completion_reason = COALESCE($9, completion_reason),
 		    updated_by = $5
 		WHERE id = $1
+		  -- True unless a text that is written was based on another one.
+		  AND COALESCE(title IN ($10, $2), true)
+		  AND COALESCE(description IN ($11, $3), true)
+		  AND COALESCE(acceptance IN ($12, $6), true)
 		RETURNING `+roadmapNodeColumns,
 		nodeID, f.Title, f.Description, f.Status, actorID, f.Acceptance, f.ClearOwner, f.OwnerID, f.CompletionReason,
+		f.Base.Title, f.Base.Description, f.Base.Acceptance,
 	)
 	written, err := scanRoadmapNode(row)
+	if errors.Is(err, ErrNotFound) && f.Base != (NodeTexts{}) {
+		return ErrNodeChanged
+	}
 	if err != nil {
 		return err
 	}

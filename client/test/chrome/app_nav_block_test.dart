@@ -18,10 +18,7 @@ void main() {
     expect(parentRouteFor('/prd/p1/export'), '/prd/p1');
     expect(parentRouteFor('/prd/p1', workspaceId: 'ws1'), '/workspace/ws1');
     expect(parentRouteFor('/prd/p1'), '/dashboard');
-    expect(
-      parentRouteFor('/projects/pr1/roadmap/n1'),
-      '/projects/pr1/roadmap',
-    );
+    expect(parentRouteFor('/projects/pr1/roadmap/n1'), '/projects/pr1/roadmap');
     expect(parentRouteFor('/projects/pr1/roadmap'), '/projects/pr1');
     expect(
       parentRouteFor('/projects/pr1', workspaceId: 'ws1'),
@@ -33,22 +30,20 @@ void main() {
     expect(parentRouteFor('/profile'), '/dashboard');
   });
 
-  test('LoopFocus notifies on async notify: true without breaking silent', () {
+  test('LoopFocus tells the dock after the build that seeded it', () async {
     final focus = LoopFocus();
     var calls = 0;
     focus.addListener(() => calls++);
 
     focus.rememberWorkspace('ws1');
-    expect(calls, 0);
-
-    focus.rememberWorkspace('ws2', notify: true);
+    focus.rememberProject('pr1', workspaceId: 'ws1');
+    expect(calls, 0, reason: 'a page may do this while it builds');
+    await Future<void>.delayed(Duration.zero);
     expect(calls, 1);
 
-    focus.rememberWorkspace('ws2', notify: true);
-    expect(calls, 1);
-
-    focus.rememberProject('pr1', workspaceId: 'ws2', notify: true);
-    expect(calls, 2);
+    focus.rememberWorkspace('ws1');
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, 1, reason: 'nothing changed');
   });
 
   testWidgets('AppNavBlock hides on /dashboard and goes back on /prd/:id', (
@@ -94,7 +89,10 @@ void main() {
           path: '/workspace/:id',
           builder: (_, s) => Scaffold(
             body: Stack(
-              children: [Text('WS ${s.pathParameters['id']}'), const AppNavBlock()],
+              children: [
+                Text('WS ${s.pathParameters['id']}'),
+                const AppNavBlock(),
+              ],
             ),
           ),
         ),
@@ -102,7 +100,10 @@ void main() {
           path: '/prd/:id',
           builder: (_, s) => Scaffold(
             body: Stack(
-              children: [Text('PRD ${s.pathParameters['id']}'), const AppNavBlock()],
+              children: [
+                Text('PRD ${s.pathParameters['id']}'),
+                const AppNavBlock(),
+              ],
             ),
           ),
         ),

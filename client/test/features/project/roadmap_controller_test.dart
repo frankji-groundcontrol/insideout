@@ -23,6 +23,10 @@ class _ScriptedApi extends ApiClient {
 
   final List<int> progressScript;
   final reads = <String>[];
+
+  /// What the next reads of the tasks answer instead, and the task's name.
+  int? refused;
+  String title = 'n1';
   int progressCalls = 0;
   int presenceCalls = 0;
   void Function(RoadmapProgress)? onProgress;
@@ -30,18 +34,22 @@ class _ScriptedApi extends ApiClient {
   void Function(String, String, double, double)? onCursor;
   final _open = Completer<void>();
 
-  static RoadmapNode node(String id, {String? parentId, String? ownerId}) =>
-      RoadmapNode.fromJson({
-        'id': id,
-        'projectId': 'p1',
-        'parentId': parentId,
-        'title': id,
-        'description': '',
-        'status': 'pending',
-        'position': 0,
-        'ownerId': ownerId,
-        'canWrite': true,
-      });
+  static RoadmapNode node(
+    String id, {
+    String? parentId,
+    String? ownerId,
+    String? title,
+  }) => RoadmapNode.fromJson({
+    'id': id,
+    'projectId': 'p1',
+    'parentId': parentId,
+    'title': title ?? id,
+    'description': '',
+    'status': 'pending',
+    'position': 0,
+    'ownerId': ownerId,
+    'canWrite': true,
+  });
 
   static RoadmapProgress progress(int done) => RoadmapProgress(
     now: const [],
@@ -68,7 +76,8 @@ class _ScriptedApi extends ApiClient {
   @override
   Future<List<RoadmapNode>> listRoadmap(String projectId) async {
     reads.add('tree');
-    return [node('n1')];
+    if (refused != null) throw ApiException('no', status: refused);
+    return [node('n1', title: title)];
   }
 
   @override
@@ -206,7 +215,7 @@ void main() {
 
     expect(api.reads, ['subtree n2']);
     expect((await c.progress).doneCount, 2);
-    expect(api.progressCalls, 0, reason: 'the live reading is project-wide');
+    expect(api.progressCalls, 1, reason: 'it follows the project too');
     expect(c.rootWritable, isTrue);
     expect(c.opened?.ancestors.single.id, 'n1');
     expect(c.names, {'u-dana': 'dana'}, reason: 'an ancestor has an owner');
@@ -217,6 +226,14 @@ void main() {
     expect(c.mine(all, 'u-dana'), same(all));
     // Someone else owns nothing here.
     expect(c.mine(all, 'u-other'), isEmpty);
+
+    // A change anywhere reads the opened tree again; the project's own
+    // reading is not shown for it.
+    api.onProgress!(_ScriptedApi.progress(5));
+    api.onProgress!(_ScriptedApi.progress(6));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(api.reads, ['subtree n2', 'subtree n2']);
+    expect(c.liveProgress, isNull);
     c.dispose();
   });
 
@@ -275,6 +292,49 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect([api.progressCalls, api.presenceCalls], [0, 0]);
     expect(api.reads, ['tree']);
+    c.dispose();
+  });
+
+  testWidgets('a change somewhere brings the tasks with it, once for several', (
+    tester,
+  ) async {
+    final api = _ScriptedApi();
+    final c = RoadmapController(api, projectId: 'p1');
+    await tester.pump();
+    api.onProgress!(_ScriptedApi.progress(1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(api.reads, ['tree'], reason: 'the first message is what was read');
+
+    api.title = 'Renamed';
+    for (var i = 0; i < 3; i++) {
+      api.onProgress!(_ScriptedApi.progress(1));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(api.reads, ['tree', 'tree']);
+    expect((await c.nodes).single.title, 'Renamed');
+
+    // The server out of reach leaves what is on screen.
+    api.refused = 503;
+    api.onProgress!(_ScriptedApi.progress(1));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect((await c.nodes).single.title, 'Renamed');
+    c.dispose();
+  });
+
+  testWidgets('a page closed meanwhile is read again, so it says so', (
+    tester,
+  ) async {
+    final api = _ScriptedApi(progressScript: [500, 404]);
+    final c = RoadmapController(api, projectId: 'p1');
+    await tester.pump();
+    expect(c.planWriter, isTrue);
+
+    api.refused = 404;
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await expectLater(c.nodes, throwsA(isA<ApiException>()));
+    expect(c.planWriter, isFalse);
     c.dispose();
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/errors.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/loop_focus.dart';
@@ -9,7 +10,6 @@ import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_state.dart';
-import '../../widgets/guarded_action.dart';
 import '../workspace/block_refresh.dart';
 import 'dashboard_data.dart';
 import 'home_field.dart';
@@ -30,7 +30,9 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   late Future<List<Workspace>> _workspacesFuture;
   DashboardSummary _summary = const DashboardSummary();
-  var _pressedRoots = 0;
+
+  /// How many of the person's tasks press; null when that could not be read.
+  int? _pressedRoots = 0;
   var _summarySeq = 0;
 
   @override
@@ -44,6 +46,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final seq = ++_summarySeq;
     final list = await api.listWorkspaces();
     if (!mounted || seq != _summarySeq) return list;
+    context.read<LoopFocus>().nothingYet = list.isEmpty;
     loadDashboardSummary(api, list).then((summary) {
       if (mounted && seq == _summarySeq) {
         setState(() => _summary = summary.withPressedRoots(_pressedRoots));
@@ -63,7 +66,9 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<String?> _create() async {
     final t = context.read<Appearance>().t;
-    final values = await showBlockForm(
+    final api = context.read<Session>().api;
+    String? createdId;
+    await showBlockForm(
       context: context,
       title: t('workspace.createTitle'),
       confirmLabel: t('workspace.create'),
@@ -71,23 +76,20 @@ class _DashboardPageState extends State<DashboardPage> {
         BlockFormField(
           label: t('workspace.createNamePlaceholder'),
           required: true,
+          maxLength: 200,
         ),
       ],
+      onSubmit: (values) async =>
+          createdId = (await api.createWorkspace(values.first.trim(), '')).id,
     );
-    final title = values?.first.trim() ?? '';
-    if (title.isEmpty || !mounted) return null;
-    String? createdId;
-    final done = await guardWrite(context, () async {
-      final ws = await context.read<Session>().api.createWorkspace(title, '');
-      createdId = ws.id;
-    });
-    if (!done || !mounted) return null;
+    if (createdId == null || !mounted) return null;
     await _reload();
     return createdId;
   }
 
   Future<void> _join() async {
     final t = context.read<Appearance>().t;
+    final api = context.read<Session>().api;
     final values = await showBlockForm(
       context: context,
       title: t('workspace.joinTitle'),
@@ -98,14 +100,14 @@ class _DashboardPageState extends State<DashboardPage> {
           required: true,
         ),
       ],
+      onSubmit: (values) => api.joinWorkspace(values.first.trim()),
+      errorText: (error) => switch (error) {
+        ApiException(status: 404) => t('workspace.joinNotFound'),
+        ApiException(status: 409) => t('workspace.joinAlready'),
+        _ => null,
+      },
     );
-    final code = values?.first.trim() ?? '';
-    if (code.isEmpty || !mounted) return;
-    final done = await guardWrite(
-      context,
-      () => context.read<Session>().api.joinWorkspace(code),
-    );
-    if (done && mounted) await _reload();
+    if (values != null && mounted) await _reload();
   }
 
   void _openWorkspace(Workspace w) {
@@ -168,6 +170,7 @@ class _DashboardPageState extends State<DashboardPage> {
         onOpenPrd: _openPrd,
         onOpenProject: _openProject,
         onCapture: () => _capture(data.workspaces),
+        onRetry: _reload,
         myWork: MyWorkSection(
           key: ValueKey(generation),
           onPressedCount: (count) {

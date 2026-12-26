@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/audienceview"
 	"github.com/frankji-groundcontrol/insideout/server/internal/export"
@@ -42,8 +43,8 @@ type prdView struct {
 	Sections        map[string]string `json:"sections"`
 	Status          string            `json:"status"`
 	CurrentRevision int               `json:"currentRevision"`
-	UpdatedAt       string            `json:"updatedAt"`
-	Access          string            `json:"access"` // view, edit or manage
+	UpdatedAt       string            `json:"updatedAt"` // whole: updateStatusRequest sends it back
+	Access          string            `json:"access"`    // view, edit or manage
 	Restricted      bool              `json:"restricted"`
 }
 
@@ -51,7 +52,7 @@ func prdResponse(p store.Prd) prdView {
 	v := prdView{
 		ID: p.ID.String(), WorkspaceID: p.WorkspaceID.String(), AuthorID: p.AuthorID.String(),
 		Title: p.Title, Sections: p.Sections, Status: p.Status, CurrentRevision: p.CurrentRevision,
-		UpdatedAt: p.UpdatedAt.Format(timeLayout), Access: p.Access.String(), Restricted: p.Restricted,
+		UpdatedAt: p.UpdatedAt.Format(time.RFC3339Nano), Access: p.Access.String(), Restricted: p.Restricted,
 	}
 	if p.IdeaID != nil {
 		id := p.IdeaID.String()
@@ -86,6 +87,10 @@ var validSectionKey = func() map[string]bool {
 	return m
 }()
 
+func unknownSectionKey(key string) string {
+	return "unknown section key: " + key + "; use " + strings.Join(store.PrdSectionKeys, ", ")
+}
+
 type updatePrdRequest struct {
 	// Title is optional: a section-only save omits it (JSON null / absent) and
 	// leaves the stored title untouched. Only a payload that deliberately
@@ -116,7 +121,7 @@ func (s *Server) handleUpdatePrd(w http.ResponseWriter, r *http.Request) {
 	}
 	for key := range req.Sections {
 		if !validSectionKey[key] {
-			httpx.WriteError(w, http.StatusBadRequest, "unknown section key: "+key, "", nil)
+			httpx.WriteError(w, http.StatusBadRequest, unknownSectionKey(key), "", nil)
 			return
 		}
 	}
@@ -137,7 +142,8 @@ func (s *Server) handleUpdatePrd(w http.ResponseWriter, r *http.Request) {
 func (s *Server) writePrdWriteError(w http.ResponseWriter, op string, err error, msgs errMsgs) {
 	var capErr *store.SectionTooLongError
 	if errors.As(err, &capErr) {
-		httpx.WriteError(w, http.StatusBadRequest, capErr.Error(), "", nil)
+		httpx.WriteError(w, http.StatusBadRequest, capErr.Error(), "section_too_long",
+			map[string]interface{}{"section": capErr.Section, "limit": store.MaxSectionRunes})
 		return
 	}
 	s.writeStoreError(w, op, err, msgs)
@@ -148,14 +154,16 @@ type revisionView struct {
 	Revision  int               `json:"revision"`
 	Sections  map[string]string `json:"sections"`
 	CreatedBy string            `json:"createdBy"`
-	Note      *string           `json:"note,omitempty"`
-	CreatedAt string            `json:"createdAt"`
+	// CreatedByName is in the list only; the answer to a new snapshot leaves it out.
+	CreatedByName string  `json:"createdByName,omitempty"`
+	Note          *string `json:"note,omitempty"`
+	CreatedAt     string  `json:"createdAt"`
 }
 
 func revisionResponse(rev store.PrdRevision) revisionView {
 	return revisionView{
 		ID: rev.ID.String(), Revision: rev.Revision, Sections: rev.Sections,
-		CreatedBy: rev.CreatedBy.String(), Note: rev.Note, CreatedAt: rev.CreatedAt.Format(timeLayout),
+		CreatedBy: rev.CreatedBy.String(), CreatedByName: rev.CreatedByName, Note: rev.Note, CreatedAt: rev.CreatedAt.Format(timeLayout),
 	}
 }
 
@@ -224,6 +232,9 @@ func (s *Server) handleCreateRevision(w http.ResponseWriter, r *http.Request) {
 
 type updateStatusRequest struct {
 	Status string `json:"status"`
+	// UpdatedAt of the PRD as the caller read it. Given, a PRD changed since is
+	// refused with prd_changed.
+	UpdatedAt *time.Time `json:"updatedAt"`
 }
 
 var validPrdStatuses = map[string]bool{"draft": true, "reviewing": true, "approved": true, "rejected": true}
@@ -240,16 +251,15 @@ func (s *Server) handleUpdatePrdStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validPrdStatuses[req.Status] {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid status", "", nil)
+		httpx.WriteError(w, http.StatusBadRequest, "status must be draft, reviewing, approved or rejected", "", nil)
 		return
 	}
 
-	prd, err := s.store.UpdatePrdStatus(r.Context(), userID, pid, req.Status)
+	prd, err := s.store.UpdatePrdStatus(r.Context(), userID, pid, req.Status, req.UpdatedAt)
 	if err != nil {
 		s.writeStoreError(w, "update prd status", err, errMsgs{
-			store.ErrNotFound:   "PRD not found",
-			store.ErrForbidden:  "you don't have permission for this transition",
-			store.ErrValidation: "invalid status transition",
+			store.ErrNotFound:  "PRD not found",
+			store.ErrForbidden: "you don't have permission for this transition",
 		})
 		return
 	}

@@ -72,12 +72,16 @@ invitee yourself. Join an existing workspace with `workspace_join` /
 3. **Author the PRD directly**: `prd <id>` to read, `prd update
    --section goals=… <id>` to edit (flags before the id). Section keys:
    background, users, goals, nonGoals, stories, requirements, constraints,
-   risks. `snapshot` records a working revision; `prd_export` (CLI
+   risks. A PRD's status goes `draft` → `reviewing` → `approved` or
+   `rejected` → `draft` (`prd update --status reviewing <id>`): the author
+   submits and reopens, a workspace admin approves or rejects, and `build`
+   needs an approved PRD. `snapshot` records a working revision; `prd_export` (CLI
    `export`) renders markdown, optionally per audience, or print HTML.
 4. **Grow the roadmap**: `roadmap_add/update/move` (delete is the
    human's `roadmap delete`), `roadmap update --deadline` for time
    pressure, `progress <project>` for the time-first view. `expand` grows
-   a node via the planner. `roadmap mine <ws-id>` lists the nodes you own
+   a node via the planner; hand what it (or `build`) printed to
+   `expand-confirm` (`build-confirm`) as it is. `roadmap mine <ws-id>` lists the nodes you own
    (your tree); `roadmap show <node-id>` reads one with its ancestors.
    Link each task to the PRD section it comes from (`roadmap update
    --prd-section goals <node-id>`, `roadmap_update` with `prd_section`), and
@@ -149,23 +153,24 @@ they ask you to in this conversation. Change a task directly only when they told
 
 Each capability exists on the API, the CLI and the web; MCP has a tool for
 every route an agent token may call (ask `tools/list` for the current set,
-which depends on the login: the four password tools leave once a JWT login
-is held). The deliberate exceptions:
+which depends on the login: the password, emailed-code and magic-link tools
+and `auth_logout` leave once a JWT login is held). The deliberate exceptions:
 
 - **MCP has no tool for a human-only route**, because every MCP tool acts
   through an agent-scope token: Commit, the proposal decision, account
   deletion, validation (`evidence add`, `roadmap validate`), every delete,
-  delegation, hand-back, accepting or undoing a change list, the member list, and the admin writes
+  delegation, hand-back, accepting or undoing a change list, and the admin writes
   (invitations, setting the signup mode). Changing a node's or a
   project's owner is also refused to an agent token, so `roadmap_update` and `project_update` take no owner; file a
   `propose` instead. Ask the human to run these from the CLI or web.
   `project_update`, `workspace_update`, `update_add` and `update_edit`
-  cover the rest of a project and workspace.
+  cover the rest of a project and workspace, and `workspace_members`
+  (CLI `members`) lists who can be put in charge.
 - **The web** has no control that mints an agent token.
 
 CLI verbs and MCP tools mostly share names; where they differ (`ideas` /
 `idea_list`, `evidence` / `roadmap_evidence`, `join` / `workspace_join`,
-`prds` / `prd_list`, `updates` / `project_updates`, `roadmap progress` /
+`prds` / `prd_list`, `members` / `workspace_members`, `updates` / `project_updates`, `roadmap progress` /
 `progress`) the reference below maps them. Edits follow one rule on both:
 an absent or empty value leaves a field alone, the word `clear` clears it
 (PRD sections excepted: `--section key=` writes an empty section).

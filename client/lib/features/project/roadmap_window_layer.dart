@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../api/models.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/cobalt.dart';
 import 'roadmap_page.dart';
 import 'roadmap_window_frame.dart';
@@ -21,8 +22,12 @@ class RoadmapWindowScope extends InheritedWidget {
     required this.open,
     required this.drill,
     required this.changes,
+    this.onWrite,
     required super.child,
   });
+
+  /// Reads the page below again after a write in a window.
+  final VoidCallback? onWrite;
 
   /// Ticks when the page's live stream says the roadmap changed: windows
   /// hold no stream of their own and reload on it.
@@ -50,8 +55,12 @@ class RoadmapWindowLayer extends StatefulWidget {
     required this.projectId,
     required this.resolve,
     required this.changes,
+    this.onWrite,
     required this.child,
   });
+
+  /// Handed to every window (RoadmapWindowScope).
+  final VoidCallback? onWrite;
 
   /// The page's change ticks, handed to every window (RoadmapWindowScope).
   final Listenable changes;
@@ -150,15 +159,25 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
           builder: (ctx, setSheet) => Dialog.fullscreen(
             child: RoadmapWindowFrame(
               node: node,
-              onClose: () => Navigator.of(ctx).pop(),
+              onClose: () => closeModal<void>(ctx),
               onOpenRoadmap: () {
-                Navigator.of(ctx).pop();
-                _drill(node.id);
+                if (closeModal<void>(ctx)) _drill(node.id);
               },
-              body: _page(node, (to) async {
-                final found = await widget.resolve(to);
-                if (found != null && ctx.mounted) setSheet(() => node = found);
-              }),
+              body: _page(
+                node,
+                (to) async {
+                  final found = await widget.resolve(to);
+                  if (found != null && ctx.mounted) {
+                    setSheet(() => node = found);
+                  }
+                },
+                onNode: (read) {
+                  if (ctx.mounted && read.id == node.id) {
+                    setSheet(() => node = read);
+                  }
+                },
+                onDeleted: () => closeModal<void>(ctx),
+              ),
             ),
           ),
         ),
@@ -167,14 +186,20 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
   }
 
   /// [node]'s own roadmap page, embedded; its breadcrumb calls [reroot].
-  Widget _page(RoadmapNode node, void Function(String to) reroot) =>
-      RoadmapPage(
-        key: ValueKey('roadmap-window-page-${node.id}'),
-        projectId: widget.projectId,
-        rootId: node.id,
-        embedded: true,
-        onReroot: reroot,
-      );
+  Widget _page(
+    RoadmapNode node,
+    void Function(String to) reroot, {
+    required void Function(RoadmapNode node) onNode,
+    required VoidCallback onDeleted,
+  }) => RoadmapPage(
+    key: ValueKey('roadmap-window-page-${node.id}'),
+    projectId: widget.projectId,
+    rootId: node.id,
+    embedded: true,
+    onReroot: reroot,
+    onNode: onNode,
+    onDeleted: onDeleted,
+  );
 
   Widget _window(RoadmapWindow w) {
     final id = w.node.id;
@@ -188,7 +213,12 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
         onOpenRoadmap: () => _drill(id),
         onMove: (d) => _windows.move(id, d, _view),
         onResize: (d) => _windows.resize(id, d, _view),
-        body: _page(w.node, (to) => _reroot(id, to)),
+        body: _page(
+          w.node,
+          (to) => _reroot(id, to),
+          onNode: _windows.refresh,
+          onDeleted: () => _windows.close(id),
+        ),
       ),
     );
   }
@@ -200,6 +230,7 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
     open: _open,
     drill: _drill,
     changes: widget.changes,
+    onWrite: widget.onWrite,
     child: child,
   );
 

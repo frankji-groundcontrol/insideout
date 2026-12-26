@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
+import '../../session/alerts.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
-import '../../widgets/guarded_action.dart';
 
 /// Asks whoever is in charge of a page to open it to the reader; says so once
 /// asked.
@@ -36,24 +36,40 @@ class _AskAccessButtonState extends State<AskAccessButton> {
   Future<void> _ask() async {
     final t = context.read<Appearance>().t;
     final api = context.read<Session>().api;
-    final values = await showBlockForm(
+    final alerts = context.read<AlertsController?>();
+    final sent = await showBlockForm(
       context: context,
       title: t('access.ask'),
       confirmLabel: t('deadline.send'),
-      fields: [BlockFormField(label: t('access.askWhy'), multiline: true)],
+      fields: [
+        BlockFormField(
+          label: t('access.askWhy'),
+          multiline: true,
+          maxLength: 500,
+        ),
+      ],
+      onSubmit: (values) =>
+          api.askAccess(widget.kind, widget.id, values.first.trim()),
     );
-    if (values == null || !mounted) return;
-    final done = await guardWrite(
-      context,
-      () => api.askAccess(widget.kind, widget.id, values.first.trim()),
-    );
-    if (done && mounted) setState(() => _asked = true);
+    if (sent == null) return;
+    if (mounted) setState(() => _asked = true);
+    await alerts?.refresh();
+    // From here the server's list says it, until there is an answer.
+    if (mounted && (alerts?.now.asked.contains(widget.id) ?? false)) {
+      setState(() => _asked = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.watch<Appearance>().t;
-    if (_asked) return Text(t('access.asked'));
+    // The server lists a request it has passed on; it does not say so when it
+    // has none, for that would tell whether the page exists.
+    if (context.watch<AlertsController?>()?.now.asked.contains(widget.id) ??
+        false) {
+      return Text(t('access.asked'));
+    }
+    if (_asked) return Text(t('access.askedMaybe'));
     return IntrinsicWidth(
       child: BlockButton(
         label: widget.name.isEmpty
@@ -123,3 +139,21 @@ Widget pageGate(
     },
   ),
 );
+
+/// The same for a workspace. Nobody can be asked from here: its people give
+/// out its code.
+Widget workspaceGate(AsyncSnapshot<Object?> snap, VoidCallback onRetry) =>
+    readGate(
+      snap,
+      onRetry,
+      closed: Builder(
+        builder: (context) {
+          final t = context.watch<Appearance>().t;
+          return BlockEmpty(
+            icon: Icons.lock_outline,
+            title: t('access.closedWorkspaceTitle'),
+            body: t('access.closedWorkspaceBody'),
+          );
+        },
+      ),
+    );

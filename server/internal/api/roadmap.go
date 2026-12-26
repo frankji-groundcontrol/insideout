@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -61,8 +60,8 @@ type roadmapNodeView struct {
 	// The reason a validated node counts as validated ('' when unset) —
 	// the human confirm's own words (FEAT-04).
 	ValidationReason string `json:"validationReason"`
-	// The one-sentence override used to mark the node done with no
-	// linked evidence ('' when unset).
+	// The person's word for why the node is done with no linked
+	// evidence ('' when unset).
 	CompletionReason string `json:"completionReason"`
 	// B3 attribution (D10): display names, not ids — the card shows the last
 	// editor's initial plus a "created by X · edited by Y" tooltip. Omitted when
@@ -213,14 +212,17 @@ type updateRoadmapNodeRequest struct {
 	// OwnerID: a workspace member's user id. "" clears the owner; absent
 	// leaves it.
 	OwnerID *string `json:"ownerId"`
-	// CompletionReason: one sentence, required when status moves
-	// in_progress → done and the node has no evidence. Absent leaves it.
+	// CompletionReason: why it is done (max 2000 characters), required when
+	// status moves to done and the node has no evidence. Absent leaves it.
 	CompletionReason *string `json:"completionReason"`
 	// PrdSection links the node to a section of prdId, by default the PRD it is
 	// linked to or its project was built from; "" unlinks. Sending the section
 	// again marks its current text as checked.
 	PrdSection *string `json:"prdSection"`
 	PrdID      *string `json:"prdId"`
+	// Base: the title, description and acceptance the edit started from. When
+	// one that is written was changed since, nothing is (409 node_changed).
+	Base *store.NodeTexts `json:"base"`
 }
 
 func (s *Server) handleUpdateRoadmapNode(w http.ResponseWriter, r *http.Request) {
@@ -248,7 +250,7 @@ func (s *Server) handleUpdateRoadmapNode(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if req.Status != nil && !validRoadmapStatuses[*req.Status] {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid status", "", nil)
+		httpx.WriteError(w, http.StatusBadRequest, "status must be locked, pending, in_progress or done", "", nil)
 		return
 	}
 	fields, ok := roadmapNodeFields(w, r, req)
@@ -260,7 +262,7 @@ func (s *Server) handleUpdateRoadmapNode(w http.ResponseWriter, r *http.Request)
 		s.writeStoreError(w, "update roadmap node", err, errMsgs{
 			store.ErrNotFound:   "node not found",
 			store.ErrForbidden:  nodeWriteDenied + ", and an assigned owner must be a member",
-			store.ErrValidation: "moving in_progress to done needs linked evidence or a one-sentence completion reason",
+			store.ErrValidation: "moving to done needs linked evidence or a completion reason (max 2000 characters)",
 		})
 		return
 	}
@@ -271,6 +273,9 @@ func (s *Server) handleUpdateRoadmapNode(w http.ResponseWriter, r *http.Request)
 // answering the request itself (and false) when a field is refused.
 func roadmapNodeFields(w http.ResponseWriter, r *http.Request, req updateRoadmapNodeRequest) (store.RoadmapNodeFields, bool) {
 	fields := store.RoadmapNodeFields{Title: req.Title, Description: req.Description, Status: req.Status, Acceptance: req.Acceptance}
+	if req.Base != nil {
+		fields.Base = *req.Base
+	}
 	if req.Acceptance != nil {
 		*req.Acceptance = strings.TrimSpace(*req.Acceptance)
 		fields.Acceptance = req.Acceptance
@@ -296,7 +301,7 @@ func roadmapNodeFields(w http.ResponseWriter, r *http.Request, req updateRoadmap
 		} else {
 			oid, err := uuid.Parse(*req.OwnerID)
 			if err != nil {
-				httpx.WriteError(w, http.StatusBadRequest, "ownerId must be a user id (or \"\" to clear)", "", nil)
+				httpx.WriteError(w, http.StatusBadRequest, "ownerId must be a user id", "", nil)
 				return fields, false
 			}
 			fields.OwnerID = &oid
@@ -308,7 +313,7 @@ func roadmapNodeFields(w http.ResponseWriter, r *http.Request, req updateRoadmap
 		} else {
 			dl, ok := parseDay(*req.Deadline)
 			if !ok {
-				httpx.WriteError(w, http.StatusBadRequest, "deadline must be YYYY-MM-DD or RFC3339 (or \"\" to clear)", "", nil)
+				httpx.WriteError(w, http.StatusBadRequest, "deadline must be a day like 2027-01-31", "", nil)
 				return fields, false
 			}
 			fields.Deadline = &dl
@@ -323,28 +328,4 @@ func roadmapNodeFields(w http.ResponseWriter, r *http.Request, req updateRoadmap
 	}
 	ok := prdLinkFields(w, req, &fields)
 	return fields, ok
-}
-
-func (s *Server) handleDeleteRoadmapNode(w http.ResponseWriter, r *http.Request) {
-	userID, _ := UserID(r.Context())
-	nid, ok := pathUUID(w, r, "nid")
-	if !ok {
-		return
-	}
-	// The subtree cascades: evidence and finished work go only with force.
-	err := s.store.DeleteRoadmapNode(r.Context(), userID, nid, r.URL.Query().Get("force") == "true")
-	var rc *store.ReplaceConflictError
-	if errors.As(err, &rc) {
-		httpx.WriteError(w, http.StatusConflict, "this branch has evidence or finished nodes a delete would erase; confirm with force", "roadmap_delete_has_history", map[string]interface{}{
-			"liveCount": rc.LiveCount, "evidenceCount": rc.EvidenceCount, "doneCount": rc.DoneCount, "validatedCount": rc.ValidatedCount})
-		return
-	}
-	if err != nil {
-		s.writeStoreError(w, "delete roadmap node", err, errMsgs{
-			store.ErrNotFound:  "node not found",
-			store.ErrForbidden: nodeWriteDenied,
-		})
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

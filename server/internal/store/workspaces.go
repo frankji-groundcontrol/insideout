@@ -227,6 +227,30 @@ func (s *Store) UpdateWorkspace(ctx context.Context, actorID, workspaceID uuid.U
 	return &ws, nil
 }
 
+// RenewInviteCode gives the workspace a new join code, so the old one lets
+// nobody in any more, and returns it. For its creator or an admin.
+func (s *Store) RenewInviteCode(ctx context.Context, actorID, workspaceID uuid.UUID) (string, error) {
+	var code string
+	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
+		if err := requireCreatorOrAdmin(ctx, tx, workspaceID, actorID); err != nil {
+			return err
+		}
+		var err error
+		code, err = renewInviteCodeTx(ctx, tx, workspaceID)
+		return err
+	})
+	return code, err
+}
+
+func renewInviteCodeTx(ctx context.Context, tx pgx.Tx, workspaceID uuid.UUID) (string, error) {
+	code, err := generateInviteCode()
+	if err != nil {
+		return "", err
+	}
+	_, err = tx.Exec(ctx, `UPDATE insideout.workspaces SET code = $2 WHERE id = $1`, workspaceID, code)
+	return code, err
+}
+
 // DeleteWorkspace requires actorID to be the creator.
 func (s *Store) DeleteWorkspace(ctx context.Context, actorID, workspaceID uuid.UUID) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {

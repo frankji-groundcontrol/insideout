@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../api/models.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_icon_button.dart';
@@ -108,7 +109,7 @@ class _PickerState extends State<RoadmapDependencyPicker> {
           n,
     ];
     void pop(String id, {bool remove = false}) =>
-        Navigator.of(context).pop((id: id, remove: remove));
+        closeModal(context, (id: id, remove: remove));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

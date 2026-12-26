@@ -69,6 +69,10 @@ void main() {
     expect(patch.method, 'PATCH');
     expect(patch.path, '/roadmap/n1');
     expect(patch.body, {'title': 'N', 'status': 'done'});
+    expect(patchRoadmapNode('n1', title: 'N', base: {'title': 'O'}).body, {
+      'title': 'N',
+      'base': {'title': 'O'},
+    });
     final move = moveRoadmapNode('n1', parentId: null, position: 2);
     expect(move.method, 'POST');
     expect(move.path, '/roadmap/n1/move');
@@ -78,7 +82,16 @@ void main() {
     expect(deleteRoadmapNode('n1', force: true).path, '/roadmap/n1?force=true');
     expect(expandRoadmapNode('n1').method, 'POST');
     expect(expandRoadmapNode('n1').path, '/roadmap/n1/expand');
-    expect(expandRoadmapNode('n1').body, isNull);
+    expect(expandRoadmapNode('n1').body, isEmpty);
+    expect(expandRoadmapNode('n1', 'en-US').body, {'locale': 'en-US'});
+    // A model may need minutes; the usual limit cut it off after 15 seconds.
+    for (final call in [
+      expandRoadmapNode('n1'),
+      postPrdBuild('prd1', 'en-US'),
+    ]) {
+      expect(call.timeout, const Duration(minutes: 5));
+    }
+    expect(getIdea('i1').timeout, isNull);
     final confirm = confirmExpandRoadmapNode('n1', [
       {'title': 'T', 'description': ''},
     ]);
@@ -125,9 +138,13 @@ void main() {
     expect(status.method, 'POST');
     expect(status.path, '/prds/prd1/status');
     expect(status.body, {'status': 'approved'});
-    final draft = postPrdBuild('prd1');
+    expect(postPrdStatus('prd1', 'approved', 'T').body, {
+      'status': 'approved',
+      'updatedAt': 'T',
+    });
+    final draft = postPrdBuild('prd1', 'en-US');
     expect(draft.method, 'POST');
-    expect(draft.path, '/prds/prd1/build');
+    expect(draft.path, '/prds/prd1/build?locale=en-US');
     expect(draft.body, isNull);
   });
 

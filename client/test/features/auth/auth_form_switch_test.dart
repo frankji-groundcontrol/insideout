@@ -57,7 +57,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Invitation code'), findsNothing);
 
-      await tester.tap(find.text("Don't have an account?"));
+      await tester.tap(find.text('Create account'));
       await tester.pumpAndSettle();
 
       final deadline = DateTime.now().add(const Duration(seconds: 5));

@@ -18,7 +18,7 @@ import (
 // <list|show|glance|prd|prd-tasks|mine|add|update|move|delete|delegate|handback|depend|undepend|deadline|urgent|assignments|validate|progress|check|propose|changes|decide|undo|steps|presence> …`.
 // Returns (handled, exitCode).
 func runRoadmapCommand(args []string) (bool, int) {
-	if len(args) == 0 {
+	if len(args) == 0 || isHelp(args[0]) {
 		fmt.Fprintln(os.Stderr, "usage: insideout roadmap <list|show|glance|prd|prd-tasks|mine|add|update|move|delete|delegate|handback|depend|undepend|deadline|urgent|assignments|validate|progress|check|propose|changes|decide|undo|steps|presence> …")
 		return true, 2
 	}
@@ -101,8 +101,8 @@ func runRoadmapCommand(args []string) (bool, int) {
 // runEvidence is `insideout evidence <node-id>`: the evidence behind a node.
 // `evidence add` runs in cli_human.go.
 func runEvidence(args []string) (bool, int) {
-	f, ok := parseWriteFlags("evidence", args)
-	if !ok || !f.need(1, "insideout evidence <node-id>") {
+	f, ok := parseWriteFlags("evidence", "insideout evidence <node-id>", args)
+	if !ok || !f.need(1) {
 		return true, 2
 	}
 	return printJSON(clientFromFlag(*f.api).NodeEvidence(f.positional[0]))

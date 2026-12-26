@@ -42,6 +42,27 @@ func TestLeavingAWorkspaceClearsYourNodeOwnership(t *testing.T) {
 		t.Fatalf("own the node: %v", err)
 	}
 
+	// The roster tells an admin how much each would leave without an owner, and
+	// a member only their own.
+	counts := func(viewer uuid.UUID) map[uuid.UUID]int {
+		t.Helper()
+		list, err := st.ListMembers(ctx, viewer, w.project.WorkspaceID)
+		if err != nil {
+			t.Fatalf("roster: %v", err)
+		}
+		out := map[uuid.UUID]int{}
+		for _, m := range list {
+			out[m.UserID] = m.Tasks
+		}
+		return out
+	}
+	if c := counts(w.owner.ID); c[w.member.ID] != 1 || c[w.other.ID] != 1 {
+		t.Errorf("task counts for the admin = %v, want 1 for each", c)
+	}
+	if c := counts(w.other.ID); c[w.member.ID] != 0 || c[w.other.ID] != 1 {
+		t.Errorf("task counts for a member = %v, want only their own", c)
+	}
+
 	// An admin removes the member; a plain member leaves on their own.
 	if err := st.RemoveMember(ctx, w.owner.ID, w.project.WorkspaceID, w.member.ID); err != nil {
 		t.Fatalf("remove member: %v", err)

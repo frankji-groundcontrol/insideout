@@ -9,7 +9,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
-import 'idea_poster.dart';
+import 'ideas_grid.dart';
 import 'ideas_header.dart';
 
 /// The wall keeps breathing room under the top-right utility block and above
@@ -21,7 +21,7 @@ const double _topInset = AppScaffold.utilityHeight + Cobalt.space2;
 const double _captureMaxWidth = 720;
 
 /// Stateless layout for the Ideas wall: breadcrumb header, capture bar, and
-/// responsive poster grid.
+/// the posters ([IdeasGrid]).
 class IdeasWall extends StatelessWidget {
   const IdeasWall({
     super.key,
@@ -31,6 +31,8 @@ class IdeasWall extends StatelessWidget {
     required this.capture,
     required this.captureFocus,
     required this.scroll,
+    required this.capturing,
+    this.captured = 0,
     required this.onCapture,
     required this.onEdit,
     required this.onDrop,
@@ -45,6 +47,12 @@ class IdeasWall extends StatelessWidget {
   final TextEditingController capture;
   final FocusNode captureFocus;
   final ScrollController scroll;
+
+  /// A capture is on its way; the button waits for it.
+  final bool capturing;
+
+  /// Counts the captures: each one clears the search, which could hide it.
+  final int captured;
   final VoidCallback onCapture;
   final void Function(Idea idea) onEdit;
   final void Function(Idea idea) onDrop;
@@ -100,6 +108,7 @@ class IdeasWall extends StatelessWidget {
                         const SizedBox(width: Cobalt.space3),
                         BlockButton(
                           label: l10n.t('idea.capture'),
+                          busy: capturing,
                           onPressed: onCapture,
                         ),
                       ],
@@ -119,51 +128,13 @@ class IdeasWall extends StatelessWidget {
             if (ideas.isEmpty)
               BlockEmpty(icon: Icons.lightbulb_outline, body: emptyLabel)
             else
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final w = constraints.maxWidth;
-                  final cols = w >= Cobalt.bpWide
-                      ? 3
-                      : w >= Cobalt.bpNarrow
-                      ? 2
-                      : 1;
-                  const gap = Cobalt.space4;
-                  return Column(
-                    children: [
-                      for (var start = 0; start < ideas.length; start += cols)
-                        Padding(
-                          padding: EdgeInsets.only(
-                            bottom: start + cols < ideas.length ? gap : 0,
-                          ),
-                          child: IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                for (var col = 0; col < cols; col++) ...[
-                                  if (col > 0) const SizedBox(width: gap),
-                                  Expanded(
-                                    child: start + col < ideas.length
-                                        ? IdeaPoster(
-                                            idea: ideas[start + col],
-                                            onEdit: () =>
-                                                onEdit(ideas[start + col]),
-                                            onDrop: () =>
-                                                onDrop(ideas[start + col]),
-                                            onConvert: () =>
-                                                onConvert(ideas[start + col]),
-                                            onOpenPrd: () =>
-                                                onOpenPrd(ideas[start + col]),
-                                          )
-                                        : const SizedBox.shrink(),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
+              IdeasGrid(
+                key: ValueKey(captured),
+                ideas: ideas,
+                onEdit: onEdit,
+                onDrop: onDrop,
+                onConvert: onConvert,
+                onOpenPrd: onOpenPrd,
               ),
           ],
         ),

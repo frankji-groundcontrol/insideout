@@ -83,6 +83,8 @@ mixin _RoadmapVerbs on _ApiCore {
     return _parse(res, (d) => RoadmapNode.fromJson(d as Map<String, dynamic>));
   }
 
+  /// [base]: the texts the edit started from, by field. The server refuses
+  /// (409 node_changed) when somebody else changed one of them since.
   Future<RoadmapNode> updateRoadmapNode(
     String nodeId, {
     String? title,
@@ -93,6 +95,7 @@ mixin _RoadmapVerbs on _ApiCore {
     String? acceptance,
     String? ownerId,
     String? completionReason,
+    Map<String, String>? base,
   }) async {
     final res = await _exec(
       req.patchRoadmapNode(
@@ -105,6 +108,7 @@ mixin _RoadmapVerbs on _ApiCore {
         acceptance: acceptance,
         ownerId: ownerId,
         completionReason: completionReason,
+        base: base,
       ),
     );
     return _parse(res, (d) => RoadmapNode.fromJson(d as Map<String, dynamic>));
@@ -258,8 +262,11 @@ mixin _RoadmapVerbs on _ApiCore {
   /// Asks the AI to draft sub-tasks for a node. The server writes nothing: the
   /// 200 body is `{children: [...]}`. Show the draft, and send what the person
   /// keeps to [confirmExpandRoadmapNode], the only call that creates them.
-  Future<List<DraftSubtask>> expandRoadmapNode(String nodeId) async {
-    final res = await _exec(req.expandRoadmapNode(nodeId));
+  Future<List<DraftSubtask>> expandRoadmapNode(
+    String nodeId, [
+    String? locale,
+  ]) async {
+    final res = await _exec(req.expandRoadmapNode(nodeId, locale));
     return _parse(
       res,
       (d) => ((d as Map<String, dynamic>)['children'] as List? ?? const [])

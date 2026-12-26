@@ -146,6 +146,35 @@ void main() {
     expect(prdY, lessThan(ideaY));
   });
 
+  testWidgets('many workspaces leave Create, Join and the history in sight', (
+    tester,
+  ) async {
+    await _pumpHome(
+      tester,
+      workspaces: [for (var i = 0; i < 8; i++) _ws('w$i', 'Team $i')],
+      summary: populated,
+      size: const Size(1440, 900),
+    );
+    final start = tester.getRect(find.text('START HERE'));
+    final history = tester.getRect(find.text('RECENT HISTORY'));
+    expect(history.left, start.left);
+    for (final text in ['RECENT HISTORY', 'Create a workspace']) {
+      expect(tester.getRect(find.text(text)).bottom, lessThan(900));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the history keeps no room for the bottom bar', (tester) async {
+    tester.view.padding = const FakeViewPadding(bottom: 120);
+    await _pumpHome(tester, workspaces: [ws], summary: populated);
+    final oldest = find.text('Voice notes');
+    final list = find.ancestor(of: oldest, matching: find.byType(ListView));
+    expect(
+      tester.getRect(list.first).bottom - tester.getRect(oldest).bottom,
+      lessThan(60),
+    );
+  });
+
   testWidgets('guides an empty workspace user to capture their first idea', (
     tester,
   ) async {

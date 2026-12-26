@@ -43,6 +43,7 @@ type ProjectWithLatest struct {
 	LatestUpdateKind    *string
 	LatestUpdateContent *string
 	LatestUpdateAt      *time.Time
+	LatestUpdateAuthor  *string
 }
 
 const projectColumns = `id, workspace_id, title, description, owner_id, created_by, status, repo_url, created_at, updated_at, restricted`
@@ -117,11 +118,11 @@ func (s *Store) ListProjectsForWorkspace(ctx context.Context, actorID, workspace
 
 		rows, err := tx.Query(ctx, `
 			SELECT `+qualifyColumns("p", projectColumns)+`,
-			       lu.kind, lu.content, lu.created_at, insideout._is_plan_writer(p.id, $2), `+prdOfProject+`,
+			       lu.kind, lu.content, lu.created_at, lu.author, insideout._is_plan_writer(p.id, $2), `+prdOfProject+`,
 			       insideout._project_level(p.id, p.workspace_id, p.owner_id, p.restricted, $2)
 			FROM insideout.projects p
 			LEFT JOIN LATERAL (
-				SELECT kind, content, created_at
+				SELECT kind, content, created_at, `+authorName+` AS author
 				FROM insideout.project_updates
 				WHERE project_id = p.id
 				ORDER BY created_at DESC
@@ -139,7 +140,7 @@ func (s *Store) ListProjectsForWorkspace(ctx context.Context, actorID, workspace
 		for rows.Next() {
 			var pw ProjectWithLatest
 			if err := rows.Scan(&pw.ID, &pw.WorkspaceID, &pw.Title, &pw.Description, &pw.OwnerID, &pw.CreatedBy, &pw.Status, &pw.RepoURL, &pw.CreatedAt, &pw.UpdatedAt, &pw.Restricted,
-				&pw.LatestUpdateKind, &pw.LatestUpdateContent, &pw.LatestUpdateAt, &pw.CanWritePlan, &pw.PrdID, &pw.Access); err != nil {
+				&pw.LatestUpdateKind, &pw.LatestUpdateContent, &pw.LatestUpdateAt, &pw.LatestUpdateAuthor, &pw.CanWritePlan, &pw.PrdID, &pw.Access); err != nil {
 				return err
 			}
 			pw.withhold()

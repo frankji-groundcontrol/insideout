@@ -7,6 +7,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"maps"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -77,4 +78,15 @@ func call(raw json.RawMessage, err error) (string, error) {
 		return "", err
 	}
 	return string(raw), nil
+}
+
+// leftOut makes a call without arguments an empty one and drops each null, so
+// the check against the tool's schema takes both for what they are: left out.
+func leftOut(_ context.Context, _ any, req *mcp.CallToolRequest) {
+	if req.Params.Arguments == nil {
+		req.Params.Arguments = map[string]any{}
+	}
+	maps.DeleteFunc(req.GetArguments(), func(_ string, v any) bool { return v == nil })
+	// The check reads the bytes as sent when they are there, nulls included.
+	req.Params.RawArguments = nil
 }

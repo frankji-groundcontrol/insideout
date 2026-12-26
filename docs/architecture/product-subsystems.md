@@ -60,17 +60,21 @@ views (PRODUCT.md principle 3).
 ## Time-first roadmap
 
 - `roadmap_nodes.deadline` (nullable — deadlines are commitments).
-- Moving a node from `in_progress` to `done` needs a linked
-  `roadmap_evidence` row or a one-sentence `completion_reason` on that
-  update. The store enforces it for the API, CLI and MCP. The web status
-  control asks for the sentence when the node has no evidence. A reason
+- Moving a node to `done`, from `pending` or `in_progress`, needs a linked
+  `roadmap_evidence` row or a `completion_reason` on that update: any words,
+  at most 2000 characters. The store enforces it for the API, CLI and MCP. The
+  web edit form offers only the statuses the store allows from the present
+  one, asks for the reason when the node has no evidence, and shows it where
+  the evidence would be. A reason
   stored on an earlier completion does not cover the next close.
 - A date is agreed between two sides and is late once its day is over in
   the workspace's time zone ([Deadlines](./roadmap-tree.md#deadlines)).
 - `internal/roadmaptime`: pressure states (normal → near → high risk →
   overdue) and the Progress assembly — **Now admits deadlined work
   only**; in-progress items without a deadline surface as
-  `needsDeadline`; Next caps at three by earliest deadline.
+  `needsDeadline`, with or without sub-tasks. Next caps at three by earliest
+  deadline: tasks without sub-tasks, and a late one with them. The web's Bands
+  shows the same three lists; `testdata/now_cases.json` is checked by both sides.
 	`GET /projects/{id}/roadmap/progress` (`?root={nid}` for one subtree);
 	node views carry `deadline` + computed `pressure` and a `rollup` over the
 	leaves below (`roadmaptime.Rollups`, counting done and validated as

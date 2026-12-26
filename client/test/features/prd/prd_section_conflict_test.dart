@@ -17,7 +17,7 @@ void main() {
   });
 
   const notice =
-      'This section changed while you were editing. Saving keeps your text.';
+      'This text changed while you were editing. Yours is not saved until you choose.';
 
   /// The box of a section, found by its text; opened for editing.
   Future<void> edit(WidgetTester tester, String was, String text) async {
@@ -70,31 +70,68 @@ void main() {
     expect(api.saves.single.sections, {'background': 'mine'});
   });
 
-  testWidgets('Save keeps mine and settles it, without the title', (
-    tester,
-  ) async {
-    await collide(tester);
-    await tapIn(tester, 'Save');
-    expect(api.saves.single.title, isNull);
-    expect(api.saves.single.sections, {'background': 'mine'});
-    expect(find.byType(PrdSectionConflict), findsNothing);
-    await tapIn(tester, 'Save');
-    expect(api.saves, hasLength(1), reason: 'nothing is left to save');
-  });
-
-  testWidgets('Save does not replace a change this page has not shown', (
+  // aut2: the notice can be screens away, so a second Save used to replace text
+  // the person had never seen. Only "Keep mine" does that now.
+  testWidgets('Save never replaces the other version by itself', (
     tester,
   ) async {
     await pumpPrdPage(tester, api);
     await edit(tester, 'old b', 'mine');
     await edit(tester, 'old u', 'my users');
     api.write({'background': 'theirs'}); // from another tab
+    for (var i = 0; i < 2; i++) {
+      await tapIn(tester, 'Save');
+      expect(api.sections, {'background': 'theirs', 'users': 'my users'});
+      expect(find.text(notice), findsOneWidget);
+      expect(find.text('mine'), findsOneWidget);
+      expect(find.text('Unsaved changes'), findsOneWidget);
+    }
+    expect(api.saves, hasLength(1));
+
+    await tapIn(tester, 'Keep mine');
     await tapIn(tester, 'Save');
-    expect(api.sections, {'background': 'theirs', 'users': 'my users'});
-    expect(find.text(notice), findsOneWidget);
-    expect(find.text('mine'), findsOneWidget);
-    await tapIn(tester, 'Save'); // now they know
     expect(api.sections['background'], 'mine');
+    expect(api.saves.last.title, isNull);
+    expect(find.text('Saved'), findsOneWidget);
+  });
+
+  testWidgets('a save that leaves a section out says which and goes there', (
+    tester,
+  ) async {
+    api.sections = {
+      for (final key in ['background', 'requirements']) key: 'long\n\n' * 60,
+      'risks': 'old r',
+    };
+    await pumpPrdPage(tester, api, openCoach: false);
+    await tester.ensureVisible(find.text('old r'));
+    await edit(tester, 'old r', 'mine');
+    api.write({'risks': 'theirs'});
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 20000));
+    await settle(tester);
+
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(
+      find.textContaining('“Risks & Open Questions” was changed meanwhile'),
+      findsOneWidget,
+    );
+    expect(tester.getRect(find.text(notice)).top, inInclusiveRange(0, 700));
+    expect(api.saves, isEmpty);
+  });
+
+  testWidgets('two people rename the PRD: the second is asked', (tester) async {
+    await pumpPrdPage(tester, api, openCoach: false);
+    final title = find.byType(TextField).first;
+    await tester.enterText(title, 'My title');
+    api.title = 'Their title';
+    api.write({});
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(api.saves, isEmpty);
+    expect(find.text('Their title'), findsOneWidget);
+    await tapIn(tester, 'Keep mine');
+    await tapIn(tester, 'Save');
+    expect(api.saves.single.title, 'My title');
   });
 
   testWidgets('before a message only the settled edits are saved', (

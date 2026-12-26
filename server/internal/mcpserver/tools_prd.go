@@ -23,7 +23,7 @@ func addPrdTools(ts toolSet) {
 		})
 	ts.add("prd_update", "Edit PRD sections/title directly (section keys: background, users, goals, nonGoals, stories, requirements, constraints, risks); optional status transition applies after edits",
 		[]mcp.ToolOption{strReq("prd_id", "PRD id"), strOpt("title", "new title"),
-			strOpt("status", "status transition after edits"), strOpt("sections_json", "JSON object of section key → text")},
+			strOpt("status", "new status, applied after the edits: draft goes to reviewing, reviewing to approved, rejected or back to draft, rejected back to draft, approved back to reviewing"), strOpt("sections_json", "JSON object of section key → text")},
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			sections := map[string]string{}
 			if raw := optStr(req, "sections_json"); raw != "" {
@@ -31,11 +31,15 @@ func addPrdTools(ts toolSet) {
 					return "", fmt.Errorf("sections_json must be a JSON object: %w", err)
 				}
 			}
-			out, err := c.UpdatePrd(reqStr(req, "prd_id"), apiclient.NonEmpty(optStr(req, "title")), sections)
+			title, status := apiclient.NonEmpty(optStr(req, "title")), optStr(req, "status")
+			if title == nil && len(sections) == 0 && status == "" {
+				return "", errNothingToChange
+			}
+			out, err := c.UpdatePrd(reqStr(req, "prd_id"), title, sections)
 			if err != nil {
 				return "", err
 			}
-			if status := optStr(req, "status"); status != "" {
+			if status != "" {
 				return call(c.SetPrdStatus(reqStr(req, "prd_id"), status))
 			}
 			return string(out), nil

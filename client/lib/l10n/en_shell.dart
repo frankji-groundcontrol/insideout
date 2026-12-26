@@ -64,6 +64,8 @@ const enShell = <String, String>{
   'home.historyEmptyTitle': 'No work history yet',
   'home.historyEmptyBody':
       'Ideas, PRDs, and project updates you work on will appear here in chronological order.',
+  'home.partial': 'Some of this could not be loaded.',
+  'home.partialEmpty': 'Could not be loaded.',
   'home.kindProject': 'Project',
   'home.kindPrd': 'PRD',
   'home.kindIdea': 'Idea',
@@ -91,11 +93,18 @@ const enShell = <String, String>{
   'error.githubRepoNotVisible':
       'GitHub cannot see that repository — install the InsideOut GitHub App on the repository, then link it again',
   'error.githubRepoUrlInvalid':
-      'That is not a GitHub repository address — check it, then link the repository again',
+      'Only GitHub repositories work: owner/repo or a github.com address',
+  'error.githubRepoNotFound':
+      'GitHub has no repository with this name, or it is private',
+  'error.githubNoRepo': 'Save a repository first',
   'error.githubRepoAlreadyLinked':
       'That repository is already linked to another project',
   'error.prdNotApproved':
       'This PRD must be approved before its roadmap is built',
+  'error.prdChanged':
+      'This PRD changed after you opened it. Read it again, then decide',
+  'error.invalidTransition':
+      'The status changed meanwhile, so this step is not possible any more',
   'error.dependencySelf': 'An item cannot wait on itself',
   'error.dependencyCycle':
       'That link would close a loop — an item would end up waiting on itself',
@@ -107,8 +116,12 @@ const enShell = <String, String>{
   'error.messageTooLong':
       'That message is too long — keep it under 10,000 characters',
   'error.throttled': 'Too many attempts — take a breath and retry shortly',
+  'error.throttledFor': 'Too many attempts. Try again in {n} min',
   'error.server': 'Server hiccup — try again',
   'error.network': 'Network problem — check the connection',
+  'error.noAnswer':
+      'No answer yet. It may have worked all the same: look before you try again',
   'error.generic': 'Something went wrong — try again',
   'write.failed': 'Save failed — {error}',
+  'write.notDeleted': 'Not deleted — {error}',
 };

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../session/appearance.dart';
+import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
@@ -16,10 +17,14 @@ class WorkspaceInviteCard extends StatelessWidget {
     super.key,
     required this.workspace,
     this.showAccountHint = true,
+    this.onNewCode,
   });
 
   final Workspace workspace;
   final bool showAccountHint;
+
+  /// Replaces the code, for whoever may.
+  final VoidCallback? onNewCode;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +54,16 @@ class WorkspaceInviteCard extends StatelessWidget {
                   Text(
                     l10n.t('workspace.inviteAccountHint'),
                     style: theme.textTheme.bodySmall,
+                  ),
+                ],
+                if (onNewCode != null) ...[
+                  const SizedBox(height: Cobalt.space2),
+                  BlockButton(
+                    label: l10n.t('workspace.newCode'),
+                    icon: Icons.refresh,
+                    size: BlockButtonSize.sm,
+                    variant: BlockButtonVariant.secondary,
+                    onPressed: onNewCode,
                   ),
                 ],
               ],

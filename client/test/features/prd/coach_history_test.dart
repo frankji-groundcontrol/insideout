@@ -79,6 +79,22 @@ void main() {
     expect(find.text('Launch'), findsOneWidget);
   });
 
+  testWidgets('a name that was not saved stays in its dialog', (tester) async {
+    await pumpPrdPage(tester, api);
+    await tapTip(tester, 'Chats');
+    api.fails['rename a'] = ApiException('down', status: 500);
+    await menu(tester, 'Alpha', 'Rename chat');
+    await tester.enterText(find.byType(TextField).last, 'Launch');
+    await tester.tap(find.text('Save').last);
+    await settle(tester);
+    expect(find.text('Launch'), findsOneWidget);
+    expect(find.text('Server hiccup — try again'), findsOneWidget);
+    api.fails.clear();
+    await tester.tap(find.text('Save').last);
+    await settle(tester);
+    expect(inList(find.text('Launch')), findsOneWidget);
+  });
+
   testWidgets('deleting asks first, and the open chat gives way to the next', (
     tester,
   ) async {

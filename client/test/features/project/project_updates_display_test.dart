@@ -24,6 +24,8 @@ Future<void> _pump(WidgetTester tester, String locale) async {
         home: Scaffold(
           body: SingleChildScrollView(
             child: ProjectUpdatesFeed(
+              onAdd: () {},
+              mayChange: (_) => true,
               canDecide: true,
               projectId: 'p1',
               onChanged: () async {},

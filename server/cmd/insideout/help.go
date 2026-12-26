@@ -8,6 +8,9 @@ package main
 import (
 	"fmt"
 	"io"
+	"os"
+	"regexp"
+	"slices"
 )
 
 // runFrontDoor answers help, version and unknown verbs. handled=false means
@@ -48,5 +51,42 @@ func printHelp(w io.Writer) {
 	}
 	fmt.Fprint(w, "\nClient commands talk to --api, INSIDEOUT_API, the saved `insideout login`'s server, or the hosted API,\n"+
 		"with INSIDEOUT_TOKEN or the saved login's token. Flags go before ids;\n"+
-		"a command given the wrong arguments prints its own usage.\n")
+		"`insideout <command> --help` prints the command's flags and usage.\n")
+}
+
+func isHelp(arg string) bool { return arg == "-h" || arg == "-help" || arg == "--help" }
+
+// groupVerbs are the verbs that take a second word, such as `prd update`.
+var groupVerbs = []string{"account", "alerts", "evidence", "idea", "member", "prd", "profile", "project", "projects",
+	"proposal", "roadmap", "update", "workspace", "workspaces"}
+
+// subVerb tells the second word of a verb from an id or a flag.
+var subVerb = regexp.MustCompile(`^[a-z][a-z-]*$`)
+
+// runVerbHelp answers a command line that ends in --help with the verb's
+// summary, flags and usage on stdout; nothing is sent or run. An id or a flag
+// before --help is left out: behind an id, --help would read as one more id.
+func runVerbHelp(args []string) bool {
+	n := len(args)
+	if n < 2 || !isHelp(args[n-1]) {
+		return false
+	}
+	at := slices.IndexFunc(cliVerbs, func(v cliVerb) bool { return v.name == args[0] })
+	if at < 0 {
+		return false // runFrontDoor says the command is unknown
+	}
+	verb := args[:1:1]
+	if n > 2 && slices.Contains(groupVerbs, args[0]) && subVerb.MatchString(args[1]) {
+		verb = args[:2:2]
+	} else {
+		fmt.Printf("insideout %s: %s\n", args[0], cliVerbs[at].summary)
+	}
+	if cliVerbs[at].group == groupServer || args[0] == "health" {
+		return true // no flags to print, and running them would act
+	}
+	stderr := os.Stderr
+	os.Stderr = os.Stdout // where every verb prints its usage
+	defer func() { os.Stderr = stderr }()
+	runClientCommand(append(verb, "-h"))
+	return true
 }

@@ -112,34 +112,25 @@ void main() {
 
     expect(find.text('Next: Request review'), findsOneWidget);
     expect(_enabled(tester, 'Next: Request review'), isTrue);
-    // A loaded draft can still be edited and saved. Save is not a status step.
-    expect(_enabled(tester, 'Save'), isTrue);
+    // Nothing is typed, so there is nothing to save: Save comes with an edit.
+    expect(find.text('Save'), findsNothing);
     expect(_enabled(tester, 'Draft the roadmap'), isFalse);
 
     await tester.enterText(find.byType(TextField).at(1), 'A measurable goal');
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pump();
     expect(api.saved?['id'], 'prd-1');
     expect((api.saved?['sections'] as Map)['background'], 'A measurable goal');
 
+    // Each legal move is a button; the menu holds no statuses that do nothing.
+    expect(find.text('Approve'), findsNothing);
+    expect(find.text('Back to draft'), findsNothing);
     await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
-
-    // The menu mirrors prdTransitions: a draft's one legal jump is reviewing.
-    // The current status carries a square mark — dots are blocks now.
-    final reviewing = tester.widget<PopupMenuItem<String>>(
-      find.widgetWithText(PopupMenuItem<String>, 'In review'),
-    );
-    expect(reviewing.enabled, isTrue);
-    for (final status in ['■ Draft', 'Approved', 'Rejected']) {
-      final item = tester.widget<PopupMenuItem<String>>(
-        find.widgetWithText(PopupMenuItem<String>, status),
-      );
-      expect(
-        item.enabled,
-        isFalse,
-        reason: '$status is not the next step of a draft',
-      );
+    expect(find.text('Export'), findsOneWidget);
+    for (final status in ['In review', 'Approved', 'Rejected']) {
+      expect(find.text(status), findsNothing, reason: status);
     }
   });
 }

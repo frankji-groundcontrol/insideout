@@ -55,7 +55,7 @@ func TestAssemble(t *testing.T) {
 		{ID: "g", Title: "branch active", Status: "in_progress", Deadline: ptr(now), Leaf: false},
 	}
 	p := Assemble(nodes, now)
-	if len(p.Now) != 1 || p.Now[0].ID != "a" || p.Now[0].Pressure != HighRisk {
+	if idsOf(p.Now) != "ga" || p.Now[0].Pressure != HighRisk {
 		t.Errorf("Now wrong: %+v", p.Now)
 	}
 	if len(p.NeedsDeadline) != 1 || p.NeedsDeadline[0].ID != "b" {
@@ -118,5 +118,43 @@ func TestAssembleWritesDeadlinesInUTC(t *testing.T) {
 	p := Assemble([]Node{{ID: "a", Status: "in_progress", Leaf: true, Deadline: &due}}, due)
 	if got := p.Now[0].Deadline.Format(time.RFC3339); got != "2027-01-01T18:00:00Z" {
 		t.Errorf("deadline = %s", got)
+	}
+}
+
+func idsOf(items []ProgressItem) string {
+	out := ""
+	for _, it := range items {
+		out += it.ID
+	}
+	return out
+}
+
+func TestNowIsSortedByDeadline(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	var nodes []Node
+	for id, days := range map[string]int{"a": -5, "b": 1, "c": 10, "d": 40} {
+		nodes = append(nodes, Node{ID: id, Status: "in_progress", Leaf: true, Deadline: ptr(now.AddDate(0, 0, days))})
+	}
+	if got := idsOf(Assemble(nodes, now).Now); got != "abcd" {
+		t.Errorf("Now = %s, want the late one first, then by date", got)
+	}
+}
+
+// An opened node that is late says so, started or not, with or without
+// sub-tasks; work that is far off or finished stays out.
+func TestGlanceShowsWhatIsLateOrDueSoon(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	in := func(days int) *time.Time { return ptr(now.AddDate(0, 0, days)) }
+	got := Glance([]Node{
+		{ID: "e", Status: "in_progress", Leaf: true, Deadline: in(30)},
+		{ID: "c", Status: "pending", Leaf: true, Deadline: in(3)},
+		{ID: "a", Status: "pending", Leaf: true, Deadline: in(-2)},
+		{ID: "b", Status: "in_progress", Deadline: in(-1)},
+		{ID: "x", Status: "pending", Leaf: true, Deadline: in(30)},
+		{ID: "y", Status: "done", Leaf: true, Deadline: in(-3)},
+		{ID: "z", Status: "in_progress", Leaf: true},
+	}, now)
+	if idsOf(got) != "abce" || got[0].Pressure != Overdue {
+		t.Errorf("glance = %s, want abce", idsOf(got))
 	}
 }

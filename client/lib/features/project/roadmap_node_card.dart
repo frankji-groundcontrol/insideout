@@ -2,20 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/client.dart';
 import '../../api/errors.dart';
+import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
+import '../../theme/block_menu_item.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_modal.dart';
+import '../../theme/block_modal_close.dart';
+import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
+import '../../widgets/write_dialog.dart';
 import '../access/page_access_dialog.dart';
 import '../deadlines/deadline_answer.dart';
 import '../access/page_access_person.dart';
@@ -27,8 +33,10 @@ import 'roadmap_window_layer.dart';
 
 part 'roadmap_expand_draft.dart';
 part 'roadmap_node_delegate.dart';
+part 'roadmap_node_delete.dart';
 part 'roadmap_node_edit.dart';
 part 'roadmap_node_menu.dart';
+part 'roadmap_observe.dart';
 
 class RoadmapNodeCard extends StatelessWidget {
   const RoadmapNodeCard({
@@ -41,6 +49,7 @@ class RoadmapNodeCard extends StatelessWidget {
     this.planWriter = false,
     this.parentWritable = false,
     this.inheritedOwner,
+    this.moves = (up: null, down: null),
     this.openedRoot = false,
   });
 
@@ -61,6 +70,9 @@ class RoadmapNodeCard extends StatelessWidget {
   /// The owner this node holds through an owned ancestor, when it has none
   /// of its own (roadmapInheritedOwner).
   final ({String name, String via})? inheritedOwner;
+
+  /// The places Move up and Move down lead to (roadmapMoves).
+  final ({int? up, int? down}) moves;
 
   /// This node is the root of the opened tree: deleting it leaves for the
   /// parent's tree, since this route no longer exists.
@@ -106,6 +118,7 @@ class RoadmapNodeCard extends StatelessWidget {
                 planWriter: planWriter,
                 parentWritable: parentWritable,
                 inheritedOwner: inheritedOwner,
+                moves: moves,
                 openedRoot: openedRoot,
               ),
             ],
@@ -153,6 +166,12 @@ class RoadmapNodeCard extends StatelessWidget {
                 '${l10n.t('roadmap.validatedBecause')}: ${node.validationReason}',
                 style: theme.textTheme.bodySmall,
               ),
+            ),
+          if (roadmapDoneBecause(l10n.t, node) case final because?
+              when node.status == 'done')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(because, style: theme.textTheme.bodySmall),
             ),
           if (showRollup) ...[
             const SizedBox(height: 12),

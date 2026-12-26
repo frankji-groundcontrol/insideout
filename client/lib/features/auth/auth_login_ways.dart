@@ -84,3 +84,19 @@ class AuthLoginAlternatives extends StatelessWidget {
     );
   }
 }
+
+/// A quiet full-width button beneath the form.
+class AuthFormLink extends StatelessWidget {
+  const AuthFormLink(this.labelKey, {super.key, required this.onPressed});
+
+  final String labelKey;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => BlockButton(
+    label: context.watch<Appearance>().t(labelKey),
+    variant: BlockButtonVariant.ghost,
+    expand: true,
+    onPressed: onPressed,
+  );
+}

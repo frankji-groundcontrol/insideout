@@ -39,7 +39,7 @@ func (s *Server) handleSetProjectRepo(w http.ResponseWriter, r *http.Request) {
 	if req.RepoURL != "" {
 		owner, repo, err := github.ParseRepoURL(req.RepoURL)
 		if err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, err.Error(), "", nil)
+			httpx.WriteError(w, http.StatusBadRequest, err.Error(), "github_repo_url_invalid", nil)
 			return
 		}
 		req.RepoURL = github.CanonicalRepoURL(owner, repo)
@@ -146,7 +146,7 @@ func (s *Server) handleSyncGithub(w http.ResponseWriter, r *http.Request) {
 
 	added, repoURL, err := s.syncGithubProject(r.Context(), userID, pid, 0)
 	if errors.Is(err, errNoRepoLinked) {
-		httpx.WriteError(w, http.StatusBadRequest, "no GitHub repo linked to this project yet", "", nil)
+		httpx.WriteError(w, http.StatusBadRequest, "no GitHub repo linked to this project yet", "github_no_repo", nil)
 		return
 	}
 	if isStoreError(err) {

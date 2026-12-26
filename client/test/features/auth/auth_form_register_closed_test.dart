@@ -57,7 +57,7 @@ const _en = (
       "Registration is closed on this server. Ask the server's administrator to open sign-up.",
   invite:
       'That invitation code is missing, invalid or expired. Check it, or ask an admin for a new invitation.',
-  generic: 'Could not create account. Please try again.',
+  generic: 'Server hiccup — try again',
 );
 
 const _zh = (
@@ -65,7 +65,7 @@ const _zh = (
   submit: '创建账号',
   closed: '此服务器已关闭注册。请联系服务器管理员开放注册。',
   invite: '邀请码缺失、无效或已过期。请检查邀请码，或向管理员索取新的邀请。',
-  generic: '创建账号失败，请重试',
+  generic: '服务器开小差了，请稍后重试',
 );
 
 // Fill the form, press submit and let the failure land. The invitation field
@@ -139,7 +139,7 @@ void main() {
       expect(find.text(copy.closed), findsNothing);
     });
 
-    testWidgets('a server error on a closed server keeps the generic copy in '
+    testWidgets('a server error on a closed server says so in '
         '${copy.locale}', (tester) async {
       await _submit(
         tester,

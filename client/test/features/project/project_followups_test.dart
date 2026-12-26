@@ -7,7 +7,7 @@ import 'package:insideout/features/alerts/urgent_ask.dart';
 import 'package:insideout/features/project/plan_card.dart';
 import 'package:insideout/features/project/plan_coach.dart';
 import 'package:insideout/features/project/project_leaf_evidence.dart';
-import 'package:insideout/features/project/project_page.dart';
+import 'package:insideout/features/project/withheld_project.dart';
 import 'package:insideout/features/project/roadmap_dependency_picker.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:provider/provider.dart';

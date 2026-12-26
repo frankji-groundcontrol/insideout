@@ -1,3 +1,4 @@
+import { titlesFor } from "./permission.js";
 import { insideout, sharedActions } from "./shared_commands.js";
 
 export const SECTIONS = ["background", "users", "goals", "nonGoals", "stories", "requirements", "constraints", "risks"];
@@ -8,6 +9,7 @@ insideout find [WORD...]        list other PRDs in this workspace holding any of
 insideout read ID               show another PRD; the user is told which
 insideout note < FILE           note what the person said about the open PRD
 insideout field [NAME...]       say which fields the product belongs to; shows what these must settle
+insideout guide                 show how to write each section
 insideout review                have a colleague read the finished PRD with fresh eyes
 insideout search WORD...        search the web
 insideout open URL              read a web page that a search found or the person gave
@@ -17,11 +19,39 @@ sections: ${SECTIONS.join(" ")}
 `;
 
 // What the page shows while a command runs.
-const ACTIVITY = { prd: "prd", find: "find", read: "read", draft: "write", chat: "chat", chats: "chat", note: "think", field: "think", review: "review", search: "web", open: "web" };
+const ACTIVITY = { prd: "prd", find: "find", read: "read", draft: "write", chat: "chat", chats: "chat", note: "think", field: "think", guide: "think", review: "review", search: "web", open: "web" };
 
 const show = (prd) =>
   `# ${prd.title}\nstatus: ${prd.status}, updated: ${prd.updatedAt}\n` +
   SECTIONS.map((s) => `\n## ${s}\n${prd.sections[s] || "(empty)"}\n`).join("");
+
+const lower = (s) => s.toLowerCase();
+const NAMES = Object.fromEntries(SECTIONS.map((s) => [s, [s, ...["en-US", "zh-CN"].map((l) => titlesFor(l)[s])].map(lower)]));
+
+/** The section that a line names and nothing else: "## users", "**非目标**". */
+function headingOf(line) {
+  const name = /^\s*(?:#{1,6}\s+|\*\*)(.+?)[\s*#:：]*$/.exec(line)?.[1];
+  return name && SECTIONS.find((s) => NAMES[s].includes(lower(name.trim())));
+}
+
+/**
+ * The text of each of `sections`, which stand under their names when there are
+ * several. The names themselves go: the page shows its own titles.
+ */
+export function partsOf(sections, markdown) {
+  const parts = new Map(sections.map((s) => [s, []]));
+  let at = sections.length === 1 ? sections[0] : null;
+  for (const line of markdown.split("\n")) {
+    const named = headingOf(line);
+    if (parts.has(named)) at = named;
+    else if (at) parts.get(at).push(line);
+    else if (line.trim()) throw new Error(`begin each part with its section, such as "## ${sections[0]}"`);
+  }
+  const texts = [...parts].map(([section, lines]) => ({ section, markdown: lines.join("\n").trim() }));
+  const empty = texts.filter((t) => !t.markdown).map((t) => t.section);
+  if (empty.length) throw new Error(`nothing to write for ${empty.join(", ")}: insideout draft SECTION < FILE`);
+  return texts;
+}
 
 /**
  * The one command that leaves the sandbox. Everything the agent can do to the
@@ -74,16 +104,26 @@ export function insideoutCommand({ api, prdId, conversationId, emit, onRead, har
       fetched = prd.sections;
       return section ? `${prd.sections[section] ?? ""}\n` : show(prd);
     },
-    async draft([section], stdin) {
-      if (!SECTIONS.includes(section)) throw new Error(`no section "${section ?? ""}"\n${USAGE}`);
-      const markdown = stdin.trim();
-      if (!markdown) throw new Error(`nothing to write: insideout draft ${section} < FILE`);
-      const remark = harness.admit(section, markdown, await api("GET", `/prds/${prdId}`));
-      waiting = [...waiting.filter((d) => d.section !== section), { section, markdown, remark }];
+    async draft(sections, stdin) {
+      const wrong = sections.length ? sections.filter((s) => !SECTIONS.includes(s)) : [""];
+      if (wrong.length) throw new Error(`no section "${wrong[0]}"\n${USAGE}`);
+      const parts = partsOf(sections, stdin);
+      const prd = await api("GET", `/prds/${prdId}`);
+      const problems = [];
+      for (const { section, markdown } of parts) {
+        try {
+          const remark = harness.admit(section, markdown, prd);
+          waiting = [...waiting.filter((d) => d.section !== section), { section, markdown, remark }];
+        } catch (e) {
+          problems.push(e.message);
+        }
+      }
+      if (problems.length) throw new Error(problems.join("\n"));
       return "";
     },
     note: (_args, stdin) => harness.note(stdin),
     field: (names) => harness.choose(names),
+    guide: async () => `${harness.guide()}\n`,
     async review() {
       const { sections } = await api("GET", `/prds/${prdId}`);
       const empty = SECTIONS.filter((s) => !sections[s]?.trim());

@@ -38,7 +38,8 @@ func moveRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID
 			return err
 		}
 	}
-	if err := shiftSiblingsForMove(ctx, tx, projectID, nodeID, newParentID, position); err != nil {
+	position, err = shiftSiblingsForMove(ctx, tx, projectID, nodeID, newParentID, position)
+	if err != nil {
 		return err
 	}
 	_, err = scanRoadmapNode(tx.QueryRow(ctx, `
@@ -94,11 +95,12 @@ func checkMoveTarget(ctx context.Context, tx pgx.Tx, nodeID, newParentID uuid.UU
 }
 
 // shiftSiblingsForMove closes the gap the node leaves, then opens the slot it
-// takes, so two siblings never share a position (BUG-017). The node is
+// takes, so two siblings never share a position (BUG-017). It answers that
+// slot: past the last sibling is right after it. The node is
 // excluded from both so a same-parent move does not count itself, and the
 // caller's per-project advisory lock keeps the two updates atomic with the
 // rest of the move.
-func shiftSiblingsForMove(ctx context.Context, tx pgx.Tx, projectID, nodeID uuid.UUID, newParentID *uuid.UUID, position int) error {
+func shiftSiblingsForMove(ctx context.Context, tx pgx.Tx, projectID, nodeID uuid.UUID, newParentID *uuid.UUID, position int) (int, error) {
 	if _, err := tx.Exec(ctx, `
 			UPDATE insideout.roadmap_nodes
 			SET position = position - 1
@@ -107,7 +109,14 @@ func shiftSiblingsForMove(ctx context.Context, tx pgx.Tx, projectID, nodeID uuid
 			  AND id <> $2
 			  AND position > (SELECT position FROM insideout.roadmap_nodes WHERE id = $2)`,
 		projectID, nodeID); err != nil {
-		return err
+		return 0, err
+	}
+	if err := tx.QueryRow(ctx, `
+			SELECT GREATEST(0, LEAST($4, COALESCE(MAX(position) + 1, 0)))
+			FROM insideout.roadmap_nodes
+			WHERE project_id = $1 AND parent_id IS NOT DISTINCT FROM $2 AND id <> $3`,
+		projectID, newParentID, nodeID, position).Scan(&position); err != nil {
+		return 0, err
 	}
 	_, err := tx.Exec(ctx, `
 			UPDATE insideout.roadmap_nodes
@@ -117,5 +126,5 @@ func shiftSiblingsForMove(ctx context.Context, tx pgx.Tx, projectID, nodeID uuid
 			  AND id <> $3
 			  AND position >= $4`,
 		projectID, newParentID, nodeID, position)
-	return err
+	return position, err
 }

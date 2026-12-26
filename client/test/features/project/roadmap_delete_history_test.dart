@@ -38,8 +38,8 @@ Future<void> _deleteFromMenu(
 }
 
 const _lossLine =
-    'Deleting it removes 2 nodes, 1 evidence record, 1 done and 0 validated '
-    'items. This cannot be undone.';
+    'Deleting “Payments” also removes 1 finished task and 1 evidence record. '
+    'You cannot undo this.';
 
 void main() {
   testWidgets('a branch with history states the loss and sends force', (
@@ -107,5 +107,25 @@ void main() {
       router.routeInformationProvider.value.uri.path,
       '/projects/p1/roadmap',
     );
+  });
+
+  testWidgets('a task without sub-tasks asks once, naming its evidence', (
+    tester,
+  ) async {
+    final api = TreeApi()..history = true;
+    await pumpTreeCard(tester, treeSession(api), api.all[2]);
+    await openNodeMenu(tester);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Delete “Refunds” and its 1 evidence record? You cannot undo this.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(find.text('This branch has recorded work'), findsNothing);
+    expect(api.deletes, [(nodeId: 'a1', force: true)]);
   });
 }

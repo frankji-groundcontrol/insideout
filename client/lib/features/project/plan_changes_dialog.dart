@@ -9,6 +9,7 @@ import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_modal.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/cobalt.dart';
 import 'plan_change_row.dart';
 
@@ -22,16 +23,19 @@ Future<ChangeList?> showPlanChanges(
 }) async {
   final t = context.read<Appearance>().t;
   final decision = _Decision(context.read<Session>().api, list);
-  final navigator = Navigator.of(context, rootNavigator: true);
+  final body = GlobalKey();
   Future<void> decide({required bool accept}) async {
     final decided = await decision.send(accept: accept);
-    if (decided != null && navigator.mounted) navigator.pop(decided);
+    final inside = body.currentContext;
+    if (decided == null || inside == null || !inside.mounted) return;
+    closeModal(inside, decided);
   }
 
   return showBlockModal<ChangeList>(
     context: context,
     title: t('plan.dialogTitle'),
     body: ListenableBuilder(
+      key: body,
       listenable: decision,
       builder: (context, _) => _Changes(decision: decision, nodes: nodes),
     ),
@@ -74,8 +78,19 @@ class _Decision extends ChangeNotifier {
     _ => const {},
   };
 
+  /// What went with a change when it was unticked, to come back with it.
+  final _with = <int, Set<int>>{};
+
   void tick(int at, bool on) {
+    final before = ticked;
     ticked = list.tick(ticked, at, on);
+    if (on) {
+      for (final i in _with.remove(at) ?? const <int>{}) {
+        ticked = list.tick(ticked, i, true);
+      }
+    } else {
+      _with[at] = before.difference(ticked);
+    }
     notifyListeners();
   }
 

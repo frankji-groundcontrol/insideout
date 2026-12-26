@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insideout/api/models.dart';
 import 'package:insideout/features/prd/coach_column.dart';
 import 'package:insideout/features/project/project_leaf_evidence.dart';
 import 'package:insideout/session/appearance.dart';
@@ -27,7 +28,14 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: LeafEvidenceCard(
-              title: 'Ship v1',
+              node: RoadmapNode(
+                id: 'n1',
+                projectId: 'p1',
+                title: 'Ship v1',
+                description: '',
+                status: 'done',
+                position: 0,
+              ),
               rows: [
                 evidenceRow({'kind': 'release', 'detail': 'deploy succeeded'}),
                 evidenceRow({'kind': 'webhook_x', 'detail': 'raw'}),

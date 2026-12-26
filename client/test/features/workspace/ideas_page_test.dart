@@ -244,24 +244,25 @@ void main() {
     expect(api.convertLocales, ['en-US']);
   });
 
-  // The poster looks like the primary object, so its body does what its
-  // call-to-action does (here: convert, which fails and says so).
-  testWidgets('tapping the poster body runs the same action as its button', (
+  // Converting shows the idea to the workspace and cannot be undone, so a
+  // stray click on the card opens it instead.
+  testWidgets('tapping the poster body opens the idea to read and edit', (
     tester,
   ) async {
-    final api = _FakeApi([
-      _idea('i1', 'Keep me'),
-    ], onConvert: (_) async => throw ApiException('boom', status: 500));
+    final api = _FakeApi([_idea('i1', 'Keep me')]);
     await _pump(tester, api);
 
-    await tester.tap(_card('keep me'));
+    await tester.tap(find.text('some content'));
     await tester.pumpAndSettle();
 
+    expect(api.convertLocales, isEmpty);
     expect(
-      find.text('Save failed — Server hiccup — try again'),
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('some content'),
+      ),
       findsOneWidget,
     );
-    expect(_card('keep me'), findsOneWidget);
   });
 
   // The whole-card tap must not swallow the controls inside it.

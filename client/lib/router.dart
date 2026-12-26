@@ -8,6 +8,8 @@ import 'features/auth/register_page.dart';
 import 'features/auth/reset_password_page.dart';
 import 'features/dashboard/dashboard_page.dart';
 import 'features/alerts/alerts_page.dart';
+import 'features/auth/session_ended.dart';
+import 'features/auth/session_pages.dart';
 import 'features/deadlines/deadlines_page.dart';
 import 'features/landing/landing_page.dart';
 import 'features/my_work/my_work_page.dart';
@@ -23,6 +25,7 @@ import 'features/project/roadmap_page.dart';
 import 'features/workspace/ideas_page.dart';
 import 'features/workspace/settings_page.dart';
 import 'features/workspace/workspace_page.dart';
+import 'secret_query.dart';
 import 'session/auth_redirect.dart';
 import 'session/session.dart';
 
@@ -30,19 +33,17 @@ import 'session/session.dart';
 final productRouteBuilders = <String, GoRouterWidgetBuilder>{
   '/': (c, s) => const LandingPage(),
   '/login': (c, s) => const LoginPage(),
-  '/register': (c, s) =>
-      RegisterPage(invite: s.uri.queryParameters['invite'] ?? ''),
+  '/register': (c, s) => RegisterPage(invite: heldSecret('/register')),
   '/forgot-password': (c, s) => const ForgotPasswordPage(),
   '/reset-password': (c, s) =>
-      ResetPasswordPage(token: s.uri.queryParameters['token'] ?? ''),
-  '/magic-link': (c, s) =>
-      MagicLinkPage(token: s.uri.queryParameters['token'] ?? ''),
+      ResetPasswordPage(token: heldSecret('/reset-password')),
+  '/magic-link': (c, s) => MagicLinkPage(token: heldSecret('/magic-link')),
   '/dashboard': (c, s) => const DashboardPage(),
   '/my-work': (c, s) => MyWorkPage(
     view: s.uri.queryParameters['view'],
     taskId: s.uri.queryParameters['task'],
   ),
-  '/alerts': (c, s) => const AlertsPage(),
+  '/alerts': (c, s) => AlertsPage(taskId: s.uri.queryParameters['task']),
   '/deadlines': (c, s) => DeadlinesPage(
     by: s.uri.queryParameters['by'],
     due: s.uri.queryParameters['due'],
@@ -84,8 +85,11 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
     id: s.pathParameters['id']!,
     section: s.uri.queryParameters['section'],
   ),
-  '/prd/:id/revisions': (c, s) =>
-      RevisionsPage(key: ValueKey(s.uri.path), prdId: s.pathParameters['id']!),
+  '/prd/:id/revisions': (c, s) => RevisionsPage(
+    key: ValueKey(s.uri.path),
+    prdId: s.pathParameters['id']!,
+    revision: int.tryParse(s.uri.queryParameters['revision'] ?? ''),
+  ),
   '/prd/:id/versions': (c, s) =>
       VersionsPage(key: ValueKey(s.uri.path), prdId: s.pathParameters['id']!),
   '/prd/:id/view': (c, s) => AudienceViewPage(
@@ -98,22 +102,39 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
 
 Iterable<String> get productRoutePaths => productRouteBuilders.keys;
 
+/// Pages someone types in without a dialog: leaving them asks first.
+const _asksOnExit = {'/prd/:id', '/profile'};
+
 GoRouter buildRouter(Session session) {
+  final navigator = GlobalKey<NavigatorState>();
+  askWhenSessionEnds(session, navigator);
   return GoRouter(
+    navigatorKey: navigator,
     initialLocation: '/',
     refreshListenable: session,
-    redirect: (context, state) => authRedirect(
-      ready: session.ready,
-      signedIn: session.isSignedIn,
-      location: state.matchedLocation,
-    ),
+    redirect: (context, state) =>
+        withoutSecret(state.uri) ??
+        authRedirect(
+          ready: session.ready,
+          signedIn: session.isSignedIn,
+          unreachable: session.unreachable != null,
+          location: state.uri.toString(),
+        ),
     routes: [
       for (final e in productRouteBuilders.entries)
         GoRoute(
           path: e.key,
-          builder: e.value,
-          onExit: e.key == '/prd/:id' ? (c, _) => mayLeaveEdits(c) : null,
+          builder: (c, s) => SessionGate(
+            public: publicAuthLocations.contains(e.key),
+            child: e.value(c, s),
+          ),
+          onExit: _asksOnExit.contains(e.key)
+              ? (c, _) => mayLeaveEdits(c)
+              : null,
         ),
+      // Last: any other address. A route, so that the bars around it work as on
+      // every page (they read the route's state, which errorBuilder has not).
+      GoRoute(path: '/:rest(.*)', builder: (c, s) => const NotFoundPage()),
     ],
   );
 }

@@ -3,16 +3,18 @@ import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../chrome/time_ago.dart';
+import '../../session/alerts.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_form.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
+import 'due.dart';
 
 /// Where a date stands between its two sides, and what the reader may answer:
 /// agree, accept or keep, or suggest another date.
-class DeadlineAnswer extends StatelessWidget {
+class DeadlineAnswer extends StatefulWidget {
   const DeadlineAnswer({
     super.key,
     required this.nodeId,
@@ -32,33 +34,95 @@ class DeadlineAnswer extends StatelessWidget {
   /// Gets the task as the answer left it.
   final Future<void> Function(RoadmapNode node) onAnswered;
 
-  Future<void> _answer(
-    BuildContext context,
-    String action,
-    String date, [
-    String note = '',
-  ]) async {
+  @override
+  State<DeadlineAnswer> createState() => _DeadlineAnswerState();
+}
+
+class _DeadlineAnswerState extends State<DeadlineAnswer> {
+  /// An answer is on its way, or the page has yet to show it: a second click
+  /// would answer a date that is no longer there.
+  var _busy = false;
+
+  Future<void> _answer(String action, String date) async {
+    if (_busy) return;
     final api = context.read<Session>().api;
+    setState(() => _busy = true);
     late RoadmapNode node;
     final done = await guardWrite(context, () async {
-      node = await api.answerDeadline(nodeId, action, date, note);
+      node = await api.answerDeadline(widget.nodeId, action, date);
     });
-    if (done && context.mounted) await onAnswered(node);
+    if (done) await _answered(node);
+    if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _suggest(BuildContext context) async {
-    final (date, why) = await pickDeadline(context) ?? (null, '');
-    if (date != null && context.mounted) {
-      await _answer(context, 'suggest', date, why);
-    }
+  /// Shows the answer on the page and in the bell.
+  Future<void> _answered(RoadmapNode node) async {
+    if (!mounted) return;
+    final alerts = context.read<AlertsController?>();
+    await widget.onAnswered(node);
+    await alerts?.refresh();
+  }
+
+  /// A day and why, for a date that is not the reader's alone to move.
+  Future<void> _suggest() async {
+    final t = context.read<Appearance>().t;
+    final api = context.read<Session>().api;
+    final me = context.read<Session>().user?.id;
+    final messenger = ScaffoldMessenger.of(context);
+    final DeadlineAnswer(:nodeId, agreement: a) = widget;
+    final today = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: today.add(const Duration(days: 7)),
+      firstDate: today.subtract(const Duration(days: 1)),
+      lastDate: today.add(const Duration(days: 365 * 3)),
+    );
+    if (day == null || !mounted) return;
+    final date = isoDate(day.toIso8601String());
+    late RoadmapNode node;
+    final sent = await showBlockForm(
+      context: context,
+      title: t('deadline.suggestTitle', {'date': date}),
+      confirmLabel: t('deadline.send'),
+      fields: [
+        BlockFormField(
+          label: t('deadline.why'),
+          multiline: true,
+          required: true,
+          maxLength: 500,
+        ),
+      ],
+      onSubmit: (values) async {
+        node = await api.answerDeadline(
+          nodeId,
+          'suggest',
+          date,
+          values.first.trim(),
+        );
+      },
+    );
+    if (sent == null) return;
+    // Whoever gave the date in force answers; without one, whoever is above.
+    final who = a.byId == me ? '' : a.by;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          who.isEmpty
+              ? t('deadline.suggestedDone', {'date': date})
+              : t('deadline.suggestedTo', {'date': date, 'name': who}),
+        ),
+      ),
+    );
+    await _answered(node);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.watch<Appearance>().t;
     final style = Theme.of(context).textTheme.bodySmall;
-    final now = deadline == null ? null : isoDate(deadline!);
-    final a = agreement;
+    final deadline = widget.deadline;
+    final now = deadline == null ? null : isoDate(deadline);
+    final a = widget.agreement;
     final someone = t('roadmap.someone');
     String name(String n) => n.isEmpty ? someone : n;
     final mine = a.suggestedById == context.read<Session>().user?.id;
@@ -74,7 +138,7 @@ class DeadlineAnswer extends StatelessWidget {
         variant: primary
             ? BlockButtonVariant.primary
             : BlockButtonVariant.secondary,
-        onPressed: onPressed,
+        onPressed: _busy ? null : onPressed,
       ),
     );
     return Column(
@@ -102,7 +166,7 @@ class DeadlineAnswer extends StatelessWidget {
           ),
         if (a.note.isNotEmpty)
           Text(t('deadline.reason', {'note': a.note}), style: style),
-        if (canWrite)
+        if (widget.canWrite)
           Wrap(
             spacing: Cobalt.space2,
             runSpacing: Cobalt.space2,
@@ -110,13 +174,13 @@ class DeadlineAnswer extends StatelessWidget {
               if (a.answer == 'agree')
                 button(
                   t('deadline.agree', {'date': now}),
-                  () => _answer(context, 'agree', now!),
+                  () => _answer('agree', now!),
                   primary: true,
                 ),
               if (a.answer == 'decide')
                 button(
                   t('deadline.accept', {'date': a.suggested}),
-                  () => _answer(context, 'accept', a.suggested!),
+                  () => _answer('accept', a.suggested!),
                   primary: true,
                 ),
               if (a.suggested != null && (a.answer == 'decide' || mine))
@@ -126,39 +190,15 @@ class DeadlineAnswer extends StatelessWidget {
                       : now == null
                       ? t('deadline.decline')
                       : t('deadline.keep', {'date': now}),
-                  () => _answer(context, 'decline', a.suggested!),
+                  () => _answer('decline', a.suggested!),
                 ),
               if (!a.maySet && a.suggested == null)
-                button(t('deadline.suggest'), () => _suggest(context)),
+                button(t('deadline.suggest'), _suggest),
             ],
           ),
       ],
     );
   }
-}
-
-/// A day and why, for a date that is not the reader's alone to move; null
-/// when dismissed.
-Future<(String, String)?> pickDeadline(BuildContext context) async {
-  final t = context.read<Appearance>().t;
-  final today = DateTime.now();
-  final day = await showDatePicker(
-    context: context,
-    initialDate: today.add(const Duration(days: 7)),
-    firstDate: today.subtract(const Duration(days: 1)),
-    lastDate: today.add(const Duration(days: 365 * 3)),
-  );
-  if (day == null || !context.mounted) return null;
-  final date = isoDate(day.toIso8601String());
-  final values = await showBlockForm(
-    context: context,
-    title: t('deadline.suggestTitle', {'date': date}),
-    confirmLabel: t('deadline.send'),
-    fields: [
-      BlockFormField(label: t('deadline.why'), multiline: true, required: true),
-    ],
-  );
-  return values == null ? null : (date, values.first.trim());
 }
 
 /// A task's date in its details: the day, how close it is and where it stands.
@@ -189,7 +229,16 @@ class _DeadlineDetailState extends State<DeadlineDetail> {
     spacing: Cobalt.space1,
     children: [
       if (_node.deadline case final date?)
-        Text(isoDate(date), style: Theme.of(context).textTheme.bodyMedium),
+        Wrap(
+          spacing: Cobalt.space2,
+          runSpacing: Cobalt.space1,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(isoDate(date), style: Theme.of(context).textTheme.bodyMedium),
+            if (_node.daysLeft case final days? when days <= 7)
+              DueChip(daysLeft: days, date: date),
+          ],
+        ),
       if (_node.agreement case final agreement?)
         DeadlineAnswer(
           nodeId: _node.id,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -15,8 +16,9 @@ import 'my_work_root_card.dart';
 class MyWorkSection extends StatefulWidget {
   const MyWorkSection({super.key, this.onPressedCount});
 
-  /// Called once with how many roots have overdue or high-risk Now work.
-  final ValueChanged<int>? onPressedCount;
+  /// Called once with how many roots have overdue or high-risk Now work, or
+  /// with null when the read failed: the page then says so and offers a retry.
+  final ValueChanged<int?>? onPressedCount;
 
   @override
   State<MyWorkSection> createState() => _MyWorkSectionState();
@@ -39,7 +41,10 @@ class _MyWorkSectionState extends State<MyWorkSection> {
           }
           return roots;
         })
-        .catchError((Object _) => const <MyRoadmapRoot>[]);
+        .catchError((Object _) {
+          if (mounted) widget.onPressedCount?.call(null);
+          return const <MyRoadmapRoot>[];
+        });
   }
 
   @override
@@ -120,7 +125,20 @@ class _MyWorkPreviewState extends State<MyWorkPreview> {
   }
 }
 
-/// Keep the server's order within each group. A late child takes priority
+/// The earliest date of the unfinished work in [root], itself included; RFC
+/// 3339 in UTC, so it sorts as text, and no date comes last.
+String _due(MyRoadmapRoot root) {
+  final node = root.read.node;
+  final own = MyWork.isFinished(node) ? null : node.deadline;
+  return [
+    if (own case final own? when own.isNotEmpty) own,
+    ?node.rollup.earliestDeadline,
+    '~',
+  ].reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+}
+
+/// What presses comes first, the longest late leading; the other groups keep
+/// the server's order. A late child takes priority
 /// even if its parent is already marked done.
 List<MyRoadmapRoot> _byPriority(List<MyRoadmapRoot> roots) {
   final pressed = <MyRoadmapRoot>[];
@@ -135,5 +153,6 @@ List<MyRoadmapRoot> _byPriority(List<MyRoadmapRoot> roots) {
       active.add(root);
     }
   }
+  mergeSort(pressed, compare: (a, b) => _due(a).compareTo(_due(b)));
   return [...pressed, ...active, ...done];
 }

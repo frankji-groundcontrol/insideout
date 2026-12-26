@@ -93,18 +93,18 @@ call and none for a human-only route (see [Agent scope](#agent-scope)).
 | Area | Verbs |
 | --- | --- |
 | Auth | `register [--invite <invitation-code>] <email> [display-name]`, `login [--code\|--magic] <email>`, `logout`, `forgot-password <email>`, `reset-password`, `account delete` (the current password from the hidden prompt; see [account deletion](./account-deletion.md)) |
-| Authoring | `prd update [--title] [--section k=v]… [--status] <id>`, `evidence <node-id>`, `evidence add --detail D [--source URL] [--observed YYYY-MM-DD] <node-id>` (a validation observation on a leaf; the day defaults to today), `workspaces create --title [--desc]`, `workspace update [--title] [--description D\|clear] [--cover URL\|clear] [--time-zone NAME] <ws>`, `join <code>`, `projects create --title [--desc] <ws-id>`, `project update [--title] [--description D\|clear] [--status planning\|active\|paused\|done\|archived] [--owner user-id\|me\|clear] <proj>`, `project delete --yes <proj>` (workspace admins), `workspace delete --yes <ws>` (its creator), `update add --kind progress\|blocker\|note --content C <proj>`, `update edit --content C <update>`, `update delete <update>` (author or admin), `member role --role admin\|member <ws> <user>`, `member remove <ws> <user>` (admins), `profile update [--username U] [--bio B\|clear] [--keywords a,b\|clear] [--avatar URL\|clear] [--mail-alerts on\|off]` |
+| Authoring | `prd update [--title] [--section k=v]… [--status draft\|reviewing\|approved\|rejected] <id>` (at least one of them; the text goes in `--section`), `evidence <node-id>`, `evidence add --detail D [--source URL] [--observed YYYY-MM-DD] <node-id>` (a validation observation on a leaf; the day defaults to today), `workspaces create --title [--desc]`, `workspace update [--title] [--description D\|clear] [--cover URL\|clear] [--time-zone NAME] <ws>`, `join <code>`, `projects create --title [--desc] <ws-id>`, `project update [--title] [--description D\|clear] [--status planning\|active\|paused\|done\|archived] [--owner user-id\|me\|clear] <proj>`, `project delete --yes <proj>` (workspace admins), `workspace delete --yes <ws>` (its creator), `update add --kind progress\|blocker\|note --content C <proj>`, `update edit --content C <update>`, `update delete <update>` (author or admin), `member role --role admin\|member <ws> <user>`, `member remove <ws> <user>` (admins), `profile update [--username U] [--bio B\|clear] [--keywords a,b\|clear] [--avatar URL\|clear] [--mail-alerts on\|off]` |
 | Read surface | `whoami`, `workspaces`, `workspace <ws>`, `projects <ws>`, `project <proj>`, `updates [--before c] [--limit n] [--node node] [--pending] <proj>`, `prds <ws>`, `prd <id>`, `revisions <prd>`, `view [--audience A] [--locale en\|zh] [--export FILE] <prd>`, `export [--format markdown\|print] [--audience A] [--locale en\|zh] [--out FILE] <prd>` |
 | Versions | `commit --name --audience [--summary --unresolved… --note] <prd>`, `versions <prd>`, `readiness <prd>` |
 | Ideas | `ideas <ws>`, `idea create --title [--content] <ws>`, `idea update --title [--content C\|clear] <id>` (an absent or empty `--content` keeps the body), `idea delete <id>` (soft drop), `idea convert [--locale en\|zh] <id>` (the coach's language; default from `LC_ALL`, `LC_MESSAGES` or `LANG`, else `en`; the MCP tool `idea_convert` takes the same `locale`) |
 | Roadmap | `roadmap list [--root node] <proj>` (with `--root`, that node and the nodes below it), `roadmap add`, `roadmap update [--title] [--description D\|clear] [--status] [--deadline YYYY-MM-DD\|clear [--deadline-reason WHY]] [--acceptance A\|clear] [--owner user-id\|me\|clear] [--completion-reason S\|clear] [--prd-section KEY\|clear] [--prd <prd>] <node>` (`--prd-section` links the task to the PRD section it comes from; the same section again marks its changed text as checked), `roadmap move [--parent id \| --root] [--position n] <node>` (no `--parent` keeps the parent; the MCP `roadmap_move` takes `parent_id` `"root"` for a root), `roadmap delete [--force] <node>` (a branch holding evidence or done or validated nodes is refused with the counts it would erase; `--force` deletes it anyway), `roadmap validate --reason R <node>` (confirm a done node as validated), `roadmap progress [--root node] <proj>`, `roadmap presence <proj>` |
 | Alerts | `alerts` (what waits for you: urgent requests, late tasks, dates to answer, messages), `alerts read <id>\|late\|quiet`, `roadmap urgent --reason WHY\|--withdraw <node>` |
-| Task tree | `roadmap show <node>` (the node, its ancestors root first, its project), `roadmap glance <node>` (the node as its person in charge sees it: `inCharge` with `via` and `projectOwner`, and the node's `now`, `waitsOn` and `blocking`), `roadmap mine [ws]` (the topmost nodes you are in charge of, each with `now`, `waitsOn` and `blocking`; without `ws`, every workspace of yours), `roadmap prd <node>` (the PRD text a task comes from, with `before` when a commit has changed it), `roadmap prd-tasks <prd>` (the tasks linked to each section), `members <ws>` (user ids for `--to` and `--owner`), `roadmap delegate --to <user-id> [--note N] <node>`, `roadmap handback [--note N] <node>`, `roadmap assignments <node>` (who held it, newest first), `deadlines [--workspace id] [--project id] [--person user-id\|me] [--due late\|soon\|week\|later\|none]` (the unfinished tasks you manage, earliest date first), `roadmap deadline --answer agree\|suggest\|accept\|decline --date YYYY-MM-DD [--note WHY] <node>` (agree to a date or suggest another; see [Deadlines](../architecture/roadmap-tree.md#deadlines)), `roadmap depend --on <node> <node>` (the second node waits on the first: any node of the same project outside its own ancestors and descendants; a cycle answers 409 `dependency_cycle`), `roadmap undepend --on <node> <node>` (prints `removed`), `roadmap steps [--root node] <proj>` (one level in dependency order: each step's `stage`, `loop`, `after` with link counts, `itemsInside` and `waitsOutside`; with no `--root`, an agent token's root, else the project's one root). MCP: `roadmap_steps` takes `project_id` and `root`; `roadmap_glance` takes `node_id`; `roadmap_node`, `roadmap_mine` (`workspace_id` optional), `roadmap_assignments` (no MCP tool for `members`, delegate or hand-back: every MCP tool acts through an agent-scope token, which those routes refuse); `roadmap_update` takes `acceptance` and `prd_section` (`"clear"` clears each), with `prd_id`, but no `owner_id` or `completion_reason`, which an agent token is refused, `roadmap_list` and `progress` take `root`; `roadmap_dependency_add` and `roadmap_dependency_remove` take `node_id` and `depends_on_id`. Node views carry `canWrite`, `rollup` and `dependsOn` ([roadmap tree](../architecture/roadmap-tree.md)) |
-| Build | `build <prd>` drafts a roadmap from an approved PRD and writes nothing (409 `prd_not_approved` otherwise); `build-confirm [-expected-count N] [-force] -tree '<json>' <prd>` writes it, creating and linking the project on the first build (PRD author or workspace admin only); over a roadmap with evidence or done or validated nodes it answers 409 `roadmap_replace_has_history` with the counts until `-force`; `expand <node>`, `expand-confirm -children '<json>' <node>` |
+| Task tree | `roadmap show <node>` (the node, its ancestors root first, its project), `roadmap glance <node>` (the node as its person in charge sees it: `inCharge` with `via` and `projectOwner`, and the node's `now`, `waitsOn` and `blocking`), `roadmap mine [ws]` (the topmost nodes you are in charge of, each with `now`, `waitsOn` and `blocking`; without `ws`, every workspace of yours), `roadmap prd <node>` (the PRD text a task comes from, with `before` when a commit has changed it), `roadmap prd-tasks <prd>` (the tasks linked to each section), `members <ws>` (user ids for `--to` and `--owner`), `roadmap delegate --to <user-id> [--note N] <node>`, `roadmap handback [--note N] <node>`, `roadmap assignments <node>` (who held it, newest first), `deadlines [--workspace id] [--project id] [--person user-id\|me] [--due late\|soon\|week\|later\|none]` (the unfinished tasks you manage, earliest date first), `roadmap deadline --answer agree\|suggest\|accept\|decline --date YYYY-MM-DD [--note WHY] <node>` (agree to a date or suggest another; see [Deadlines](../architecture/roadmap-tree.md#deadlines)), `roadmap depend --on <node> <node>` (the second node waits on the first: any node of the same project outside its own ancestors and descendants; a cycle answers 409 `dependency_cycle`), `roadmap undepend --on <node> <node>` (prints `removed`), `roadmap steps [--root node] <proj>` (one level in dependency order: each step's `stage`, `loop`, `after` with link counts, `itemsInside` and `waitsOutside`; with no `--root`, an agent token's root, else the project's one root). MCP: `roadmap_steps` takes `project_id` and `root`; `roadmap_glance` takes `node_id`; `roadmap_node`, `roadmap_mine` (`workspace_id` optional), `roadmap_assignments`; `workspace_members` is `members` without the e-mail addresses (no MCP tool for delegate or hand-back: every MCP tool acts through an agent-scope token, which those routes refuse); `roadmap_update` takes `acceptance` and `prd_section` (`"clear"` clears each), with `prd_id`, but no `owner_id` or `completion_reason`, which an agent token is refused, `roadmap_list` and `progress` take `root`; `roadmap_dependency_add` and `roadmap_dependency_remove` take `node_id` and `depends_on_id`. Node views carry `canWrite`, `rollup` and `dependsOn` ([roadmap tree](../architecture/roadmap-tree.md)) |
+| Build | `build <prd>` drafts a roadmap from an approved PRD and writes nothing (409 `prd_not_approved` otherwise); `build-confirm [-expected-count N] [-force] -tree '<json>' <prd>` writes it, creating and linking the project on the first build (PRD author or workspace admin only); over a roadmap with evidence or done or validated nodes it answers 409 `roadmap_replace_has_history` with the counts until `-force`; `expand <node>` (drafts in the language of the project's PRD chat, else of the task's own text), `expand-confirm -children '<json>' <node>`. Both confirms take what the draft command printed as it is, or only the value under `tree` or `children` |
 | Agent | `agent-context [--mode M] [--focus node] <proj>` (with no `--focus`, what you are in charge of: one node becomes the focus, several are listed in `inCharge`; the focus carries `steps`, `waitsOn` and `blocks`), `checkpoint [--node] <proj> <summary>`, `propose --kind K [--node id] [--item Title[@Parent]]… <proj> <summary>` (without `--node` only the project owner or a workspace admin may file; with it, anyone who may write that node, so a delegate files inside their subtree), `proposal decide --accept\|--reject [--no-apply] [--reason R] <update-id>` (acceptance applies the proposal's items unless `--no-apply`, as on the web; `idea proposal-decide` is the old spelling) |
 | Admin | `invite [--ttl hours] <email>` (1 to 720 hours, default 168; `POST /admin/invitations` answers 400 for another `ttlHours`), `invite revoke <id>`, `invites`, `signup-mode [invitation_only\|open\|closed]` (admin token required) |
 | Server operator | `migrate`, `seed`, `promote-admin <email>` (creates the account, password on stdin, when absent); these need the server config (`DATABASE_URL`, `INSIDEOUT_JWT_SECRET`), and `promote-admin` also the owner DSN (`DATABASE_OWNER_URL`) |
-| Front door | `help` (also `-h`, `--help`) and `version` (also `--version`) answer before any server config, so they work with no database; an unknown verb exits 2 with a pointer to `help` |
+| Front door | `help` (also `-h`, `--help`) and `version` (also `--version`) answer before any server config, so they work with no database; an unknown verb exits 2 with a pointer to `help`. Any command line that ends in `--help` prints that verb's flags and usage and exits 0 without running it |
 | Guidance | `guide [--out insideout.yaml] <proj>`, `repo set <proj> <repo-url>`, `sync <proj>`, `snapshot [--note] <prd>` |
 
 Where a CLI verb and its MCP tool are named differently:
@@ -115,6 +115,7 @@ Where a CLI verb and its MCP tool are named differently:
 | `evidence <node>` | `roadmap_evidence` |
 | `join <code>`, `workspaces create` | `workspace_join`, `workspace_create` |
 | `projects create` | `project_create` |
+| `members <ws>` | `workspace_members` |
 | `prds <ws>`, `updates <proj>`, `export <prd>` | `prd_list`, `project_updates`, `prd_export` |
 | `project update`, `update add`, `update edit`, `workspace update` | `project_update` (no `owner`), `update_add`, `update_edit`, `workspace_update` |
 | `roadmap list`, `roadmap show`, `roadmap mine`, `roadmap add`, `roadmap update`, `roadmap move`, `roadmap assignments` | `roadmap_list`, `roadmap_node`, `roadmap_mine`, `roadmap_add`, `roadmap_update`, `roadmap_move`, `roadmap_assignments` |
@@ -130,9 +131,22 @@ Where a CLI verb and its MCP tool are named differently:
 | `agent-context`, `build-confirm`, `expand-confirm` | `agent_context`, `build_confirm`, `expand_confirm` |
 | `signup-mode` (no argument) | `signup_mode` |
 
-Flags precede positional ids (Go convention). Statuses are
-`locked|pending|in_progress|done`; audiences are
+Flags precede positional ids (Go convention), and a verb refuses a flag it
+does not take. A task's statuses are `locked|pending|in_progress|done`, a
+project's `planning|active|paused|done|archived`; audiences are
 `decision|management|delivery|validation`.
+
+A PRD's statuses are `draft|reviewing|approved|rejected`, one step at a time:
+`draft` goes to `reviewing`; `reviewing` to `approved`, `rejected` or back to
+`draft`; `rejected` back to `draft`; `approved` back to `reviewing`. The author
+submits (`prd update --status reviewing <id>`), takes back and asks for a new
+review; a workspace admin approves or rejects. `build` needs an approved PRD.
+
+An MCP tool refuses an argument it does not have or one of the wrong type, and an
+edit with nothing to change.
+
+`roadmap decide --accept` counts the changes from 1. A number the list does not
+have answers 400 `change_place` and decides nothing.
 
 The CLI commands `view` and `export` accept `--locale en` (the default) or
 `--locale zh`. The MCP tools `view` and `prd_export` take the same optional
@@ -244,7 +258,7 @@ short-lived **agent-scope token** (`POST /agent/token`, one access-token
 life, cached and minted again before it expires) and sends every tool call
 with that token alone. The server refuses an agent token on the human-only
 routes with 403 `agent_scope_denied` (the proposal decision, Commit, the
-admin routes, every delete, delegate, hand-back and the member list), so the limit holds for any client, not just
+admin routes, every delete, delegate and hand-back), so the limit holds for any client, not just
 this binary ([design](../architecture/agent-token-scope.md)). It also refuses
 an agent's `build_confirm` over a roadmap that is not empty, and an agent's
 `completionReason` or `ownerId` on `PATCH /roadmap/{id}` and any `ownerId` on
@@ -258,8 +272,8 @@ sends can reach one. These are CLI and web only, on purpose: Commit
 delete (`idea delete`, `roadmap delete`, `project delete`, `workspace
 delete`, `update delete`, `member remove`), member roles and the profile
 (`member role`, `profile update`), a project's owner (`project update
---owner`), delegation, hand-back and the member list
-(`roadmap delegate`, `roadmap handback`, `members`), and the admin verbs
+--owner`), delegation and hand-back
+(`roadmap delegate`, `roadmap handback`), and the admin verbs
 (`invite`, `invites`, `invite revoke`, `signup-mode <mode>`). An agent reads
 and edits a project or workspace (`project`, `project_update`, `workspace`,
 `workspace_update`), posts and corrects updates (`update_add`,
@@ -318,7 +332,7 @@ the token is kept in memory and never echoed into the conversation, and
 every later tool call rides that session. `auth_logout` drops that
 in-memory session only; the saved login file stays until `insideout logout`. Once the process holds a JWT
 login, the four password tools are no longer offered (see "Agent scope"),
-and neither are `auth_login_code_verify`, `auth_magic_link_consume` and
+and neither are the `auth_login_code_*` and `auth_magic_link_*` tools and
 `auth_logout`: restart `insideout-mcp` to change identity, which is also
 what its errors say. The code flow is the
 agent-friendly one: the human gets the email and supplies the digits, so

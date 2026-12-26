@@ -82,7 +82,9 @@ the user's browser ([plan](../plans/2026-12-24-coach-browser-agent.md)). Each
 model call is one `POST /api/v1/conversations/{id}/api/stream`, answered in the
 events Pi's `streamProxy` reads. A call that ends with a user message opens an
 `ai_runs` row and passes the rate limit; a call that ends with a tool result
-continues the open row, up to 30 calls. `internal/pimsg` reads Pi's messages and
+continues the open row, up to 30 calls. When they run out after a section was
+written, the worker ends the turn with an answer of its own: what is written and
+what is still empty (`leftOff` in `src/reply.js`). `internal/pimsg` reads Pi's messages and
 drops tool output and thinking before `store/agent_state.go` saves them.
 
 The other half is `client/coach_agent/` ([README](../../client/coach_agent/README.md)),
@@ -101,17 +103,33 @@ asks, and shows what it reports.
   update itself, for the current coach too.
 - **Other PRDs' text is not kept.** A `/work` file quoting a line of a PRD read in
   this visit is not saved. Rewording gets past this; the prompt forbids it.
-- **The page never erases a draft.** `PrdEditors` refreshes only sections the
-  person has not edited, and a save sends only the edited ones. A section that
-  changed while it was being edited shows both versions and asks. Before a
-  message is sent the page reads the PRD again and saves the edited sections,
-  except those still waiting for that choice.
+- **The page never erases a draft.** `PrdEditors` refreshes only text the person
+  has not edited, and a save sends only what they edited. The title or a section
+  that changed while it was being edited shows both versions and asks; no save
+  sends it before "Keep mine", however often Save is pressed. A save reads the
+  PRD again first, and one that leaves an edit out (that choice, an empty title,
+  text over the limit) names it and scrolls to it. Before a message is sent the
+  edited sections are saved the same way, except those waiting for the choice.
+- **What is recorded is what is on the screen.** `prd_writes.dart` saves before a
+  snapshot, a status move or a roadmap draft, and stops when an edit is left out.
 - **A person has several chats per PRD.** The page opens the last used one.
   `coach_conversation.dart` holds the open chat and drops any answer that belongs
   to another; `coach_history.dart` lists, renames and deletes them. While a reply
   is under way the open chat can be neither left nor deleted. Deleting one opens
   the next most recent.
 - **A coach write can be undone** from the chat, unless the section changed since.
+  The panel then says why, above the composer.
+- **Every question ends in an answer or in "Send again".** The server's pings keep
+  a stuck model call alive for the silence timer, so the worker counts progress
+  itself (`QUIET` in `src/coach.js`): after three minutes without a step it gives
+  the turn up. `coach_unanswered.dart` offers the last message again after a stop,
+  a failure or a reload. A message that never left is back in the composer.
+- **The coach opens by itself** beside a PRD that is still an idea nobody has
+  worked on, but only where its window fits next to the page's column and covers
+  nothing (from 2048 pixels, `coachFitsBeside`). Elsewhere its bubble is marked.
+  An idea that is a title only counts, too.
+- **A written section shows at once**, on the page and as a card in the chat; Undo
+  and the quotes come with the stored message when the turn ends.
 - **Long conversations are summarised, not forgotten**, by Pi's own compaction
   (`src/compact.js` imports it from the `pi-coding-agent` package). Its model
   calls go through `POST /conversations/{id}/summary/api/stream`. They are not
@@ -145,9 +163,27 @@ asks, and shows what it reports.
     person and one PRD; `GET /prds/{id}/coaching` reads it.
   - *Status.* Before every model call the worker adds what is known, unknown and
     still missing (`src/harness.js`).
+  - *Permission* (`src/permission.js`). A section changes only when the person asks
+    for it. A message that is only a question changes nothing. Before every draft
+    the second agent has to copy, from the newest message, the words that ask for
+    this change; without them the draft is refused and the coach offers it in its
+    answer instead. A "yes" counts for what the coach's message before it offered.
+    A message that is nothing but a go-ahead ("yes, go ahead") needs no second
+    agent: it opens the empty sections the coach had named, or all empty ones when
+    it had named none. A refusal holds for the whole message.
+    "Go ahead and write" (`note go:`) must be quoted from the newest message, too,
+    and lasts for that message only. The status text tells the coach the same, but
+    the worker enforces it.
   - *Gate.* `insideout draft` refuses a section while its topics are open, until
     they are answered, the person does not know, they say to write, or they have
-    sent five messages. What stays open must stand in the text, marked.
+    sent five messages. Five messages open the gate; they are no permission. What stays open must stand in the text, marked.
+    After four refused drafts a section is left for that message: more tries only
+    use up its steps.
+  - *Sections* (`partsOf` in `src/commands.js`). One draft may hold several sections
+    under their names. A line that only names the section is not stored.
+  - *Worn questions* (`src/asked.js`). A question that stands in two of the coach's
+    messages, in whatever words, is not put again: the status says so, and the worker
+    takes it off the end of an answer unless the person asks what is missing.
   - *Industries.* No draft before the coach picks the product's fields.
     `src/fields.js` holds what 13 of them must settle; those topics count like
     the general ones in `src/guide.js`.
@@ -167,12 +203,15 @@ asks, and shows what it reports.
     of several quick ones was better than one that thinks.
   - *Your words.* The quotes travel with the draft (`agent_prd_writes.proof`).
     `agent.CheckProof` keeps one as the person's only when it stands in their
-    messages. The page lists them under each change, so that the person can judge
+    messages. A quote that is neither the person's nor the PRD's nor from a page that
+    was read has no label and is left out. The page lists them under each change, so that the person can judge
     what no program can: whether the words really mean the line.
   - *Replies* (`src/reply.js`). An answer is held back until it has been checked
     the same way, against the talk, the PRD, the cited pages and what the coach
     did. The worker marks a made-up fact, an unknown link or a claim of work not
-    done; advice, proposals and open questions pass. When the check fails, the
+    done; advice, proposals and the coach's own questions pass. A sentence is marked only when
+    a second, more careful look doubts it too, and a paragraph carries one mark, at
+    its end. What the coach sees in a picture the person sent is not doubted: the second look gets what it read there. When the check fails, the
     answer says so. A half answer that was stopped is not shown.
   - *Reviewer* (`src/reviewer.js`): a second Pi agent sees only the PRD and the
     facts and answers fixed questions. It starts by itself once, when every
@@ -222,8 +261,7 @@ chats about a project at `/projects/{pid}/conversations`. The routes that belong
   task needs a name of its own; a missing "done when" and a made-up reason are sent back once.
   Everything the server refuses goes back to the coach, change by change.
 - **Answers are checked** like the PRD coach's, against the plan, the tasks as read, the PRD, the
-  earlier lists and the chat. The quick check doubts too much here, so a sentence is marked only
-  when a second, more careful look doubts it too.
+  earlier lists and the chat.
 - **Page** (`client/lib/features/project/plan_coach.dart`): the bubble over the roadmap, with a mark
   when a list waits or PRD text has changed. `plan_card.dart` stands above the composer: the newest
   three undecided lists and how many are older, an undo for the one accepted last (for a week),

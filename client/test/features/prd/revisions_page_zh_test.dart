@@ -83,13 +83,13 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // Distinctive zh strings; an English fallback would fail these.
-    expect(find.text('版本历史'), findsOneWidget); // prd.revisionsTitle
-    expect(find.text('第 1 版'), findsOneWidget); // prd.revisionN
+    expect(find.text('修订记录'), findsOneWidget); // prd.revisionHistory
+    expect(find.text('修订 1'), findsOneWidget); // prd.revisionN
     expect(find.text('第一次快照'), findsOneWidget);
 
     // The snapshot action rides the table's header row.
     final snapshot = find.byKey(const Key('revisions-snapshot'));
-    expect(find.widgetWithText(BlockButton, '保存一个版本快照'), findsOneWidget);
+    expect(find.widgetWithText(BlockButton, '保存一次修订'), findsOneWidget);
     _expectOnScreen(tester.getRect(snapshot));
   });
 }

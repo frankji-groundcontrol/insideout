@@ -22,8 +22,19 @@ class _Api extends TreeApi {
   final calls = <String>[];
   bool offline = false;
 
+  bool down = false;
+
   @override
-  Future<Alerts> alerts() async => Alerts.fromJson(body);
+  Future<Alerts> alerts() async {
+    if (down) throw ApiException('down', status: 500);
+    return Alerts.fromJson(body);
+  }
+
+  @override
+  Future<void> refuseAccess(String id) async {
+    calls.add('refuse $id');
+    (body['quiet'] as List).removeWhere((n) => n['id'] == id);
+  }
 
   @override
   Future<void> readAlert(String id) async {
@@ -70,8 +81,11 @@ void main() {
     WidgetTester tester,
     Map<String, dynamic> body, {
     Widget? child,
+    bool down = false,
   }) async {
-    final api = _Api()..body = body;
+    final api = _Api()
+      ..body = body
+      ..down = down;
     final session = treeSession(api, userId: 'ana');
     final alerts = AlertsController(session);
     final went = <String>[];
@@ -80,6 +94,10 @@ void main() {
         GoRoute(
           path: '/',
           builder: (_, _) => child ?? const Scaffold(body: Text('the app')),
+        ),
+        GoRoute(
+          path: '/alerts',
+          builder: (_, s) => AlertsPage(taskId: s.uri.queryParameters['task']),
         ),
       ],
     );
@@ -154,9 +172,9 @@ void main() {
     });
     await tester.tap(_button('Open the task'));
     await tester.pump();
-    expect(went, ['/projects/p1/roadmap/n-a?view=canvas']);
+    expect(went, ['/alerts?task=n-a']);
     expect(find.text('Before you start'), findsNothing);
-    await tester.tap(find.text('1 urgent alert is waiting. Show it'));
+    await tester.tap(find.text('1 item needs your attention. Show it'));
     await tester.pump();
     expect(find.text('Before you start'), findsOneWidget);
     alerts.greet(false);
@@ -171,7 +189,7 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
     await tester.pump();
     expect(find.text('Before you start'), findsNothing);
-    expect(find.text('1 urgent alert is waiting. Show it'), findsOneWidget);
+    expect(find.text('1 item needs your attention. Show it'), findsOneWidget);
   });
 
   testWidgets('the bell lists the quiet ones and lets someone in', (
@@ -196,5 +214,112 @@ void main() {
     await tester.pump();
     expect(_button('Mark all as read'), findsNothing);
     expect(api.calls, ['share task n-w lee view', 'read quiet']);
+  });
+
+  testWidgets('a failed first read says so and can be tried again', (
+    tester,
+  ) async {
+    final (api, _, _) = await pump(
+      tester,
+      {
+        'quiet': [_notice('q', 'shared')],
+      },
+      child: const AlertsPage(),
+      down: true,
+    );
+    expect(find.text('Nothing waits for you'), findsNothing);
+    expect(find.textContaining('Server hiccup'), findsOneWidget);
+    api.down = false;
+    await tester.tap(_button('Retry'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Task q'), findsOneWidget);
+  });
+
+  testWidgets('access can be answered with not now', (tester) async {
+    final (api, _, _) = await pump(tester, {
+      'quiet': [_notice('w', 'access_asked')],
+    }, child: const AlertsPage());
+    await tester.tap(_button('Not now'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.calls, ['refuse w']);
+    expect(find.text('Task w'), findsNothing);
+  });
+
+  testWidgets('a refusal has no title and leads nowhere', (tester) async {
+    final (api, _, _) = await pump(tester, {
+      'quiet': [
+        _notice('r', 'access_refused')
+          ..['page'] = {'kind': 'prd', 'id': 'x', 'title': ''},
+      ],
+    }, child: const AlertsPage());
+    expect(find.text('Lee answered: not now.'), findsOneWidget);
+    await tester.tap(find.text('A PRD you asked to open'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(AlertsPage), findsOneWidget);
+    expect(api.calls, ['read r']);
+  });
+
+  testWidgets('the author reads what became of a review', (tester) async {
+    await pump(tester, {
+      'quiet': [
+        _notice('y', 'review_approved'),
+        _notice('n', 'review_rejected'),
+      ],
+    }, child: const AlertsPage());
+    expect(find.text('Lee approved this PRD.'), findsOneWidget);
+    expect(find.text('Lee rejected this PRD.'), findsOneWidget);
+  });
+
+  testWidgets('a handover shows its note, a hand-back is called that', (
+    tester,
+  ) async {
+    await pump(tester, {
+      'quiet': [
+        _notice('h', 'assigned', 'Ask Mia first'),
+        _notice('b', 'returned', 'On leave'),
+      ],
+    }, child: const AlertsPage());
+    expect(find.textContaining('Ask Mia first'), findsOneWidget);
+    expect(find.textContaining('handed this back to you'), findsOneWidget);
+    expect(find.textContaining('On leave'), findsOneWidget);
+  });
+
+  testWidgets('a link to a task opens its details, and so does each alert', (
+    tester,
+  ) async {
+    await pump(tester, {});
+    final router = GoRouter.of(tester.element(find.text('the app')));
+    router.go('/alerts?task=a1');
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(Dialog), matching: find.text('Refunds')),
+      findsWidgets,
+    );
+    // Closed, the address no longer names it: the same link works again.
+    Navigator.of(tester.element(find.byType(Dialog))).pop();
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.toString(), '/alerts');
+  });
+
+  test('a task with a date to agree counts once', () {
+    final both = Alerts.fromJson({
+      'quiet': [_notice('a', 'assigned')],
+      'answers': [
+        {
+          'id': 'n-a',
+          'title': 'Task a',
+          'status': 'pending',
+          'projectId': 'p1',
+          'projectName': 'Shop',
+          'deadline': '2026-12-30',
+          'agreement': {'by': 'lee', 'byId': 'lee', 'answer': 'agree'},
+        },
+      ],
+    });
+    expect(both.count, 1);
   });
 }

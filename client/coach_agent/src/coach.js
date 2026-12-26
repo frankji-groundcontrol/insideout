@@ -4,12 +4,13 @@ import { insideoutCommand, SECTIONS } from "./commands.js";
 import { nextNotes } from "./compact.js";
 import { fitContext, textOf } from "./context.js";
 import { createHarness, withStatus } from "./harness.js";
+import { titlesFor } from "./permission.js";
 import { planCommand } from "./plan_commands.js";
 import { createPlanHarness } from "./plan_harness.js";
 import { planPrompt } from "./plan_prompt.js";
 import { backing } from "./proof.js";
 import { languageOf, systemPrompt } from "./prompt.js";
-import { unchecked } from "./reply.js";
+import { leftOff, unchecked } from "./reply.js";
 import { reviewPrd } from "./reviewer.js";
 import { saveState } from "./save.js";
 import { failWhenSilent } from "./silence.js";
@@ -34,6 +35,7 @@ const NOTE_WAIT = 90_000; // the longest a reply waits for notes
 const BUSY_TRIES = 4; // the server lets each wait for a place, too
 const SAVE_DELAYS = [1_000, 3_000, 9_000]; // before trying a save again
 const SILENCE = 40_000; // of a reply; the server sends something every 15 seconds
+const QUIET = 180_000; // the longest a message may go without a step: pings keep a stuck reply alive
 
 /**
  * The coach for one conversation, about a PRD (`prdId`) or a project's plan
@@ -41,12 +43,13 @@ const SILENCE = 40_000; // of a reply; the server sends something every 15 secon
  * agent and saves every step. `emit` tells the page what happens; `fetchStream` is the transport.
  */
 export async function createCoach({
-  api, apiBase, getToken, conversationId, prdId, projectId, rootId, mine, locale, emit,
-  retryDelay = 2_000, saveDelays = SAVE_DELAYS, silence = SILENCE,
+  api, apiBase, getToken, conversationId, prdId, projectId, rootId, mine, locale, emit: tell,
+  retryDelay = 2_000, saveDelays = SAVE_DELAYS, silence = SILENCE, quiet = QUIET,
 }) {
+  const emit = (e) => (progress(), tell(e));
   const stateUrl = `/conversations/${conversationId}/state`;
   const proxyUrl = `${apiBase}/conversations/${conversationId}`;
-  const about = { api, prdId, projectId, rootId, mine, conversationId, prove: (what) => prove(what) };
+  const about = { api, prdId, projectId, rootId, mine, conversationId, locale, prove: (what) => prove(what) };
   const harness = projectId ? createPlanHarness(about) : createHarness(about);
   const [state] = await Promise.all([api("GET", stateUrl), harness.load()]);
   const onRead = (texts) => {
@@ -54,8 +57,9 @@ export async function createCoach({
     harness.sawOther(texts);
   };
   let done = []; // what the coach did for the current message, in words
+  const wrote = new Set(); // the sections it wrote for it
   const told = (e) => {
-    if (e.type === "drafted") done.push(`The coach wrote or changed the section ${e.section}.`);
+    if (e.type === "drafted") wrote.add(e.section), done.push(`The coach wrote or changed the section ${e.section}.`);
     if (e.type === "source") done.push(`The coach read the PRD "${e.title}".`);
     if (e.type === "proposed") done.push(`The coach handed the person a list of ${e.count} suggested changes. The plan itself has not changed.`);
     if (e.what === "web") done.push("The coach searched or read the web.");
@@ -69,6 +73,19 @@ export async function createCoach({
   let waited = false; // this message has waited for notes once
   let refusal = null; // why the server refused a model call or a save
   let halt = new AbortController(); // of the current message; Stop aborts it
+  let stalled = null; // the error of a message that was given up
+  let waiting = null; // the timer that gives it up
+
+  /** A step was made: the message under way gets its time anew. */
+  function progress() {
+    if (!waiting) return;
+    clearTimeout(waiting);
+    waiting = setTimeout(giveUp, quiet);
+  }
+  function giveUp() {
+    stalled = new ApiError(null, { error: "the coach stopped responding", code: "upstream_stall" });
+    stop();
+  }
 
   const agent = new Agent({
     initialState: {
@@ -157,6 +174,7 @@ export async function createCoach({
 
   // The text of an answer reaches the page only when it has been checked, so it is not shown as it comes.
   agent.subscribe(async (event) => {
+    progress();
     if (event.type !== "message_end" || event.message.role === "user") return;
     const { message } = event;
     if (message.role === "assistant") {
@@ -189,27 +207,49 @@ export async function createCoach({
     if (halt.signal.aborted) throw Object.assign(new ApiError(null, { error: "stopped", code: "stopped" }), { undone: true });
   }
 
+  /** Resolves to whether the person stopped it before the answer was whole. */
   async function prompt(text, images = []) {
     if (text.length > MAX_MESSAGE) throw Object.assign(new ApiError(400, { error: "message too long", code: "message_too_long" }), { undone: true });
     const before = agent.state.messages.length;
     const savedBefore = savedCount;
-    refusal = null;
+    refusal = stalled = null;
     halt = new AbortController();
     waited = false;
     done = [];
+    wrote.clear();
     await check();
     harness.hear(text, images, textOf(history().findLast((m) => m.role === "assistant" && textOf(m)) ?? { content: "" }));
     // Only the ids of the pictures travel and are saved; the server adds the pictures.
-    await agent.prompt({ role: "user", content: [{ type: "text", text }], ...(images.length && { images }), timestamp: Date.now() });
+    waiting = setTimeout(giveUp, quiet);
+    try {
+      await agent.prompt({ role: "user", content: [{ type: "text", text }], ...(images.length && { images }), timestamp: Date.now() });
+    } finally {
+      clearTimeout(waiting);
+      waiting = null;
+    }
     const problem = agent.state.errorMessage;
-    if (!problem || (halt.signal.aborted && !refusal)) return;
-    const error = refusal ?? streamError(problem);
+    if (!problem) return false;
+    if (halt.signal.aborted && !refusal && !stalled) return true;
+    const error = stalled ?? refusal ?? streamError(problem);
+    if (error.code === "too_many_steps" && wrote.size) return await tellWhere();
     if (savedCount === savedBefore) {
       agent.state.messages = agent.state.messages.slice(0, before);
       harness.unhear();
       error.undone = true; // the page gives the text back
     }
     throw error;
+  }
+
+  /** Ends a message without steps left with what is done and what is missing; the coach itself cannot say it any more. */
+  async function tellWhere() {
+    const { sections } = await api("GET", `/prds/${prdId}`);
+    const named = (which) => SECTIONS.filter(which).map((s) => titlesFor(locale)[s]);
+    const text = leftOff(named((s) => wrote.has(s)), named((s) => !sections[s]?.trim()), locale === "zh-CN");
+    const last = history().findLast((m) => m.role === "assistant");
+    agent.state.messages = [...agent.state.messages, { ...last, content: [{ type: "text", text }], stopReason: "stop", timestamp: Date.now() }];
+    await save();
+    emit({ type: "message", text });
+    return false;
   }
 
   /**
@@ -248,7 +288,7 @@ export async function createCoach({
   async function makeReview() {
     const prd = await api("GET", `/prds/${prdId}`);
     const read = () => reviewPrd({
-      prd, facts: harness.coaching.facts, fieldTopics: harness.fieldTopics(), language: languageOf(locale), model: MODEL,
+      prd, titles: titlesFor(locale), facts: harness.coaching.facts, fieldTopics: harness.fieldTopics(), language: languageOf(locale), model: MODEL,
       streamFn: proxied("/review"),
     });
     emit({ type: "review", state: "started" });

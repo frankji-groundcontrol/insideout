@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 /// Last product-loop coordinates so the bottom dock can move between
 /// Ideas, Version, Commit, Roadmap, and Evidence without new routes.
 ///
-/// Setters are silent: pages seed IDs from `initState` during the first
-/// build, and the dock reads the values on tap.
+/// Pages seed the ids from `initState` or after loading. The dock hears of a
+/// change once the running build is over, so no page has to ask for it.
 class LoopFocus extends ChangeNotifier {
   String? workspaceId;
   String? projectId;
@@ -24,6 +26,24 @@ class LoopFocus extends ChangeNotifier {
   /// same route.
   int evidencePulse = 0;
 
+  var _telling = false;
+  var _disposed = false;
+
+  void _changed() {
+    if (_telling) return;
+    _telling = true;
+    scheduleMicrotask(() {
+      _telling = false;
+      if (!_disposed) notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   void pulseEvidence() {
     evidencePulse++;
     notifyListeners();
@@ -39,48 +59,59 @@ class LoopFocus extends ChangeNotifier {
     notifyListeners();
   }
 
-  void rememberWorkspace(String id, {bool notify = false}) {
-    final changed = workspaceId != id;
+  void rememberWorkspace(String id) {
+    if (workspaceId == id) return;
     workspaceId = id;
-    if (notify && changed) notifyListeners();
+    _changed();
   }
 
-  void rememberProject(
-    String id, {
-    String? workspaceId,
-    bool? prdCommitted,
-    bool notify = false,
-  }) {
-    var changed = projectId != id;
+  void rememberProject(String id, {String? workspaceId, bool? prdCommitted}) {
     projectId = id;
     if (workspaceId != null) {
-      if (this.workspaceId != workspaceId) changed = true;
       this.workspaceId = workspaceId;
-      if (projectByWorkspace[workspaceId] != id) changed = true;
       projectByWorkspace[workspaceId] = id;
     }
-    if (prdCommitted != null && this.prdCommitted != prdCommitted) {
-      this.prdCommitted = prdCommitted;
-      notifyListeners();
-    } else if (notify && changed) {
-      notifyListeners();
+    if (prdCommitted != null) this.prdCommitted = prdCommitted;
+    _changed();
+  }
+
+  /// True for someone without a workspace: the dock has nowhere to lead yet.
+  bool get nothingYet => _nothingYet && workspaceId == null;
+  bool _nothingYet = false;
+  set nothingYet(bool value) {
+    if (_nothingYet == value) return;
+    _nothingYet = value;
+    _changed();
+  }
+
+  /// Fills in what no page has named yet.
+  void fill({required String workspace, String? project, String? prd}) {
+    workspaceId ??= workspace;
+    if (workspaceId != workspace) return;
+    projectId ??= project;
+    if (project != null) {
+      projectByWorkspace.putIfAbsent(workspace, () => project);
     }
+    prdId ??= prd;
+    _changed();
+  }
+
+  /// [id] is deleted or left: no step may lead into it.
+  void forgetWorkspace(String id) {
+    projectByWorkspace.remove(id);
+    if (workspaceId != id) return;
+    workspaceId = projectId = prdId = prdCommitted = null;
+    _changed();
   }
 
   String? projectFor(String workspaceId) => projectByWorkspace[workspaceId];
 
   void rememberPrd(String id, {bool? committed}) {
-    final same = prdId == id;
-    prdId = id;
     // A different PRD has not been checked yet, so the previous answer
     // must not keep marking Commit.
-    if (!same && committed == null && prdCommitted != null) {
-      prdCommitted = null;
-      notifyListeners();
-    } else if (committed != null && prdCommitted != committed) {
-      prdCommitted = committed;
-      notifyListeners();
-    }
+    if (prdId != id || committed != null) prdCommitted = committed;
+    prdId = id;
+    _changed();
   }
 
   void clear() {
@@ -88,6 +119,7 @@ class LoopFocus extends ChangeNotifier {
     projectId = null;
     prdId = null;
     prdCommitted = null;
+    _nothingYet = false;
     projectByWorkspace.clear();
     notifyListeners();
   }

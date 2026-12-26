@@ -7,6 +7,7 @@ import 'package:insideout/features/prd/audience_view_page.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
 import 'package:insideout/theme/block_button.dart';
+import 'package:insideout/widgets/whole_scroll.dart';
 import 'package:provider/provider.dart';
 
 // The shipped default locale is zh-CN, yet the audience view was only ever
@@ -116,14 +117,14 @@ void main() {
     expect(find.textContaining('决策者需要的论证'), findsOneWidget);
     expect(find.text('背景与问题陈述'), findsOneWidget); // prd.sections.background
     expect(find.textContaining('为什么读这一节'), findsOneWidget); // view.whyYouRead
-    expect(find.text('最新版本：v3 · 第一次决策稿'), findsOneWidget);
+    expect(find.text('最新提交的版本：第一次决策稿（修订 3）'), findsOneWidget);
 
     // The first section card rides the top of the reading order.
     _expectOnScreen(tester.getRect(find.text('背景与问题陈述')));
 
     // The gap list and the commit jump sit below the fold on a phone.
     final scrollable = find.descendant(
-      of: find.byType(ListView),
+      of: find.byType(WholeScroll),
       matching: find.byType(Scrollable),
     );
     await tester.scrollUntilVisible(

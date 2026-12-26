@@ -9,18 +9,18 @@ import '../../app.dart';
 import '../../chrome/loop_focus.dart';
 import '../../session/session.dart';
 import '../../theme/block_state.dart';
-import '../../widgets/guarded_action.dart';
 import '../access/ask_access.dart';
 import '../access/page_access_dialog.dart';
 import 'coach_conversation.dart';
+import 'coach_draft.dart';
 import 'coach_history.dart';
 import 'coach_panel.dart';
 import 'coach_side.dart';
+import 'coach_unanswered.dart';
 import 'coach_window.dart';
-import 'prd_build_flow.dart';
 import 'prd_desk.dart';
-import 'prd_editors.dart';
-import 'snapshot_flow.dart';
+import 'prd_save_bar.dart';
+import 'prd_writes.dart';
 import 'unsaved_edits.dart';
 
 class PrdPage extends StatefulWidget {
@@ -35,7 +35,11 @@ class PrdPage extends StatefulWidget {
   State<PrdPage> createState() => _PrdPageState();
 }
 
-class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
+class _PrdPageState extends State<PrdPage>
+    with CoachConversation<PrdPage>, PrdWrites<PrdPage> {
+  @override
+  String get prdId => widget.id;
+
   @override
   Future<Conversation?> latestChat(ApiClient api) =>
       api.conversationForPrd(widget.id);
@@ -48,14 +52,16 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
   Future<Conversation> anotherChat(ApiClient api, String locale) =>
       api.newConversation(widget.id, locale);
 
+  @override
   Prd? prd;
   // The viewer's role in the PRD's workspace; null until it is known.
   String? myRole;
+  // Whether they may write the roadmap this PRD is linked to; null likewise.
+  bool? planWriter;
   Object? error;
   bool loading = true;
   List<PrdTask> tasks = const [];
   int findings = 0; // open points of the last review: news for the bubble too
-  final editors = PrdEditors();
   late final HasEdits _hasEdits = editors.holdsEdits;
 
   @override
@@ -86,12 +92,11 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
       // closed for onStageChanged — nothing below runs once unmounted.
       if (!mounted) return;
       editors.show(loaded);
-      focus.rememberWorkspace(loaded.workspaceId, notify: true);
+      focus.rememberWorkspace(loaded.workspaceId);
       if (loaded.projectId != null) {
         focus.rememberProject(
           loaded.projectId!,
           workspaceId: loaded.workspaceId,
-          notify: true,
         );
       }
       setState(() {
@@ -102,7 +107,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
         loading = false;
       });
       // After the page is up: it never waits on the role or the tasks.
-      unawaited(_loadRole(api, loaded.workspaceId));
+      unawaited(_loadRole(api, loaded));
       unawaited(_loadTasks(api));
     } catch (e) {
       // Keep the object, not its toString: localizedError maps ApiException
@@ -115,12 +120,15 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
     }
   }
 
-  // Fails open: with the role unknown the status menu keeps offering every
-  // legal move, and the server still answers 403 where it must.
-  Future<void> _loadRole(ApiClient api, String workspaceId) async {
+  // Fails open: with the role unknown the page keeps offering every legal
+  // move, and the server still answers 403 where it must.
+  Future<void> _loadRole(ApiClient api, Prd prd) async {
     try {
-      final role = (await api.getWorkspace(workspaceId)).myRole;
+      final role = (await api.getWorkspace(prd.workspaceId)).myRole;
       if (mounted) setState(() => myRole = role);
+      if (prd.projectId == null) return;
+      final project = (await api.getProject(prd.projectId!)).project;
+      if (mounted) setState(() => planWriter = project.canWritePlan);
     } catch (_) {}
   }
 
@@ -132,77 +140,33 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
     } catch (_) {}
   }
 
-  /// Saves what the person changed; without a change there is no request.
-  Future<void> _save({bool titleOnly = false}) async {
-    final title = editors.editedTitle;
-    final edited = !titleOnly && editors.edited.isNotEmpty;
-    if (title == null && !edited) return;
-    await guardWrite(
-      context,
-      () => edited
-          ? _sendEdits(title: title, seen: {...editors.conflicts})
-          : _send(title: title, sections: const {}),
-    );
-  }
-
-  /// Sends the edited sections, after a look at the stored PRD: one changed
-  /// there meanwhile waits for the person's choice instead of being replaced,
-  /// unless they have [seen] that version.
-  Future<void> _sendEdits({
-    String? title,
-    Map<String, String> seen = const {},
-  }) async {
-    showPrd(await context.read<Session>().api.getPrd(widget.id));
-    if (!mounted) return;
-    final mine = editors.edited
-      ..removeWhere((key, _) => editors.conflicts[key] != seen[key]);
-    if (title != null || mine.isNotEmpty) {
-      await _send(title: title, sections: mine);
-    }
-  }
-
-  Future<void> _send({
-    String? title,
-    required Map<String, String> sections,
-  }) async {
-    editors.sending = sections;
-    try {
-      showPrd(
-        await context.read<Session>().api.updatePrd(
-          widget.id,
-          title: title,
-          sections: sections.isEmpty ? null : sections,
-        ),
-      );
-    } finally {
-      editors.sending = const {};
-    }
-  }
-
-  /// Before a message goes out, so the coach reads what the person wrote.
-  /// Sections in conflict stay out of it.
-  Future<bool> _saveForCoach() async {
-    if (editors.edited.isEmpty && editors.editedTitle == null) return true;
-    return guardWrite(context, _sendEdits);
-  }
-
   @override
   void showPrd(Prd fresh) {
     if (mounted && editors.show(fresh)) setState(() => prd = fresh);
   }
 
-  Future<void> _snapshot() => showSnapshotRevision(context, prdId: widget.id);
-
-  Future<void> _build() => buildRoadmapFromPrd(context, widget.id);
-
   /// Whoever may change the PRD, by hand or with the coach. The server
   /// decides again on every write.
-  bool get _canEdit => prd?.access != 'view';
+  @override
+  bool get canEdit => prd != null && prd!.access != 'view';
+
+  bool get _canDecide => myRole == null || myRole == 'admin';
+
+  /// The server's rule (api/roadmap_draft.go mayBuildPrd).
+  bool get _mayBuild =>
+      prd?.projectId == null ? _isAuthor || _canDecide : planWriter ?? canEdit;
 
   bool get _isAuthor {
     final me = context.read<Session>().user?.id;
     final author = prd?.authorId;
     return me == null || author == null || me == author;
+  }
+
+  /// For a button that is gone once it did its work: left to itself, the focus
+  /// would fall back to the box used before, which may be the title.
+  void _press(VoidCallback act) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    act();
   }
 
   Future<void> _access() async {
@@ -214,17 +178,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
       workspaceId: prd!.workspaceId,
       hasParent: prd!.projectId != null,
     );
-    await _refreshPrd();
-  }
-
-  Future<void> _requestReview() async {
-    await guardWrite(context, () async {
-      final updated = await context.read<Session>().api.updatePrdStatus(
-        widget.id,
-        'reviewing',
-      );
-      showPrd(updated);
-    });
+    await refreshPrd();
   }
 
   @override
@@ -244,23 +198,28 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
               Positioned.fill(child: _coachWindow()),
             ],
           );
-    return AppScaffold(body: desk);
-  }
-
-  /// The coach wrote to the PRD: show it. What the person is still editing
-  /// stays, and wins when they save. A failed read is made up for by the next.
-  Future<void> _refreshPrd() async {
-    try {
-      showPrd(await context.read<Session>().api.getPrd(widget.id));
-    } catch (_) {}
+    return AppScaffold(
+      body: desk,
+      topBar: prd != null && canEdit
+          ? PrdSaveBar(
+              editors: editors,
+              saving: saving,
+              savedOnce: savedOnce,
+              onSave: () => _press(saveEdits),
+            )
+          : null,
+    );
   }
 
   Widget _coachWindow() {
     final chat = conversation;
+    final hasIdea = coachHasIdea(prd!, chat == null ? null : messages);
     return CoachWindow(
       replies: messages.where((m) => m.role != 'user').length + findings,
+      startOpen: hasIdea && coachFitsBeside(context),
+      nudge: hasIdea || CoachDraft.waits(context, widget.id, messages),
       chatTitle: chat?.title,
-      onNewChat: _canEdit && chat != null && messages.isNotEmpty
+      onNewChat: canEdit && chat != null && messages.isNotEmpty
           ? newChat
           : null,
       busy: coachBusy,
@@ -281,13 +240,14 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
       child: CoachSide(
         conversation: chat,
         messages: messages,
-        onPrdDrafted: _refreshPrd,
+        onPrdDrafted: refreshPrd,
         onMessage: addMessage,
         onMessageDropped: dropMessage,
-        onTurnDone: () => Future.wait([_refreshPrd(), refreshConversation()]),
-        onBeforeSend: _saveForCoach,
+        onTurnDone: () => Future.wait([refreshPrd(), refreshConversation()]),
+        onBeforeSend: saveForCoach,
         onBusy: setCoachBusy,
         onUndoWrite: undoWrite,
+        hasIdea: hasIdea,
         onFindings: (n) => mounted ? setState(() => findings = n) : null,
         classic: _classicCoach,
       ),
@@ -299,15 +259,15 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
     prdId: widget.id,
     conversation: conversation,
     messages: messages,
-    onStart: _canEdit ? startCoach : null,
-    onPrdUpdated: _refreshPrd,
+    onStart: canEdit ? startCoach : null,
+    onPrdUpdated: refreshPrd,
     onStageChanged: proposeStage,
     onConfirmStage: confirmStage,
     onDeclineStage: declineStage,
     onTurnDone: refreshConversation,
     onMessage: addMessage,
     onMessageDropped: dropMessage,
-    onBeforeSend: _saveForCoach,
+    onBeforeSend: saveForCoach,
     onBusy: setCoachBusy,
     onUndoWrite: undoWrite,
   );
@@ -320,27 +280,21 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
       openAt: widget.section,
       titleCtrl: editors.title,
       sectionCtrls: editors.sections,
-      onSave: _save,
-      onSaveTitle: () => _save(titleOnly: true),
-      onRequestReview: _requestReview,
-      onSnapshot: _snapshot,
-      onBuild: _build,
-      canDecide: myRole == null || myRole == 'admin',
-      canEdit: _canEdit,
+      places: places,
+      onSaveTitle: () => saveEdits(titleOnly: true),
+      onSnapshot: snapshot,
+      onBuild: buildRoadmap,
+      mayBuild: _mayBuild,
+      drafting: drafting,
+      canDecide: _canDecide,
+      canEdit: canEdit,
       isAuthor: _isAuthor,
       onAccess: prd?.access == 'manage' ? _access : null,
       conflicts: editors.conflicts,
-      onUseOther: (key) => setState(() => editors.use(key)),
-      onKeepMine: (key) => setState(() => editors.keep(key)),
-      onStatus: (status) async {
-        await guardWrite(context, () async {
-          final updated = await context.read<Session>().api.updatePrdStatus(
-            widget.id,
-            status,
-          );
-          showPrd(updated);
-        });
-      },
+      onUseOther: (key) => _press(() => setState(() => editors.use(key))),
+      onKeepMine: (key) => _press(() => setState(() => editors.keep(key))),
+      onStatus: setStatus,
+      moving: moving,
     );
   }
 }

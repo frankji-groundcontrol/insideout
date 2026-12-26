@@ -17,8 +17,10 @@ type PrdRevision struct {
 	Revision  int
 	Sections  map[string]string
 	CreatedBy uuid.UUID
-	Note      *string
-	CreatedAt time.Time
+	// CreatedByName is filled by ListRevisions.
+	CreatedByName string
+	Note          *string
+	CreatedAt     time.Time
 }
 
 // lockPrdRevisions queues every writer of one PRD's revision numbers behind a
@@ -106,10 +108,11 @@ func (s *Store) ListRevisions(ctx context.Context, actorID, prdID uuid.UUID) ([]
 	var out []PrdRevision
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT id, prd_id, revision, sections, created_by, note, created_at
-			FROM insideout.prd_revisions
-			WHERE prd_id = $1
-			ORDER BY revision DESC`, prdID,
+			SELECT r.id, r.prd_id, r.revision, r.sections, r.created_by, COALESCE(u.username, ''), r.note, r.created_at
+			FROM insideout.prd_revisions r
+			LEFT JOIN insideout.users u ON u.id = r.created_by
+			WHERE r.prd_id = $1
+			ORDER BY r.revision DESC`, prdID,
 		)
 		if err != nil {
 			return err
@@ -118,7 +121,7 @@ func (s *Store) ListRevisions(ctx context.Context, actorID, prdID uuid.UUID) ([]
 
 		for rows.Next() {
 			var rev PrdRevision
-			if err := rows.Scan(&rev.ID, &rev.PrdID, &rev.Revision, &rev.Sections, &rev.CreatedBy, &rev.Note, &rev.CreatedAt); err != nil {
+			if err := rows.Scan(&rev.ID, &rev.PrdID, &rev.Revision, &rev.Sections, &rev.CreatedBy, &rev.CreatedByName, &rev.Note, &rev.CreatedAt); err != nil {
 				return err
 			}
 			out = append(out, rev)

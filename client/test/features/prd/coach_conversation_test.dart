@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
+
+import 'package:insideout/coach_agent/draft_store_stub.dart';
 
 import '_prd_page_helpers.dart';
 
@@ -117,21 +120,71 @@ void main() {
     expect(find.byTooltip('New chat'), findsNothing);
   });
 
-  testWidgets('undo shows the PRD again, and says when it could not', (
+  testWidgets(
+    'undo shows the PRD again, and a refused one reads the chat again',
+    (tester) async {
+      api.sections = {'background': 'by the coach'};
+      await pumpPrdPage(tester, api);
+      await coach(tester).onUndoWrite!('w1');
+      await settle(tester);
+      expect(find.text('before the coach'), findsOneWidget);
+      expect(api.calls, containsAllInOrder(['undo', 'get a', 'messages a']));
+
+      api.fails['undo'] = ApiException(
+        'x',
+        status: 409,
+        code: 'section_changed',
+      );
+      api.calls.clear();
+      // The transcript shows the reason (coach_agent_reading_test.dart).
+      await expectLater(
+        coach(tester).onUndoWrite!('w1'),
+        throwsA(isA<ApiException>()),
+      );
+      expect(api.calls, containsAllInOrder(['undo', 'get a']));
+    },
+  );
+
+  testWidgets('the coach is open beside an idea only where it covers nothing', (
     tester,
   ) async {
-    api.sections = {'background': 'by the coach'};
-    await pumpPrdPage(tester, api);
-    await coach(tester).onUndoWrite!('w1');
-    await settle(tester);
-    expect(find.text('before the coach'), findsOneWidget);
-    expect(api.calls, containsAllInOrder(['undo', 'get a', 'messages a']));
-
-    api.fails['undo'] = ApiException('x', status: 409, code: 'section_changed');
-    await coach(tester).onUndoWrite!('w1');
-    await settle(tester);
+    const wide = Size(2048, 900);
+    final open = find.byTooltip('Close the coach');
+    final waits = find.byTooltip('Open the coach: something waits for you');
+    await pumpPrdPage(tester, api, openCoach: false, size: wide);
+    expect(open, findsOneWidget);
     expect(
-      find.textContaining('You changed this section since'),
+      tester.getRect(find.byKey(const Key('coach-window'))).left,
+      greaterThanOrEqualTo(
+        tester.getRect(find.byType(SingleChildScrollView).first).right,
+      ),
+    );
+    for (final size in const [Size(1440, 900), Size(600, 900)]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpPrdPage(tester, api, openCoach: false, size: size);
+      expect(open, findsNothing, reason: 'it would cover the PRD');
+      expect(waits, findsOneWidget);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    api.empty.add('a'); // the idea was a title only
+    await pumpPrdPage(tester, api, openCoach: false, size: wide);
+    expect(open, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    api.sections = {'background': 'Written'};
+    await pumpPrdPage(tester, api, openCoach: false, size: wide);
+    expect(open, findsNothing);
+    expect(waits, findsNothing);
+  });
+
+  testWidgets('a message that a reload held up marks the bubble', (
+    tester,
+  ) async {
+    api.sections = {'background': 'Written'};
+    writeDraft('coach.u-me.prd-1.sending', 'on its way');
+    addTearDown(() => writeDraft('coach.u-me.prd-1.sending', null));
+    await pumpPrdPage(tester, api, openCoach: false);
+    expect(
+      find.byTooltip('Open the coach: something waits for you'),
       findsOneWidget,
     );
   });

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/errors.dart';
@@ -6,6 +7,9 @@ import 'package:insideout/api/models.dart';
 import 'package:insideout/features/prd/revisions_page.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
+import 'package:insideout/widgets/rich_markdown.dart';
+import 'package:insideout/theme/block_focus.dart';
+import 'package:insideout/theme/cobalt.dart';
 import 'package:provider/provider.dart';
 
 // Register 4.1 coverage: a failing snapshot must surface the localized
@@ -40,11 +44,15 @@ PrdRevision _revision(int n) => PrdRevision(
   sections: const {'problem': 'text'},
 );
 
-Future<void> _pump(WidgetTester tester, _FakeApi api) async {
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeApi api, {
+  Size size = const Size(1400, 900),
+}) async {
   final session = Session();
   session.ready = true;
   session.api = api;
-  await tester.binding.setSurfaceSize(const Size(1400, 900));
+  await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     MultiProvider(
@@ -83,11 +91,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Save failed — Server hiccup — try again'),
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Server hiccup — try again'),
+      ),
       findsOneWidget,
     );
+    // The note is not lost.
+    expect(find.text('should not stick'), findsOneWidget);
     expect(find.byKey(const Key('revision-row')), findsOneWidget);
     expect(find.text('snapshot 2'), findsNothing);
+  });
+
+  // R6.6: outside the row, the list cut the ring off.
+  testWidgets('the focus ring of a row is inside it', (tester) async {
+    await _pump(tester, _FakeApi([_revision(1)], onCreate: (_) {}));
+    final row = find.byKey(const Key('revision-row'));
+    final ring = find.descendant(
+      of: row,
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.foregroundPainter is CobaltFocusRing,
+      ),
+    );
+    for (var i = 0; i < 20 && ring.evaluate().isEmpty; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    final painted = tester
+        .getRect(ring)
+        .inflate(CobaltFocusRing.gap + Cobalt.borderContainer);
+    expect(tester.getRect(row).expandToInclude(painted), tester.getRect(row));
   });
 
   testWidgets('successful snapshot reloads the revision list', (tester) async {
@@ -116,5 +149,30 @@ void main() {
 
     expect(find.byKey(const Key('revision-row')), findsNWidgets(2));
     expect(find.text('second snapshot'), findsOneWidget);
+  });
+
+  // The error it avoids needs a browser: Flutter's menu for selected text.
+  testWidgets('text that scrolls away stays built, wide and narrow', (
+    tester,
+  ) async {
+    for (final size in const [Size(1400, 900), Size(390, 844)]) {
+      await _pump(
+        tester,
+        _FakeApi([
+          PrdRevision(
+            id: 'rev-1',
+            revision: 1,
+            createdAt: '2026-10-01T00:00:00Z',
+            sections: {for (final k in prdSectionKeys) k: '$k line\n\n' * 40},
+          ),
+        ]),
+        size: size,
+      );
+      expect(
+        find.byType(RichMarkdown, skipOffstage: false),
+        findsNWidgets(prdSectionKeys.length),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 }

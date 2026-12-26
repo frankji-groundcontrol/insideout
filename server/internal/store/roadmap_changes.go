@@ -182,6 +182,11 @@ func (s *Store) DecideRoadmapChanges(ctx context.Context, actorID, listID uuid.U
 		if l.DecidedAt != nil {
 			return ErrChangesDecided
 		}
+		for _, place := range accept {
+			if place < 0 || place >= len(l.Changes) {
+				return fmt.Errorf("%w %d; this list has %d", ErrChangePlace, place+1, len(l.Changes))
+			}
+		}
 		run := changeRun{tx: tx, actorID: actorID, projectID: l.ProjectID, refs: map[string]uuid.UUID{}}
 		var problems ChangeProblems
 		// Every task is compared before the first change touches one.

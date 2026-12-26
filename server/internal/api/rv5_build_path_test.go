@@ -41,7 +41,7 @@ func (w *routeWorld) ownerPrd(t *testing.T, approve bool) uuid.UUID {
 	}
 	if approve {
 		for _, s := range []string{"reviewing", "approved"} {
-			if _, err := w.st.UpdatePrdStatus(ctx, w.owner.ID, prd.ID, s); err != nil {
+			if _, err := w.st.UpdatePrdStatus(ctx, w.owner.ID, prd.ID, s, nil); err != nil {
 				t.Fatalf("status %s: %v", s, err)
 			}
 		}
@@ -96,19 +96,21 @@ func TestADraftWritesNoProjectAndOnlyTheAuthorConfirms(t *testing.T) {
 	prdID := w.ownerPrd(t, true)
 	before := w.projectCount(t)
 
-	// A plain member who is not the author may draft (it writes nothing).
+	// A plain member who is not the author could never confirm, so the draft is
+	// refused too, before a model is paid for it.
 	status, body := w.call(w.member, "POST", buildPath(prdID), "")
-	expect(t, "member draft", status, body, http.StatusOK)
+	expect(t, "member draft", status, body, http.StatusForbidden)
+
+	// The author's draft writes nothing.
+	status, body = w.call(w.owner, "POST", buildPath(prdID), "")
+	expect(t, "author draft", status, body, http.StatusOK)
 	draft := decodeAs[buildDraft](t, body)
 	if draft.ProjectID != "" || len(draft.Tree) == 0 {
-		t.Fatalf("member draft of an unlinked PRD: body %s, want a tree and no projectId", body)
+		t.Fatalf("draft of an unlinked PRD: body %s, want a tree and no projectId", body)
 	}
 	status, body = w.call(w.member, "POST", buildPath(prdID)+"/confirm", confirmBody(draft.Tree, ""))
 	expect(t, "member confirm", status, body, http.StatusForbidden)
 
-	// The author's draft writes nothing either.
-	status, body = w.call(w.owner, "POST", buildPath(prdID), "")
-	expect(t, "author draft", status, body, http.StatusOK)
 	if got := w.projectCount(t); got != before {
 		t.Fatalf("drafts and a refused confirm made %d projects, want %d", got, before)
 	}
@@ -128,7 +130,7 @@ func TestADraftWritesNoProjectAndOnlyTheAuthorConfirms(t *testing.T) {
 	}
 
 	// A draft of a linked PRD names the project.
-	status, body = w.call(w.member, "POST", buildPath(prdID), "")
+	status, body = w.call(w.owner, "POST", buildPath(prdID), "")
 	expect(t, "draft of a linked PRD", status, body, http.StatusOK)
 	if got := decodeAs[buildDraft](t, body).ProjectID; got != built.ProjectID {
 		t.Fatalf("draft of a linked PRD: projectId %q, want %s", got, built.ProjectID)

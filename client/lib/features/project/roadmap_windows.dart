@@ -10,7 +10,7 @@ import '../../api/models.dart';
 class RoadmapWindow {
   RoadmapWindow({required this.node, required this.rect});
 
-  final RoadmapNode node;
+  RoadmapNode node;
   Rect rect;
 }
 
@@ -78,6 +78,14 @@ class RoadmapWindows extends ChangeNotifier {
       return focus(node.id);
     }
     windows[windows.indexOf(w)] = RoadmapWindow(node: node, rect: w.rect);
+    notifyListeners();
+  }
+
+  /// The window's node as last read: its title bar follows an edit.
+  void refresh(RoadmapNode node) {
+    final w = _of(node.id);
+    if (w == null || identical(w.node, node)) return;
+    w.node = node;
     notifyListeners();
   }
 

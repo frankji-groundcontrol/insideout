@@ -20,6 +20,8 @@ void main() {
 
     await AgentPage().open(tester, user: 'ann');
     expect(composer(tester).text, 'Lost on the way\n\ntyped since');
+    const unsent = 'This message was not sent. Press Send to try again.';
+    expect(find.text(unsent), findsOneWidget);
     await leave(tester);
 
     // Still there, and not joined twice.

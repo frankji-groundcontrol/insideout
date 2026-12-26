@@ -14,19 +14,21 @@ void main() {
     () {
       String read(String path) => File(path).readAsStringSync();
       final settings = read('lib/features/workspace/settings_page.dart');
-      final workspace =
-          read('lib/features/workspace/workspace_page.dart') +
-          read('lib/features/workspace/workspace_invite_card.dart');
+      final inviteCard = read(
+        'lib/features/workspace/workspace_invite_card.dart',
+      );
       final ideas = read('lib/features/workspace/ideas_page.dart');
       final project = read('lib/features/project/project_page.dart');
       final roadmap =
           read('lib/features/project/roadmap_page.dart') +
           read('lib/features/project/roadmap_node_card.dart') +
           read('lib/features/project/roadmap_node_menu.dart') +
+          read('lib/features/project/roadmap_node_delete.dart') +
           read('lib/features/project/roadmap_node_edit.dart') +
           read('lib/features/project/roadmap_expand_draft.dart');
       final prd =
           read('lib/features/prd/prd_page.dart') +
+          read('lib/features/prd/prd_writes.dart') +
           read('lib/features/prd/coach_panel.dart') +
           read('lib/features/prd/prd_build_flow.dart');
       final exportPage = read('lib/features/prd/export_page.dart');
@@ -41,7 +43,6 @@ void main() {
       // behaviorally covered (settings_page_test, workspace_page_test,
       // ideas_edit_test), so they are no longer grepped here.
       expect(settings.contains('deleteWorkspace'), isTrue);
-      expect(workspace.contains('deleteWorkspace'), isTrue);
       expect(ideas.contains('dropIdea'), isTrue);
       expect(ideas.contains('listProjects'), isTrue);
       expect(project.contains('updateProject'), isTrue);
@@ -73,7 +74,7 @@ void main() {
       expect(client.contains('req.getIdea'), isTrue);
       expect(client.contains('req.getConversation'), isTrue);
       expect(client.contains('req.postPrdRevision'), isTrue);
-      expect(workspace.contains('inviteCode'), isTrue);
+      expect(inviteCard.contains('inviteCode'), isTrue);
       expect(exportPage.contains('downloadTextFile'), isTrue);
     },
   );

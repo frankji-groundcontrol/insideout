@@ -19,14 +19,17 @@ import (
 // FEAT-01 (review 3): the planner drafts in the language the coaching
 // conversation chose. Build resolves it from the caller's own conversation
 // on the PRD; expand walks node → project → PRD back to that conversation.
-// A caller with no conversation (and a project no PRD stands behind) plans
-// in zh, the planner's long-standing only language.
+// A caller with no conversation builds in zh, the planner's long-standing only
+// language; expand takes the language it is asked for first, and with no PRD
+// behind the project the task's own (age5).
 
 type roadmapLocaleFixture struct {
 	st      *store.Store
 	tokens  *auth.TokenIssuer
 	token   string
+	owner   *store.User
 	member  *store.User
+	wsID    uuid.UUID
 	prdID   uuid.UUID
 	nodeID  uuid.UUID
 	memberT string
@@ -60,20 +63,8 @@ func newRoadmapLocaleFixture(t *testing.T, locale string) roadmapLocaleFixture {
 	if _, err := st.JoinWorkspace(ctx, member.ID, ws.Code); err != nil {
 		t.Fatalf("join workspace: %v", err)
 	}
-	idea, err := st.CreateIdea(ctx, user.ID, ws.ID, "Planned in a language", "content")
-	if err != nil {
-		t.Fatalf("create idea: %v", err)
-	}
-	prd, _, err := st.ConvertIdeaWithLocale(ctx, user.ID, idea.ID, locale)
-	if err != nil {
-		t.Fatalf("convert idea: %v", err)
-	}
-	for _, s := range []string{"reviewing", "approved"} {
-		if _, err := st.UpdatePrdStatus(ctx, user.ID, prd.ID, s); err != nil {
-			t.Fatalf("status %s: %v", s, err)
-		}
-	}
-	project, err := st.EnsureProjectForPrd(ctx, user.ID, prd.ID)
+	prdID := approvedPrd(t, st, user.ID, ws.ID, locale)
+	project, err := st.EnsureProjectForPrd(ctx, user.ID, prdID)
 	if err != nil {
 		t.Fatalf("ensure project: %v", err)
 	}
@@ -91,8 +82,29 @@ func newRoadmapLocaleFixture(t *testing.T, locale string) roadmapLocaleFixture {
 	if err != nil {
 		t.Fatalf("mint member token: %v", err)
 	}
-	return roadmapLocaleFixture{st: st, tokens: tokens, token: token, member: member,
-		prdID: prd.ID, nodeID: node.ID, memberT: memberT}
+	return roadmapLocaleFixture{st: st, tokens: tokens, token: token, owner: user, member: member, wsID: ws.ID,
+		prdID: prdID, nodeID: node.ID, memberT: memberT}
+}
+
+// approvedPrd is a PRD of owner's, converted in locale and approved, that no
+// project was built from yet.
+func approvedPrd(t *testing.T, st *store.Store, owner, wsID uuid.UUID, locale string) uuid.UUID {
+	t.Helper()
+	ctx := context.Background()
+	idea, err := st.CreateIdea(ctx, owner, wsID, "Planned in a language", "content")
+	if err != nil {
+		t.Fatalf("create idea: %v", err)
+	}
+	prd, _, err := st.ConvertIdeaWithLocale(ctx, owner, idea.ID, locale)
+	if err != nil {
+		t.Fatalf("convert idea: %v", err)
+	}
+	for _, s := range []string{"reviewing", "approved"} {
+		if _, err := st.UpdatePrdStatus(ctx, owner, prd.ID, s, nil); err != nil {
+			t.Fatalf("status %s: %v", s, err)
+		}
+	}
+	return prd.ID
 }
 
 // localePlanner records the locale each planner call received.
@@ -154,17 +166,76 @@ func TestBuildAndExpand_FollowTheConversationsLocale(t *testing.T) {
 	}
 }
 
-// The member never coached this PRD, so they have no conversation to inherit
-// a locale from: the planner stays zh for them.
-func TestBuild_NoConversationPlansInChinese(t *testing.T) {
+// An admin who never coached this PRD has no conversation to inherit a locale
+// from: the app's language decides, and zh stands in for a client that sends
+// none.
+func TestBuild_WithoutAConversationFollowsTheApp(t *testing.T) {
 	f := newRoadmapLocaleFixture(t, store.LocaleEN)
+	if err := f.st.UpdateMemberRole(context.Background(), f.owner.ID, f.wsID, f.member.ID, "admin"); err != nil {
+		t.Fatalf("make the member an admin: %v", err)
+	}
 	planner := &localePlanner{}
 	ts := f.serve(t, planner)
 
-	if status := f.post(t, ts, f.memberT, "/api/v1/prds/"+f.prdID.String()+"/build"); status != http.StatusOK {
-		t.Fatalf("member build: status %d", status)
+	for query, want := range map[string]string{"": store.LocaleZH, "?locale=en-US": store.LocaleEN, "?locale=zh-CN": store.LocaleZH} {
+		if status := f.post(t, ts, f.memberT, "/api/v1/prds/"+f.prdID.String()+"/build"+query); status != http.StatusOK {
+			t.Fatalf("build%s: status %d", query, status)
+		}
+		if planner.plannedLocale != want {
+			t.Fatalf("build%s planned in %q, want %q", query, planner.plannedLocale, want)
+		}
 	}
-	if planner.plannedLocale != store.LocaleZH {
-		t.Fatalf("a builder with no conversation planned in %q, want zh", planner.plannedLocale)
+}
+
+// Whoever the confirm would refuse is refused before the planner runs, on a
+// linked PRD and on one no project was built from yet.
+func TestBuild_RefusesAReaderBeforePlanning(t *testing.T) {
+	f := newRoadmapLocaleFixture(t, store.LocaleEN)
+	planner := &localePlanner{}
+	ts := f.serve(t, planner)
+	fresh := approvedPrd(t, f.st, f.owner.ID, f.wsID, store.LocaleEN)
+	for name, prd := range map[string]uuid.UUID{"linked": f.prdID, "unlinked": fresh} {
+		if status := f.post(t, ts, f.memberT, "/api/v1/prds/"+prd.String()+"/build"); status != http.StatusForbidden {
+			t.Errorf("%s PRD: a plain member's build = %d, want 403", name, status)
+		}
+	}
+	if planner.plannedLocale != "" {
+		t.Error("the planner ran for someone who cannot build")
+	}
+	if status := f.post(t, ts, f.token, "/api/v1/prds/"+fresh.String()+"/build"); status != http.StatusOK {
+		t.Errorf("the author's build = %d, want 200", status)
+	}
+}
+
+func TestExpand_LanguageAskedForThenTheTasksOwn(t *testing.T) {
+	f := newRoadmapLocaleFixture(t, store.LocaleZH)
+	planner := &localePlanner{}
+	ts := f.serve(t, planner)
+	expand := func(token string, node uuid.UUID, body, want string) {
+		t.Helper()
+		resp := doJSON(t, ts, token, http.MethodPost, "/api/v1/roadmap/"+node.String()+"/expand", body)
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || planner.expandedLocale != want {
+			t.Fatalf("expand %s: status %d in %q, want %q", body, resp.StatusCode, planner.expandedLocale, want)
+		}
+	}
+	expand(f.token, f.nodeID, `{"locale":"en-US"}`, store.LocaleEN)
+	expand(f.token, f.nodeID, `{}`, store.LocaleZH)
+
+	ctx := context.Background()
+	prd, err := f.st.GetPrdForMember(ctx, f.prdID, f.member.ID)
+	if err != nil {
+		t.Fatalf("read prd: %v", err)
+	}
+	byHand, err := f.st.CreateProject(ctx, f.member.ID, prd.WorkspaceID, "Made by hand", "")
+	if err != nil {
+		t.Fatalf("create project: %v", err)
+	}
+	for title, want := range map[string]string{"Launch payments": store.LocaleEN, "上线支付": store.LocaleZH} {
+		n, err := f.st.CreateRoadmapNode(ctx, f.member.ID, byHand.ID, nil, title, "")
+		if err != nil {
+			t.Fatalf("create node: %v", err)
+		}
+		expand(f.memberT, n.ID, `{}`, want)
 	}
 }

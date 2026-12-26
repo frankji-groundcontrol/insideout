@@ -14,6 +14,7 @@ class DashboardHistoryItem {
     required this.detail,
     required this.status,
     required this.timestamp,
+    this.author = '',
   });
 
   final HistoryKind kind;
@@ -24,6 +25,9 @@ class DashboardHistoryItem {
   final String detail;
   final String status;
   final String timestamp;
+
+  /// Who wrote the update in [detail]; '' when it is not one.
+  final String author;
 }
 
 class WorkspaceStats {
@@ -53,6 +57,8 @@ class DashboardSummary {
     this.latestPrd,
     this.latestOpenIdea,
     this.quietProject,
+    this.failed = const {},
+    this.workFailed = false,
     this.loaded = false,
   });
 
@@ -68,18 +74,34 @@ class DashboardSummary {
   final DashboardHistoryItem? latestPrd;
   final DashboardHistoryItem? latestOpenIdea;
   final Project? quietProject;
+
+  /// The kinds one of whose reads failed: their numbers are not known, and an
+  /// empty list of them proves nothing.
+  final Set<HistoryKind> failed;
+
+  /// Whether the read of the person's own tasks failed.
+  final bool workFailed;
   final bool loaded;
 
-  DashboardSummary withPressedRoots(int pressedRootCount) => DashboardSummary(
+  /// Whether there is something to go on with.
+  bool get hasNext =>
+      quietProject != null || latestPrd != null || latestOpenIdea != null;
+
+  bool get partial => failed.isNotEmpty || workFailed;
+
+  /// Null [pressedRootCount]: the person's own tasks could not be read.
+  DashboardSummary withPressedRoots(int? pressedRootCount) => DashboardSummary(
     ideaCount: ideaCount,
     prdCount: prdCount,
     projectCount: projectCount,
-    attentionCount: _quietCount + pressedRootCount,
+    attentionCount: _quietCount + (pressedRootCount ?? 0),
     history: history,
     byWorkspace: byWorkspace,
     latestPrd: latestPrd,
     latestOpenIdea: latestOpenIdea,
     quietProject: quietProject,
+    failed: failed,
+    workFailed: pressedRootCount == null,
     loaded: loaded,
   );
 
@@ -93,6 +115,7 @@ class DashboardSummary {
     required Map<String, List<Idea>> ideasByWorkspace,
     int pressedRootCount = 0,
     int maxHistory = 8,
+    Set<HistoryKind> failed = const {},
   }) {
     final byWs = <String, WorkspaceStats>{};
     final items = <DashboardHistoryItem>[];
@@ -137,6 +160,7 @@ class DashboardSummary {
             detail: p.latestUpdateContent ?? p.description,
             status: p.flagged ? 'quiet' : p.status,
             timestamp: at,
+            author: p.latestUpdateAuthor,
           ),
         );
       }
@@ -191,6 +215,7 @@ class DashboardSummary {
       latestPrd: newestPrd,
       latestOpenIdea: newestIdea,
       quietProject: firstQuiet,
+      failed: failed,
       loaded: true,
     );
   }
@@ -198,8 +223,8 @@ class DashboardSummary {
 
 int _parseMs(String raw) => DateTime.tryParse(raw)?.millisecondsSinceEpoch ?? 0;
 
-/// Loads per-workspace projects, PRDs, and ideas in parallel. Individual read
-/// failures degrade to empty lists so one error never hides the dashboard.
+/// Loads per-workspace projects, PRDs, and ideas in parallel. One failed read
+/// never hides the dashboard; [DashboardSummary.failed] names its kind.
 /// `GET /roadmap/mine` is owned once by `MyWorkSection` and folded in via
 /// [DashboardSummary.withPressedRoots].
 Future<DashboardSummary> loadDashboardSummary(
@@ -210,21 +235,25 @@ Future<DashboardSummary> loadDashboardSummary(
   final projectsByWs = <String, List<Project>>{};
   final prdsByWs = <String, List<WorkspacePrd>>{};
   final ideasByWs = <String, List<Idea>>{};
+  final failed = <HistoryKind>{};
+  Future<void> read<T>(
+    HistoryKind kind,
+    Map<String, List<T>> into,
+    String workspaceId,
+    Future<List<T>> Function(String workspaceId) list,
+  ) async {
+    try {
+      into[workspaceId] = await list(workspaceId);
+    } catch (_) {
+      failed.add(kind);
+    }
+  }
 
   await Future.wait([
     for (final ws in workspaces) ...[
-      api
-          .listProjects(ws.id)
-          .then((list) => projectsByWs[ws.id] = list)
-          .catchError((Object _) => projectsByWs[ws.id] = const <Project>[]),
-      api
-          .listWorkspacePrds(ws.id)
-          .then((list) => prdsByWs[ws.id] = list)
-          .catchError((Object _) => prdsByWs[ws.id] = const <WorkspacePrd>[]),
-      api
-          .listIdeas(ws.id)
-          .then((list) => ideasByWs[ws.id] = list)
-          .catchError((Object _) => ideasByWs[ws.id] = const <Idea>[]),
+      read(HistoryKind.update, projectsByWs, ws.id, api.listProjects),
+      read(HistoryKind.prd, prdsByWs, ws.id, api.listWorkspacePrds),
+      read(HistoryKind.idea, ideasByWs, ws.id, api.listIdeas),
     ],
   ]);
 
@@ -233,5 +262,6 @@ Future<DashboardSummary> loadDashboardSummary(
     projectsByWorkspace: projectsByWs,
     prdsByWorkspace: prdsByWs,
     ideasByWorkspace: ideasByWs,
+    failed: failed,
   );
 }
