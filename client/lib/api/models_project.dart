@@ -126,6 +126,7 @@ class ProjectUpdate {
     required this.kind,
     required this.content,
     required this.createdAt,
+    this.committedAt,
     required this.authorId,
     this.authorName = '',
     this.toName = '',
@@ -137,6 +138,9 @@ class ProjectUpdate {
   final String kind;
   final String content;
   final String createdAt;
+
+  /// When a synced commit was made, in local time; null when not known.
+  final DateTime? committedAt;
   final String authorId;
   final String authorName;
 
@@ -152,6 +156,9 @@ class ProjectUpdate {
     kind: j['kind'] as String,
     content: j['content'] as String,
     createdAt: j['createdAt'] as String,
+    committedAt: DateTime.tryParse(
+      j['committedAt'] as String? ?? '',
+    )?.toLocal(),
     authorId: j['authorId'] as String,
     authorName: (j['authorName'] as String?) ?? '',
     toName: (j['toName'] as String?) ?? '',

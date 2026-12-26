@@ -203,7 +203,9 @@ PRD sections are the exception: `prd update --section key=` and
 - `GET /api/v1/roadmap/{nid}/evidence` (the `evidence` verb) answers 404
   for a node that does not exist or that you cannot see. `createdAt` is a
   timestamp like every other, and a validation observation's `observedAt`
-  is the date as entered (`YYYY-MM-DD`).
+  is the date as entered (`YYYY-MM-DD`). A synced commit has `committedAt`,
+  when it was made, here and in `updates` and `project`; `createdAt` is when it
+  was synced. Commits synced before 2026-12-26 have none.
 - `PATCH /api/v1/me` and `PATCH /api/v1/workspaces/{id}`: an absent
   `avatarUrl` or `coverUrl` keeps the picture; `null` or `""` clears it.
 

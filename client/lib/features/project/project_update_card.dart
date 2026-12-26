@@ -119,6 +119,8 @@ class ProjectUpdateCard extends StatelessWidget {
           Text(updateText(u.content, t, to: u.toName), style: text.titleMedium),
           Text(
             [
+              if (u.committedAt case final at?)
+                t('github.committed', {'when': timeAgo('$at', t)}),
               if (u.authorName.isNotEmpty)
                 // Its text names whoever made the commit.
                 u.content.startsWith('[github ')

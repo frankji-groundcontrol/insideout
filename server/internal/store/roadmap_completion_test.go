@@ -92,7 +92,7 @@ func TestRoadmapCompletion_RefusesDoneWithoutEvidenceOrReason(t *testing.T) {
 	if _, err := st.UpdateRoadmapNode(ctx, admin.ID, other.ID, RoadmapNodeFields{Status: sptr("in_progress")}); err != nil {
 		t.Fatalf("evidenced leaf → in_progress: %v", err)
 	}
-	if err := st.AddRoadmapEvidence(ctx, admin.ID, other.ID, "commit", "abc1234 shipped the pilot", ""); err != nil {
+	if err := st.AddRoadmapEvidence(ctx, admin.ID, other.ID, "commit", "abc1234 shipped the pilot", "", nil); err != nil {
 		t.Fatalf("add evidence: %v", err)
 	}
 	evidenced, err := st.UpdateRoadmapNode(ctx, admin.ID, other.ID, RoadmapNodeFields{Status: sptr("done")})

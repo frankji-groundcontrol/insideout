@@ -138,7 +138,7 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("proposal decision", err)
 	node, err := st.CreateRoadmapNode(ctx, member.ID, proj.ID, nil, "Walk node", "")
 	must("roadmap node", err)
-	must("roadmap evidence", st.AddRoadmapEvidence(ctx, member.ID, node.ID, "commit", "walk evidence", ""))
+	must("roadmap evidence", st.AddRoadmapEvidence(ctx, member.ID, node.ID, "commit", "walk evidence", "", nil))
 	_, err = st.DelegateRoadmapNode(ctx, member.ID, node.ID, member.ID, "walk")
 	must("node assignment", err)
 	theirs, err := st.CreateRoadmapNode(ctx, admin.ID, proj.ID, nil, "Walk node of the admin", "")

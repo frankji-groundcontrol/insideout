@@ -141,6 +141,7 @@ const enWorkspace = <String, String>{
   'github.removed': 'Repository removed',
   'github.syncFailed': 'Sync failed — {error}',
   'github.syncedBy': 'Synced by {name}',
+  'github.committed': 'Committed {when}',
   'github.guideFailed': 'Could not get insideout.yaml — {error}',
   'idea.titlePlaceholder': 'Idea title',
   'idea.contentPlaceholder': 'Describe the idea in a sentence or two...',

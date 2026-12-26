@@ -79,6 +79,17 @@ class TreeApi extends ApiClient {
   ApiException get _notFound =>
       ApiException('not found', status: 404, code: 'not_found');
 
+  /// Read before each question about a delete; [late] is history that comes in
+  /// after it, which the server then refuses to drop unasked.
+  bool late = false;
+
+  @override
+  Future<RoadmapBranch> roadmapBranch(String nodeId) async => branchCounts(
+    live: 1 + all.where((n) => n.parentId == nodeId).length,
+    evidence: history && !late ? 1 : 0,
+    done: history && !late ? 1 : 0,
+  );
+
   @override
   Future<void> deleteRoadmapNode(String nodeId, {bool force = false}) async {
     deletes.add((nodeId: nodeId, force: force));

@@ -5,8 +5,8 @@ import '../../chrome/time_ago.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/rich_markdown.dart';
 
-/// One piece of evidence: [text], then the day it was seen and where it comes
-/// from, a web address as a link.
+/// One piece of evidence: [text], then its day (seen, or committed) and where
+/// it comes from, a web address as a link.
 class RoadmapEvidenceLine extends StatelessWidget {
   const RoadmapEvidenceLine(
     this.evidence, {
@@ -25,7 +25,7 @@ class RoadmapEvidenceLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final small = Theme.of(context).textTheme.bodySmall!;
     final source = evidence.sourceUrl;
-    final seen = evidence.observedAt ?? '';
+    final seen = evidence.observedAt ?? '${evidence.committedAt ?? ''}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/models.dart';
 import '../../app.dart';
@@ -17,6 +18,7 @@ import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
 import '../access/ask_access.dart';
 import '../access/page_access_dialog.dart';
+import '../access/still_open.dart';
 import 'project_dialogs.dart';
 import 'project_github_card.dart';
 import 'project_header.dart';
@@ -38,7 +40,7 @@ class ProjectPage extends StatefulWidget {
 }
 
 class _ProjectPageState extends State<ProjectPage>
-    with FollowsAlerts<ProjectPage> {
+    with FollowsAlerts<ProjectPage>, StillOpen<ProjectPage> {
   late Future<ProjectDetail> _future;
   final repo = TextEditingController();
   final _scroll = ScrollController();
@@ -106,7 +108,8 @@ class _ProjectPageState extends State<ProjectPage>
     if (!mounted) return data;
     final ws = data.project.workspaceId;
     _focus.rememberProject(widget.id, workspaceId: ws);
-    if (data.project.access == 'none') return data;
+    isOpen = data.project.access != 'none';
+    if (!isOpen) return data;
     repo.text = data.project.repoUrl;
     // The page still works without names; the owner line just stays empty.
     final members = await api.listMembers(ws).catchError((_) => _members);
@@ -117,24 +120,26 @@ class _ProjectPageState extends State<ProjectPage>
   /// The bell changed, which it does when a project is taken away: read then
   /// whether this one still opens. What is on screen stays while it does.
   @override
-  Future<void> onAlerts() async {
-    try {
-      final read = await context.read<Session>().api.getProject(widget.id);
-      if (read.project.access == 'none' && mounted) await _reload();
-    } on Object catch (e) {
-      _noticeClosed(e);
-    }
-  }
+  Future<void> onAlerts() => askStillOpen();
 
-  /// "Not found" for a page that is open: it was closed to the reader, or is
-  /// gone. Reading it again shows which.
-  void _noticeClosed(Object e) {
-    if (e is ApiException && e.status == 404 && mounted) _reload();
+  @override
+  bool isOpen = false;
+
+  @override
+  Future<bool> stillOpen(ApiClient api) async =>
+      (await api.getProject(widget.id)).project.access != 'none';
+
+  /// Read again, for what the closed page says.
+  @override
+  void onClosed(ApiException? error) {
+    isOpen = false;
+    _reload();
   }
 
   Future<T> _writing<T>(Future<T> write) =>
       write.onError<ApiException>((e, stack) {
-        _noticeClosed(e);
+        // "Not found" on a page that is open: it was closed, or is gone.
+        if (e.status == 404 && mounted) onClosed(e);
         Error.throwWithStackTrace(e, stack);
       });
 

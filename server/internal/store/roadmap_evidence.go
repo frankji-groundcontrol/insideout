@@ -21,12 +21,16 @@ type RoadmapEvidence struct {
 	// ObservedAt: the date the human saw a validation observation
 	// (nil on the machine-appended kinds, which carry only CreatedAt).
 	ObservedAt *time.Time
+	// CommittedAt: when the commit was made; nil on any other evidence and on
+	// commits recorded before the column was.
+	CommittedAt *time.Time
 }
 
 // AddRoadmapEvidence appends one evidence row as actorID (the webhook
 // passes the project owner it resolved). Duplicate detail per node is
-// idempotent (unique index) so GitHub redeliveries are free.
-func (s *Store) AddRoadmapEvidence(ctx context.Context, actorID, nodeID uuid.UUID, kind, detail, sourceURL string) error {
+// idempotent (unique index) so GitHub redeliveries are free. committedAt is the
+// date of the commit it is about, or nil.
+func (s *Store) AddRoadmapEvidence(ctx context.Context, actorID, nodeID uuid.UUID, kind, detail, sourceURL string, committedAt *time.Time) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		var projectID uuid.UUID
 		var ownerID *uuid.UUID
@@ -49,9 +53,9 @@ func (s *Store) AddRoadmapEvidence(ctx context.Context, actorID, nodeID uuid.UUI
 			}
 		}
 		_, err := tx.Exec(ctx, `
-			INSERT INTO insideout.roadmap_evidence (node_id, kind, detail, source_url)
-			VALUES ($1, $2, $3, $4)
-			ON CONFLICT DO NOTHING`, nodeID, kind, detail, sourceURL)
+			INSERT INTO insideout.roadmap_evidence (node_id, kind, detail, source_url, committed_at)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT DO NOTHING`, nodeID, kind, detail, sourceURL, committedAt)
 		return err
 	})
 }
@@ -71,7 +75,7 @@ func (s *Store) ListRoadmapEvidence(ctx context.Context, actorID, nodeID uuid.UU
 			return ErrNotFound
 		}
 		rows, err := tx.Query(ctx, `
-			SELECT id, node_id, kind, detail, source_url, created_at, observed_at
+			SELECT id, node_id, kind, detail, source_url, created_at, observed_at, committed_at
 			FROM insideout.roadmap_evidence WHERE node_id = $1
 			ORDER BY created_at DESC, id LIMIT 200`, nodeID)
 		if err != nil {
@@ -80,7 +84,7 @@ func (s *Store) ListRoadmapEvidence(ctx context.Context, actorID, nodeID uuid.UU
 		defer rows.Close()
 		for rows.Next() {
 			var e RoadmapEvidence
-			if err := rows.Scan(&e.ID, &e.NodeID, &e.Kind, &e.Detail, &e.SourceURL, &e.CreatedAt, &e.ObservedAt); err != nil {
+			if err := rows.Scan(&e.ID, &e.NodeID, &e.Kind, &e.Detail, &e.SourceURL, &e.CreatedAt, &e.ObservedAt, &e.CommittedAt); err != nil {
 				return err
 			}
 			out = append(out, e)

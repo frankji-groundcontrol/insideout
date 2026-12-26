@@ -147,6 +147,7 @@ var humanOnlyRoutes = []string{
 	"DELETE /api/v1/ideas/{iid}",
 	"DELETE /api/v1/projects/{pid}",
 	"DELETE /api/v1/roadmap/{nid}",
+	"GET /api/v1/roadmap/{nid}/branch",
 	"DELETE /api/v1/updates/{uid}",
 	"DELETE /api/v1/workspaces/{id}",
 	"DELETE /api/v1/workspaces/{id}/members/{userId}",
