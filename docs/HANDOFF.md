@@ -10,14 +10,14 @@ path and current warnings, never history.
 
 ## What to do next
 
-**2026-12-26: page access, PRD links on tasks, deadlines, change lists and alerts are built** ([access](architecture/page-access.md), [links](architecture/roadmap-tree.md#prd-links), [deadlines](architecture/roadmap-tree.md#deadlines), [alerts](architecture/alerts.md)): run
-`insideout migrate` before starting a server with this code. Every step of [task management](plans/2026-12-26-task-management.md) is built.
-Since then: [emails about urgent requests, a service for a Mac, and a walk of the tree that ends](changelogs/2026-12-26-harden-limits.md).
+**2026-12-26:** The [PRD API fixes](changelogs/2026-12-26-prd-api-fixes.md)
+follow [task management](plans/2026-12-26-task-management.md). Back up and run
+`insideout migrate` before starting the updated server. The
+[admin commit policy](../server/db/migrations/20270105120000_prd_admin_commit.sql)
+is required for workspace admins to commit another author's PRD.
 
 **2026-12-25: the web coach is an agent in the browser**
-([changelog](changelogs/2026-12-25-browser-coach-panel.md)). Run
-`insideout migrate` before starting a server with this code; the newest
-migration belongs to the [better coach](plans/2026-12-25-perfect-coach.md). Next is slice 3 of the
+([changelog](changelogs/2026-12-25-browser-coach-panel.md)). Next is slice 3 of the
 [plan](plans/2026-12-24-coach-browser-agent.md), roadmap changes the person
 confirms.
 

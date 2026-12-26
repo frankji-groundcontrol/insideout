@@ -47,21 +47,22 @@ func runPrdUpdate(args []string) (bool, int) {
 	return printJSON(out, nil)
 }
 
-// runPrdView is `insideout view [--audience A] [--export FILE] <prd-id>`.
+// runPrdView shows the audience projection or saves its Markdown to a file.
 func runPrdView(args []string) (bool, int) {
 	fs := flag.NewFlagSet("view", flag.ContinueOnError)
 	api := apiFlag(fs)
 	audience := fs.String("audience", "decision", "decision|management|delivery|validation")
+	locale := fs.String("locale", "", "language for headings and guidance (en|zh, default en)")
 	out := fs.String("export", "", "write the audience markdown view to this file")
 	if err := fs.Parse(args); err != nil || len(fs.Args()) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: insideout view [--audience A] [--export FILE] <prd-id>")
+		fmt.Fprintln(os.Stderr, "usage: insideout view [--audience A] [--locale en|zh] [--export FILE] <prd-id>")
 		return true, 2
 	}
 	c := clientFromFlag(*api)
 	if *out == "" {
-		return printJSON(c.PrdView(fs.Args()[0], *audience))
+		return printJSON(c.PrdView(fs.Args()[0], *audience, *locale))
 	}
-	md, err := c.PrdExportAudience(fs.Args()[0], *audience)
+	md, err := c.PrdExportAudience(fs.Args()[0], *audience, *locale)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return true, 1

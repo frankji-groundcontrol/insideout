@@ -610,6 +610,10 @@
           "description": "markdown|print (default markdown)",
           "type": "string"
         },
+        "locale": {
+          "description": "Language for headings and guidance (en|zh, default en). The PRD text stays in its original language.",
+          "type": "string"
+        },
         "prd_id": {
           "description": "PRD id",
           "type": "string"
@@ -1787,6 +1791,10 @@
       "properties": {
         "audience": {
           "description": "decision|management|delivery|validation (default decision)",
+          "type": "string"
+        },
+        "locale": {
+          "description": "Language for headings and guidance (en|zh, default en). The PRD text stays in its original language.",
           "type": "string"
         },
         "prd_id": {

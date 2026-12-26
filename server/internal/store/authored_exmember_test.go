@@ -224,11 +224,8 @@ func TestAuthoredExMember_StoreRefuses(t *testing.T) {
 	_, err = st.UpdateProjectUpdate(ctx, f.gone.ID, f.edit.ID, "hijacked")
 	wantNotFound("UpdateProjectUpdate", err)
 	wantNotFound("DeleteProjectUpdate", st.DeleteProjectUpdate(ctx, f.gone.ID, f.del.ID))
-	// CreatePrdCommit reads the PRD FOR UPDATE and passes the empty result up as
-	// pgx.ErrNoRows; the API never reaches it, GetPrdForMember answers 404 first.
-	if _, err = st.CreatePrdCommit(ctx, f.gone.ID, f.prd.ID, "hijacked", "decision", "", nil, ""); err == nil {
-		t.Errorf("removed member CreatePrdCommit succeeded, want it to fail")
-	}
+	_, err = st.CreatePrdCommit(ctx, f.gone.ID, f.prd.ID, "hijacked", "decision", "", nil, "")
+	wantNotFound("CreatePrdCommit", err)
 
 	f.wantUntouched(t, st)
 

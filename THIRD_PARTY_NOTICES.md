@@ -45,6 +45,7 @@ cannot reach the repository, open an issue at
 | github.com/spf13/cast | MIT | Copyright (c) 2014 Steve Francia |
 | github.com/xo/terminfo | MIT | Copyright (c) 2016 Anmol Sethi |
 | github.com/yosida95/uritemplate/v3 | BSD-3-Clause (Kohei Yoshida) | Copyright (C) 2016, Kohei YOSHIDA <https://yosida95.com/>. All rights reserved. |
+| github.com/yuin/goldmark | MIT | Copyright (c) 2019 Yusuke Inuzuka |
 | golang.org/x/crypto | BSD-3-Clause (Go Authors) | Copyright 2009 The Go Authors. |
 | golang.org/x/sync | BSD-3-Clause (Go Authors) | Copyright 2009 The Go Authors. |
 | golang.org/x/sys | BSD-3-Clause (Go Authors) | Copyright 2009 The Go Authors. |

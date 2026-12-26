@@ -7,7 +7,7 @@ evidence get a dated folder. English only.
 
 Bug records keep their historical `BUG-NNN` identity in the filename and
 prose (they are cross-referenced by number throughout `docs/`); new bug
-records continue the numbering (next: BUG-032).
+records continue the numbering (next: BUG-033).
 
 ## Open
 
@@ -277,6 +277,9 @@ prompt. Open by design; no `BUG-NNN` number consumed.
   — every tab and window held its own SSE streams and used up the browser's six
   connections to the server. **Fixed 2026-11-22**: windows share the page's
   streams, hidden tabs release theirs. The follow-up, one stream per tab, is open.
+- [BUG-032 — PRD commits returned 500 to readers and workspace admins](./2026-12-26-bug-032-prd-commit-permissions.md)
+  — readers now get 403 and admins can commit a teammate's draft while
+  standalone snapshots remain author-only. **Fixed 2026-12-26**.
 
 ## Other records
 

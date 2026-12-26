@@ -40,20 +40,21 @@ func addPrdTools(ts toolSet) {
 			}
 			return string(out), nil
 		})
+	locale := strOpt("locale", "Language for headings and guidance (en|zh, default en). The PRD text stays in its original language.")
 	ts.add("view", "Audience projection of a PRD (decision|management|delivery|validation): ordered sections with whys, readiness gaps, latest commit",
-		[]mcp.ToolOption{strReq("prd_id", "PRD id"), strOpt("audience", "decision|management|delivery|validation (default decision)")},
+		[]mcp.ToolOption{strReq("prd_id", "PRD id"), strOpt("audience", "decision|management|delivery|validation (default decision)"), locale},
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			aud := optStr(req, "audience")
 			if aud == "" {
 				aud = "decision"
 			}
-			return call(c.PrdView(reqStr(req, "prd_id"), aud))
+			return call(c.PrdView(reqStr(req, "prd_id"), aud, optStr(req, "locale")))
 		})
 	ts.add("prd_export", "Export a PRD as text (MCP has no filesystem). The file content is the text between the <prd_data> tags: markdown by default, or print HTML; an optional audience projects the sections first",
 		[]mcp.ToolOption{strReq("prd_id", "PRD id"), strOpt("format", "markdown|print (default markdown)"),
-			strOpt("audience", "decision|management|delivery|validation (markdown only)")},
+			strOpt("audience", "decision|management|delivery|validation (markdown only)"), locale},
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
-			raw, err := c.PrdExport(reqStr(req, "prd_id"), optStr(req, "format"), optStr(req, "audience"))
+			raw, err := c.PrdExport(reqStr(req, "prd_id"), optStr(req, "format"), optStr(req, "audience"), optStr(req, "locale"))
 			return string(raw), err
 		})
 }

@@ -172,6 +172,24 @@ under the runtime role, by `server/internal/store/ideas_exmember_test.go` and
 `BYPASSRLS` owner pool, by the `GoLayerDenies` tests in the first and in
 `authored_exmember_golayer_test.go`.
 
+## PRD history writes
+
+[CreatePrdCommit](../../server/internal/store/prd_commits.go) and standalone
+snapshots share a per-PRD advisory lock for revision numbering. A commit then
+reads the draft with `SELECT … FOR UPDATE`. The update policy can hide a row
+from someone who may still read it. If that query finds no row, the store
+checks view access to distinguish a forbidden commit (403) from a hidden or
+missing PRD (404).
+
+The store inserts the commit, inserts its revision and advances the draft's
+revision number in one transaction. The
+[admin commit policy](../../server/db/migrations/20270105120000_prd_admin_commit.sql)
+allows a workspace admin to insert a revision under their own identity only
+when a commit by that same person already matches the PRD and revision number.
+The author's existing policy still covers standalone snapshots.
+[BUG-032](../issues/2026-12-26-bug-032-prd-commit-permissions.md) records the
+failure cases and tests.
+
 ## Membership and user writes
 
 Migration `20261018140000` closes the two write paths the policies left open

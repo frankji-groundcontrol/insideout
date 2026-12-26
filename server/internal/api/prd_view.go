@@ -5,7 +5,6 @@ import (
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/audienceview"
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
-	"github.com/frankji-groundcontrol/insideout/server/internal/readiness"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
 )
 
@@ -19,11 +18,12 @@ func (s *Server) handlePrdView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audience := r.URL.Query().Get("audience")
-	if !audienceview.Valid(audience) {
+	locale := audienceview.Locale(r.URL.Query().Get("locale"))
+	proj, err := audienceview.Localized(audience, locale)
+	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "audience must be one of decision, management, delivery, validation", "", nil)
 		return
 	}
-	proj, _ := audienceview.Get(audience)
 	p, err := s.store.GetPrdForMember(r.Context(), pid, userID)
 	if err != nil {
 		s.writeStoreError(w, "prd view", err, errMsgs{store.ErrNotFound: "PRD not found"})
@@ -36,8 +36,9 @@ func (s *Server) handlePrdView(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"prdId":        p.ID,
 		"title":        p.Title,
+		"locale":       locale,
 		"projection":   proj,
-		"readiness":    readiness.Assess(p.Sections)[audience],
+		"readiness":    audienceview.Readiness(p.Sections, audience, locale),
 		"latestCommit": firstCommit(commits),
 	})
 }

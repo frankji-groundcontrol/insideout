@@ -96,7 +96,7 @@ type draftSectionRequest struct {
 
 // handleDraftSection writes one section of the conversation's own PRD.
 func (s *Server) handleDraftSection(w http.ResponseWriter, r *http.Request) {
-	conv := s.ownConversation(w, r)
+	conv := s.ownPrdConversation(w, r)
 	if conv == nil {
 		return
 	}
@@ -122,7 +122,7 @@ func (s *Server) handleDraftSection(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.writePrdWriteError(w, "draft prd section", err, errMsgs{
 			store.ErrNotFound:  "save the coach's reply before drafting for it",
-			store.ErrForbidden: "only the author or a workspace admin can edit this PRD",
+			store.ErrForbidden: prdEditRequired,
 			store.ErrConflict:  "the PRD changed since you read it",
 		})
 		return

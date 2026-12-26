@@ -48,14 +48,18 @@ func (s *Server) ownConversation(w http.ResponseWriter, r *http.Request) *store.
 // final stage.
 func (s *Server) coachable(w http.ResponseWriter, r *http.Request) *store.AgentConversation {
 	conv := s.ownConversation(w, r)
-	switch {
-	case conv == nil:
-	case s.coach == nil:
-		httpx.WriteError(w, http.StatusServiceUnavailable, "coach is not configured", "", nil)
-	default:
-		return conv
+	if conv == nil || !s.coachAvailable(w) {
+		return nil
 	}
-	return nil
+	return conv
+}
+
+func (s *Server) coachAvailable(w http.ResponseWriter) bool {
+	if s.coach == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "coach is not configured", "", nil)
+		return false
+	}
+	return true
 }
 
 func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
