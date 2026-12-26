@@ -13,10 +13,12 @@ class CoachSuggestions extends StatelessWidget {
     super.key,
     required this.suggestions,
     required this.onPick,
+    this.padding = const EdgeInsets.symmetric(horizontal: Cobalt.space6),
   });
 
   final List<String> suggestions;
   final void Function(String prompt)? onPick;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +26,7 @@ class CoachSuggestions extends StatelessWidget {
     final ink = coachInk(context);
     final pick = onPick;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Cobalt.space6),
+      padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

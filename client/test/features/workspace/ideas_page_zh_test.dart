@@ -90,7 +90,9 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // Distinctive zh strings; an English fallback would fail these.
-    expect(find.text('想法'), findsOneWidget); // idea.wallTitle
+    // Shown in both the breadcrumb and the page heading.
+    expect(find.text('想法'), findsNWidgets(2)); // idea.wallTitle
+    expect(find.text('工作台'), findsOneWidget); // nav.dashboard
     expect(
       find.textContaining('仅自己可见——想法默认只有作者能看到'),
       findsOneWidget, // idea.privateHint

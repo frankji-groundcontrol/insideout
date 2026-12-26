@@ -157,8 +157,8 @@ class _RoadmapPageState extends State<RoadmapPage> {
     final choices = _choices(l10n);
     // Four toggles plus four utility icons run off a phone's left edge, so
     // there the toggles move into the header; a window has no utility block.
-    // The four views and the five icons need 48 more to stand side by side.
-    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow + 48;
+    // Side by side, the Back block, four views and five icons need 144 more.
+    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow + 144;
     final header = _header(choices, narrow || widget.embedded);
     final body = _view == _RoadmapView.progress
         ? _progressBody(l10n)

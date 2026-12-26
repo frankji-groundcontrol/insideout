@@ -79,47 +79,116 @@ class CoachMessage extends StatelessWidget {
     );
   }
 
+  Widget _roleHeader(BuildContext context, TFn t, {required bool isUser}) {
+    final ink = coachInk(context);
+    final label = Text(
+      coachRoleLabel(t, message.role).toUpperCase(),
+      style: cobaltSerif(
+        Cobalt.of(context),
+        size: 12,
+        weight: FontWeight.w600,
+        color: ink.withValues(alpha: 0.72),
+      ),
+    );
+    if (isUser) return label;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(
+          width: Cobalt.space2,
+          height: Cobalt.space2,
+          child: ColoredBox(color: Cobalt.hue500),
+        ),
+        const SizedBox(width: Cobalt.space2),
+        label,
+      ],
+    );
+  }
+
+  Widget _contentBlock(BuildContext context, TFn t, {required bool isUser}) {
+    final inner = Column(
+      crossAxisAlignment: isUser
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        if (message.images.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Cobalt.space2),
+            child: Wrap(
+              alignment: isUser ? WrapAlignment.end : WrapAlignment.start,
+              spacing: Cobalt.space3,
+              runSpacing: Cobalt.space3,
+              children: [
+                for (final image in message.images)
+                  CoachPicture(
+                    key: ValueKey(image.id),
+                    image: image,
+                    shelf: shelf,
+                  ),
+              ],
+            ),
+          ),
+        if (message.content.isNotEmpty) _body(context, _displayText(t)),
+      ],
+    );
+    if (!isUser) return inner;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Cobalt.space4,
+        vertical: Cobalt.space3,
+      ),
+      decoration: BoxDecoration(
+        color: Cobalt.dark.surfaceRaised,
+        border: Border(
+          top: BorderSide(
+            color: Cobalt.dark.strokeSubtle,
+            width: Cobalt.borderDivider,
+          ),
+          left: BorderSide(
+            color: Cobalt.dark.strokeSubtle,
+            width: Cobalt.borderDivider,
+          ),
+          bottom: BorderSide(
+            color: Cobalt.dark.strokeSubtle,
+            width: Cobalt.borderDivider,
+          ),
+          right: const BorderSide(color: Cobalt.hue500, width: 3),
+        ),
+      ),
+      child: inner,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.watch<Appearance>().t;
+    final isUser = message.role == 'user';
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: isUser
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         if (message.content.isNotEmpty || message.images.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: Cobalt.space6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  coachRoleLabel(t, message.role),
-                  style: cobaltSerif(
-                    Cobalt.of(context),
-                    size: 12,
-                    color: coachInk(context).withValues(alpha: 0.7),
-                  ),
+            child: LayoutBuilder(
+              builder: (_, box) => ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isUser && box.hasBoundedWidth
+                      ? box.maxWidth * 0.85
+                      : double.infinity,
                 ),
-                const SizedBox(height: Cobalt.space1),
-                if (message.images.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: Cobalt.space2,
-                    ),
-                    child: Wrap(
-                      spacing: Cobalt.space3,
-                      runSpacing: Cobalt.space3,
-                      children: [
-                        for (final image in message.images)
-                          CoachPicture(
-                            key: ValueKey(image.id),
-                            image: image,
-                            shelf: shelf,
-                          ),
-                      ],
-                    ),
-                  ),
-                if (message.content.isNotEmpty) _body(context, _displayText(t)),
-              ],
+                child: Column(
+                  crossAxisAlignment: isUser
+                      ? CrossAxisAlignment.end
+                      : CrossAxisAlignment.start,
+                  children: [
+                    _roleHeader(context, t, isUser: isUser),
+                    const SizedBox(height: Cobalt.space1),
+                    _contentBlock(context, t, isUser: isUser),
+                  ],
+                ),
+              ),
             ),
           ),
         if (message.sources.isNotEmpty)

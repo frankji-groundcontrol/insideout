@@ -172,7 +172,7 @@ final _scrollable = find.descendant(
 
 /// Builds (and then fully shows) a card that starts below the fold.
 Future<void> _intoView(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(finder, 300, scrollable: _scrollable);
+  await tester.scrollUntilVisible(finder, 300, scrollable: _scrollable.first);
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
 }
@@ -255,9 +255,10 @@ void main() {
         await _pumpSignedIn(tester, locale: locale, location: '/workspace/ws1');
         expect(tester.takeException(), isNull);
 
-        // Language, theme, profile and logout ride the top-right utility
-        // pill; the fifth is the invite card's copy button.
-        _expectRectsOnScreen(tester, find.byType(BlockIconButton), 6);
+        // Back and Dashboard ride the top-left nav block; language, theme,
+        // the bell, profile and logout ride the top-right utility pill; the eighth is
+        // the invite card's copy button.
+        _expectRectsOnScreen(tester, find.byType(BlockIconButton), 8);
         // The quick-capture FAB floats over the dock's top-right corner.
         _expectOnScreen(tester.getRect(find.byTooltip(newProject)));
         await _intoView(tester, find.text('First Project'));

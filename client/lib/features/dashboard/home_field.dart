@@ -4,44 +4,44 @@ import 'package:provider/provider.dart';
 import '../../api/models.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
-import '../../theme/block_action_card.dart';
 import '../../theme/block_button.dart';
-import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
-import '../../theme/cobalt_theme.dart';
-import '../../theme/field_card.dart';
-
-/// The signed-off Home numeral stays giant (DESIGN.md: the Home index block
-/// carries a display-scale numeral); the size is a named constant, not a
-/// bare literal at the call site.
-const double _numeralSize = 120;
-
-/// Commit is step 3 of the 5-step loop (Idea · Version · Commit · Roadmap ·
-/// Evidence), matching LOCK-home-light.jpg and `home.loopTrail`.
-const String _commitStepNumeral = '03';
+import 'dashboard_data.dart';
+import 'home_history_section.dart';
+import 'home_start_card.dart';
+import 'home_summary_strip.dart';
+import 'home_workspace_column.dart';
 
 /// Clears the top-right utility block on the field.
 const double _topInset = 72;
 
-/// The Home field: loop eyebrow + capture CTA over an index block and the
-/// workspace column, centered in a [Cobalt.contentMaxWidth] column (D9).
+/// Action-first Dashboard: header + live summary strip + balanced 2-column
+/// Start here | Workspaces row over a full-width, scrollable Recent history
+/// ledger so neither column leaves dead space.
 class HomeField extends StatelessWidget {
   const HomeField({
     super.key,
     required this.workspaces,
+    required this.summary,
     required this.onCreate,
     required this.onJoin,
     required this.onOpen,
+    required this.onOpenIdeas,
+    required this.onOpenPrd,
+    required this.onOpenProject,
     required this.onCapture,
     this.myWork,
   });
 
-  /// The caller's own roadmap nodes, above the index block when present.
   final Widget? myWork;
   final List<Workspace> workspaces;
+  final DashboardSummary summary;
   final VoidCallback onCreate;
   final VoidCallback onJoin;
   final void Function(Workspace w) onOpen;
+  final void Function(String workspaceId) onOpenIdeas;
+  final void Function(String prdId) onOpenPrd;
+  final void Function(String projectId) onOpenProject;
   final VoidCallback onCapture;
 
   @override
@@ -56,13 +56,11 @@ class HomeField extends StatelessWidget {
         : wide
         ? Cobalt.space6
         : Cobalt.space4;
-    final heading = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l10n.t('home.loopTitle').toUpperCase(), style: eyebrow(context)),
-        const SizedBox(height: Cobalt.space2),
-        Text(l10n.t('home.loopLead'), style: theme.textTheme.bodyLarge),
-      ],
+    final firstWs = workspaces.isEmpty ? null : workspaces.first;
+
+    final heading = Text(
+      l10n.t('nav.dashboard'),
+      style: theme.textTheme.headlineLarge,
     );
     final capture = BlockButton(
       label: l10n.t('home.captureIdea'),
@@ -71,6 +69,32 @@ class HomeField extends StatelessWidget {
       expand: stacked,
       onPressed: onCapture,
     );
+    final startCard = HomeStartCard(
+      workspaces: workspaces,
+      summary: summary,
+      onCreateWorkspace: onCreate,
+      onCapture: onCapture,
+      onOpenWorkspace: onOpen,
+      onOpenIdeas: onOpenIdeas,
+      onOpenPrd: onOpenPrd,
+      onOpenProject: onOpenProject,
+    );
+    final history = HomeHistorySection(
+      summary: summary,
+      showWorkspace: workspaces.length > 1,
+      onOpenProject: onOpenProject,
+      onOpenPrd: onOpenPrd,
+      onOpenIdeas: onOpenIdeas,
+    );
+    final wsColumn = HomeWorkspaceColumn(
+      workspaces: workspaces,
+      summary: summary,
+      onOpen: onOpen,
+      onOpenIdeas: onOpenIdeas,
+      onJoin: onJoin,
+      onCreate: onCreate,
+    );
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
@@ -100,174 +124,48 @@ class HomeField extends StatelessWidget {
                   capture,
                 ],
               ),
-            const SizedBox(height: Cobalt.space8),
-            ?myWork,
-            if (wide)
+            const SizedBox(height: Cobalt.space6),
+            HomeSummaryStrip(
+              summary: summary,
+              onTapIdeas: firstWs == null
+                  ? onCreate
+                  : () => onOpenIdeas(firstWs.id),
+              onTapPrds: summary.latestPrd != null
+                  ? () => onOpenPrd(summary.latestPrd!.id)
+                  : firstWs == null
+                  ? onCreate
+                  : () => onOpen(firstWs),
+              onTapProjects: firstWs == null ? onCreate : () => onOpen(firstWs),
+              onTapAttention: summary.quietProject != null
+                  ? () => onOpenProject(summary.quietProject!.id)
+                  : firstWs == null
+                  ? onCreate
+                  : () => onOpen(firstWs),
+            ),
+            const SizedBox(height: Cobalt.space6),
+            if (wide) ...[
+              ?myWork,
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: _IndexCard(numeral: _commitStepNumeral)),
-                  const SizedBox(width: Cobalt.space4),
-                  Expanded(
-                    child: _WorkspaceColumn(
-                      workspaces: workspaces,
-                      onOpen: onOpen,
-                      onJoin: onJoin,
-                      onCreate: onCreate,
-                    ),
-                  ),
+                  Expanded(flex: 3, child: startCard),
+                  const SizedBox(width: Cobalt.space6),
+                  Expanded(flex: 2, child: wsColumn),
                 ],
-              )
-            else ...[
-              _IndexCard(numeral: _commitStepNumeral),
-              const SizedBox(height: Cobalt.space4),
-              _WorkspaceColumn(
-                workspaces: workspaces,
-                onOpen: onOpen,
-                onJoin: onJoin,
-                onCreate: onCreate,
               ),
+              const SizedBox(height: Cobalt.space6),
+              history,
+            ] else ...[
+              ?myWork,
+              startCard,
+              const SizedBox(height: Cobalt.space6),
+              wsColumn,
+              const SizedBox(height: Cobalt.space6),
+              history,
             ],
-            const SizedBox(height: Cobalt.space6),
-            Text(l10n.t('home.loopTrail'), style: eyebrow(context)),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _IndexCard extends StatelessWidget {
-  const _IndexCard({required this.numeral});
-
-  final String numeral;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.watch<Appearance>();
-    final theme = Theme.of(context);
-    final palette = Cobalt.of(context);
-    return FieldCard(
-      color: palette.surfaceSunken,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.t('home.chapterEyebrow', {'n': numeral}).toUpperCase(),
-            style: eyebrow(context),
-          ),
-          const SizedBox(height: Cobalt.space3),
-          Text(
-            l10n.t('home.chapterTitle'),
-            style: theme.textTheme.headlineLarge,
-          ),
-          const SizedBox(height: Cobalt.space2),
-          Text(
-            numeral,
-            style: theme.textTheme.displayLarge?.copyWith(
-              color: palette.brand,
-              fontSize: _numeralSize,
-              height: 0.9,
-            ),
-          ),
-          const SizedBox(height: Cobalt.space3),
-          Text(l10n.t('home.chapterBody'), style: theme.textTheme.bodyLarge),
-        ],
-      ),
-    );
-  }
-}
-
-class _WorkspaceColumn extends StatelessWidget {
-  const _WorkspaceColumn({
-    required this.workspaces,
-    required this.onOpen,
-    required this.onJoin,
-    required this.onCreate,
-  });
-
-  final List<Workspace> workspaces;
-  final void Function(Workspace w) onOpen;
-  final VoidCallback onJoin;
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.watch<Appearance>();
-    final theme = Theme.of(context);
-    final palette = Cobalt.of(context);
-    if (workspaces.isEmpty) {
-      return BlockEmpty(
-        icon: Icons.workspaces_outlined,
-        title: l10n.t('workspace.title'),
-        body: l10n.t('workspace.empty'),
-        action: Wrap(
-          spacing: Cobalt.space3,
-          runSpacing: Cobalt.space3,
-          alignment: WrapAlignment.center,
-          children: [
-            BlockButton(
-              label: l10n.t('workspace.create'),
-              icon: Icons.add,
-              onPressed: onCreate,
-            ),
-            BlockButton(
-              label: l10n.t('workspace.join'),
-              variant: BlockButtonVariant.secondary,
-              onPressed: onJoin,
-            ),
-          ],
-        ),
-      );
-    }
-    return Column(
-      children: [
-        // Create and join stay reachable once a workspace exists; the empty
-        // state's buttons are gone by then.
-        BlockActionCard(
-          icon: Icons.add,
-          label: l10n.t('workspace.createTitle'),
-          onTap: onCreate,
-        ),
-        const SizedBox(height: Cobalt.space3),
-        BlockActionCard(
-          icon: Icons.group_add_outlined,
-          label: l10n.t('workspace.joinTitle'),
-          onTap: onJoin,
-        ),
-        for (var i = 0; i < workspaces.length; i++) ...[
-          const SizedBox(height: Cobalt.space3),
-          FieldCard(
-            onTap: () => onOpen(workspaces[i]),
-            padding: const EdgeInsets.all(Cobalt.space4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      (i + 1).toString().padLeft(2, '0'),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        fontSize: 48,
-                        height: 1,
-                      ),
-                    ),
-                    const Spacer(),
-                    Icon(Icons.chevron_right, color: palette.fgMuted),
-                  ],
-                ),
-                const SizedBox(height: Cobalt.space3),
-                Text(workspaces[i].title, style: theme.textTheme.titleLarge),
-                const SizedBox(height: Cobalt.space2),
-                Text(
-                  '${l10n.t('workspace.role.${workspaces[i].roleKey}')} · ${l10n.t(workspaces[i].memberCount == 1 ? 'workspace.membersOne' : 'workspace.members', {'count': workspaces[i].memberCount})}',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
     );
   }
 }

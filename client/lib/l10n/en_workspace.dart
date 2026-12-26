@@ -159,9 +159,11 @@ const enWorkspace = <String, String>{
   'roadmap.doneCount': '{n} done',
   'roadmap.viewCanvas': 'Canvas',
   'idea.wallTitle': 'Ideas',
+  'idea.wallLead':
+      'Capture a rough thought privately, then convert it into a PRD with the AI coach.',
   'idea.captureHint': 'Capture an idea…',
-  'idea.touched': 'touched {when}',
-  'idea.noFolders': 'No tags. No folders.',
+  'idea.created': 'Created {when}',
+  'idea.openPrd': 'Open PRD',
   'roadmap.bandNow': 'Now',
   'roadmap.bandNext': 'Next',
   'roadmap.bandLater': 'Later',

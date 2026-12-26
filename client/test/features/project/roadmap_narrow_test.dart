@@ -151,7 +151,7 @@ void main() {
 
         // Progress, Bands, Canvas and Mine (rv5-TREEX-03).
         expect(find.byType(BlockChoice), findsNWidgets(4));
-        expect(find.byType(BlockIconButton), findsNWidgets(5));
+        expect(find.byType(BlockIconButton), findsNWidgets(7));
         for (final finder in [
           find.byType(BlockChoice),
           find.byType(BlockIconButton),
@@ -206,7 +206,7 @@ void main() {
   testWidgets('at the first wide width all four toggles stay on screen', (
     tester,
   ) async {
-    await _pump(tester, locale: 'en-US', size: const Size(648, 844));
+    await _pump(tester, locale: 'en-US', size: const Size(744, 844));
 
     for (final finder in [
       find.byType(BlockChoice),
@@ -216,5 +216,10 @@ void main() {
         expect(tester.getRect(finder.at(i)).left, greaterThanOrEqualTo(0));
       }
     }
+    // The Back block sits at the other end of the same row.
+    expect(
+      tester.getRect(find.byIcon(Icons.home_outlined)).right,
+      lessThan(tester.getRect(find.byType(BlockChoice).first).left),
+    );
   });
 }

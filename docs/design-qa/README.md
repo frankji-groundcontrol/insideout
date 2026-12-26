@@ -21,6 +21,21 @@ English only.
 
 <!-- Entries are added here as QA threads accumulate; newest first. -->
 
+- [2026-12-25 — Back navigation & dimmed dock on `/prd/:id`](./2026-12-25-back-nav-and-dock-focus.md)
+  — "I cannot go back to last page?": added persistent top-left Back +
+  Dashboard block in `AppScaffold` with parent-route fallback and fixed silent
+  `LoopFocus` updates leaving `ProductDock` dimmed after cold PRD load.
+
+- [2026-12-25 — Ideas wall confusion](./2026-12-25-ideas-wall-confusion.md)
+  — "I am kind of confused here": no breadcrumb/back link or workspace name,
+  duplicate Capture control, hidden idea conversion status, misleading
+  `createdAt` chip, and cryptic `"No tags. No folders."` footer.
+
+- [2026-12-25 — Dashboard redesign](./2026-12-25-dashboard-redesign.md)
+  — "I feel completely lost": replaced static Commit card with live summary
+  strip, Start here guidance, Recent history timeline, and enriched workspace
+  cards.
+
 - [2026-12-25 — The coach as a bubble, its rendering, pictures and search](./2026-12-25-coach-bubble-and-rendering.md)
   — "make the coach a bubble to be clicked to pop-up, move and resize, and
   close".

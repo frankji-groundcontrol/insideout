@@ -39,18 +39,30 @@ class LoopFocus extends ChangeNotifier {
     notifyListeners();
   }
 
-  void rememberWorkspace(String id) {
+  void rememberWorkspace(String id, {bool notify = false}) {
+    final changed = workspaceId != id;
     workspaceId = id;
+    if (notify && changed) notifyListeners();
   }
 
-  void rememberProject(String id, {String? workspaceId, bool? prdCommitted}) {
+  void rememberProject(
+    String id, {
+    String? workspaceId,
+    bool? prdCommitted,
+    bool notify = false,
+  }) {
+    var changed = projectId != id;
     projectId = id;
     if (workspaceId != null) {
+      if (this.workspaceId != workspaceId) changed = true;
       this.workspaceId = workspaceId;
+      if (projectByWorkspace[workspaceId] != id) changed = true;
       projectByWorkspace[workspaceId] = id;
     }
     if (prdCommitted != null && this.prdCommitted != prdCommitted) {
       this.prdCommitted = prdCommitted;
+      notifyListeners();
+    } else if (notify && changed) {
       notifyListeners();
     }
   }

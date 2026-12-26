@@ -9,10 +9,9 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 
-/// One idea on the wall: poster block on a raised-to-sunken gradient (cobalt-950
-/// is reserved for status chips, so no slab is tinted with it). The
-/// bottom-right disc is the brand mark — a protected identity exception
-/// (DESIGN.md), so it stays circular.
+/// One idea on the wall: raised-to-sunken block card (cobalt-950 is reserved
+/// for status chips, so no slab is tinted with it). Always shows status and
+/// creation time alongside a clear action (`Convert to PRD` or `Open PRD`).
 class IdeaPoster extends StatelessWidget {
   const IdeaPoster({
     super.key,
@@ -29,19 +28,29 @@ class IdeaPoster extends StatelessWidget {
   final VoidCallback onConvert;
   final VoidCallback onOpenPrd;
 
+  static String _statusKey(Idea idea) {
+    if (idea.prdId != null || idea.status == 'converted') return 'converted';
+    if (idea.status == 'refining' || idea.status == 'dropped') {
+      return idea.status;
+    }
+    return 'inbox';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
     final palette = Cobalt.of(context);
+    final isConverted = idea.prdId != null;
+    final statusKey = _statusKey(idea);
     // The whole poster does what its button does; the button and the menu
     // keep their own taps, which win over this one.
-    final primary = idea.prdId == null ? onConvert : onOpenPrd;
+    final primary = isConverted ? onOpenPrd : onConvert;
     return FieldCard(
       onTap: primary,
       padding: EdgeInsets.zero,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 240),
+        constraints: const BoxConstraints(minHeight: 200),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -49,31 +58,22 @@ class IdeaPoster extends StatelessWidget {
             colors: [palette.surfaceRaised, palette.surfaceSunken],
           ),
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -36,
-              bottom: -48,
-              child: Container(
-                width: 160,
-                height: 160,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: palette.brand.withValues(alpha: 0.08),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Cobalt.space6,
-                Cobalt.space6,
-                Cobalt.space3,
-                Cobalt.space4,
-              ),
-              child: Column(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Cobalt.space4,
+            Cobalt.space4,
+            Cobalt.space3,
+            Cobalt.space4,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Text(
@@ -101,41 +101,59 @@ class IdeaPoster extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: Cobalt.space2),
-                  Text(
-                    idea.content.isEmpty
-                        ? l10n.t('idea.status.${idea.status}')
-                        : idea.content,
-                    style: theme.textTheme.bodyLarge,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
+                  if (idea.content.trim().isNotEmpty) ...[
+                    const SizedBox(height: Cobalt.space2),
+                    Text(
+                      idea.content,
+                      style: theme.textTheme.bodyLarge,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: Cobalt.space4),
+                  Wrap(
+                    spacing: Cobalt.space2,
+                    runSpacing: Cobalt.space2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ShadeChip(
+                        label: l10n.t('idea.status.$statusKey'),
+                        tone: statusKey == 'converted'
+                            ? ShadeTone.progress
+                            : ShadeTone.neutral,
+                      ),
+                      ShadeChip(
+                        label: l10n.t('idea.created', {
+                          'when': timeAgo(idea.createdAt, l10n.t),
+                        }),
+                        tone: ShadeTone.neutral,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: Cobalt.space4),
-                  ShadeChip(
-                    label: l10n.t('idea.touched', {
-                      'when': timeAgo(idea.createdAt, l10n.t),
-                    }),
-                    tone: ShadeTone.neutral,
-                  ),
-                  const SizedBox(height: Cobalt.space3),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: BlockButton(
-                      label: idea.prdId == null
-                          ? l10n.t('idea.convert')
-                          : l10n.t('prd.title'),
+                      label: isConverted
+                          ? l10n.t('idea.openPrd')
+                          : l10n.t('idea.convert'),
                       size: BlockButtonSize.sm,
-                      variant: idea.prdId == null
-                          ? BlockButtonVariant.primary
-                          : BlockButtonVariant.secondary,
+                      variant: isConverted
+                          ? BlockButtonVariant.secondary
+                          : BlockButtonVariant.primary,
                       trailingIcon: Icons.arrow_forward,
                       onPressed: primary,
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

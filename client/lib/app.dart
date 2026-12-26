@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'chrome/app_nav_block.dart';
 import 'chrome/loop_focus.dart';
 import 'chrome/product_dock.dart';
 import 'features/prd/unsaved_edits.dart';
@@ -87,6 +88,7 @@ class AppScaffold extends StatelessWidget {
     final session = context.watch<Session>();
     final appearance = context.watch<Appearance>();
     final signedIn = session.isSignedIn;
+    final showNav = signedIn && AppNavBlock.visibleFor(context);
     final palette = Cobalt.of(context);
     return Scaffold(
       backgroundColor: palette.surfaceBase,
@@ -99,10 +101,10 @@ class AppScaffold extends StatelessWidget {
                 SafeArea(
                   bottom: false,
                   child: Padding(
-                    // Right inset clears the utility block (five 36px
-                    // BlockIconButtons + gaps + border + screen margin).
-                    padding: const EdgeInsets.fromLTRB(
-                      Cobalt.space6,
+                    // Left inset clears the Back + Dashboard block when shown;
+                    // right inset clears the five-button utility block.
+                    padding: EdgeInsets.fromLTRB(
+                      showNav ? 112 : Cobalt.space6,
                       Cobalt.space4,
                       232,
                       0,
@@ -119,6 +121,7 @@ class AppScaffold extends StatelessWidget {
               Expanded(child: body),
             ],
           ),
+          if (showNav) const Positioned(top: 0, left: 0, child: AppNavBlock()),
           Positioned(
             top: 0,
             right: 0,
