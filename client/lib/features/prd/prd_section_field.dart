@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../app.dart';
+import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../theme/block_focus.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/rich_markdown.dart';
+import 'prd_tap_offset.dart';
 
 /// In-card editor: the card is the block, so the field stays flat and lights a
 /// cobalt edge on focus instead of stacking a second border and cast inside it.
@@ -22,6 +26,9 @@ class FlatEditor extends StatefulWidget {
     this.readOnly = false,
   });
 
+  /// How far in the text stands from the field's own edge.
+  static const inset = Cobalt.space2 + Cobalt.borderContainer;
+
   final TextEditingController? controller;
   final TextStyle style;
 
@@ -30,6 +37,8 @@ class FlatEditor extends StatefulWidget {
   final String? hint;
   final int minLines;
   final int? maxLines;
+
+  /// Enter submits: the text is one paragraph, however many lines it takes.
   final ValueChanged<String>? onSubmitted;
   final bool markdown;
 
@@ -54,8 +63,18 @@ class _FlatEditorState extends State<FlatEditor> {
     if (mounted) setState(() => editing = node.hasFocus);
   }
 
-  void _edit() {
+  void _edit([Offset? tap]) {
     if (widget.readOnly) return;
+    if (tap != null) {
+      // Where they tapped, not at the end, which may be screens away.
+      widget.controller!.selection = TextSelection.collapsed(
+        offset: sourceOffsetAt(
+          context.findRenderObject()! as RenderBox,
+          tap,
+          widget.controller!.text,
+        ),
+      );
+    }
     setState(() => editing = true);
     node.requestFocus();
   }
@@ -91,7 +110,7 @@ class _FlatEditorState extends State<FlatEditor> {
               cursor: SystemMouseCursors.text,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: _edit,
+                onTapUp: (d) => _edit(d.globalPosition),
                 child: _shown(context, text),
               ),
             ),
@@ -101,7 +120,7 @@ class _FlatEditorState extends State<FlatEditor> {
   Widget _shown(BuildContext context, String text) => Container(
     width: double.infinity,
     padding: const EdgeInsets.symmetric(
-      horizontal: Cobalt.space2 + Cobalt.borderContainer,
+      horizontal: FlatEditor.inset,
       vertical: Cobalt.space1 + Cobalt.borderContainer,
     ),
     child: RichMarkdown(
@@ -131,6 +150,21 @@ class _FlatEditorState extends State<FlatEditor> {
         maxLines: widget.maxLines,
         style: widget.style.copyWith(color: palette.fgPrimary),
         onSubmitted: widget.onSubmitted,
+        keyboardType: widget.onSubmitted == null ? null : TextInputType.text,
+        textInputAction: widget.onSubmitted == null
+            ? null
+            : TextInputAction.done,
+        inputFormatters: [
+          if (widget.onSubmitted != null)
+            FilteringTextInputFormatter.singleLineFormatter,
+        ],
+        // The line being typed stays clear of the save bar and the dock.
+        scrollPadding: const EdgeInsets.fromLTRB(
+          20,
+          AppScaffold.utilityHeight + Cobalt.space10 + Cobalt.space3,
+          20,
+          ProductDock.clearance,
+        ),
         decoration: InputDecoration(
           hintText: widget.hint,
           border: InputBorder.none,

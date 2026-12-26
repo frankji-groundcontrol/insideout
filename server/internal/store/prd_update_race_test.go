@@ -88,3 +88,43 @@ func TestUpdateSections_APersonsSaveKeepsWhatTheCoachWroteMeanwhile(t *testing.T
 		t.Fatalf("after both: %v %v, want the coach's goals and the person's users", got, err)
 	}
 }
+
+// The author takes a PRD back while an admin is approving it: the approval must
+// not land on a PRD that is a draft again.
+func TestUpdatePrdStatus_AnApprovalOfAPrdJustTakenBackIsRefused(t *testing.T) {
+	st := newTestStore(t)
+	ctx := context.Background()
+	author, prd := mkRevisionPrd(t, st)
+	if _, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "reviewing"); err != nil {
+		t.Fatal(err)
+	}
+
+	back, err := st.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer back.Rollback(ctx) //nolint:errcheck // ends the test's own transaction
+	if _, err := back.Exec(ctx, `SELECT set_config('app.user_id', $1, true)`, author.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := back.Exec(ctx, `UPDATE insideout.prds SET status = 'draft' WHERE id = $1`, prd.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	approval := make(chan error, 1)
+	go func() {
+		_, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "approved")
+		approval <- err
+	}()
+	select { // it has read "reviewing" and now waits for the author's move
+	case err := <-approval:
+		t.Fatalf("the approval did not wait: %v", err)
+	case <-time.After(700 * time.Millisecond):
+	}
+	if err := back.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-approval; !errors.Is(err, ErrConflict) {
+		t.Fatalf("approval of a draft: %v, want ErrConflict", err)
+	}
+}

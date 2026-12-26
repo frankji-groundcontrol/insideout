@@ -101,11 +101,15 @@ asks, and shows what it reports.
   update itself, for the current coach too.
 - **Other PRDs' text is not kept.** A `/work` file quoting a line of a PRD read in
   this visit is not saved. Rewording gets past this; the prompt forbids it.
-- **The page never erases a draft.** `PrdEditors` refreshes only sections the
-  person has not edited, and a save sends only the edited ones. A section that
-  changed while it was being edited shows both versions and asks. Before a
-  message is sent the page reads the PRD again and saves the edited sections,
-  except those still waiting for that choice.
+- **The page never erases a draft.** `PrdEditors` refreshes only text the person
+  has not edited, and a save sends only what they edited. The title or a section
+  that changed while it was being edited shows both versions and asks; no save
+  sends it before "Keep mine", however often Save is pressed. A save reads the
+  PRD again first, and one that leaves an edit out (that choice, an empty title,
+  text over the limit) names it and scrolls to it. Before a message is sent the
+  edited sections are saved the same way, except those waiting for the choice.
+- **What is recorded is what is on the screen.** `prd_writes.dart` saves before a
+  snapshot, a status move or a roadmap draft, and stops when an edit is left out.
 - **A person has several chats per PRD.** The page opens the last used one.
   `coach_conversation.dart` holds the open chat and drops any answer that belongs
   to another; `coach_history.dart` lists, renames and deletes them. While a reply

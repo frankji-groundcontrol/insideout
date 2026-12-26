@@ -237,15 +237,16 @@ func requirePrdEditor(ctx context.Context, tx pgx.Tx, prdID, actorID uuid.UUID) 
 
 var prdTransitions = map[string][]string{
 	"draft":     {"reviewing"},
-	"reviewing": {"approved", "rejected"},
+	"reviewing": {"approved", "rejected", "draft"},
 	"rejected":  {"draft"},
-	"approved":  {},
+	"approved":  {"reviewing"},
 }
 
 // UpdateStatus enforces the PRD review lifecycle
-// (draft->reviewing->approved/rejected, rejected->draft) and its
-// authorization split: the author submits and resubmits; only a
-// workspace admin approves or rejects (never the author acting alone).
+// (draft->reviewing->approved/rejected, reviewing/rejected->draft,
+// approved->reviewing) and its authorization split: the author submits,
+// takes back and asks again; only a workspace admin approves or rejects
+// (never the author acting alone).
 // Either way the actor must still be a member (SEC-11).
 func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, newStatus string) (*Prd, error) {
 	var updated *Prd
@@ -281,11 +282,13 @@ func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, n
 		}
 
 		updatedRow := tx.QueryRow(ctx, `
-			UPDATE insideout.prds SET status = $2 WHERE id = $1
-			RETURNING `+prdColumns, prdID, newStatus,
+			UPDATE insideout.prds SET status = $2 WHERE id = $1 AND status = $3
+			RETURNING `+prdColumns, prdID, newStatus, prd.Status,
 		)
 		var scanErr error
-		if updated, scanErr = scanPrd(updatedRow); scanErr != nil {
+		if updated, scanErr = scanPrd(updatedRow); errors.Is(scanErr, ErrNotFound) {
+			return ErrConflict // moved since the read: an approval of a PRD just taken back
+		} else if scanErr != nil {
 			return scanErr
 		}
 		updated.Access, scanErr = pageLevel(ctx, tx, PagePrd, prdID, actorID)

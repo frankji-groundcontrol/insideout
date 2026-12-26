@@ -253,6 +253,8 @@ void main() {
     await _mount(tester, _StartApi(role: 'member', access: 'edit'));
 
     expect(find.text('Start coaching'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Edited');
+    await tester.pump();
     expect(find.text('Save'), findsOneWidget);
     expect(find.text('Next: Request review'), findsNothing);
   });

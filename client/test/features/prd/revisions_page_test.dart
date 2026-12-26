@@ -82,10 +82,9 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Save failed — Server hiccup — try again'),
-      findsOneWidget,
-    );
+    // Said in the dialog, which keeps the note.
+    expect(find.text('Server hiccup — try again'), findsOneWidget);
+    expect(find.text('should not stick'), findsOneWidget);
     expect(find.byKey(const Key('revision-row')), findsOneWidget);
     expect(find.text('snapshot 2'), findsNothing);
   });

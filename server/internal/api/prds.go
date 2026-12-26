@@ -137,7 +137,8 @@ func (s *Server) handleUpdatePrd(w http.ResponseWriter, r *http.Request) {
 func (s *Server) writePrdWriteError(w http.ResponseWriter, op string, err error, msgs errMsgs) {
 	var capErr *store.SectionTooLongError
 	if errors.As(err, &capErr) {
-		httpx.WriteError(w, http.StatusBadRequest, capErr.Error(), "", nil)
+		httpx.WriteError(w, http.StatusBadRequest, capErr.Error(), "section_too_long",
+			map[string]interface{}{"section": capErr.Section, "limit": store.MaxSectionRunes})
 		return
 	}
 	s.writeStoreError(w, op, err, msgs)

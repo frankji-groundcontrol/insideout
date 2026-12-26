@@ -144,19 +144,25 @@ func TestPrdStatusLifecycleSplitsAuthorAndAdmin(t *testing.T) {
 	}
 	move(w.member, "approved", http.StatusForbidden) // never the author alone
 	move(other, "rejected", http.StatusForbidden)
-	move(w.member, "draft", http.StatusBadRequest) // reviewing does not go back to draft
+	move(w.owner, "draft", http.StatusForbidden) // taking it back is the author's
 	if got := status(); got != "reviewing" {
 		t.Fatalf("PRD = %q after refused decisions, want reviewing", got)
 	}
+
+	move(w.member, "draft", http.StatusOK)
+	move(w.member, "reviewing", http.StatusOK)
 
 	move(w.owner, "rejected", http.StatusOK)
 	move(w.owner, "draft", http.StatusForbidden) // reopening is the author's
 	move(w.member, "draft", http.StatusOK)
 	move(w.member, "reviewing", http.StatusOK)
 	move(w.owner, "approved", http.StatusOK)
-	for _, next := range []string{"draft", "reviewing", "rejected", "approved"} {
-		move(w.owner, next, http.StatusBadRequest) // approved is final
+	for _, next := range []string{"draft", "rejected", "approved"} {
+		move(w.member, next, http.StatusBadRequest) // approved goes only to a new review
 	}
+	move(w.owner, "reviewing", http.StatusForbidden)
+	move(w.member, "reviewing", http.StatusOK)
+	move(w.owner, "approved", http.StatusOK)
 	if got := status(); got != "approved" {
 		t.Fatalf("PRD = %q at the end, want approved", got)
 	}

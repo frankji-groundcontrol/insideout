@@ -32,6 +32,7 @@ const _codeKeys = <String, String>{
   'conversation_ended': 'error.conversationEnded',
   'conversation_full': 'error.conversationFull',
   'section_changed': 'error.sectionChanged',
+  'section_too_long': 'error.sectionTooLong',
   'content_refusal': 'error.contentRefusal',
   'upstream_stall': 'error.upstreamStall',
   // About a picture for the coach. "too many" is this app's own.

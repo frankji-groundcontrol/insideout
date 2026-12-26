@@ -55,13 +55,46 @@ func (s *Server) loadBuildablePrd(w http.ResponseWriter, r *http.Request, userID
 	return prd, true
 }
 
+const (
+	prdBuildDenied    = "only the PRD's author or a workspace admin can build it"
+	planReplaceDenied = "only the project owner or a workspace admin can change the roadmap"
+)
+
+// mayBuildPrd refuses, before a model is paid for, whoever the confirm would
+// refuse: a first build is the author's or an admin's, a rebuild a plan writer's.
+func (s *Server) mayBuildPrd(w http.ResponseWriter, r *http.Request, userID uuid.UUID, prd *store.Prd) bool {
+	if prd.ProjectID != nil {
+		project, err := s.store.GetProjectForMember(r.Context(), *prd.ProjectID, userID)
+		if err != nil {
+			s.writeStoreError(w, "get project for build", err, nil)
+			return false
+		}
+		if !project.CanWritePlan {
+			httpx.WriteError(w, http.StatusForbidden, planReplaceDenied, "", nil)
+		}
+		return project.CanWritePlan
+	}
+	if prd.AuthorID == userID {
+		return true
+	}
+	ws, err := s.store.GetWorkspaceForMember(r.Context(), prd.WorkspaceID, userID)
+	if err != nil {
+		s.writeStoreError(w, "get workspace for build", err, nil)
+		return false
+	}
+	if ws.MyRole != "admin" {
+		httpx.WriteError(w, http.StatusForbidden, prdBuildDenied, "", nil)
+	}
+	return ws.MyRole == "admin"
+}
+
 // ensureBuildProject returns the project a confirmed build writes into,
 // creating and linking it on the first build, which only the PRD's author or
 // a workspace admin may do (rv5-FEAT-01).
 func (s *Server) ensureBuildProject(w http.ResponseWriter, r *http.Request, userID, prdID uuid.UUID) (*store.Project, bool) {
 	project, err := s.store.EnsureProjectForPrd(r.Context(), userID, prdID)
 	if err != nil {
-		s.writeStoreError(w, "ensure project for prd", err, errMsgs{store.ErrForbidden: "only the PRD's author or a workspace admin can build it"})
+		s.writeStoreError(w, "ensure project for prd", err, errMsgs{store.ErrForbidden: prdBuildDenied})
 		return nil, false
 	}
 	return project, true

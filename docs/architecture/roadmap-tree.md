@@ -97,7 +97,7 @@ store's predicates live in `server/internal/store/authz.go`:
 | Break a node down (expand and its confirm) | `requireNodeWriter` on the node; the draft route refuses before the planner runs. The steps take over the node's PRD link |
 | Add a validation observation | `requireNodeWriter` on the node |
 | Validate a node | `requirePlanWriter` |
-| Replace the whole tree (Build) | `requirePlanWriter` |
+| Replace the whole tree (Build) | `requirePlanWriter`; before a project is linked, the PRD's author or a workspace admin. The draft route refuses the others before the planner runs |
 | File an agent proposal about no node | `requirePlanWriter` (project-level writes) |
 | File an agent proposal about a node (`nodeId`) | `requireNodeWriter` on that node, which must be in the project (owner decision 7); a root-scoped agent token must name a node inside its root |
 | Decide a proposal, apply proposal items | `requirePlanWriter` |
@@ -155,7 +155,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `POST /api/v1/changes/{id}/decision` and `/undo` | Make the ticked changes `{accept: [0, 2]}`, or take them back; human-only | `server/internal/api/roadmap_changes.go` |
 | `GET`, `POST /api/v1/roadmap/{nid}/evidence` | Read evidence, add an observation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/roadmap/{nid}/validate` | Human validation | `server/internal/api/roadmap_validation.go` |
-| `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
+| `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only; `?locale=` is its language, else that of the caller's coach chats) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
 | `POST /api/v1/roadmap/{nid}/expand` and `/confirm` | Break a node down | `server/internal/api/roadmap_ai.go` |
 | `GET /api/v1/agent/context` | Agent briefing; with no focus it opens on what the caller is in charge of (see Agent context focus below) | `server/internal/api/agent_routes.go`, `server/internal/api/agent_context_charge.go` |
 

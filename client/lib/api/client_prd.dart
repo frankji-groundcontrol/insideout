@@ -232,8 +232,8 @@ mixin _PrdVerbs on _ApiCore {
 
   /// Drafts the roadmap: `{tree}`, plus `projectId` only for a linked PRD.
   /// Nothing is written until [confirmBuildFromPrd].
-  Future<Map<String, dynamic>> buildFromPrd(String id) async {
-    final res = await _exec(req.postPrdBuild(id));
+  Future<Map<String, dynamic>> buildFromPrd(String id, String locale) async {
+    final res = await _exec(req.postPrdBuild(id, locale));
     return _parse(res, (d) => d as Map<String, dynamic>);
   }
 

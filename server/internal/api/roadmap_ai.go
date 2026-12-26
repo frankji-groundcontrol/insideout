@@ -63,6 +63,15 @@ func (s *Server) conversationLocale(ctx context.Context, userID, prdID uuid.UUID
 	return locale
 }
 
+// requestLocale is the language a draft is asked for (?locale=, the app's), or
+// what fallback finds when the request names none.
+func requestLocale(r *http.Request, fallback func() string) string {
+	if tag := r.URL.Query().Get("locale"); tag != "" {
+		return store.NormalizeLocale(tag)
+	}
+	return fallback()
+}
+
 func (s *Server) registerRoadmapAIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/prds/{pid}/build", s.requireAuth(s.handleBuildFromPrd))
 	mux.HandleFunc("POST /api/v1/prds/{pid}/build/confirm", s.requireAuth(s.handleConfirmBuildFromPrd))
@@ -86,7 +95,7 @@ func (s *Server) handleBuildFromPrd(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prd, ok := s.loadBuildablePrd(w, r, userID, prdID)
-	if !ok {
+	if !ok || !s.mayBuildPrd(w, r, userID, prd) {
 		return
 	}
 
@@ -99,7 +108,8 @@ func (s *Server) handleBuildFromPrd(w http.ResponseWriter, r *http.Request) {
 	// errPlannerUnwound instead of staying "running".
 	planErr := errPlannerUnwound
 	defer func() { done(planErr) }()
-	tree, err := s.planner.PlanMVP(r.Context(), s.conversationLocale(r.Context(), userID, prdID), prd.Title, prd.Sections)
+	locale := requestLocale(r, func() string { return s.conversationLocale(r.Context(), userID, prdID) })
+	tree, err := s.planner.PlanMVP(r.Context(), locale, prd.Title, prd.Sections)
 	planErr = err
 	if err != nil {
 		s.log.Error("plan mvp", "error", err)
@@ -172,7 +182,7 @@ func (s *Server) handleConfirmBuildFromPrd(w http.ResponseWriter, r *http.Reques
 	}
 	if err != nil {
 		s.writeStoreError(w, "replace roadmap tree", err, errMsgs{
-			store.ErrForbidden: "only the project owner or a workspace admin can change the roadmap",
+			store.ErrForbidden: planReplaceDenied,
 		})
 		return
 	}
