@@ -10,35 +10,6 @@ const _nextStatuses = {
   'validated': ['in_progress'],
 };
 
-extension _NodeEdit on _NodeMenu {
-  Future<void> _edit(BuildContext context, Appearance l10n) async {
-    final api = context.read<Session>().api;
-    List<WorkspaceMember> members = const [];
-    try {
-      final project = await api.getProject(projectId);
-      members = await api.listMembers(project.project.workspaceId);
-    } on Exception {
-      // Owner picker stays empty; the rest of the edit still works.
-    }
-    if (!context.mounted) return;
-    final form = GlobalKey<_NodeEditFormState>();
-    final saved = await showWriteDialog(
-      context: context,
-      title: l10n.t('roadmap.edit'),
-      confirmLabel: l10n.t('roadmap.save'),
-      body: _NodeEditForm(
-        key: form,
-        node: node,
-        // A delegate keeps the root they were handed: no owner picker.
-        members: _restructure ? members : null,
-        inheritedOwner: inheritedOwner,
-      ),
-      write: () async => await form.currentState?.save() ?? false,
-    );
-    if (saved && context.mounted) await onReload();
-  }
-}
-
 /// The node edit form: title, description, acceptance, owner ([members], null
 /// when the caller may not change it), status and deadline.
 class _NodeEditForm extends StatefulWidget {
@@ -72,6 +43,18 @@ class _NodeEditFormState extends State<_NodeEditForm> {
   var _titleMissing = false;
   var _whyMissing = false;
 
+  /// The texts this edit started from, and what somebody else has put there
+  /// since, with their name; both by field.
+  late final _base = {..._texts(node)};
+  var _others = <String, String>{};
+  var _otherName = '';
+
+  static Map<String, String> _texts(RoadmapNode n) => {
+    'title': n.title,
+    'description': n.description,
+    'acceptance': n.acceptance,
+  };
+
   /// An agreed date moves with a reason only.
   bool get _moved =>
       (node.agreement?.agreed ?? false) &&
@@ -98,28 +81,77 @@ class _NodeEditFormState extends State<_NodeEditForm> {
     // since left the workspace would otherwise fail the whole save.
     String? changed(String now, String before) => now == before ? null : now;
     final edits = (
-      title: changed(title, node.title),
-      description: changed(_description.text, node.description),
+      title: changed(title, _base['title']!),
+      description: changed(_description.text, _base['description']!),
       status: changed(_status, node.status),
       deadline: changed(_day(_deadline), _day(node.deadline)) == null
           ? null
           : _deadline ?? '',
-      acceptance: changed(_acceptance.text.trim(), node.acceptance),
+      acceptance: changed(_acceptance.text.trim(), _base['acceptance']!),
       ownerId: changed(_ownerId ?? '', node.ownerId ?? ''),
     );
     if (edits == _noEdits) return true;
-    await context.read<Session>().api.updateRoadmapNode(
-      node.id,
-      title: edits.title,
-      description: edits.description,
-      status: edits.status,
-      deadline: edits.deadline,
-      deadlineReason: why,
-      acceptance: edits.acceptance,
-      ownerId: edits.ownerId,
-      completionReason: edits.status == 'done' ? _reason : null,
+    final written = {
+      if (edits.title != null) 'title',
+      if (edits.description != null) 'description',
+      if (edits.acceptance != null) 'acceptance',
+    };
+    final api = context.read<Session>().api;
+    try {
+      await api.updateRoadmapNode(
+        node.id,
+        title: edits.title,
+        description: edits.description,
+        status: edits.status,
+        deadline: edits.deadline,
+        deadlineReason: why,
+        acceptance: edits.acceptance,
+        ownerId: edits.ownerId,
+        completionReason: edits.status == 'done' ? _reason : null,
+        base: written.isEmpty ? null : {for (final f in written) f: _base[f]!},
+      );
+      return true;
+    } on ApiException catch (e) {
+      if (e.code != 'node_changed') rethrow;
+      await _showOthers(api, written);
+      return false;
+    }
+  }
+
+  /// Somebody else changed a text meanwhile: it stands under the field, and
+  /// the next save starts from it, so it is replaced on purpose or not at all.
+  Future<void> _showOthers(ApiClient api, Set<String> written) async {
+    final now = (await api.readRoadmapNode(node.id)).node;
+    if (!mounted) return;
+    setState(() {
+      _otherName = now.editorName ?? '';
+      _others = {
+        for (final MapEntry(:key, :value) in _texts(now).entries)
+          if (written.contains(key) && value != _base[key]) key: value,
+      };
+      _base.addAll(_others);
+    });
+  }
+
+  Widget _other(String field, TFn t) {
+    final text = _others[field]!;
+    return Semantics(
+      liveRegion: true,
+      child: SelectionArea(
+        child: BlockBanner(
+          tone: BlockTone.warning,
+          message: t(
+            text.isEmpty
+                ? 'roadmap.clearedMeanwhile'
+                : 'roadmap.changedMeanwhile',
+            {
+              'name': _otherName.isEmpty ? t('roadmap.someone') : _otherName,
+              'text': text,
+            },
+          ),
+        ),
+      ),
     );
-    return true;
   }
 
   static const _noEdits = (
@@ -162,15 +194,18 @@ class _NodeEditFormState extends State<_NodeEditForm> {
             if (_titleMissing) setState(() => _titleMissing = false);
           },
         ),
+        if (_others.containsKey('title')) _other('title', t),
         BlockTextarea(
           controller: _description,
           label: t('roadmap.description'),
         ),
+        if (_others.containsKey('description')) _other('description', t),
         BlockField(
           key: const Key('acceptance-field'),
           controller: _acceptance,
           label: t('roadmap.acceptanceHint'),
         ),
+        if (_others.containsKey('acceptance')) _other('acceptance', t),
         if (widget.members case final members?) _ownerPicker(members, t),
         BlockSelect<String>(
           key: const Key('status-picker'),

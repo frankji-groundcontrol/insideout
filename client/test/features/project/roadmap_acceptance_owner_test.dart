@@ -52,6 +52,7 @@ class _MembersApi extends ApiClient {
     String? acceptance,
     String? ownerId,
     String? completionReason,
+    Map<String, String>? base,
   }) async {
     saved = {
       'title': title,

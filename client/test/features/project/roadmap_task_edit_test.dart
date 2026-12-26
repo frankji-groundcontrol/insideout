@@ -41,6 +41,7 @@ class _Api extends TreeApi {
     String? acceptance,
     String? ownerId,
     String? completionReason,
+    Map<String, String>? base,
   }) async {
     saves.add((title: title, status: status));
     if (refuse case final e?) {

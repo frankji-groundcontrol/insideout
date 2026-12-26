@@ -102,4 +102,5 @@ const zhShell = <String, String>{
   'error.network': '网络异常，请检查连接',
   'error.generic': '出错了，请重试',
   'write.failed': '保存失败：{error}',
+  'write.notDeleted': '未删除：{error}',
 };

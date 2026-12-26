@@ -11,6 +11,7 @@ import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../alerts/urgent_ask.dart';
 import '../deadlines/deadline_answer.dart';
+import 'roadmap_evidence_line.dart';
 import 'roadmap_prd_link.dart';
 
 /// The node detail: what the node is, the PRD text it comes from, who holds
@@ -204,7 +205,15 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (final e in snap.data!) line(e.detail)],
+              spacing: Cobalt.space1,
+              children: [
+                for (final e in snap.data!)
+                  RoadmapEvidenceLine(
+                    e,
+                    text: e.detail,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+              ],
             );
           },
         ),

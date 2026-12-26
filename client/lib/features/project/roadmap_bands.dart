@@ -43,8 +43,7 @@ class RoadmapBands extends StatelessWidget {
   final Widget Function(RoadmapNode node)? card;
 
   List<RoadmapNode> _band(String Function(RoadmapNode n) bucket, String name) {
-    return nodes.where((n) => bucket(n) == name).toList()
-      ..sort((a, b) => a.position.compareTo(b.position));
+    return roadmapInOrder(nodes).where((n) => bucket(n) == name).toList();
   }
 
   /// The nodes of [items], in the server's order: the nearest date first.
@@ -101,10 +100,11 @@ class RoadmapBands extends StatelessWidget {
         ? _band(bucket, 'next')
         : _matching(progress!.next);
     final placed = {...now, ...undated, ...next}.map((n) => n.id).toSet();
-    final rest = nodes.where((n) => !placed.contains(n.id)).toList()
-      ..sort((a, b) => a.position.compareTo(b.position));
+    final rest = roadmapInOrder(
+      nodes,
+    ).where((n) => !placed.contains(n.id)).toList();
     final done = rest.where(_finished).toList();
-    // The reading lists leaves only; a branch under way is no later work.
+    // Started since the reading: no later work.
     now.addAll(rest.where((n) => n.status == 'in_progress'));
     final later = rest
         .where((n) => !_finished(n) && n.status != 'in_progress')

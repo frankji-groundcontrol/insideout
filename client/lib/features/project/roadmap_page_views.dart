@@ -3,6 +3,28 @@ part of 'roadmap_page.dart';
 /// The roadmap page's view bodies: the Progress reading, and the Bands,
 /// Canvas and Mine views over the node list.
 extension _RoadmapViews on _RoadmapPageState {
+  /// Progress, Bands, Canvas, and Mine or the person in charge's.
+  List<Widget> _choices(Appearance l10n) {
+    final them = _theirs;
+    return [
+      for (final view in _RoadmapView.values)
+        BlockChoice(
+          label: l10n.t(
+            switch (view) {
+              _RoadmapView.progress => 'roadmap.viewProgress',
+              _RoadmapView.bands => 'roadmap.viewBands',
+              _RoadmapView.canvas => 'roadmap.viewCanvas',
+              _RoadmapView.mine =>
+                them == null ? 'roadmap.viewMine' : 'roadmap.viewTheirs',
+            },
+            {'name': them?.firstName},
+          ),
+          selected: _view == view,
+          onTap: () => _pick(view),
+        ),
+    ];
+  }
+
   /// Loading, an error, or a page that is closed to the reader.
   Widget _gate(AsyncSnapshot<Object?> snap) => pageGate(
     snap,
@@ -138,6 +160,8 @@ extension _RoadmapViews on _RoadmapPageState {
         : roadmapSteps(all);
     final layer = mine ? null : _layerParent(steps, all);
     return RoadmapCanvas(
+      // Mine shows other steps, so it keeps a zoom of its own.
+      key: ValueKey(mine),
       projectId: widget.projectId,
       steps: steps,
       all: all,

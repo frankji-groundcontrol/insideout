@@ -221,7 +221,7 @@ Domain handlers live in `internal/api`, grouped by resource:
   `conversations_trust.go` (the parked finding resolutions the view lists as
   `pendingResolutions` on the confirm card)
 - roadmap: `roadmap*.go` (nodes, reads and `mine`, drafting, evidence,
-  progress, validation; `roadmap_delegation.go` delegate, hand-back and the
+  progress, validation; `roadmap_delete.go` the subtree delete, `roadmap_delegation.go` delegate, hand-back and the
   owner history), `presence_routes.go`
 - who may open a page: `page_access.go` ([page access](./page-access.md))
 - alerts: `alerts.go`, `alert_mail.go` ([alerts](./alerts.md))

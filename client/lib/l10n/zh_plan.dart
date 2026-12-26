@@ -19,6 +19,7 @@ const zhPlan = <String, String>{
   'plan.review': '查看',
   'plan.made': '已完成的改动：{n} 项',
   'plan.undo': '撤销',
+  'plan.undoFailed': '未能撤销：{error}',
   'plan.attention': '需要关注：{n} 项',
   'plan.unset': '没有日期：{undated} 项。无人负责：{nobody} 项。',
   'plan.prdChanged': '对应的 PRD 内容已改',

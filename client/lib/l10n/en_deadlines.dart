@@ -44,6 +44,8 @@ const enDeadlines = <String, String>{
   'workspace.timeZoneUse': 'Use {zone}',
   'error.deadlineSuggest':
       'This date is agreed with someone else. Suggest another instead.',
+  'error.nodeChanged':
+      'Someone else changed this text meanwhile. Open the task again',
   'error.deadlineReason': 'This date was agreed. Say why it moves.',
   'error.deadlineChanged': 'The date has changed since. Look again.',
 };

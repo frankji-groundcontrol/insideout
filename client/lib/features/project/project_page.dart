@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/errors.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/loop_focus.dart';
 import '../../chrome/product_dock.dart';
+import '../../session/alerts.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
-import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
 import '../access/ask_access.dart';
@@ -21,6 +22,7 @@ import 'project_github_card.dart';
 import 'project_header.dart';
 import 'project_leaf_evidence.dart';
 import 'project_updates_feed.dart';
+import 'withheld_project.dart';
 
 /// Clears the top-right utility block on the field; the body extends behind
 /// the dock (AppScaffold extendBody).
@@ -35,7 +37,8 @@ class ProjectPage extends StatefulWidget {
   State<ProjectPage> createState() => _ProjectPageState();
 }
 
-class _ProjectPageState extends State<ProjectPage> {
+class _ProjectPageState extends State<ProjectPage>
+    with FollowsAlerts<ProjectPage> {
   late Future<ProjectDetail> _future;
   final repo = TextEditingController();
   final _scroll = ScrollController();
@@ -111,9 +114,34 @@ class _ProjectPageState extends State<ProjectPage> {
     return data;
   }
 
+  /// The bell changed, which it does when a project is taken away: read then
+  /// whether this one still opens. What is on screen stays while it does.
+  @override
+  Future<void> onAlerts() async {
+    try {
+      final read = await context.read<Session>().api.getProject(widget.id);
+      if (read.project.access == 'none' && mounted) await _reload();
+    } on Object catch (e) {
+      _noticeClosed(e);
+    }
+  }
+
+  /// "Not found" for a page that is open: it was closed to the reader, or is
+  /// gone. Reading it again shows which.
+  void _noticeClosed(Object e) {
+    if (e is ApiException && e.status == 404 && mounted) _reload();
+  }
+
+  Future<T> _writing<T>(Future<T> write) =>
+      write.onError<ApiException>((e, stack) {
+        _noticeClosed(e);
+        Error.throwWithStackTrace(e, stack);
+      });
+
   Future<void> _reload() async {
     setState(() {
-      _future = _load();
+      // It may fail before the page listens to it.
+      _future = _load()..ignore();
     });
   }
 
@@ -177,12 +205,15 @@ class _ProjectPageState extends State<ProjectPage> {
                             onAdd: _addUpdate,
                             mayChange: _mayChange,
                             onChanged: _reload,
-                            onEdit: (u, content) => context
-                                .read<Session>()
-                                .api
-                                .editUpdate(u.id, content),
-                            onRemove: (u) =>
-                                context.read<Session>().api.removeUpdate(u.id),
+                            onEdit: (u, content) => _writing(
+                              context.read<Session>().api.editUpdate(
+                                u.id,
+                                content,
+                              ),
+                            ),
+                            onRemove: (u) => _writing(
+                              context.read<Session>().api.removeUpdate(u.id),
+                            ),
                           ),
                         ],
                       ],
@@ -247,13 +278,15 @@ class _ProjectPageState extends State<ProjectPage> {
       context,
       data,
       members: _isAdmin ? _members : null,
-      save: (edits) => api.updateProject(
-        widget.id,
-        title: edits.title,
-        description: edits.description,
-        status: edits.status,
-        // Sent only when changed (PARB-08); '' hands the project to no one.
-        ownerId: edits.ownerId == (data.ownerId ?? '') ? null : edits.ownerId,
+      save: (edits) => _writing(
+        api.updateProject(
+          widget.id,
+          title: edits.title,
+          description: edits.description,
+          status: edits.status,
+          // Sent only when changed (PARB-08); '' hands the project to no one.
+          ownerId: edits.ownerId == (data.ownerId ?? '') ? null : edits.ownerId,
+        ),
       ),
     );
     if (done && mounted) await _reload();
@@ -272,11 +305,22 @@ class _ProjectPageState extends State<ProjectPage> {
   }
 
   Future<void> _delete(Project data) async {
-    if (!await showProjectDelete(context) || !mounted) return;
+    final api = context.read<Session>().api;
+    int? tasks;
+    try {
+      tasks = (await api.listRoadmap(widget.id)).length;
+    } on Exception {
+      // Asked without the number.
+    }
+    if (!mounted) return;
+    if (!await showProjectDelete(context, data.title, tasks) || !mounted) {
+      return;
+    }
     final wsId = data.workspaceId;
     final done = await guardWrite(
       context,
-      () => context.read<Session>().api.deleteProject(widget.id),
+      () => api.deleteProject(widget.id),
+      failedKey: 'write.notDeleted',
     );
     if (done && mounted) context.go('/workspace/$wsId');
   }
@@ -285,39 +329,9 @@ class _ProjectPageState extends State<ProjectPage> {
     final api = context.read<Session>().api;
     final done = await showProjectAddUpdate(
       context,
-      post: (kind, content) => api.addUpdate(widget.id, kind, content),
+      post: (kind, content) =>
+          _writing(api.addUpdate(widget.id, kind, content)),
     );
     if (done && mounted) await _reload();
-  }
-}
-
-/// A member may still open shared tasks while waiting for project access.
-class WithheldProject extends StatelessWidget {
-  const WithheldProject({super.key, required this.projectId});
-
-  final String projectId;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.watch<Appearance>().t;
-    return BlockEmpty(
-      icon: Icons.lock_outline,
-      title: t('access.withheldTitle'),
-      body: t('access.withheldBody'),
-      action: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: Cobalt.space3,
-        runSpacing: Cobalt.space3,
-        children: [
-          BlockButton(
-            label: t('roadmap.title'),
-            icon: Icons.account_tree_outlined,
-            onPressed: () => context.go('/projects/$projectId/roadmap'),
-          ),
-          AskAccessButton(kind: PageKind.project, id: projectId),
-        ],
-      ),
-    );
   }
 }

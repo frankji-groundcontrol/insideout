@@ -40,6 +40,7 @@ const zhDeadlines = <String, String>{
   'workspace.timeZoneNone': '没有叫这个名字的时区。',
   'workspace.timeZoneUse': '改用 {zone}',
   'error.deadlineSuggest': '此日期需与他人约定，请改为建议其他日期。',
+  'error.nodeChanged': '其他人刚刚改了这段文字，请重新打开任务。',
   'error.deadlineReason': '此日期已约定，请说明改动原因。',
   'error.deadlineChanged': '日期已有变动，请重新查看。',
 };

@@ -69,6 +69,10 @@ void main() {
     expect(patch.method, 'PATCH');
     expect(patch.path, '/roadmap/n1');
     expect(patch.body, {'title': 'N', 'status': 'done'});
+    expect(patchRoadmapNode('n1', title: 'N', base: {'title': 'O'}).body, {
+      'title': 'N',
+      'base': {'title': 'O'},
+    });
     final move = moveRoadmapNode('n1', parentId: null, position: 2);
     expect(move.method, 'POST');
     expect(move.path, '/roadmap/n1/move');

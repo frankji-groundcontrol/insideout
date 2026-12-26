@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -124,7 +125,20 @@ class _MyWorkPreviewState extends State<MyWorkPreview> {
   }
 }
 
-/// Keep the server's order within each group. A late child takes priority
+/// The earliest date of the unfinished work in [root], itself included; RFC
+/// 3339 in UTC, so it sorts as text, and no date comes last.
+String _due(MyRoadmapRoot root) {
+  final node = root.read.node;
+  final own = MyWork.isFinished(node) ? null : node.deadline;
+  return [
+    if (own case final own? when own.isNotEmpty) own,
+    ?node.rollup.earliestDeadline,
+    '~',
+  ].reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+}
+
+/// What presses comes first, the longest late leading; the other groups keep
+/// the server's order. A late child takes priority
 /// even if its parent is already marked done.
 List<MyRoadmapRoot> _byPriority(List<MyRoadmapRoot> roots) {
   final pressed = <MyRoadmapRoot>[];
@@ -139,5 +153,6 @@ List<MyRoadmapRoot> _byPriority(List<MyRoadmapRoot> roots) {
       active.add(root);
     }
   }
+  mergeSort(pressed, compare: (a, b) => _due(a).compareTo(_due(b)));
   return [...pressed, ...active, ...done];
 }

@@ -50,6 +50,7 @@ const _codeKeys = <String, String>{
   'dependency_in_tree': 'error.dependencyInTree',
   'deadline_suggest': 'error.deadlineSuggest',
   'deadline_reason': 'error.deadlineReason',
+  'node_changed': 'error.nodeChanged',
   'deadline_changed': 'error.deadlineChanged',
   'urgent_own': 'error.urgentOwn',
   'urgent_open': 'error.urgentOpen',

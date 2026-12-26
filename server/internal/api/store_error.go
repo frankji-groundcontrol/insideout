@@ -33,6 +33,7 @@ var storeErrors = []storeError{
 	{store.ErrDeadlineSuggest, http.StatusConflict, "deadline_suggest", "this date is not yours alone to move; suggest another one"},
 	{store.ErrDeadlineReason, http.StatusBadRequest, "deadline_reason", "this date was agreed; say why it moves in deadlineReason"},
 	{store.ErrDeadlineChanged, http.StatusConflict, "deadline_changed", "the date is not the one you answered; read it again"},
+	{store.ErrNodeChanged, http.StatusConflict, "node_changed", "someone else changed this text since you read it; read the task again"},
 	{store.ErrChangeSource, http.StatusConflict, "change_source", store.ErrChangeSource.Error()},
 	{store.ErrChangeRef, http.StatusConflict, "change_ref", store.ErrChangeRef.Error()},
 	{store.ErrChangeStale, http.StatusConflict, "change_stale", store.ErrChangeStale.Error()},

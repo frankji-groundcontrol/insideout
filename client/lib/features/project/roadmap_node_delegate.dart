@@ -8,7 +8,7 @@ extension _NodeDelegate on _NodeMenu {
     String? workspaceId;
     final read = await guardWrite(context, () async {
       workspaceId = (await api.getProject(projectId)).project.workspaceId;
-    });
+    }, failedKey: 'myWork.openFailed');
     if (!read || !context.mounted) return;
     await showPageAccess(
       context,

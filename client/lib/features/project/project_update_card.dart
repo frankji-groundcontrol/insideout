@@ -77,7 +77,12 @@ class ProjectUpdateCard extends StatelessWidget {
       danger: true,
     );
     if (!sure || !context.mounted) return;
-    if (await guardWrite(context, () => onRemove(update))) await onWrote();
+    final done = await guardWrite(
+      context,
+      () => onRemove(update),
+      failedKey: 'write.notDeleted',
+    );
+    if (done) await onWrote();
   }
 
   @override
@@ -113,7 +118,11 @@ class ProjectUpdateCard extends StatelessWidget {
           Text(updateText(u.content, t, to: u.toName), style: text.titleMedium),
           Text(
             [
-              if (u.authorName.isNotEmpty) u.authorName,
+              if (u.authorName.isNotEmpty)
+                // Its text names whoever made the commit.
+                u.content.startsWith('[github ')
+                    ? t('github.syncedBy', {'name': u.authorName})
+                    : u.authorName,
               timeAgo(u.createdAt, t),
             ].join(' · '),
             style: text.bodySmall,
