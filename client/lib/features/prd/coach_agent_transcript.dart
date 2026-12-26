@@ -19,6 +19,7 @@ class CoachAgentTranscript extends StatelessWidget {
     this.onUndoWrite,
     this.onPick,
     this.about = CoachAbout.prd,
+    this.hasIdea = false,
     this.intro = true,
   });
 
@@ -31,6 +32,9 @@ class CoachAgentTranscript extends StatelessWidget {
   /// Sends a suggested first message; null while none can be sent.
   final ValueChanged<String>? onPick;
   final CoachAbout about;
+
+  /// Also without a message: an idea may be a title only.
+  final bool hasIdea;
 
   /// False once the panel itself says that an answer is missing.
   final bool intro;
@@ -48,7 +52,7 @@ class CoachAgentTranscript extends StatelessWidget {
           !lacksAnswer(messages, about))
         CoachIntro(
           onPick: onPick,
-          about: about == CoachAbout.prd && messages.isNotEmpty
+          about: about == CoachAbout.prd && (hasIdea || messages.isNotEmpty)
               ? CoachAbout.idea
               : about,
         ),

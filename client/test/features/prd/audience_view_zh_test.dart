@@ -7,6 +7,7 @@ import 'package:insideout/features/prd/audience_view_page.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
 import 'package:insideout/theme/block_button.dart';
+import 'package:insideout/widgets/whole_scroll.dart';
 import 'package:provider/provider.dart';
 
 // The shipped default locale is zh-CN, yet the audience view was only ever
@@ -123,7 +124,7 @@ void main() {
 
     // The gap list and the commit jump sit below the fold on a phone.
     final scrollable = find.descendant(
-      of: find.byType(ListView),
+      of: find.byType(WholeScroll),
       matching: find.byType(Scrollable),
     );
     await tester.scrollUntilVisible(

@@ -16,6 +16,22 @@ import 'ideas_wall.dart';
 /// The server's limit for an idea's title.
 const _titleMax = 200;
 
+/// A longer thought is cut to this for its title and goes whole into the text.
+const _titleCut = 80;
+
+/// The title of a captured [text]: all of it, or its first sentence, or as many
+/// words as fit.
+String _titleOf(String text) {
+  if (text.runes.length <= _titleCut) return text;
+  final sentence = RegExp(
+    r'^(.{8,78}?(?:[!?](?=\s)|(?=\.\s)|[！？]|(?=。)))',
+  ).stringMatch(text);
+  if (sentence != null) return sentence;
+  final cut = String.fromCharCodes(text.runes.take(_titleCut - 1));
+  final space = cut.lastIndexOf(' ');
+  return '${(space > _titleCut ~/ 2 ? cut.substring(0, space) : cut).trimRight()}…';
+}
+
 class IdeasPage extends StatefulWidget {
   const IdeasPage({super.key, required this.workspaceId});
 
@@ -35,6 +51,7 @@ class _IdeasPageState extends State<IdeasPage> {
   var _lastPulse = 0;
   var _capturing = false;
   var _converting = false;
+  var _captured = 0; // how many were captured here
 
   /// The dock's Capture/Ideas tap while this wall is on screen (FE-08): back
   /// to the top, into the capture field. The counter filters other notices.
@@ -102,8 +119,7 @@ class _IdeasPageState extends State<IdeasPage> {
   Future<void> _captureNow() async {
     final text = _capture.text.trim();
     if (text.isEmpty || _capturing) return;
-    // A title holds 200 characters; a longer thought goes whole into the body.
-    final title = String.fromCharCodes(text.runes.take(_titleMax)).trim();
+    final title = _titleOf(text);
     setState(() => _capturing = true);
     // 4.2: on failure the SnackBar shows and the typed text stays in the
     // field for a retry — only a successful write clears it.
@@ -112,7 +128,7 @@ class _IdeasPageState extends State<IdeasPage> {
       () => context.read<Session>().api.createIdea(
         widget.workspaceId,
         title,
-        text.runes.length > _titleMax ? text : '',
+        title == text ? '' : text,
       ),
     );
     if (!mounted) return;
@@ -120,6 +136,7 @@ class _IdeasPageState extends State<IdeasPage> {
     if (!ok) return;
     // What was typed meanwhile is the next idea.
     if (_capture.text.trim() == text) _capture.clear();
+    _captured++;
     await _reload();
   }
 
@@ -204,6 +221,7 @@ class _IdeasPageState extends State<IdeasPage> {
             captureFocus: _captureFocus,
             scroll: _scroll,
             capturing: _capturing,
+            captured: _captured,
             onCapture: _captureNow,
             onEdit: _edit,
             onDrop: _drop,

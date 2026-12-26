@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { SECTIONS } from "../src/commands.js";
-import { onlyAsks, permitted, titlesFor } from "../src/permission.js";
+import { goesAhead, onlyAsks, opened, permitted, titlesFor } from "../src/permission.js";
 
 test("a plain question is told from a request, without a model", () => {
   for (const text of ["Which section of this PRD is weakest right now? One short paragraph.", "Which sections of this PRD are still empty?", "Is the risk clear?", "哪一节最弱？", "目标清楚吗"]) assert.ok(onlyAsks(text), text);
@@ -23,4 +23,12 @@ test("the coach calls the sections what the page calls them", async () => {
     const words = await readFile(new URL(`../../lib/l10n/${file}.dart`, import.meta.url), "utf8");
     for (const s of SECTIONS) assert.equal(new RegExp(`'prd\\.sections\\.${s}':\\s*'([^']*)'`).exec(words)?.[1], titlesFor(locale)[s]);
   }
+});
+
+test("a bare go-ahead is told from an answer, and opens the empty sections the coach had named", () => {
+  for (const yes of ["yes, go ahead", "Go on.", "ok, just write it", "好的，继续写吧", "请直接写"]) assert.ok(goesAhead(yes), yes);
+  for (const no of ["yes", "yes, go ahead with the goals only", "go ahead?", "write the goals", "好的，先不写", "The goals look fine"]) assert.ok(!goesAhead(no), no);
+  const prd = { sections: { goals: "", users: "Mine", risks: "" } }, titles = { goals: "Goals", users: "Users", risks: "Risks" };
+  assert.deepEqual(opened(prd, "What makes March real?", titles), ["goals", "risks"]);
+  assert.deepEqual(opened(prd, "I wrote Users. Shall I write Risks?", titles), ["risks"]);
 });

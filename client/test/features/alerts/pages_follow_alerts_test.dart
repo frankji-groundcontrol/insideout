@@ -165,7 +165,8 @@ void main() {
       const DeadlinesPage(),
       setUp: (api) => api.dates = [for (var i = 0; i < 7; i++) _date('n$i')],
     );
-    expect(_button('Agree to 2026-12-30'), findsNWidgets(5));
+    expect(_button('Agree to 2026-12-30'), findsNWidgets(2));
+    expect(_button('Show all (7)'), findsOneWidget);
     await tester.tap(_button('Agree to all 7 dates from Olive'));
     await tester.pumpAndSettle();
     expect(api.calls, isEmpty, reason: 'it asks first');

@@ -32,6 +32,7 @@ class IdeasWall extends StatelessWidget {
     required this.captureFocus,
     required this.scroll,
     required this.capturing,
+    this.captured = 0,
     required this.onCapture,
     required this.onEdit,
     required this.onDrop,
@@ -49,6 +50,9 @@ class IdeasWall extends StatelessWidget {
 
   /// A capture is on its way; the button waits for it.
   final bool capturing;
+
+  /// Counts the captures: each one clears the search, which could hide it.
+  final int captured;
   final VoidCallback onCapture;
   final void Function(Idea idea) onEdit;
   final void Function(Idea idea) onDrop;
@@ -125,6 +129,7 @@ class IdeasWall extends StatelessWidget {
               BlockEmpty(icon: Icons.lightbulb_outline, body: emptyLabel)
             else
               IdeasGrid(
+                key: ValueKey(captured),
                 ideas: ideas,
                 onEdit: onEdit,
                 onDrop: onDrop,

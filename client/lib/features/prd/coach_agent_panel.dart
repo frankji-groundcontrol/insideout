@@ -155,14 +155,13 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
           asked = true;
           if (widget.side.plan?.ask case final ask?) unawaited(_send(ask));
         }
-      case 'delta' || 'source' || 'activity':
+      case 'delta' || 'source' || 'activity' || 'drafted':
         setState(() => reply.add(m));
+        if (m['type'] == 'drafted') unawaited(widget.side.onPrdDrafted());
       case 'message':
         setState(() => reply.add(m));
         replied = true;
         _keepReply();
-      case 'drafted':
-        unawaited(widget.side.onPrdDrafted());
       case 'proposed':
         widget.side.plan?.onProposed();
       case 'review':
@@ -315,6 +314,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
         onUndoWrite: widget.side.onUndoWrite,
         onPick: _canSend ? _send : null,
         about: widget.side.about,
+        hasIdea: widget.side.hasIdea,
         intro: cut == null,
       ),
       below: (maxText) => [

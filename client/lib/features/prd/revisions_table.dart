@@ -9,6 +9,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_focus.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/rich_markdown.dart';
+import '../../widgets/whole_scroll.dart';
 
 class RevisionsTable extends StatelessWidget {
   const RevisionsTable({
@@ -84,7 +85,7 @@ class RevisionsTable extends StatelessWidget {
                     // Below the narrow breakpoint a 320px sidebar would leave
                     // the detail column a sliver, so the table stacks.
                     if (box.maxWidth < Cobalt.bpNarrow) {
-                      return ListView(
+                      return WholeScroll(
                         padding: const EdgeInsets.only(bottom: Cobalt.space6),
                         children: [
                           ...rows,
@@ -109,7 +110,7 @@ class RevisionsTable extends StatelessWidget {
                           color: palette.strokeSubtle,
                         ),
                         Expanded(
-                          child: ListView(
+                          child: WholeScroll(
                             padding: const EdgeInsets.fromLTRB(
                               Cobalt.space6,
                               0,

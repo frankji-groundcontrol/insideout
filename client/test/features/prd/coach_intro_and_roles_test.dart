@@ -15,6 +15,7 @@ Future<void> _pump(
   WidgetTester tester,
   List<ChatMessage> messages, {
   bool busy = false,
+  bool hasIdea = false,
 }) async {
   await tester.binding.setSurfaceSize(const Size(600, 700));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -29,6 +30,7 @@ Future<void> _pump(
           body: CoachAgentTranscript(
             messages: messages,
             busy: busy,
+            hasIdea: hasIdea,
             pictures: pictures,
             seesImages: false,
             onPick: (_) {},
@@ -41,9 +43,7 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('intro hides while waiting for the first reply', (
-    tester,
-  ) async {
+  testWidgets('intro hides while waiting for the first reply', (tester) async {
     await _pump(tester, const []);
     expect(find.byType(CoachIntro), findsOneWidget);
     expect(find.text('COACH'), findsOneWidget);
@@ -58,6 +58,9 @@ void main() {
     await _pump(tester, [chat('user', 'Track team work')], busy: false);
     expect(find.byType(CoachIntro), findsOneWidget);
     expect(find.text('COACH'), findsOneWidget);
+
+    await _pump(tester, const [], hasIdea: true); // a title only
+    expect(find.text('Start from my idea'), findsOneWidget);
   });
 
   testWidgets('user messages align right and coach replies align left', (

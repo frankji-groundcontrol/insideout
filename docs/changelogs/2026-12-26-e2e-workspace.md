@@ -12,10 +12,13 @@
 - **Forms keep what was typed.** New workspace, join, new project, edit workspace and edit idea stay
   open with the text and the reason when saving fails.
 - **Ideas.** A click on a card opens the idea; only the button converts it. A double click or Enter on
-  a slow connection captures once. A text over 200 characters goes whole into the description. With
-  more than six ideas there is a search and a switch: all, open, converted.
+  a slow connection captures once. A text over 80 characters goes whole into the description, and
+  its first sentence or first words become the title; a card shows three lines of a title. With more
+  than six ideas there is a search and a switch: all, open, converted. A capture clears both, so the
+  new idea shows.
 - **Dashboard.** What could not be loaded shows a dash and a Retry, not zeros and "Capture your first
-  idea". Recent history stands under Start here, Create and Join above the workspaces.
+  idea". Recent history stands under Start here, without empty space below
+  its last row, Create and Join above the workspaces.
 - **Phone.** A workspace shows its projects first.
 - The task history says that somebody "is no longer in the workspace", since they may have been removed.
 

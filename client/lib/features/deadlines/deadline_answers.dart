@@ -26,7 +26,7 @@ class DeadlineAnswers extends StatefulWidget {
   final void Function(DeadlineItem item) onOpen;
   final Future<void> Function() onAnswered;
 
-  static const _first = 5;
+  static const _first = 2; // what stands below stays on the screen
 
   @override
   State<DeadlineAnswers> createState() => _DeadlineAnswersState();

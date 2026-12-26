@@ -6,6 +6,7 @@ import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import 'coach_chat.dart';
 import 'coach_side.dart';
+import 'coach_window.dart';
 
 /// Whether the last message of a chat still waits for its answer. The idea a
 /// PRD was made from stands alone as its first one, and the introduction takes
@@ -14,14 +15,20 @@ bool lacksAnswer(List<ChatMessage> messages, CoachAbout about) =>
     messages.lastOrNull?.role == 'user' &&
     (messages.length > 1 || about != CoachAbout.prd);
 
-/// Whether the coach opens by itself: in a wide window, beside a PRD that is
-/// still an idea nobody has worked on.
-bool coachStartsOpen(BuildContext context, Prd prd, List<ChatMessage> chat) =>
-    MediaQuery.sizeOf(context).width >= Cobalt.bpWide &&
+/// Whether the coach waits to take up a PRD that is still an idea nobody has
+/// worked on. [chat] holds what was written under the idea's title, if anything;
+/// it is null for someone who has none here.
+bool coachHasIdea(Prd prd, List<ChatMessage>? chat) =>
+    chat != null &&
     prd.access != 'view' &&
-    chat.isNotEmpty &&
     chat.every((m) => m.role == 'user') &&
     prd.sections.values.every((text) => text.trim().isEmpty);
+
+/// Whether the coach's window fits beside the page's column and covers none of
+/// it: only then does it open by itself.
+bool coachFitsBeside(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width - Cobalt.contentMaxWidth) / 2 >=
+    CoachWindow.width + Cobalt.space6;
 
 /// Above the composer once the last message got no full answer, or was not even
 /// sent.

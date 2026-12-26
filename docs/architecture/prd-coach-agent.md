@@ -82,7 +82,9 @@ the user's browser ([plan](../plans/2026-12-24-coach-browser-agent.md)). Each
 model call is one `POST /api/v1/conversations/{id}/api/stream`, answered in the
 events Pi's `streamProxy` reads. A call that ends with a user message opens an
 `ai_runs` row and passes the rate limit; a call that ends with a tool result
-continues the open row, up to 30 calls. `internal/pimsg` reads Pi's messages and
+continues the open row, up to 30 calls. When they run out after a section was
+written, the worker ends the turn with an answer of its own: what is written and
+what is still empty (`leftOff` in `src/reply.js`). `internal/pimsg` reads Pi's messages and
 drops tool output and thinking before `store/agent_state.go` saves them.
 
 The other half is `client/coach_agent/` ([README](../../client/coach_agent/README.md)),
@@ -122,8 +124,12 @@ asks, and shows what it reports.
   itself (`QUIET` in `src/coach.js`): after three minutes without a step it gives
   the turn up. `coach_unanswered.dart` offers the last message again after a stop,
   a failure or a reload. A message that never left is back in the composer.
-- **The coach opens by itself** in a wide window beside a PRD that is still an idea
-  nobody has worked on.
+- **The coach opens by itself** beside a PRD that is still an idea nobody has
+  worked on, but only where its window fits next to the page's column and covers
+  nothing (from 2048 pixels, `coachFitsBeside`). Elsewhere its bubble is marked.
+  An idea that is a title only counts, too.
+- **A written section shows at once**, on the page and as a card in the chat; Undo
+  and the quotes come with the stored message when the turn ends.
 - **Long conversations are summarised, not forgotten**, by Pi's own compaction
   (`src/compact.js` imports it from the `pi-coding-agent` package). Its model
   calls go through `POST /conversations/{id}/summary/api/stream`. They are not
@@ -162,12 +168,22 @@ asks, and shows what it reports.
     the second agent has to copy, from the newest message, the words that ask for
     this change; without them the draft is refused and the coach offers it in its
     answer instead. A "yes" counts for what the coach's message before it offered.
+    A message that is nothing but a go-ahead ("yes, go ahead") needs no second
+    agent: it opens the empty sections the coach had named, or all empty ones when
+    it had named none. A refusal holds for the whole message.
     "Go ahead and write" (`note go:`) must be quoted from the newest message, too,
     and lasts for that message only. The status text tells the coach the same, but
     the worker enforces it.
   - *Gate.* `insideout draft` refuses a section while its topics are open, until
     they are answered, the person does not know, they say to write, or they have
     sent five messages. Five messages open the gate; they are no permission. What stays open must stand in the text, marked.
+    After four refused drafts a section is left for that message: more tries only
+    use up its steps.
+  - *Sections* (`partsOf` in `src/commands.js`). One draft may hold several sections
+    under their names. A line that only names the section is not stored.
+  - *Worn questions* (`src/asked.js`). A question that stands in two of the coach's
+    messages, in whatever words, is not put again: the status says so, and the worker
+    takes it off the end of an answer unless the person asks what is missing.
   - *Industries.* No draft before the coach picks the product's fields.
     `src/fields.js` holds what 13 of them must settle; those topics count like
     the general ones in `src/guide.js`.
@@ -187,14 +203,15 @@ asks, and shows what it reports.
     of several quick ones was better than one that thinks.
   - *Your words.* The quotes travel with the draft (`agent_prd_writes.proof`).
     `agent.CheckProof` keeps one as the person's only when it stands in their
-    messages. The page lists them under each change, so that the person can judge
+    messages. A quote that is neither the person's nor the PRD's nor from a page that
+    was read has no label and is left out. The page lists them under each change, so that the person can judge
     what no program can: whether the words really mean the line.
   - *Replies* (`src/reply.js`). An answer is held back until it has been checked
     the same way, against the talk, the PRD, the cited pages and what the coach
     did. The worker marks a made-up fact, an unknown link or a claim of work not
-    done; advice, proposals and open questions pass. A sentence is marked only when
+    done; advice, proposals and the coach's own questions pass. A sentence is marked only when
     a second, more careful look doubts it too, and a paragraph carries one mark, at
-    its end. What the coach sees in a picture the person sent is not doubted. When the check fails, the
+    its end. What the coach sees in a picture the person sent is not doubted: the second look gets what it read there. When the check fails, the
     answer says so. A half answer that was stopped is not shown.
   - *Reviewer* (`src/reviewer.js`): a second Pi agent sees only the PRD and the
     facts and answers fixed questions. It starts by itself once, when every

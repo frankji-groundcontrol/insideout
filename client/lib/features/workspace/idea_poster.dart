@@ -78,6 +78,8 @@ class IdeaPoster extends StatelessWidget {
                         child: Text(
                           idea.title.toUpperCase(),
                           style: theme.textTheme.headlineSmall,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       PopupMenuButton<String>(
