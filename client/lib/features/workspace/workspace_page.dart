@@ -163,6 +163,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         return AppScaffold(
           title: title,
           paintTitle: true,
+          titleInset: _sidePad(MediaQuery.sizeOf(context).width),
           fab: narrow && snap.hasData
               ? QuickCaptureFab(
                   label: l10n.t('project.newProject'),
@@ -181,15 +182,17 @@ class _WorkspacePageState extends State<WorkspacePage> {
     );
   }
 
+  static double _sidePad(double width) => width >= Cobalt.bpDesk
+      ? Cobalt.space8
+      : width >= Cobalt.bpNarrow
+      ? Cobalt.space6
+      : Cobalt.space4;
+
   Widget _board(BuildContext context, _Board data) {
     final l10n = context.watch<Appearance>();
     final width = MediaQuery.sizeOf(context).width;
     final narrow = width < Cobalt.bpNarrow;
-    final hPad = width >= Cobalt.bpDesk
-        ? Cobalt.space8
-        : width >= Cobalt.bpNarrow
-        ? Cobalt.space6
-        : Cobalt.space4;
+    final hPad = _sidePad(width);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),

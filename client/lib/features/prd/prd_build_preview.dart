@@ -6,6 +6,7 @@ import '../../session/appearance.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/block_modal.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/cobalt.dart';
 
 /// Shows the AI-drafted roadmap [tree] (`{title, children}`) read-only
@@ -19,7 +20,6 @@ Future<String?> showDraftedRoadmap(
   required Future<String?> Function() apply,
 }) async {
   final t = context.read<Appearance>().t;
-  final navigator = Navigator.of(context, rootNavigator: true);
   final body = GlobalKey();
   final error = ValueNotifier<String?>(null);
   // Closing the dialog does not stop a write under way: its result still counts.
@@ -43,7 +43,7 @@ Future<String?> showDraftedRoadmap(
     final done = await (writing = write());
     final at = body.currentContext;
     if (done == null || at == null || !at.mounted) return;
-    if (ModalRoute.of(at)?.isCurrent ?? false) navigator.pop(done);
+    closeModal(at, done);
   }
 
   final done = await showBlockModal<String>(
@@ -65,11 +65,7 @@ Future<String?> showDraftedRoadmap(
       ],
     ),
     footer: [
-      BlockButton(
-        label: t('common.cancel'),
-        variant: BlockButtonVariant.secondary,
-        onPressed: () => navigator.pop(),
-      ),
+      ModalCloseButton(label: t('common.cancel')),
       ValueListenableBuilder(
         valueListenable: busy,
         builder: (_, on, _) => BlockButton(

@@ -65,8 +65,8 @@ class _NodeMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
-    PopupMenuItem<String> item(String value, String key) =>
-        PopupMenuItem(value: value, child: Text(l10n.t(key)));
+    BlockMenuItem<String> item(String value, String key) =>
+        BlockMenuItem(value: value, child: Text(l10n.t(key)));
     return PopupMenuButton<String>(
       tooltip: context.watch<Appearance>().t('roadmap.menuOf', {
         'title': node.title,

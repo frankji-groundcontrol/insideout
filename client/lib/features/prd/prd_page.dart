@@ -188,19 +188,20 @@ class _PrdPageState extends State<PrdPage>
         : Stack(
             children: [
               Positioned.fill(child: _prdColumn()),
-              if (canEdit)
-                Positioned.fill(
-                  child: PrdSaveBar(
-                    editors: editors,
-                    saving: saving,
-                    savedOnce: savedOnce,
-                    onSave: saveEdits,
-                  ),
-                ),
               Positioned.fill(child: _coachWindow()),
             ],
           );
-    return AppScaffold(body: desk);
+    return AppScaffold(
+      body: desk,
+      topBar: prd != null && canEdit
+          ? PrdSaveBar(
+              editors: editors,
+              saving: saving,
+              savedOnce: savedOnce,
+              onSave: saveEdits,
+            )
+          : null,
+    );
   }
 
   Widget _coachWindow() {

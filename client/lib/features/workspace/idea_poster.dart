@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../api/models.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
+import '../../theme/block_menu_item.dart';
 import '../../theme/block_button.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
@@ -88,11 +89,11 @@ class IdeaPoster extends StatelessWidget {
                           if (value == 'drop') onDrop();
                         },
                         itemBuilder: (_) => [
-                          PopupMenuItem(
+                          BlockMenuItem(
                             value: 'edit',
                             child: Text(l10n.t('common.edit')),
                           ),
-                          PopupMenuItem(
+                          BlockMenuItem(
                             value: 'drop',
                             child: Text(l10n.t('idea.drop')),
                           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../session/appearance.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/cobalt.dart';
@@ -52,6 +53,7 @@ class _ZonesState extends State<_Zones> {
       children: [
         BlockField(
           controller: _search,
+          autofocus: true,
           label: t('workspace.timeZoneSearch'),
           onChanged: (_) => setState(() {}),
         ),
@@ -62,7 +64,7 @@ class _ZonesState extends State<_Zones> {
               : ListView.builder(
                   itemCount: found.length,
                   itemBuilder: (context, i) => InkWell(
-                    onTap: () => Navigator.of(context).pop(found[i]),
+                    onTap: () => closeModal(context, found[i]),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         vertical: Cobalt.space3,

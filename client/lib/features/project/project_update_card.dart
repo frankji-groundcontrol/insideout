@@ -5,6 +5,7 @@ import '../../api/models.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
 import '../../theme/block_form.dart';
+import '../../theme/block_menu_item.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
@@ -93,8 +94,8 @@ class ProjectUpdateCard extends StatelessWidget {
                 onSelected: (value) =>
                     value == 'edit' ? _edit(context) : _remove(context),
                 itemBuilder: (_) => [
-                  PopupMenuItem(value: 'edit', child: Text(t('common.edit'))),
-                  PopupMenuItem(
+                  BlockMenuItem(value: 'edit', child: Text(t('common.edit'))),
+                  BlockMenuItem(
                     value: 'delete',
                     child: Text(t('common.delete')),
                   ),

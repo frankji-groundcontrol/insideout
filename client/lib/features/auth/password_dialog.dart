@@ -6,6 +6,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_modal.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/cobalt.dart';
 
 /// Asks for the current password and hands it to [onSubmit]. The dialog closes
@@ -24,7 +25,6 @@ Future<bool?> askPassword({
   bool barrierDismissible = true,
 }) async {
   final t = context.read<Appearance>().t;
-  final navigator = Navigator.of(context, rootNavigator: true);
   final form = GlobalKey<_PasswordFormState>();
   final busy = ValueNotifier(false);
   // Closing the dialog does not stop a request under way: its result counts.
@@ -36,7 +36,7 @@ Future<bool?> askPassword({
     sending = state.send(onSubmit, errorText);
     final done = await sending!;
     busy.value = false;
-    if (done && state.open) navigator.pop(true);
+    if (done && state.mounted) closeModal(state.context, true);
   }
 
   final answer = await showBlockModal<bool>(
@@ -46,10 +46,9 @@ Future<bool?> askPassword({
     body: _PasswordForm(key: form, body: body, label: label, onDone: confirm),
     footer: [
       Flexible(
-        child: BlockButton(
+        child: ModalCloseButton(
           label: cancelLabel ?? t('common.cancel'),
-          variant: BlockButtonVariant.secondary,
-          onPressed: () => navigator.pop(false),
+          result: false,
         ),
       ),
       ValueListenableBuilder(
@@ -89,9 +88,6 @@ class _PasswordFormState extends State<_PasswordForm> {
   final _password = TextEditingController();
   bool _missing = false;
   String? _error;
-
-  /// Whether the dialog is still the one on top.
-  bool get open => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
   bool validate() {
     setState(() => _missing = _password.text.isEmpty);

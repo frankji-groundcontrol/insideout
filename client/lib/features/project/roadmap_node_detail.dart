@@ -7,6 +7,7 @@ import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_modal.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../alerts/urgent_ask.dart';
@@ -37,25 +38,41 @@ Future<void> showRoadmapNodeDetail(
       ? null
       : [
           if (onFocus != null)
-            BlockButton(
+            _LeaveFor(
               label: context.read<Appearance>().t('myWork.focus'),
               icon: Icons.account_tree_outlined,
-              onPressed: () {
-                Navigator.of(context, rootNavigator: true).pop();
-                onFocus();
-              },
+              then: onFocus,
             ),
           if (onEdit != null)
-            BlockButton(
+            _LeaveFor(
               label: context.read<Appearance>().t('roadmap.edit'),
               icon: Icons.edit_outlined,
-              onPressed: () {
-                Navigator.of(context, rootNavigator: true).pop();
-                onEdit();
-              },
+              then: onEdit,
             ),
         ],
 );
+
+/// Closes the details, then goes on to what the button names.
+class _LeaveFor extends StatelessWidget {
+  const _LeaveFor({
+    required this.label,
+    required this.icon,
+    required this.then,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback then;
+
+  @override
+  Widget build(BuildContext context) => BlockButton(
+    label: label,
+    icon: icon,
+    onPressed: () {
+      if (closeModal<void>(context)) then();
+    },
+  );
+}
 
 /// Who holds [node]: its own owner, else the one it inherits and the
 /// ancestor it comes through; null when nobody does.

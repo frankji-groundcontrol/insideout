@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/theme/block_button.dart';
@@ -121,6 +122,72 @@ void main() {
     writes.last.complete();
     await tester.pumpAndSettle();
     expect(result, ['Ship it']);
+    expect(find.text('Open'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader pressing twice leaves the page', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(
+      tester,
+      (c) => showBlockConfirm(context: c, title: 'Sure?', message: 'Really.'),
+    );
+    final id = tester.getSemantics(find.text('Cancel')).id;
+    final owner = tester.binding.renderViews.single.owner!.semanticsOwner!;
+    owner.performAction(id, SemanticsAction.tap);
+    owner.performAction(id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(find.text('Open'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('after a refused Enter the field still has the cursor', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      (c) => showBlockForm(
+        context: c,
+        title: 'New item',
+        confirmLabel: 'Create',
+        fields: const [BlockFormField(label: 'Title', required: true)],
+      ),
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('This field is required'), findsOneWidget);
+    tester.testTextInput.enterText('Ship it');
+    await tester.pump();
+    expect(find.text('Ship it'), findsOneWidget);
+  });
+
+  testWidgets('changed text asks before it is lost, unchanged does not', (
+    tester,
+  ) async {
+    void form(BuildContext c) => showBlockForm(
+      context: c,
+      title: 'Edit',
+      confirmLabel: 'Save',
+      fields: const [BlockFormField(label: 'Title', initial: 'Old')],
+    );
+    await open(tester, form);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsNothing);
+
+    await open(tester, form);
+    tester.testTextInput.enterText('New');
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await tester.tap(find.text('Stay'));
+    await tester.pumpAndSettle();
+    expect(find.text('New'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsNothing);
     expect(find.text('Open'), findsOneWidget);
   });
 }

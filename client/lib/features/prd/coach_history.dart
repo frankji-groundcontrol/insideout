@@ -10,6 +10,7 @@ import '../../theme/block_field.dart';
 import '../../theme/block_focus.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_icon_button.dart';
+import '../../theme/block_menu_item.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
@@ -284,11 +285,11 @@ class _ChatRow extends StatelessWidget {
             tooltip: t('coach.chatMenu'),
             onSelected: (act) => act(),
             itemBuilder: (_) => [
-              PopupMenuItem(
+              BlockMenuItem(
                 value: onRename,
                 child: Text(t('coach.renameChat')),
               ),
-              PopupMenuItem(
+              BlockMenuItem(
                 value: onDelete,
                 enabled: onDelete != null,
                 child: Text(t('coach.deleteChat')),

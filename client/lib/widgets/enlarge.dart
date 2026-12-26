@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/block_modal_close.dart';
 import '../theme/block_chrome.dart';
 import '../theme/cobalt.dart';
 
@@ -20,7 +21,7 @@ Future<void> showEnlarged(BuildContext context, Widget child) =>
               child: BlockIconButton(
                 icon: Icons.close,
                 tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => closeModal<void>(context),
               ),
             ),
           ],

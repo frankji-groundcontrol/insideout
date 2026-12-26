@@ -6,6 +6,7 @@ import '../session/appearance.dart';
 import '../theme/block_button.dart';
 import '../theme/block_chrome.dart';
 import '../theme/block_modal.dart';
+import '../theme/block_modal_close.dart';
 import '../theme/cobalt.dart';
 
 /// A dialog around one write, for a [body] that `showBlockForm` cannot hold.
@@ -24,7 +25,6 @@ Future<bool> showWriteDialog({
   ({String label, Future<bool> Function() write})? other,
 }) async {
   final t = context.read<Appearance>().t;
-  final navigator = Navigator.of(context, rootNavigator: true);
   final state = ValueNotifier<({bool busy, Object? error})>((
     busy: false,
     error: null,
@@ -38,9 +38,7 @@ Future<bool> showWriteDialog({
       final sent = await write();
       state.value = (busy: false, error: null);
       final inside = bodyKey.currentContext;
-      if (sent && inside != null && inside.mounted) {
-        if (ModalRoute.of(inside)?.isCurrent ?? false) navigator.pop();
-      }
+      if (sent && inside != null && inside.mounted) closeModal<void>(inside);
       return sent;
     } on Object catch (e) {
       state.value = (busy: false, error: e);
@@ -55,6 +53,7 @@ Future<bool> showWriteDialog({
   await showBlockModal<void>(
     context: context,
     title: title,
+    busy: () => state.value.busy,
     body: ValueListenableBuilder(
       key: bodyKey,
       valueListenable: state,
@@ -72,11 +71,7 @@ Future<bool> showWriteDialog({
             onPressed: now.busy ? null : () => press(other.write),
           ),
         ),
-      BlockButton(
-        label: t('common.cancel'),
-        variant: BlockButtonVariant.secondary,
-        onPressed: () => navigator.pop(),
-      ),
+      ModalCloseButton(label: t('common.cancel')),
       if (write != null)
         ValueListenableBuilder(
           valueListenable: state,

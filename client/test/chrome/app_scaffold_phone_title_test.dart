@@ -62,7 +62,7 @@ void main() {
 
       final titleRect = tester.getRect(find.text('InsideOut Demo Team'));
       expect(titleRect.top, greaterThanOrEqualTo(AppScaffold.utilityHeight));
-      expect(titleRect.left, lessThanOrEqualTo(Cobalt.space4 + 1));
+      expect(titleRect.left, lessThanOrEqualTo(Cobalt.space6 + 1));
       // Full-width row (Ahem test font wraps to 2 lines at ~62px vs 7 lines / ~86px wide before).
       expect(titleRect.width, greaterThan(250));
       expect(titleRect.height, lessThan(100));

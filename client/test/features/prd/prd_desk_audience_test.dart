@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:insideout/theme/block_menu_item.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/chrome/loop_focus.dart';
@@ -88,7 +89,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(PopupMenuItem<String>), findsNothing);
+    expect(find.byType(BlockMenuItem<String>), findsNothing);
     final button = tester.widget<BlockButton>(
       find.ancestor(
         of: find.text('Audience view'),

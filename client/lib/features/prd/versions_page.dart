@@ -7,6 +7,7 @@ import '../../app.dart';
 import '../../chrome/loop_focus.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
+import '../../theme/cobalt.dart';
 import '../access/ask_access.dart';
 import 'audience_selector.dart';
 import 'history_access.dart';
@@ -138,6 +139,9 @@ class _VersionsContentState extends State<VersionsContent> {
     return AppScaffold(
       title: context.watch<Appearance>().t('versions.entry'),
       paintTitle: true,
+      titleInset: MediaQuery.sizeOf(context).width < Cobalt.bpNarrow
+          ? Cobalt.space4
+          : Cobalt.space6,
       body: FutureBuilder<List<Object>>(
         future: _both,
         builder: (context, snap) {

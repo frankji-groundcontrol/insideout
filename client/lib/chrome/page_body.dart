@@ -13,9 +13,13 @@ class PageBody extends StatefulWidget {
     required this.child,
     required this.docked,
     required this.topStrip,
+    this.topBar,
   });
 
   final Widget child;
+
+  /// Floats over the strip and the page.
+  final Widget? topBar;
 
   /// Whether the dock floats over the bottom of the page.
   final bool docked;
@@ -72,6 +76,7 @@ class _PageBodyState extends State<PageBody> {
               height: MediaQuery.paddingOf(context).top + widget.topStrip,
               child: IgnorePointer(child: ColoredBox(color: ground)),
             ),
+          if (widget.topBar case final bar?) Positioned.fill(child: bar),
           if (widget.docked)
             Positioned(
               left: 0,
@@ -97,6 +102,17 @@ class _PageBodyState extends State<PageBody> {
   }
 }
 
+/// What floats over the page: Tab reaches it after the page, not between two of
+/// its parts that happen to lie above and below it.
+class FloatsOverPage extends StatelessWidget {
+  const FloatsOverPage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 /// Reading order, and a control reached with Tab never stops under the dock.
 class _AboveTheDock extends ReadingOrderTraversalPolicy {
   _AboveTheDock(double covered)
@@ -115,6 +131,17 @@ class _AboveTheDock extends ReadingOrderTraversalPolicy {
               );
             },
       );
+
+  @override
+  Iterable<FocusNode> sortDescendants(
+    Iterable<FocusNode> descendants,
+    FocusNode currentNode,
+  ) {
+    final sorted = super.sortDescendants(descendants, currentNode).toList();
+    bool floats(FocusNode n) =>
+        n.context?.findAncestorWidgetOfExactType<FloatsOverPage>() != null;
+    return [...sorted.where((n) => !floats(n)), ...sorted.where(floats)];
+  }
 
   static void _lift(FocusNode node, double covered) {
     final context = node.context;

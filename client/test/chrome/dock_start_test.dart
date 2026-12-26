@@ -1,3 +1,4 @@
+// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/models.dart';
@@ -15,7 +16,10 @@ class _Api extends ApiClient {
         clearTokens: () async {},
       );
 
-  final List<String> workspaces;
+  List<String> workspaces;
+
+  /// Workspaces without a project or a PRD.
+  Set<String> empty = {};
 
   @override
   Future<List<Workspace>> listWorkspaces() async => [
@@ -35,18 +39,19 @@ class _Api extends ApiClient {
   @override
   Future<List<Project>> listProjects(String workspaceId) async => [
     _project('closed', 'none'),
-    _project('$workspaceId-project', 'view'),
+    if (!empty.contains(workspaceId)) _project('$workspaceId-project', 'view'),
   ];
 
   @override
   Future<List<WorkspacePrd>> listWorkspacePrds(String workspaceId) async => [
-    WorkspacePrd(
-      id: '$workspaceId-prd',
-      title: 'D',
-      status: 'draft',
-      authorName: '',
-      updatedAt: '',
-    ),
+    if (!empty.contains(workspaceId))
+      WorkspacePrd(
+        id: '$workspaceId-prd',
+        title: 'D',
+        status: 'draft',
+        authorName: '',
+        updatedAt: '',
+      ),
   ];
 }
 
@@ -63,10 +68,17 @@ Project _project(String id, String access) => Project(
 );
 
 void main() {
-  Future<LoopFocus> start(List<String> workspaces, {String? seen}) async {
+  late _Api api;
+  late Session session;
+  Future<LoopFocus> start(
+    List<String> workspaces, {
+    String? seen,
+    Set<String> empty = const {},
+  }) async {
     final focus = LoopFocus();
     if (seen != null) focus.rememberWorkspace(seen);
-    final session = Session()..api = _Api(workspaces);
+    api = _Api(workspaces)..empty = empty;
+    session = Session()..api = api;
     session.user = UserProfile(
       id: 'u1',
       email: 'a@b.c',
@@ -98,5 +110,41 @@ void main() {
     expect(focus.nothingYet, isTrue);
     focus.rememberWorkspace('new');
     expect(focus.nothingYet, isFalse);
+  });
+
+  test('an empty workspace does not hide the one with work', () async {
+    final focus = await start(['new', 'ws1'], empty: {'new'});
+    expect(focus.workspaceId, 'ws1');
+    expect(focus.prdId, 'ws1-prd');
+  });
+
+  test('coming to another workspace fills in its work', () async {
+    final focus = await start(['new'], empty: {'new'});
+    expect(focus.projectId, isNull);
+    focus.rememberWorkspace('ws1');
+    await pumpEventQueue();
+    expect(focus.projectId, 'ws1-project');
+  });
+
+  test('the first workspace and a deleted one change the dock', () async {
+    final focus = await start([]);
+    api.workspaces = ['ws1', 'ws2'];
+    focus.nothingYet = false; // the dashboard read its list again
+    await pumpEventQueue();
+    expect(focus.workspaceId, 'ws1');
+
+    api.workspaces = ['ws2'];
+    focus.forgetWorkspace('ws1');
+    await pumpEventQueue();
+    expect(focus.projectId, 'ws2-project');
+  });
+
+  test('signing out leaves nothing for the next person', () async {
+    final focus = await start(['ws1']);
+    session.user = null;
+    session.notifyListeners();
+    await pumpEventQueue();
+    expect(focus.workspaceId, isNull);
+    expect(focus.prdId, isNull);
   });
 }

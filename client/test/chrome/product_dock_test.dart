@@ -141,22 +141,27 @@ void main() {
     },
   );
 
-  testWidgets('the version item rides to /prd/<id>/versions, not a self-push', (
+  testWidgets('version leads to the text and commit to the versions', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    // On the PRD desk the old /prd/<id> target re-pushed the page already
-    // open (the register's dead click). Now it goes to the versions route.
     final focus = warmFocus();
     await pumpDock(tester, focus: focus, initialLocation: '/prd/prd-1');
+    await tester.tap(find.text('Commit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Commit prd-1'), findsOneWidget);
 
-    expect(find.text('Version prd-1'), findsOneWidget);
     await tester.tap(find.text('Version'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Commit prd-1'), findsOneWidget);
+    expect(find.text('Version prd-1'), findsOneWidget);
+    // It is where the person is: nothing to press, and not greyed either.
+    final item = find.ancestor(
+      of: find.text('Version'),
+      matching: find.byType(Opacity),
+    );
+    expect(tester.widget<Opacity>(item.first).opacity, 1);
   });
 
   testWidgets(
@@ -182,25 +187,24 @@ void main() {
     },
   );
 
-  testWidgets(
-    'a deep-linked PRD route enables Version and Commit without a seeded focus',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1400, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets('a deep-linked PRD route enables Commit without a seeded focus', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      // A refresh or deep link lands on /prd/<id> before any page has
-      // seeded LoopFocus; the dock must still read the PRD id from the
-      // route, not leave the highlighted Version item inert.
-      final focus = LoopFocus();
-      await pumpDock(tester, focus: focus, initialLocation: '/prd/prd-1');
+    // A refresh or deep link lands on /prd/<id> before any page has
+    // seeded LoopFocus; the dock must still read the PRD id from the
+    // route. Version is the page itself.
+    final focus = LoopFocus();
+    await pumpDock(tester, focus: focus, initialLocation: '/prd/prd-1');
 
-      expect(find.text('Version prd-1'), findsOneWidget);
-      expect(disabledButtons(), findsNWidgets(4));
+    expect(find.text('Version prd-1'), findsOneWidget);
+    expect(disabledButtons(), findsNWidgets(5));
 
-      await tester.tap(find.text('Version'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('Commit'));
+    await tester.pumpAndSettle();
 
-      expect(find.text('Commit prd-1'), findsOneWidget);
-    },
-  );
+    expect(find.text('Commit prd-1'), findsOneWidget);
+  });
 }

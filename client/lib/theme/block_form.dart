@@ -7,6 +7,7 @@ import 'block_button.dart';
 import 'block_chrome.dart';
 import 'block_field.dart';
 import 'block_modal.dart';
+import 'block_modal_close.dart';
 import 'cobalt.dart';
 
 /// One field spec for [showBlockForm].
@@ -53,7 +54,6 @@ Future<List<String>?> showBlockForm({
   final busy = ValueNotifier(false);
   // Closing the dialog does not stop a write under way: its result still counts.
   Future<List<String>?>? sending;
-  final navigator = Navigator.of(context, rootNavigator: true);
   Future<void> confirm() async {
     final form = formKey.currentState;
     if (form == null || busy.value || !form.validate()) return;
@@ -62,19 +62,16 @@ Future<List<String>?> showBlockForm({
     sending = form.send(values, onSubmit, errorText);
     final sent = await sending;
     busy.value = false;
-    if (sent != null && form.open) navigator.pop(sent);
+    if (sent != null && form.mounted) closeModal(form.context, sent);
   }
 
   final values = await showBlockModal<List<String>>(
     context: context,
     title: title,
+    busy: () => busy.value,
     body: _BlockForm(key: formKey, fields: fields, onConfirm: confirm),
     footer: [
-      BlockButton(
-        label: t('common.cancel'),
-        variant: BlockButtonVariant.secondary,
-        onPressed: () => navigator.pop(),
-      ),
+      ModalCloseButton(label: t('common.cancel')),
       ValueListenableBuilder(
         valueListenable: busy,
         builder: (_, sending, _) => BlockButton(
@@ -106,19 +103,10 @@ class _BlockFormState extends State<_BlockForm> {
 
   late final List<bool> _missing = List.filled(widget.fields.length, false);
 
-  final _first = FocusNode();
+  late final List<FocusNode> _nodes = [
+    for (final _ in widget.fields) FocusNode(),
+  ];
   String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _first.requestFocus();
-    });
-  }
-
-  /// Whether the dialog is still the one on top.
-  bool get open => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
   /// Runs [write] on [values]; null, with the reason shown, when it fails.
   Future<List<String>?> send(
@@ -151,6 +139,7 @@ class _BlockFormState extends State<_BlockForm> {
       if (_missing[i]) ok = false;
     }
     setState(() {});
+    if (!ok) _nodes[_missing.indexOf(true)].requestFocus();
     return ok;
   }
 
@@ -161,7 +150,9 @@ class _BlockFormState extends State<_BlockForm> {
 
   @override
   void dispose() {
-    _first.dispose();
+    for (final n in _nodes) {
+      n.dispose();
+    }
     for (final c in _controllers) {
       c.dispose();
     }
@@ -181,7 +172,7 @@ class _BlockFormState extends State<_BlockForm> {
             BlockTextarea(
               label: widget.fields[i].label,
               controller: _controllers[i],
-              focusNode: i == 0 ? _first : null,
+              focusNode: _nodes[i],
               maxLength: widget.fields[i].maxLength,
               errorText: _missing[i] ? t('common.fieldRequired') : null,
               onChanged: (_) => _typed(i),
@@ -190,7 +181,7 @@ class _BlockFormState extends State<_BlockForm> {
             BlockField(
               label: widget.fields[i].label,
               controller: _controllers[i],
-              focusNode: i == 0 ? _first : null,
+              focusNode: _nodes[i],
               maxLength: widget.fields[i].maxLength,
               errorText: _missing[i] ? t('common.fieldRequired') : null,
               onChanged: (_) => _typed(i),

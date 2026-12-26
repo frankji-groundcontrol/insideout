@@ -98,6 +98,13 @@ class _BlockFieldState extends State<BlockField> {
                 autofocus: widget.autofocus,
                 maxLength: widget.maxLength,
                 onChanged: widget.onChanged,
+                // Enter sends and keeps the cursor: a refusal is typed over.
+                onEditingComplete:
+                    widget.onSubmitted != null &&
+                        (widget.textInputAction ?? TextInputAction.done) ==
+                            TextInputAction.done
+                    ? () => widget.controller?.clearComposing()
+                    : null,
                 onSubmitted: widget.onSubmitted,
                 style: _inputStyle(palette),
                 decoration: decoration,

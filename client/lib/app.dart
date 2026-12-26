@@ -75,6 +75,9 @@ class AppScaffold extends StatelessWidget {
     this.fab,
     this.actions,
     this.paintTitle = false,
+    this.titleInset = Cobalt.space6,
+    this.titleWidth = Cobalt.contentMaxWidth,
+    this.topBar,
   });
 
   final String? title;
@@ -82,6 +85,16 @@ class AppScaffold extends StatelessWidget {
   final Widget? fab;
   final List<Widget>? actions;
   final bool paintTitle;
+
+  /// The page's own side padding and column width: its title lines up with them.
+  final double titleInset;
+  final double titleWidth;
+
+  /// Floats at the top of the page, between or below the corner buttons.
+  final Widget? topBar;
+
+  /// Below this the centred column reaches under the corner buttons.
+  static const _stripBelow = Cobalt.contentMaxWidth + 2 * 112;
 
   /// Room the utility block takes at the top right, below the safe area.
   static const utilityHeight = Cobalt.space2 * 2 + 48.0;
@@ -106,8 +119,13 @@ class AppScaffold extends StatelessWidget {
             _stop(
               3,
               PageBody(
-                docked: signedIn,
-                topStrip: narrow ? utilityHeight : 0,
+                docked: signedIn && !context.watch<LoopFocus>().nothingYet,
+                // A painted title already keeps the page below the buttons.
+                topStrip:
+                    narrow || (signedIn && !paintTitle && width < _stripBelow)
+                    ? utilityHeight
+                    : 0,
+                topBar: topBar,
                 // A 52px page title fills a phone and breaks inside words.
                 child: Theme(
                   data: narrow
@@ -128,18 +146,17 @@ class AppScaffold extends StatelessWidget {
                             // full width so titles never crush to a sliver; on wide
                             // screens clear the top-left nav and five-button utility pill.
                             padding: narrow
-                                ? const EdgeInsets.fromLTRB(
-                                    Cobalt.space4,
+                                ? EdgeInsets.fromLTRB(
+                                    titleInset,
                                     AppScaffold.utilityHeight,
-                                    Cobalt.space4,
+                                    titleInset,
                                     Cobalt.space2,
                                   )
                                 : EdgeInsets.fromLTRB(
                                     // In line with the centred page below it.
                                     math.max(
                                       showNav ? 112 : Cobalt.space6,
-                                      (width - Cobalt.contentMaxWidth) / 2 +
-                                          Cobalt.space4,
+                                      (width - titleWidth) / 2 + titleInset,
                                     ),
                                     Cobalt.space4,
                                     signedIn ? 236 : 112,
@@ -229,7 +246,6 @@ class AppScaffold extends StatelessWidget {
                               onPressed: () async {
                                 if (!await mayLeaveEdits(context)) return;
                                 if (!context.mounted) return;
-                                context.read<LoopFocus>().clear();
                                 await session.logout();
                                 if (context.mounted) context.go('/');
                               },

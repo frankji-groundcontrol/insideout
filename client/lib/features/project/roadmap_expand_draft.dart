@@ -77,7 +77,10 @@ class _DraftingState extends State<_Drafting> {
     try {
       final draft = await widget.draft();
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
-      if (draft.isNotEmpty) return Navigator.of(context).pop(draft);
+      if (draft.isNotEmpty) {
+        closeModal(context, draft);
+        return;
+      }
       setState(() => _empty = true);
     } on Object catch (e) {
       if (mounted) setState(() => _error = e);

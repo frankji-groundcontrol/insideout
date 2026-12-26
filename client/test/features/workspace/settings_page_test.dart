@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insideout/theme/block_menu_item.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
@@ -203,7 +204,7 @@ void main() {
       await tester.tap(_menuOf('teammate'));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.widgetWithText(PopupMenuItem<String>, 'Make manager'),
+        find.widgetWithText(BlockMenuItem<String>, 'Make manager'),
       );
       await tester.pumpAndSettle();
 
@@ -231,7 +232,7 @@ void main() {
     await tester.ensureVisible(find.text('teammate'));
     await tester.tap(_menuOf('teammate'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Remove'));
+    await tester.tap(find.widgetWithText(BlockMenuItem<String>, 'Remove'));
     await tester.pumpAndSettle();
     expect(api.calls, isEmpty);
     expect(find.text('Remove teammate?'), findsOneWidget);

@@ -152,7 +152,12 @@ class _BlockButtonState extends State<BlockButton> {
     );
     if (widget.expand) box = SizedBox(width: double.infinity, child: box);
 
-    final block = Semantics(button: true, enabled: enabled, child: box);
+    final block = Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      child: box,
+    );
     if (!enabled) {
       return Opacity(
         opacity: 0.5,

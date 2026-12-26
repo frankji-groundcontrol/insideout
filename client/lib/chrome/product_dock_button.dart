@@ -37,7 +37,7 @@ class _DockButton extends StatelessWidget {
       message: name,
       excludeFromSemantics: true,
       child: Opacity(
-        opacity: enabled ? 1 : 0.5,
+        opacity: enabled || selected ? 1 : 0.5,
         child: PressableBlock(
           key: unfinished ? ValueKey('dock-unfinished-${item.name}') : null,
           onTap: onTap,

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../app.dart';
+import '../../chrome/page_body.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../theme/block_chrome.dart';
@@ -193,11 +194,13 @@ class _CoachWindowState extends State<CoachWindow> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(
-      top: MediaQuery.paddingOf(context).top + AppScaffold.utilityHeight,
+  Widget build(BuildContext context) => FloatsOverPage(
+    child: Padding(
+      padding: EdgeInsets.only(
+        top: MediaQuery.paddingOf(context).top + AppScaffold.utilityHeight,
+      ),
+      child: LayoutBuilder(builder: _layout),
     ),
-    child: LayoutBuilder(builder: _layout),
   );
 
   Widget _layout(BuildContext context, BoxConstraints box) {
@@ -219,9 +222,7 @@ class _CoachWindowState extends State<CoachWindow> {
         if (!_open)
           Positioned(
             right: Cobalt.space6,
-            bottom: box.maxWidth < Cobalt.bpWide
-                ? ProductDock.clearance
-                : Cobalt.space6,
+            bottom: ProductDock.clearance,
             child: Focus(
               focusNode: _bubbleFocus,
               child: CoachBubble(

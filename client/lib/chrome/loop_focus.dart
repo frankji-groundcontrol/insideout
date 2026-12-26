@@ -79,6 +79,7 @@ class LoopFocus extends ChangeNotifier {
   bool get nothingYet => _nothingYet && workspaceId == null;
   bool _nothingYet = false;
   set nothingYet(bool value) {
+    if (_nothingYet == value) return;
     _nothingYet = value;
     _changed();
   }
@@ -92,6 +93,14 @@ class LoopFocus extends ChangeNotifier {
       projectByWorkspace.putIfAbsent(workspace, () => project);
     }
     prdId ??= prd;
+    _changed();
+  }
+
+  /// [id] is deleted or left: no step may lead into it.
+  void forgetWorkspace(String id) {
+    projectByWorkspace.remove(id);
+    if (workspaceId != id) return;
+    workspaceId = projectId = prdId = prdCommitted = null;
     _changed();
   }
 

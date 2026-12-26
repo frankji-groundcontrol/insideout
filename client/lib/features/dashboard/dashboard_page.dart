@@ -46,6 +46,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final seq = ++_summarySeq;
     final list = await api.listWorkspaces();
     if (!mounted || seq != _summarySeq) return list;
+    context.read<LoopFocus>().nothingYet = list.isEmpty;
     loadDashboardSummary(api, list).then((summary) {
       if (mounted && seq == _summarySeq) {
         setState(() => _summary = summary.withPressedRoots(_pressedRoots));

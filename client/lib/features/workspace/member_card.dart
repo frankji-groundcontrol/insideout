@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../session/appearance.dart';
+import '../../theme/block_menu_item.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
 
@@ -58,23 +59,23 @@ class MemberCard extends StatelessWidget {
               itemBuilder: (_) => [
                 if (admin) ...[
                   if (member.role == 'admin')
-                    PopupMenuItem(
+                    BlockMenuItem(
                       value: 'member',
                       child: Text(l10n.t('workspace.makeMember')),
                     )
                   else
-                    PopupMenuItem(
+                    BlockMenuItem(
                       value: 'admin',
                       child: Text(l10n.t('workspace.makeManager')),
                     ),
                   // Only the owner deletes, and only they hand over.
                   if (workspace.canDelete)
-                    PopupMenuItem(
+                    BlockMenuItem(
                       value: 'owner',
                       child: Text(l10n.t('workspace.handOver')),
                     ),
                 ],
-                PopupMenuItem(
+                BlockMenuItem(
                   value: 'remove',
                   child: Text(
                     l10n.t(self ? 'workspace.leave' : 'workspace.removeMember'),

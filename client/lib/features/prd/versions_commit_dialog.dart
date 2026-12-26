@@ -7,6 +7,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_modal.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/cobalt.dart';
 import 'audience_selector.dart';
 import 'commit_basis.dart';
@@ -74,9 +75,6 @@ class VersionsCommitFormState extends State<VersionsCommitForm> {
     setState(() => _nameMissing = missing);
     return !missing;
   }
-
-  /// Whether the dialog is still the one on top.
-  bool get open => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
   /// Runs [write] on what is typed; false, with the reason shown, when it
   /// fails.
@@ -176,7 +174,6 @@ Future<bool> showVersionsCommit({
 }) async {
   final formKey = GlobalKey<VersionsCommitFormState>();
   final t = context.read<Appearance>().t;
-  final navigator = Navigator.of(context, rootNavigator: true);
   final busy = ValueNotifier(false);
   // Closing the dialog does not stop a commit under way: it still counts.
   Future<bool>? sending;
@@ -187,12 +184,13 @@ Future<bool> showVersionsCommit({
     sending = form.send(write);
     final sent = await sending!;
     busy.value = false;
-    if (sent && form.open) navigator.pop(true);
+    if (sent && form.mounted) closeModal(form.context, true);
   }
 
   final done = await showBlockModal<bool>(
     context: context,
     title: t('versions.commitTitle'),
+    busy: () => busy.value,
     body: VersionsCommitForm(
       key: formKey,
       prdId: prdId,
@@ -200,11 +198,7 @@ Future<bool> showVersionsCommit({
       carryCounts: carryCounts,
     ),
     footer: [
-      BlockButton(
-        label: t('common.cancel'),
-        variant: BlockButtonVariant.secondary,
-        onPressed: navigator.pop,
-      ),
+      ModalCloseButton(label: t('common.cancel')),
       ValueListenableBuilder(
         valueListenable: busy,
         builder: (_, sending, _) => BlockButton(

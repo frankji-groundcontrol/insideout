@@ -201,15 +201,15 @@ class ProductDock extends StatelessWidget {
             : null,
         pulse: workspace != null && location == '/workspace/$workspace/ideas',
       ),
-      // Both ride to the versions route; from there Version leads back to the
-      // working text, and Commit is where the person already is.
-      DockItem.version || DockItem.commit => (
-        path: switch (prd) {
-          null => null,
-          final id when location != '/prd/$id/versions' => '/prd/$id/versions',
-          final id when item == DockItem.version => '/prd/$id',
-          _ => null,
-        },
+      // The one whose page is open leads nowhere.
+      DockItem.version => (
+        path: prd != null && location != '/prd/$prd' ? '/prd/$prd' : null,
+        pulse: false,
+      ),
+      DockItem.commit => (
+        path: prd != null && location != '/prd/$prd/versions'
+            ? '/prd/$prd/versions'
+            : null,
         pulse: false,
       ),
       DockItem.roadmap => (

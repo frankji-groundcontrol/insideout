@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../api/models.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/cobalt.dart';
 import 'roadmap_page.dart';
 import 'roadmap_window_frame.dart';
@@ -158,10 +159,9 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
           builder: (ctx, setSheet) => Dialog.fullscreen(
             child: RoadmapWindowFrame(
               node: node,
-              onClose: () => Navigator.of(ctx).pop(),
+              onClose: () => closeModal<void>(ctx),
               onOpenRoadmap: () {
-                Navigator.of(ctx).pop();
-                _drill(node.id);
+                if (closeModal<void>(ctx)) _drill(node.id);
               },
               body: _page(
                 node,
@@ -176,7 +176,7 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
                     setSheet(() => node = read);
                   }
                 },
-                onDeleted: () => Navigator.of(ctx).pop(),
+                onDeleted: () => closeModal<void>(ctx),
               ),
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../session/appearance.dart';
+import '../../theme/block_menu_item.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_focus.dart';
 import '../../theme/cobalt.dart';
@@ -113,8 +114,8 @@ class DeskActions extends StatelessWidget {
   }
 }
 
-PopupMenuItem<String> _menuItem(String value, String label, TextStyle style) =>
-    PopupMenuItem<String>(
+BlockMenuItem<String> _menuItem(String value, String label, TextStyle style) =>
+    BlockMenuItem<String>(
       value: value,
       child: Text(label, style: style),
     );

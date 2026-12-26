@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../app.dart';
+import '../../chrome/loop_focus.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
@@ -93,13 +94,18 @@ class _SettingsPageState extends State<SettingsPage> {
     if (done && mounted) await _reload();
   }
 
+  void _goHome() {
+    context.read<LoopFocus>().forgetWorkspace(widget.workspaceId);
+    context.go('/dashboard');
+  }
+
   Future<void> _delete(Workspace ws) async {
     if (!await askDeletion(context, ws) || !mounted) return;
     final done = await guardWrite(
       context,
       () => context.read<Session>().api.deleteWorkspace(widget.workspaceId),
     );
-    if (done && mounted) context.go('/dashboard');
+    if (done && mounted) _goHome();
   }
 
   Future<void> _memberAction(
@@ -125,7 +131,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (!done || !mounted) return;
     // Someone who left can no longer read this page.
-    if (leaving) return context.go('/dashboard');
+    if (leaving) return _goHome();
     await _reload();
   }
 
@@ -163,6 +169,8 @@ class _SettingsPageState extends State<SettingsPage> {
         return AppScaffold(
           title: l10n.t('workspace.settingsTitle'),
           paintTitle: true,
+          titleInset: Cobalt.space4,
+          titleWidth: _formColumnWidth,
           body: !snap.hasData
               ? readGate(snap, _reload)
               : Center(
