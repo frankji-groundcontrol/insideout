@@ -132,7 +132,9 @@ void main() {
       tester,
       (c) => showBlockConfirm(context: c, title: 'Sure?', message: 'Really.'),
     );
-    final id = tester.getSemantics(find.text('Cancel')).id;
+    final button = tester.getSemantics(find.text('Cancel'));
+    expect(button.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    final id = button.id;
     final owner = tester.binding.renderViews.single.owner!.semanticsOwner!;
     owner.performAction(id, SemanticsAction.tap);
     owner.performAction(id, SemanticsAction.tap);
@@ -202,5 +204,24 @@ void main() {
       ),
     );
     expect(tester.testTextInput.hasAnyClients, isTrue);
+  });
+
+  testWidgets('a lone button in a dialog is one for a screen reader', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(
+      tester,
+      (c) => showBlockModal<void>(
+        context: c,
+        title: 'Details',
+        body: const Text('Only text'),
+        footer: [BlockButton(label: 'Edit', onPressed: () {})],
+      ),
+    );
+    for (final name in const ['Edit', 'Close']) {
+      expect(find.bySemanticsLabel(name), findsOneWidget);
+    }
+    semantics.dispose();
   });
 }

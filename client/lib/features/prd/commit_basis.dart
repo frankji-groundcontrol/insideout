@@ -104,14 +104,16 @@ class _CommitBasisState extends State<CommitBasis> {
             BlockBanner(tone: BlockTone.info, message: open.join('\n')),
           if (said.isNotEmpty) ...[
             const SizedBox(height: Cobalt.space2),
-            Semantics(
-              expanded: shown,
-              child: BlockButton(
-                label: t('versions.basis'),
-                variant: BlockButtonVariant.ghost,
-                size: BlockButtonSize.sm,
-                trailingIcon: shown ? Icons.expand_less : Icons.expand_more,
-                onPressed: () => setState(() => shown = !shown),
+            MergeSemantics(
+              child: Semantics(
+                expanded: shown,
+                child: BlockButton(
+                  label: t('versions.basis'),
+                  variant: BlockButtonVariant.ghost,
+                  size: BlockButtonSize.sm,
+                  trailingIcon: shown ? Icons.expand_less : Icons.expand_more,
+                  onPressed: () => setState(() => shown = !shown),
+                ),
               ),
             ),
           ],

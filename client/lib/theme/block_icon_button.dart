@@ -41,6 +41,7 @@ class _BlockIconButtonState extends State<BlockIconButton> {
     final wide = widget.label != null || (widget.badge ?? 0) > 0;
     final fg = accent ? palette.brand : palette.fgSecondary;
     Widget body = BlockFocus(
+      apart: true,
       enabled: enabled,
       onActivate: widget.onPressed,
       child: MouseRegion(

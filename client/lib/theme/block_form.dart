@@ -77,7 +77,12 @@ Future<List<String>?> showBlockForm({
         builder: (_, sending, _) => BlockButton(
           label: confirmLabel,
           busy: sending,
-          onPressed: sending ? null : confirm,
+          onPressed: sending
+              ? null
+              : () {
+                  confirm();
+                  formKey.currentState?.showMissing();
+                },
         ),
       ),
     ],
@@ -139,8 +144,14 @@ class _BlockFormState extends State<_BlockForm> {
       if (_missing[i]) ok = false;
     }
     setState(() {});
-    if (!ok) _nodes[_missing.indexOf(true)].requestFocus();
     return ok;
+  }
+
+  /// Puts the cursor where text is missing, after a press on the button; after
+  /// Enter the field takes it back itself.
+  void showMissing() {
+    final first = _missing.indexOf(true);
+    if (first >= 0) _nodes[first].requestFocus();
   }
 
   void _typed(int i) {

@@ -153,7 +153,7 @@ class _BlockButtonState extends State<BlockButton> {
     if (widget.expand) box = SizedBox(width: double.infinity, child: box);
 
     final block = Semantics(
-      container: true,
+      container: !enabled, // enabled, the focus around it is one
       button: true,
       enabled: enabled,
       child: box,
@@ -165,6 +165,7 @@ class _BlockButtonState extends State<BlockButton> {
       );
     }
     return BlockFocus(
+      apart: true,
       onActivate: widget.onPressed,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,

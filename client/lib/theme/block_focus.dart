@@ -17,9 +17,14 @@ class BlockFocus extends StatefulWidget {
     this.onActivate,
     this.enabled = true,
     this.ringColor,
+    this.apart = false,
   });
 
   final Widget child;
+
+  /// A control of its own for a screen reader. A lone button in a dialog
+  /// otherwise merges into the text beside it and is never found.
+  final bool apart;
   final VoidCallback? onActivate;
 
   /// For a block whose surroundings are already `brand` (the dock), where a
@@ -46,7 +51,7 @@ class _BlockFocusState extends State<BlockFocus> {
 
   @override
   Widget build(BuildContext context) {
-    return FocusableActionDetector(
+    final control = FocusableActionDetector(
       enabled: _live,
       onShowFocusHighlight: (show) => setState(() => _focused = show),
       actions: <Type, Action<Intent>>{
@@ -66,6 +71,7 @@ class _BlockFocusState extends State<BlockFocus> {
         child: widget.child,
       ),
     );
+    return widget.apart ? Semantics(container: true, child: control) : control;
   }
 }
 
