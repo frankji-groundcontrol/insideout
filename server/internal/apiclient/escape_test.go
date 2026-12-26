@@ -72,6 +72,8 @@ var sweep = []sweepCase{
 		return drop(c.UpdatePrd(h, &h, map[string]string{"goals": h}))
 	}},
 	{"SetPrdStatus", "POST", "/prds/{h}/status", func(c *Client, h string) error { return drop(c.SetPrdStatus(h, h)) }},
+	{"MovePrd", "POST", "/prds/{h}/move", func(c *Client, h string) error { return drop(c.MovePrd(h, h)) }},
+	{"DeletePrd", "DELETE", "/prds/{h}", func(c *Client, h string) error { return c.DeletePrd(h) }},
 	{"NodeEvidence", "GET", "/roadmap/{h}/evidence", func(c *Client, h string) error { return drop(c.NodeEvidence(h)) }},
 	{"CreateWorkspace", "POST", "/workspaces", func(c *Client, h string) error { return drop(c.CreateWorkspace(h, h)) }},
 	{"JoinWorkspace", "POST", "/workspaces/join", func(c *Client, h string) error { return drop(c.JoinWorkspace(h)) }},

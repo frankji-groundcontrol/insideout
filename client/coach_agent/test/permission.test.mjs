@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { SECTIONS } from "../src/commands.js";
-import { goesAhead, onlyAsks, opened, permitted, titlesFor } from "../src/permission.js";
+import { goesAhead, onlyAsks, opened, permitted, titlesFor, warnsOfDraft } from "../src/permission.js";
 
 test("a plain question is told from a request, without a model", () => {
   for (const text of ["Which section of this PRD is weakest right now? One short paragraph.", "Which sections of this PRD are still empty?", "Is the risk clear?", "哪一节最弱？", "目标清楚吗"]) assert.ok(onlyAsks(text), text);
@@ -31,4 +31,9 @@ test("a bare go-ahead is told from an answer, and opens the empty sections the c
   const prd = { sections: { goals: "", users: "Mine", risks: "" } }, titles = { goals: "Goals", users: "Users", risks: "Risks" };
   assert.deepEqual(opened(prd, "What makes March real?", titles), ["goals", "risks"]);
   assert.deepEqual(opened(prd, "I wrote Users. Shall I write Risks?", titles), ["risks"]);
+});
+
+test("only a warning about the draft counts as one", () => {
+  for (const yes of ["This PRD is approved; a change sets it back to draft.", "这份 PRD 已通过，改动会让它回到草稿。要改吗？"]) assert.ok(warnsOfDraft(yes), yes);
+  for (const no of ["Who approves the invoices?", "I drafted the goals.", "审批流程有几步？"]) assert.ok(!warnsOfDraft(no), no);
 });

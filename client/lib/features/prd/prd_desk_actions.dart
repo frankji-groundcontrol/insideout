@@ -19,6 +19,8 @@ class DeskActions extends StatelessWidget {
     this.drafting = false,
     this.isAuthor = true,
     this.onAccess,
+    this.onMove,
+    this.onDelete,
   });
 
   final String prdId;
@@ -31,6 +33,10 @@ class DeskActions extends StatelessWidget {
   final bool drafting;
   final bool isAuthor;
   final VoidCallback? onAccess;
+
+  /// Null for someone who is neither its author nor a workspace admin.
+  final VoidCallback? onMove;
+  final VoidCallback? onDelete;
   final VoidCallback onSnapshot;
   final VoidCallback onBuild;
 
@@ -97,6 +103,10 @@ class DeskActions extends StatelessWidget {
                 onAccess?.call();
               case 'snapshot':
                 onSnapshot();
+              case 'move':
+                onMove?.call();
+              case 'delete':
+                onDelete?.call();
             }
           },
           itemBuilder: (_) => [
@@ -107,6 +117,14 @@ class DeskActions extends StatelessWidget {
               _menuItem('snapshot', l10n.t('prd.snapshotRevision'), menuStyle),
             if (onAccess != null)
               _menuItem('access', l10n.t('access.title'), menuStyle),
+            if (onMove != null)
+              _menuItem('move', l10n.t('prd.moveTo'), menuStyle),
+            if (onDelete != null)
+              _menuItem(
+                'delete',
+                l10n.t('prd.delete'),
+                menuStyle.copyWith(color: Theme.of(context).colorScheme.error),
+              ),
           ],
         ),
       ],

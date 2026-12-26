@@ -142,6 +142,13 @@ void main() {
       'status': 'approved',
       'updatedAt': 'T',
     });
+    expect(postPrdRejection('prd1', 'No numbers', 'T').body, {
+      'status': 'rejected',
+      'reason': 'No numbers',
+      'updatedAt': 'T',
+    });
+    expect(postPrdMove('prd1', null).body, {'projectId': null});
+    expect(deletePrd('prd1').method, 'DELETE');
     final draft = postPrdBuild('prd1', 'en-US');
     expect(draft.method, 'POST');
     expect(draft.path, '/prds/prd1/build?locale=en-US');

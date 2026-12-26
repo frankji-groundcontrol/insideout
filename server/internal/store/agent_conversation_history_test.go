@@ -97,7 +97,7 @@ func TestChats_DeleteTakesTheTextAndKeepsTheDailyCount(t *testing.T) {
 	if err := st.SaveAgentState(ctx, u.ID, conv.ID, 0, coachStep("reply"), map[string]*string{"a.md": &note}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.DraftSection(ctx, u.ID, conv.ID, conv.PrdID, "goals", "goal", "", nil); err != nil {
+	if _, err := st.DraftSection(ctx, u.ID, conv.ID, conv.PrdID, "goals", "goal", "", nil, false); err != nil {
 		t.Fatal(err)
 	}
 	mkRun := func() uuid.UUID {
@@ -173,7 +173,7 @@ func TestChats_ErasureAndRetentionTakeTheWriteRecords(t *testing.T) {
 		if err := st.SaveAgentState(ctx, u.ID, conv.ID, 0, coachStep("reply"), nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := st.DraftSection(ctx, u.ID, conv.ID, conv.PrdID, "goals", "goal", "", nil); err != nil {
+		if _, err := st.DraftSection(ctx, u.ID, conv.ID, conv.PrdID, "goals", "goal", "", nil, false); err != nil {
 			t.Fatal(err)
 		}
 		if err := st.StartPrdReview(ctx, u.ID, conv.PrdID, conv.ID, 1); err != nil {

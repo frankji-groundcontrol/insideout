@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"unicode"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
@@ -72,6 +73,31 @@ func requestLocale(r *http.Request, fallback func() string) string {
 	return fallback()
 }
 
+// prdLocale is the language a PRD's sections are written in: Chinese when Han
+// characters make up a fair part of the letters (a Chinese text keeps its
+// English product names), "" when nothing is written.
+// shortcut: any other script counts as English, the planner's only other
+// language; tell more apart when it writes more.
+func prdLocale(sections map[string]string) string {
+	han, other := 0, 0
+	for _, text := range sections {
+		for _, c := range text {
+			if unicode.Is(unicode.Han, c) {
+				han++
+			} else if unicode.IsLetter(c) {
+				other++
+			}
+		}
+	}
+	switch {
+	case han == 0 && other == 0:
+		return ""
+	case han*4 >= other: // a Han character says about as much as four letters
+		return store.LocaleZH
+	}
+	return store.LocaleEN
+}
+
 func (s *Server) registerRoadmapAIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/prds/{pid}/build", s.requireAuth(s.handleBuildFromPrd))
 	mux.HandleFunc("POST /api/v1/prds/{pid}/build/confirm", s.requireAuth(s.handleConfirmBuildFromPrd))
@@ -108,7 +134,10 @@ func (s *Server) handleBuildFromPrd(w http.ResponseWriter, r *http.Request) {
 	// errPlannerUnwound instead of staying "running".
 	planErr := errPlannerUnwound
 	defer func() { done(planErr) }()
-	locale := requestLocale(r, func() string { return s.conversationLocale(r.Context(), userID, prdID) })
+	locale := prdLocale(prd.Sections)
+	if locale == "" {
+		locale = requestLocale(r, func() string { return s.conversationLocale(r.Context(), userID, prdID) })
+	}
 	tree, err := s.planner.PlanMVP(r.Context(), locale, prd.Title, prd.Sections)
 	planErr = err
 	if err != nil {

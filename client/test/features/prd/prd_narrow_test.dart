@@ -28,7 +28,7 @@ class _FakeApi extends ApiClient {
     id: 'prd-1',
     workspaceId: 'ws-1',
     title: 'In-app changelog widget',
-    sections: const {},
+    sections: const {'risks': 'One'},
     status: 'draft',
     currentRevision: 1,
     updatedAt: '2026-10-05T00:00:00Z',

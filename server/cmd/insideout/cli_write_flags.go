@@ -30,10 +30,10 @@ func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 // writeFlags is a parsed write-verb command line; a flag the verb does not
 // take stays empty.
 type writeFlags struct {
-	usage                             string
-	api, title, content, desc, status *string
-	sections                          stringList
-	positional                        []string
+	usage                                     string
+	api, title, content, desc, status, reason *string
+	sections                                  stringList
+	positional                                []string
 }
 
 // parseWriteFlags parses args under the flag set named verb, which takes --api
@@ -52,6 +52,7 @@ func parseWriteFlags(verb, usage string, args []string, takes ...string) (*write
 	f.content = text("content", "the idea's body")
 	f.desc = text("desc", "description")
 	f.status = text("status", "draft|reviewing|approved|rejected, applied after the edits; "+prdStatusOrder)
+	f.reason = text("reason", "why it is rejected, with --status rejected; the author reads it")
 	if slices.Contains(takes, "section") {
 		fs.Var(&f.sections, "section", "section key=value (repeatable)")
 	}

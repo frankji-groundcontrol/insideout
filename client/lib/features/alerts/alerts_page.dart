@@ -180,6 +180,7 @@ class _AlertsPageState extends State<AlertsPage> {
                   'access_asked',
                   'assigned',
                   'returned',
+                  'review_rejected',
                 }.contains(n.kind) &&
                 n.note.isNotEmpty)
               n.note,

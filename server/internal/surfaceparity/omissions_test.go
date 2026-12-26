@@ -71,6 +71,7 @@ var omissions = []omission{
 	// Fields an agent-allowed route refuses to an agent token.
 	{"PATCH /api/v1/roadmap/{nid}", "ownerId", "mcp", false, "the server refuses an agent an owner change; an agent proposes one"},
 	{"PATCH /api/v1/roadmap/{nid}", "completionReason", "mcp", false, "the server refuses an agent a completion reason; done rides evidence"},
+	{"POST /api/v1/prds/{id}/status", "reason", "mcp", false, "why a PRD is rejected; an agent rejects none"},
 	{"POST /api/v1/prds/{id}/status", "updatedAt", "client,cli,mcp", false, "the PRD a person had on screen when they approved it; a command or an agent sends the status it means"},
 	{"PATCH /api/v1/roadmap/{nid}", "base", "client,cli,mcp", false, "what the web's edit form started from; a command or an agent sends the text it means"},
 	{"PATCH /api/v1/projects/{pid}", "ownerId", "mcp", false, "handleUpdateProject refuses an agent an ownerId"},

@@ -34,7 +34,8 @@ A PRD that goes to `reviewing` tells each admin of its workspace who can open it
 Once its status changes again, the message leaves everybody's bell.
 
 `approved` and `rejected` tell the author (`review_approved`, `review_rejected`), unless they decided
-themselves. That message closes at the next status change too. A rejection carries no reason.
+themselves. That message closes at the next status change too. The note of a
+rejection is its reason (`prds.review_note`, `20270106100000_prd_life.sql`).
 
 ## How it works
 

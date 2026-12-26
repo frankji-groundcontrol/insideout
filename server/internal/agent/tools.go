@@ -195,6 +195,9 @@ func (e *toolExecutor) updateSection(ctx context.Context, argsJSON string) (stri
 	if err != nil {
 		return "", err
 	}
+	if prd.Status == "approved" {
+		return "", fmt.Errorf("agent: this PRD is approved and stays as it is. Tell the person that a change ends the approval, and that they can edit the section themselves or send the PRD to review again first")
+	}
 	// title=nil: a section edit never rewrites the title (COALESCE leaves it
 	// untouched) — the coach only owns section content, not the PRD title.
 	if _, err := e.store.UpdateSections(ctx, e.actorID, e.prdID, nil, map[string]string{args.Section: args.Markdown}, &prd.UpdatedAt); err != nil {

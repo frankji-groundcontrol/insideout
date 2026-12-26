@@ -65,15 +65,17 @@ type Prd struct {
 	UpdatedAt       time.Time
 	// Restricted: the PRD does not follow its project (or the workspace).
 	Restricted bool
+	// ReviewNote is why it was rejected; empty again once it goes back to review.
+	ReviewNote string
 	// Access is the reading actor's level; the calls that answer a PRD set it.
 	Access Access
 }
 
-const prdColumns = `id, workspace_id, idea_id, project_id, author_id, title, sections, status, current_revision, created_at, updated_at, restricted`
+const prdColumns = `id, workspace_id, idea_id, project_id, author_id, title, sections, status, current_revision, created_at, updated_at, restricted, review_note`
 
 func scanPrd(row pgx.Row) (*Prd, error) {
 	var p Prd
-	err := row.Scan(&p.ID, &p.WorkspaceID, &p.IdeaID, &p.ProjectID, &p.AuthorID, &p.Title, &p.Sections, &p.Status, &p.CurrentRevision, &p.CreatedAt, &p.UpdatedAt, &p.Restricted)
+	err := row.Scan(&p.ID, &p.WorkspaceID, &p.IdeaID, &p.ProjectID, &p.AuthorID, &p.Title, &p.Sections, &p.Status, &p.CurrentRevision, &p.CreatedAt, &p.UpdatedAt, &p.Restricted, &p.ReviewNote)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -195,7 +197,8 @@ func updateSections(ctx context.Context, tx pgx.Tx, actorID, prdID uuid.UUID, ti
 }
 
 // writeSections stores patch over the sections as they are now, not as the
-// caller read them: another section saved in between stays.
+// caller read them: another section saved in between stays. A change ends an
+// approval in the same statement: nobody approved the new text.
 func writeSections(ctx context.Context, tx pgx.Tx, prdID uuid.UUID, title *string, patch map[string]string, expectedUpdatedAt *time.Time) (*Prd, error) {
 	if patch == nil {
 		patch = map[string]string{} // nil would be JSON null
@@ -205,7 +208,9 @@ func writeSections(ctx context.Context, tx pgx.Tx, prdID uuid.UUID, title *strin
 		return nil, err
 	}
 	updated, err := scanPrd(tx.QueryRow(ctx, `
-		UPDATE insideout.prds SET title = COALESCE($2, title), sections = sections || $3::jsonb
+		UPDATE insideout.prds SET title = COALESCE($2, title), sections = sections || $3::jsonb,
+			status = CASE WHEN status = 'approved' AND (COALESCE($2, title), sections || $3::jsonb) IS DISTINCT FROM (title, sections)
+				THEN 'draft' ELSE status END
 		WHERE id = $1 AND ($4::timestamptz IS NULL OR updated_at = $4)
 		RETURNING `+prdColumns,
 		prdID, title, string(patchJSON), expectedUpdatedAt,
@@ -252,7 +257,10 @@ var prdTransitions = map[string][]string{
 //
 // readAt, when non-nil, is the UpdatedAt of the PRD the actor decided about: a
 // PRD changed since answers ErrPrdChanged. The CLI and MCP send none.
-func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, newStatus string, readAt *time.Time) (*Prd, error) {
+//
+// reason, at most one, says why it is rejected. It stays on the PRD until the
+// next request for review.
+func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, newStatus string, readAt *time.Time, reason ...string) (*Prd, error) {
 	var updated *Prd
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		row := tx.QueryRow(ctx, `SELECT `+prdColumns+` FROM insideout.prds WHERE id = $1`, prdID)
@@ -290,9 +298,10 @@ func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, n
 		}
 
 		updatedRow := tx.QueryRow(ctx, `
-			UPDATE insideout.prds SET status = $2
+			UPDATE insideout.prds SET status = $2,
+				review_note = CASE $2 WHEN 'rejected' THEN $5 WHEN 'draft' THEN review_note ELSE '' END
 			WHERE id = $1 AND status = $3 AND ($4::timestamptz IS NULL OR updated_at = $4)
-			RETURNING `+prdColumns, prdID, newStatus, prd.Status, readAt,
+			RETURNING `+prdColumns, prdID, newStatus, prd.Status, readAt, strings.Join(reason, ""),
 		)
 		var scanErr error
 		if updated, scanErr = scanPrd(updatedRow); errors.Is(scanErr, ErrNotFound) && readAt != nil {

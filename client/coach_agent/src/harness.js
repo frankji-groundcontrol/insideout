@@ -2,7 +2,7 @@ import { withoutWorn, worn } from "./asked.js";
 import { checkDraft, claims, linksIn, markedLines, markLine, pageOf, strangeNumbers, unmarked } from "./checks.js";
 import { FIELDS, fieldMenu } from "./fields.js";
 import { GUIDES, TOPICS } from "./guide.js";
-import { goesAhead, onlyAsks, opened, permitted, titlesFor } from "./permission.js";
+import { goesAhead, onlyAsks, opened, permitted, titlesFor, warnsOfDraft } from "./permission.js";
 import { honest, PICTURE, twice } from "./reply.js";
 import { plain } from "./reviewer.js";
 
@@ -167,6 +167,10 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
     return drafts.map((d) => (granted.has(d.section) ? d : { ...d, refused: unasked(d.section, prd) }));
   }
 
+  /** An approved PRD goes back to draft with the first change: only once the person has heard that. */
+  const mayEndApproval = () => warnsOfDraft(before);
+  const stillApproved = (section) => `${section} was not written: this PRD is approved, and a change sets it back to draft. Tell the person both in one sentence, ask whether to make the change, and write once they agree.`;
+
   const unasked = (section, prd) => `${section} was not written: their newest message does not ask for that${prd.sections[section]?.trim() ? ", and the section holds text already" : ""}. Neither another draft nor a note changes that. Answer what they said. If writing it would help, offer that in one sentence with the section's name, and write once they agree.`;
 
   /**
@@ -224,6 +228,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
   /** Throws, with what to do, when the rules that need no model refuse the text. Returns a remark or "". */
   function admit(section, markdown, prd) {
     if (asksOnly() || denied.has(section)) throw new Error(unasked(section, prd));
+    if (prd.status === "approved" && !mayEndApproval()) throw new Error(stillApproved(section));
     if (refusals[section] >= MAX_REFUSALS) throw new Error(`${section} was refused ${MAX_REFUSALS} times and stays as it is for this message. Do not draft it again: go on with the other sections, then tell the person that it is not written and what is missing for it.`);
     if (!chosen()) throw new Error(`first say which fields this product belongs to, with insideout field NAME...:\n${fieldMenu()}`);
     const open = missing().filter(([, , sections]) => sections.includes(section));
@@ -273,7 +278,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
   }
 
   return {
-    load, refresh, hear, unhear, note, choose, guide, admit, proven, reply, status,
+    load, refresh, hear, unhear, note, choose, guide, admit, mayEndApproval, stillApproved, proven, reply, status,
     sawOther: (texts) => read.push(...texts),
     /** A page of the web: its numbers count on a line that links to it. */
     sawPage: (link, text) => pages.set(pageOf(link), `${pages.get(pageOf(link)) ?? ""}\n${text}`),

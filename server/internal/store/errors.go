@@ -22,6 +22,8 @@ var (
 	ErrSectionChanged = errors.New("section changed")
 	// ErrPrdChanged: a PRD is no longer as the person who decides about it read it.
 	ErrPrdChanged = errors.New("prd changed")
+	// ErrPrdApproved: the change would end a PRD's approval, and nobody agreed to that.
+	ErrPrdApproved = errors.New("prd approved")
 	// ErrPictureQuota: the person's pictures already take all the space they may.
 	ErrPictureQuota = errors.New("picture quota")
 	// ErrPictureGone: a message names a picture that is not there to be sent.

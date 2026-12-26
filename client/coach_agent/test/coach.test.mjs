@@ -38,8 +38,10 @@ const server = createServer(async (req, res) => {
     return res.writeHead(204).end();
   }
   if (path === "/conversations/c/draft") {
+    if (prd.status === "approved" && !body.endApproval) return json(409, { error: "approved", code: "prd_approved" });
     if (prd.sections[body.section] !== body.was) return json(409, { error: "the PRD changed since you read it" });
     prd.sections[body.section] = body.markdown;
+    prd.status = "draft";
     proof = body.proof;
     return json(200, prd);
   }
@@ -160,6 +162,20 @@ test("a read is asked for only after the reply it belongs to is saved, and is sh
   const read = calls.indexOf(`POST /conversations/c/prds/${OTHER}/read`);
   assert.equal(calls[read - 1], "POST /conversations/c/state");
   assert.deepEqual(output()[0], { type: "source", id: OTHER, title: "Old plan" });
+});
+
+test("asks before a change ends an approval", async () => {
+  prd.status = "approved";
+  const write = { run: "echo Teachers get notices twice a day | insideout draft goals" };
+  script = [GUIDE, write, { text: "This PRD is approved; a change sets it back to draft. Shall I write the goals?" }, write, { text: "Done." }];
+  const coach = await start();
+  await coach.prompt("Write the goals: teachers get notices twice a day");
+  assert.equal(prd.status, "approved");
+  assert.equal(prd.sections.goals, "");
+  assert.match(JSON.stringify(saved), /sets it back to draft\. Tell the person/);
+  await coach.prompt("Yes, write the goals");
+  assert.equal(prd.sections.goals, "Teachers get notices twice a day");
+  assert.equal(prd.status, "draft");
 });
 
 test("never overwrites text it has not read", async () => {

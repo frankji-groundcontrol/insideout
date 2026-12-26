@@ -5,6 +5,7 @@ import '../../api/models.dart';
 import '../../chrome/product_dock.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
+import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
@@ -36,6 +37,9 @@ class PrdDeskColumn extends StatelessWidget {
     this.canEdit = true,
     this.isAuthor = true,
     this.onAccess,
+    this.onMove,
+    this.onDelete,
+    this.onCoach,
     this.tasks = const [],
     this.openAt,
     this.conflicts = const {},
@@ -74,6 +78,13 @@ class PrdDeskColumn extends StatelessWidget {
   /// Opens who can open the PRD; null for someone who may not change that.
   final VoidCallback? onAccess;
 
+  /// Null for someone who is neither its author nor a workspace admin.
+  final VoidCallback? onMove;
+  final VoidCallback? onDelete;
+
+  /// Opens the coach; null for someone who may only read.
+  final VoidCallback? onCoach;
+
   /// The roadmap tasks linked to the PRD's sections.
   final List<PrdTask> tasks;
 
@@ -106,6 +117,13 @@ class PrdDeskColumn extends StatelessWidget {
               ..._heading(context),
               const SizedBox(height: Cobalt.space6),
               ..._version(context),
+              // The server empties it when the PRD goes to review again.
+              if (prd?.reviewNote case final why? when why.isNotEmpty) ...[
+                const SizedBox(height: Cobalt.space3),
+                BlockBanner(
+                  message: l10n.t('prd.rejectedWhy', {'reason': why}),
+                ),
+              ],
               const SizedBox(height: Cobalt.space4),
               DeskActions(
                 prdId: prdId,
@@ -116,6 +134,8 @@ class PrdDeskColumn extends StatelessWidget {
                 drafting: drafting,
                 isAuthor: isAuthor,
                 onAccess: onAccess,
+                onMove: onMove,
+                onDelete: onDelete,
               ),
               for (final note in [
                 if (prd?.status == 'reviewing') 'prd.inReviewNote',
@@ -168,6 +188,8 @@ class PrdDeskColumn extends StatelessWidget {
       isAuthor: isAuthor,
       moving: moving,
       onStatus: onStatus,
+      texts: sectionCtrls.values,
+      onCoach: onCoach,
     );
     return [
       Text(

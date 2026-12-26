@@ -231,3 +231,21 @@ func TestStageGate_CritiqueToFinalize_BlockedByOpenBlockingFinding(t *testing.T)
 		t.Fatalf("advance after the blocking finding was overridden should be allowed: %v", err)
 	}
 }
+
+// The server's coach cannot ask first, so it leaves an approved PRD alone.
+func TestTheServersCoachLeavesAnApprovedPrdAlone(t *testing.T) {
+	st := newTestStore(t)
+	_, ex := seedConversation(t, st)
+	ctx := context.Background()
+	for _, to := range []string{"reviewing", "approved"} {
+		if _, err := st.UpdatePrdStatus(ctx, ex.actorID, ex.prdID, to, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := ex.updateSection(ctx, `{"section":"goals","markdown":"new"}`); err == nil {
+		t.Error("the coach wrote into an approved PRD")
+	}
+	if prd, err := st.GetPrdForMember(ctx, ex.prdID, ex.actorID); err != nil || prd.Status != "approved" || prd.Sections["goals"] != "" {
+		t.Errorf("PRD = %+v (%v), want it approved and unchanged", prd, err)
+	}
+}
