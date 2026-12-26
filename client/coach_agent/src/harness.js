@@ -1,9 +1,9 @@
 import { withoutWorn, worn } from "./asked.js";
-import { checkDraft, claims, linksIn, markedLines, markLine, pageOf, strangeNumbers, unmarked } from "./checks.js";
+import { checkDraft, claims, linksIn, markedLines, markLine, pageOf, sentencesOf, strangeNumbers, unmarked } from "./checks.js";
 import { FIELDS, fieldMenu } from "./fields.js";
 import { GUIDES, TOPICS } from "./guide.js";
 import { goesAhead, onlyAsks, opened, permitted, titlesFor, warnsOfDraft } from "./permission.js";
-import { honest, PICTURE, twice } from "./reply.js";
+import { honest, twice } from "./reply.js";
 import { plain } from "./reviewer.js";
 
 /** After this many messages of the person a draft may leave topics open. */
@@ -29,7 +29,8 @@ const AGREES = /^\s*((yes|yep|yeah|sure|ok(ay)?|exactly|correct|agreed|sounds go
 export function createHarness({ api, prdId, conversationId, locale, prove }) {
   let state = { facts: [], reviewed: false, findings: [] };
   let guided = false; // the writing guide is among what the model still sees
-  let pictures = false;
+  const attached = []; // the pictures of each of the person's messages
+  let did = []; // what it did beside the sections for the newest message, in words
   let hurried = false; // the newest message tells the coach to write now
   let before = ""; // what the coach had said before it
   const granted = new Set(); // the sections it lets the coach change
@@ -43,6 +44,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
   const pages = new Map(); // what was found and read on the web, by address
   const warned = new Set();
 
+  const pictures = () => attached.flat();
   const of = (kind) => state.facts.filter((f) => f.kind === kind);
   const chosen = () => of("field").at(-1)?.text.split(" ").filter((n) => Object.hasOwn(FIELDS, n)) ?? null;
   const topics = () => [...TOPICS, ...(chosen() ?? []).flatMap((n) => FIELDS[n].topics)];
@@ -76,9 +78,10 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
     said.push(text);
     talk.push(`COACH: ${before.slice(-3_000)}\nAUTHOR: ${text}`);
     if (AGREES.test(text)) read.push(before);
-    pictures ||= images?.length > 0;
+    attached.push(images ?? []);
+    did = [];
   }
-  const unhear = () => (talk.pop(), said.pop());
+  const unhear = () => (talk.pop(), said.pop(), attached.pop());
 
   async function record(fact) {
     state = await api("POST", `/conversations/${conversationId}/facts`, { text: "", quote: "", ...fact });
@@ -125,7 +128,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
         warned.add("who");
         throw new Error('is that one group a stranger could go and find? "We", "our team" or a department is not: ask who exactly has the problem, in which role or situation. If they did say it, note it again');
       }
-      const strange = pictures ? [] : strangeNumbers(body, [quote, ...said, ...read]);
+      const strange = pictures().length ? [] : strangeNumbers(body, [quote, ...said, ...read]);
       if (strange.length) throw new Error(`they never said ${strange.join(", ")}`);
     }
     if (id && id.length < 4) throw new Error("copy the number behind # as the status shows it, or leave it out for a new fact");
@@ -139,6 +142,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
     if (!names.length || (known.length !== names.length && names.join() !== "none")) throw new Error(`choose one or two fields:\n${fieldMenu()}`);
     if (names.length > MAX_FIELDS) throw new Error("choose at most two fields, the ones that matter most");
     await record({ kind: "field", topic: "field", text: names.join(" ") });
+    did.push(`The coach chose the field for this PRD: ${names.join(", ")}.`);
     return `${guide()}\n\n${status()}\n`;
   }
 
@@ -184,9 +188,9 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
   }
 
   async function backed(drafts, prd) {
-    const old = Object.values(prd.sections).flatMap((text) => unmarked(text ?? "")).map(plain);
+    const old = Object.values(prd.sections).flatMap((text) => unmarked(text ?? "")).flatMap((l) => [l, ...sentencesOf(l)]).map(plain);
     const lines = drafts.flatMap(({ section, markdown }) => claims(markdown).filter((l) => !old.includes(plain(l))).map((line) => ({ section, line })));
-    const all = lines.length ? await prove({ lines, material: material(prd, drafts.map((d) => d.markdown).join("\n")) }) : [];
+    const all = lines.length ? await prove({ lines, pictures: pictures(), material: material(prd, drafts.map((d) => d.markdown).join("\n")) }) : [];
     return drafts.map((draft) => {
       const { section, markdown } = draft;
       const mine = all.filter((l) => l.section === section);
@@ -206,6 +210,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
 
   /** Whose words a quote is; the person sees them beside the line. Undefined for what is none of these, such as the coach's own. */
   function origin(quote, prd) {
+    if (!plain(quote)) return undefined; // a picture carries the line
     const stands = (text) => plain(text).includes(plain(quote));
     if ([...said, ...state.facts.map((f) => f.quote)].some(stands)) return "you";
     const texts = Object.values(prd.sections).map((text) => text ?? "");
@@ -219,9 +224,9 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
     const prd = await api("GET", `/prds/${prdId}`);
     const known = new Set([...pages.keys(), ...[...said, ...Object.values(prd.sections)].flatMap((t) => linksIn(t ?? "")).map(pageOf)]);
     return honest(text, (sentences) => twice(prove)({
-      view: "chat", lines: sentences.map((line) => ({ line })),
-      material: [...(pictures ? [PICTURE] : []), material(prd, text), "# The PRD now, with its open questions", ...Object.entries(prd.sections).map(([k, v]) => `## ${k}\n${v || "(empty)"}`),
-        "# Known and not known", status(), "# What the coach did for this answer", ...(done.length ? done : ["nothing"])].join("\n"),
+      view: "chat", whole: text, pictures: pictures(), lines: sentences.map((line) => ({ line })),
+      material: [material(prd, text), "# The PRD now, with its open questions", ...Object.entries(prd.sections).map(([k, v]) => `## ${k}\n${v || "(empty)"}`),
+        "# Known and not known", status(), "# What the coach did for this answer", ...(done.length || did.length ? [...done, ...did] : ["nothing"])].join("\n"),
     }), known);
   }
 
@@ -238,9 +243,11 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
     if (!guided) throw new Error(`read this, then draft again:\n\n${guide()}`);
     const own = Object.values(prd.sections).flatMap((text) => unmarked(text ?? ""));
     const sources = [prd.title, ...own, ...said, ...read, ...state.facts.flatMap((f) => [f.text, f.quote])];
-    const { must, should } = checkDraft(section, markdown, sources, { pictures, pages, linked: Object.values(prd.sections) });
+    const { must, should } = checkDraft(section, markdown, sources, { pictures: pictures().length > 0, pages, linked: Object.values(prd.sections) });
     const gaps = topics().filter((t) => !isKnown(t) && t[2][0] === section);
-    if (markedLines(markdown) < gaps.length) {
+    const was = prd.sections[section]?.trim() ?? "";
+    // A text that stands gets no question it did not have: they asked for one change.
+    if (markedLines(markdown) < (was ? Math.min(gaps.length, markedLines(was)) : gaps.length)) {
       must.push(`These are not settled. Give each its own line, short: "OPEN QUESTION: the question (who could answer it)", or a guess marked [ASSUMPTION]:\n${list(gaps)}`);
     }
     const once = should.filter((s) => !warned.has(section + s));

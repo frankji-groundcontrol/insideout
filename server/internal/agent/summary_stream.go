@@ -79,6 +79,9 @@ func (c *Coach) handleSide(w http.ResponseWriter, r *http.Request, conversationI
 		return
 	}
 	defer release()
+	if !c.addPictures(w, r, userID, conversationID, call) { // a check looks at them too
+		return
+	}
 	sse, ok := newSSEWriter(w)
 	if !ok {
 		httpx.WriteError(w, http.StatusInternalServerError, "internal error", "", nil)

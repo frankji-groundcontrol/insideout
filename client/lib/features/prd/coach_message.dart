@@ -72,7 +72,7 @@ class CoachMessage extends StatelessWidget {
       weight: FontWeight.w400,
       height: 1.45,
     );
-    if (message.role == 'user') return SelectableText(text, style: style);
+    if (message.role == 'user') return Text(text, style: style);
     return Theme(
       data: cobaltTheme(Cobalt.dark, brightness: Brightness.dark),
       child: RichMarkdown(text, style: style),
@@ -120,10 +120,11 @@ class CoachMessage extends StatelessWidget {
               runSpacing: Cobalt.space3,
               children: [
                 for (final image in message.images)
-                  CoachPicture(
+                  // Its own node: a screen reader must not run the text into it.
+                  Semantics(
                     key: ValueKey(image.id),
-                    image: image,
-                    shelf: shelf,
+                    container: true,
+                    child: CoachPicture(image: image, shelf: shelf),
                   ),
               ],
             ),

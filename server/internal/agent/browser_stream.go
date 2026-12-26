@@ -77,12 +77,7 @@ func (c *Coach) HandleBrowserStream(w http.ResponseWriter, r *http.Request, conv
 		return
 	}
 	defer release()
-	if err := c.showPictures(r.Context(), userID, conversationID, call.msgs, call.sent); errors.Is(err, store.ErrPictureGone) {
-		httpx.WriteError(w, http.StatusBadRequest, "a picture is no longer there; attach it again", "picture_gone", nil)
-		return
-	} else if err != nil {
-		c.log.Error("load pictures", "error", err)
-		httpx.WriteError(w, http.StatusInternalServerError, "internal error", "", nil)
+	if !c.addPictures(w, r, userID, conversationID, call) {
 		return
 	}
 	runID, ok := c.browserRun(w, r, conversationID, userID, workspaceID, call)

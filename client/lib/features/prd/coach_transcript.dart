@@ -6,6 +6,7 @@ import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
+import '../../widgets/rich_markdown_selection.dart';
 import 'coach_column.dart';
 import 'coach_message.dart';
 import 'coach_pictures.dart';
@@ -73,11 +74,13 @@ class _CoachTranscriptState extends State<CoachTranscript> {
 
   Widget _row(ChatMessage message) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: Cobalt.space6),
-    child: CoachMessage(
-      message: message,
-      shelf: widget.shelf,
-      onUndo: widget.onUndoWrite == null ? null : _undo,
-      canUndo: !undoing && !widget.busy,
+    child: SelectionLines(
+      child: CoachMessage(
+        message: message,
+        shelf: widget.shelf,
+        onUndo: widget.onUndoWrite == null ? null : _undo,
+        canUndo: !undoing && !widget.busy,
+      ),
     ),
   );
 
@@ -123,7 +126,7 @@ class _CoachTranscriptState extends State<CoachTranscript> {
     final messages = widget.messages;
     final last = messages.lastIndexWhere((m) => m.role == 'user');
     final start = last < 0 ? 0 : last;
-    return CustomScrollView(
+    final list = CustomScrollView(
       // A question sent or taken back: a new view, which starts at the last one.
       key: ValueKey(messages.where((m) => m.role == 'user').length),
       center: _question,
@@ -144,5 +147,6 @@ class _CoachTranscriptState extends State<CoachTranscript> {
         ),
       ],
     );
+    return MarkdownSelection(child: list);
   }
 }
