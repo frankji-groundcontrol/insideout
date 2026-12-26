@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insideout/theme/block_menu_item.dart';
 import 'package:insideout/chrome/product_dock.dart';
 import 'package:insideout/features/prd/coach_bubble.dart';
 import 'package:insideout/features/project/roadmap_band_scaffold.dart';
@@ -104,7 +105,7 @@ void main() {
     final delete = tester.widget<Text>(find.text('Delete'));
     expect(delete.style?.color, isNotNull);
     final bottoms = [
-      for (final e in find.byType(PopupMenuItem<String>).evaluate())
+      for (final e in find.byType(BlockMenuItem<String>).evaluate())
         tester.getRect(find.byWidget(e.widget)).bottom,
     ];
     expect(
