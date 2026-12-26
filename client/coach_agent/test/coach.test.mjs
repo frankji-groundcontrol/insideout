@@ -108,6 +108,7 @@ function verdicts(body) {
   const [, material, lines] = /The material:\n(.*)\n\nThe lines, each[^\n]*\n(.*)$/s.exec(textOf(body.context.messages.find((m) => m.role === "user")));
   return [...lines.matchAll(/^(\d+)\. (.*)/gm)].map(([, n, line]) => {
     const extra = Object.entries(objections).find(([part]) => line.includes(part))?.[1] ?? "";
+    if (extra === "shown") return { line: +n, quote: "", extra: "", shown: true };
     return { line: +n, quote: extra ? "" : /AUTHOR: (.*)/.exec(material)[1], extra };
   });
 }
@@ -157,6 +158,7 @@ test("a read is asked for only after the reply it belongs to is saved, and is sh
   const images = [{ id: PAST, width: 4, height: 3 }];
   await (await start()).prompt("Did we try this?", images);
   assert.deepEqual([sent.findLast((m) => m.role === "user").images, saved[0].images], [images, images]);
+  assert.deepEqual(JSON.parse(checked[0]).at(-1).images, images, "the check looks at it as well");
   const read = calls.indexOf(`POST /conversations/c/prds/${OTHER}/read`);
   assert.equal(calls[read - 1], "POST /conversations/c/state");
   assert.deepEqual(output()[0], { type: "source", id: OTHER, title: "Old plan" });
@@ -413,6 +415,33 @@ test("a question changes no section, whatever an old note allows, and the text s
   script = [draft, { text: "ok" }];
   await coach.prompt("The goals look fine to me");
   assert.equal(prd.sections.stories, "MY STORY twice");
+});
+
+test("what a picture shows is no guess in a draft, but only where there is one", async () => {
+  const draft = "insideout draft goals <<'EOF'\nThe goals show Lee twice\nEOF";
+  objections = { "Lee twice": "shown" };
+  const coach = await start();
+  script = [GUIDE, { run: draft }, { text: "ok" }];
+  await coach.prompt("write the goals");
+  assert.equal(prd.sections.goals, "");
+  script = [{ run: draft }, { text: "ok" }];
+  await coach.prompt("write the goals from this", [{ id: PAST, width: 4, height: 3 }]);
+  assert.equal(prd.sections.goals, "The goals show Lee twice");
+  assert.deepEqual(proof, [], "a picture has no words to quote");
+});
+
+test("a change to a text that stands brings no open question of its own", async () => {
+  coaching.facts = coaching.facts.filter((f) => f.topic !== "goal").concat({ id: "u", kind: "unknown", topic: "goal", text: "", quote: "no idea" });
+  const draft = (text) => ({ run: `insideout prd goals; insideout draft goals <<'EOF'\n${text}\nEOF` });
+  const last = () => sent.findLast((m) => m.role === "toolResult").content[0].text;
+  const coach = await start();
+  script = [GUIDE, draft("Refunds in 2 days"), { text: "ok" }];
+  await coach.prompt("write the goals: Refunds in 2 days, not 3");
+  assert.match(last(), /These are not settled/);
+  prd.sections.goals = "Refunds in 3 days";
+  script = [{ run: "insideout prd goals" }, draft("Refunds in 2 days"), { text: "ok" }];
+  await coach.prompt("change the goals: Refunds in 2 days, not 3");
+  assert.equal(prd.sections.goals, "Refunds in 2 days");
 });
 
 test("a word to write now counts for that message only", async () => {

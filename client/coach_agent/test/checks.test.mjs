@@ -36,6 +36,12 @@ test("a number counts however the person put it", () => {
   assert.deepEqual(strangeNumbers("Twenty nurses, a hundred beds\n十二天内，三成员工，十分重要，万一", ["none"]), ["Twenty", "hundred", "十二", "三"]);
 });
 
+test("a paragraph is proven by sentences: only the one that nobody said is marked", () => {
+  const text = "Shops use paper. Nobody is reminded. They lose 2 a day.\n- One. Two.\n\n预约靠纸本。没人提醒。";
+  assert.deepEqual(claims(text), ["Shops use paper.", "Nobody is reminded.", "They lose 2 a day.", "- One. Two.", "预约靠纸本。", "没人提醒。"]);
+  assert.equal(markLine(markLine(text, "Nobody is reminded."), "没人提醒。"), "Shops use paper.\n[ASSUMPTION] Nobody is reminded.\nThey lose 2 a day.\n- One. Two.\n\n预约靠纸本。\n[假设] 没人提醒。");
+});
+
 test("a mark covers what follows it and the list below it, no more", () => {
   assert.equal(markedLines("- Must: a nurse can offer a shift. OPEN QUESTION: who approves?"), 1);
   assert.deepEqual(strangeNumbers("Must: 40 swaps a day. Check: try 41", []), ["40"]);

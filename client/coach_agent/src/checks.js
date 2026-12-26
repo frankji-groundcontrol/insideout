@@ -8,6 +8,8 @@ const EVERYONE = /\b(everyone|everybody|anyone|anybody|all (users|people|kinds o
 const VAGUE = /\b(fast|quick(ly)?|eas(y|ily)|simple|simply|intuitive(ly)?|seamless(ly)?|user[- ]friendly|robust|efficient(ly)?|smooth(ly)?)\b|快速|简单|易用|方便|友好|流畅|高效|直观|便捷/gi;
 // "One", "every" and 一个 count nothing, and 十分 mostly means "very".
 const MEASURE = /\d|(?!一个|十分(?!钟))[一二两三四五六七八九十百千万半]+\s*[个次天周月年分小秒成倍人份条页%％]|\b(two|three|four|five|six|seven|eight|nine|ten|half|twice|none|no longer|zero|never)\b|\bno \w+ (has|have|needs?)\b|每[次天周月年]|不再|全部|没有/i;
+/** Between two sentences, also when a quotation or bracket closes behind the first; not in `"why?" they ask`. */
+const BREAK = /(?<=[.!?][*"”')]{0,3})(?=\s+[^\s\p{Ll}])|(?<=[。！？][”"）*]{0,3})(?=\S)/u;
 const LIST = /^\s*(?:[-*+•]|\d+[.)、])\s+/;
 /** A web address, without the bracket or full stop behind it. */
 const LINK = /https?:\/\/[^\s<>()[\]"'，。；）】]+[^\s<>()[\]"'，。；）】.,;:!?]/g;
@@ -90,20 +92,37 @@ export function checkDraft(section, markdown, sources, { pictures = false, pages
 }
 
 const HEADING = /^\s*(#|\*\*[^*]+\*\*:?\s*$)/;
-/** What has to be proven: each unmarked line that states something, and each diagram as a whole. */
+/** The sentences of a line; one with an open quotation or bracket goes on with the next. */
+export const sentencesOf = (line) => line.split(BREAK).reduce(joined, []);
+function joined(done, sentence) {
+  const last = done.at(-1);
+  if (last === undefined || closed(last)) return [...done, sentence];
+  return [...done.slice(0, -1), last + sentence];
+}
+const count = (text, sign) => text.split(sign).length;
+const closed = (text) => count(text, '"') % 2 === 1 && count(text, "“") <= count(text, "”") && count(text, "(") <= count(text, ")") && count(text, "（") <= count(text, "）");
+
+/**
+ * What has to be proven: each unmarked line that states something, and each diagram as a whole. A
+ * paragraph goes by sentences: one that nobody said must not cast doubt on the person's own beside it.
+ */
 export function claims(markdown) {
   const diagrams = markdown.match(/^[ \t]*```[\s\S]*?^[ \t]*```/gm) ?? [];
   const text = diagrams.reduce((t, d) => t.replace(d, () => ""), markdown);
   return [
-    ...unmarked(text).filter((l) => !HEADING.test(l) && /[\p{L}\p{N}]/u.test(l.replace(/^\s*\d+[.)、]/, "")) && !/^.{0,40}[:：]\s*$/.test(l)),
+    ...unmarked(text).filter((l) => !HEADING.test(l) && /[\p{L}\p{N}]/u.test(l.replace(/^\s*\d+[.)、]/, "")) && !/^.{0,40}[:：]\s*$/.test(l)).flatMap((l) => (/^\s*([-*+•|>]|\d+[.)、])/.test(l) ? [l] : sentencesOf(l).map((s) => s.trim()))),
     // A diagram is marked by the line above it.
     ...diagrams.filter((d) => !MARK.test(markdown.slice(0, markdown.indexOf(d)).trimEnd().split("\n").at(-1))),
   ];
 }
 
-/** Puts a mark on `line` of the text: whatever else fails, it does not pass for the person's word. */
+/** Puts a mark on `line` of the text: whatever else fails, it does not pass for the person's word. A sentence gets a line of its own. */
 export function markLine(markdown, line) {
   const mark = /[\u4e00-\u9fff]/.test(line) ? "[假设]" : "[ASSUMPTION]";
   const marked = /^\s*```/.test(line) ? `\n${mark}\n${line}` : line.replace(/^(\s*(?:(?:[-*+•]|\d+[.)、])\s+|\|\s*|>\s*)?)/, `$1${mark} `);
-  return markdown.replace(line, () => marked);
+  const at = markdown.indexOf(line);
+  if (at < 0) return markdown;
+  const before = markdown.slice(0, at).replace(/([^\s])[ \t]*$/, "$1\n");
+  const after = markdown.slice(at + line.length).replace(/^[ \t]*(?=\S)/, "\n");
+  return before + marked + after;
 }

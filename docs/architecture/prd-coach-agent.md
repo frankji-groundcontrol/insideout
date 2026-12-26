@@ -143,12 +143,18 @@ asks, and shows what it reports.
 - **Chats can be searched.** `GET /prds/{id}/conversations?q=` returns the chats
   in which every word (at most 8) occurs in the title or in a message, with a
   piece of the text around the match. It searches this PRD's own chats only.
+- **Selecting text.** The whole chat is one `SelectionArea` (`MarkdownSelection` in
+  `coach_transcript.dart`), and the texts in it join that one. In a desktop browser each such
+  area holds a view of the page, which Flutter measures one frame later without asking
+  whether it is still there. With one for each message, a fast scroll logged an error for
+  every message it passed. `test/web/coach_transcript_scroll_web_test.dart` scrolls 400 of them.
 - **Pictures.** The page shrinks a picture to a JPEG of at most 1600 pixels a side
   and 500 KB; `POST /conversations/{id}/images` encodes it again, which removes
   the location data of a phone photo, and stores it in `agent_images`. A message
   holds up to 4, a person 50 MB, and one that is never sent goes after 24 hours.
   Only a person can upload or open one. `internal/agent/browser_images.go` adds
-  them to the model call when `INSIDEOUT_LLM_IMAGES` allows it.
+  them to the model call when `INSIDEOUT_LLM_IMAGES` allows it: to the coach's own calls and to
+  those that check its drafts and answers.
 - **Replies are drawn by our own renderer**, `lib/widgets/rich_markdown*.dart` and
   `lib/widgets/diagram/`: headings, lists, tables, code and Mermaid diagrams, on
   the `markdown` package's parser. Ready-made packages added 6.6 MB to the web
@@ -177,7 +183,8 @@ asks, and shows what it reports.
   - *Gate.* `insideout draft` refuses a section while its topics are open, until
     they are answered, the person does not know, they say to write, or they have
     sent five messages. Five messages open the gate; they are no permission. What stays open must stand in the text, marked.
-    After four refused drafts a section is left for that message: more tries only
+    A section that holds text already gets no open question it did not have: the person
+    asked for one change. After four refused drafts a section is left for that message: more tries only
     use up its steps.
   - *Sections* (`partsOf` in `src/commands.js`). One draft may hold several sections
     under their names. A line that only names the section is not stored.
@@ -195,7 +202,9 @@ asks, and shows what it reports.
     the cited web pages. It must copy the words that carry the line and name what
     they do not say; the worker looks up that the copied words exist. A line
     without them sends the draft back once. After that the worker itself puts
-    `[ASSUMPTION]` before it. When the check fails, nothing is written. The
+    `[ASSUMPTION]` before it. A paragraph goes by sentences, so that one nobody said does
+    not cast doubt on the person's own beside it. The pictures of the chat are material as
+    well: a line that they show is plain text, without a quote. When the check fails, nothing is written. The
     drafts of one command are checked together, in up to four parts at once, over
     `POST /conversations/{id}/check/api/stream` (60 calls per message, not charged).
     The agent thinks a little (`llm.WithEffort`): without thinking it is five times
@@ -211,7 +220,9 @@ asks, and shows what it reports.
     did. The worker marks a made-up fact, an unknown link or a claim of work not
     done; advice, proposals and the coach's own questions pass. A sentence is marked only when
     a second, more careful look doubts it too, and a paragraph carries one mark, at
-    its end. What the coach sees in a picture the person sent is not doubted: the second look gets what it read there. When the check fails, the
+    its end. Both looks see the chat's newest four pictures and the whole
+    answer. A true reading passes and a wrong one is marked, which a check that
+    could not see did not do. When the check fails, the
     answer says so. A half answer that was stopped is not shown.
   - *Reviewer* (`src/reviewer.js`): a second Pi agent sees only the PRD and the
     facts and answers fixed questions. It starts by itself once, when every

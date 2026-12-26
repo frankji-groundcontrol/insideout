@@ -1,7 +1,7 @@
 import { linksIn, pageOf } from "./checks.js";
 import { faults, localDay, resolver } from "./plan_checks.js";
 import { createPlanView, day } from "./plan_view.js";
-import { honest, PICTURE, twice } from "./reply.js";
+import { honest, twice } from "./reply.js";
 
 const MAX_PAGE = 30_000; // characters of a page that a claim is checked against
 const MAX_LISTS = 40_000; // and of the lists suggested before
@@ -26,7 +26,7 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
   let view = createPlanView([]);
   let project, people = [], check = { findings: [] }, lists = [], prd = null;
   const said = [], talk = [];
-  let pictures = false;
+  const attached = []; // the pictures of each of the person's messages
   const read = []; // texts of other PRDs handed over
   const pages = new Map(); // what was found and read on the web, by address
   const seen = new Map(); // when each task had last changed as the coach read it
@@ -54,7 +54,7 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
 
   /** `before` is what the coach had said last. */
   function hear(text, images, before = "") {
-    pictures ||= images?.length > 0;
+    attached.push(images ?? []);
     said.push(text);
     talk.push(`COACH: ${before.slice(-3_000)}\nPERSON: ${text}`);
   }
@@ -107,7 +107,7 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
   /** The person decides on the reasons, so nothing in them may be made up. Said once: the check may be wrong, and they see the source. */
   async function invented(summary, changes) {
     const lines = [summary, ...changes.map((c) => c.reason ?? "")].map((line) => ({ line }));
-    const bad = (await prove({ view: "plan", lines, material: material(summary) })).filter((l) => l.why);
+    const bad = (await prove({ view: "plan", pictures: attached.flat(), lines, material: material(summary) })).filter((l) => l.why);
     return unwarned(bad.map((l) => `the reason "${l.line}": nobody said ${l.why}. Give a reason that you know`));
   }
 
@@ -125,8 +125,8 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
   /** The coach's answer: what nobody can back is marked, and each task it names is a link. */
   async function reply(text, done) {
     const known = new Set([...pages.keys(), ...said.flatMap(linksIn).map(pageOf)]);
-    const facts = [...(pictures ? [PICTURE] : []), material(text), "# What the coach did for this answer", ...(done.length ? done : ["nothing"])].join("\n");
-    const checked = await honest(text, (sentences) => twice(prove)({ view: "plan", lines: sentences.map((line) => ({ line })), material: facts }), known);
+    const facts = [material(text), "# What the coach did for this answer", ...(done.length ? done : ["nothing"])].join("\n");
+    const checked = await honest(text, (sentences) => twice(prove)({ view: "plan", whole: text, pictures: attached.flat(), lines: sentences.map((line) => ({ line })), material: facts }), known);
     return view.linked(checked, projectId);
   }
 
@@ -176,7 +176,7 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
   }
 
   return {
-    load, refresh, hear, unhear: () => (talk.pop(), said.pop()), propose, reply, status, findings, decisions,
+    load, refresh, hear, unhear: () => (talk.pop(), said.pop(), attached.pop()), propose, reply, status, findings, decisions,
     /** The model has read these tasks as they are now. */
     saw: (nodes) => nodes.forEach((n) => seen.set(n.id, n.updatedAt)),
     get view() { return view; },

@@ -2,10 +2,13 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/google/uuid"
 
+	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
 	"github.com/frankji-groundcontrol/insideout/server/internal/llm"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
 )
@@ -21,6 +24,19 @@ const (
 
 // sentPictures are the pictures that belong to each message of a call, by its index.
 type sentPictures map[int][]uuid.UUID
+
+// addPictures puts the pictures into a browser's model call. On false it has answered.
+func (c *Coach) addPictures(w http.ResponseWriter, r *http.Request, userID, conversationID uuid.UUID, call *browserCall) bool {
+	err := c.showPictures(r.Context(), userID, conversationID, call.msgs, call.sent)
+	switch {
+	case errors.Is(err, store.ErrPictureGone):
+		httpx.WriteError(w, http.StatusBadRequest, "a picture is no longer there; attach it again", "picture_gone", nil)
+	case err != nil:
+		c.log.Error("load pictures", "error", err)
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error", "", nil)
+	}
+	return err == nil
+}
 
 // showPictures puts the newest pictures into msgs, and a line in place of the
 // others, or of all when the model cannot see. store.ErrPictureGone means one

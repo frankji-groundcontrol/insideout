@@ -106,3 +106,24 @@ func TestPackHistory_NamesPicturesItLeavesOut(t *testing.T) {
 		t.Fatalf("%+v", h)
 	}
 }
+
+func TestPictures_TheCheckOfAnAnswerSeesThem(t *testing.T) {
+	stub := &historyRecorder{}
+	b := newBrowserWorld(t, nil)
+	b.c = New(b.st, stub, discardLog())
+	b.c.SeesImages = true
+	b.post(piUser)
+	check := func(id uuid.UUID) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		body := fmt.Sprintf(`{"context":{"messages":[%s,%s]}}`, piSystem, piPictures("lines", id))
+		b.c.HandleCheckStream(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), b.conv, b.user)
+		return rec
+	}
+	check(b.upload(t, 1)[0])
+	if len(stub.calls) != 2 || shownAs(stub.calls[1]) != "user:lines[0]" {
+		t.Fatalf("the check got %v", stub.calls)
+	}
+	if rec := check(uuid.New()); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"picture_gone"`) {
+		t.Fatalf("a picture that does not exist: %d %s", rec.Code, rec.Body)
+	}
+}
