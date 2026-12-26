@@ -68,6 +68,9 @@ class _NodeMenu extends StatelessWidget {
     PopupMenuItem<String> item(String value, String key) =>
         PopupMenuItem(value: value, child: Text(l10n.t(key)));
     return PopupMenuButton<String>(
+      tooltip: context.watch<Appearance>().t('roadmap.menuOf', {
+        'title': node.title,
+      }),
       onSelected: (value) => _act(context, value),
       // Read items for everyone; write items only where the server's
       // authority rule (canWrite) says they would succeed.

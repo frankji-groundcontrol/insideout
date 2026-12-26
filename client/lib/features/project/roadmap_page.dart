@@ -32,6 +32,7 @@ import 'roadmap_window_layer.dart';
 import 'roadmap_prd_link.dart';
 
 part 'roadmap_page_task.dart';
+part 'roadmap_page_address.dart';
 part 'roadmap_page_views.dart';
 
 class RoadmapPage extends StatefulWidget {
@@ -167,18 +168,6 @@ class _RoadmapPageState extends State<RoadmapPage> {
     setState(() => _view = view);
     _leave();
     _address();
-  }
-
-  /// Puts the view in the address, so a reload or a copied link keeps it. It
-  /// takes the place of the last one: Back leaves the page.
-  void _address() {
-    final router = mounted ? GoRouter.maybeOf(context) : null;
-    if (router == null || widget.embedded) return;
-    final at = GoRouterState.of(context).uri;
-    final to = at.replace(
-      queryParameters: {...at.queryParametersAll, 'view': _view.name},
-    );
-    Router.neglect(context, () => router.replace<void>('$to'));
   }
 
   @override

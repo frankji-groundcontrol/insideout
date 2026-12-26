@@ -71,7 +71,12 @@ void main() {
       final updated = _ago(const Duration(days: 3));
       await _pump(tester, _desk(_prd(updated)), locale);
 
-      expect(find.text('v4 · ${t('time.daysAgo', {'n': 3})}'), findsOneWidget);
+      expect(
+        find.text(
+          '${t('prd.revisionN', {'n': 4})} · ${t('time.daysAgo', {'n': 3})}',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining(updated), findsNothing);
     });
 
@@ -79,7 +84,10 @@ void main() {
         'ISO string ($locale)', (tester) async {
       await _pump(tester, _desk(_prd(_old)), locale);
 
-      expect(find.text('v4 · 2026-01-02'), findsOneWidget);
+      expect(
+        find.text('${t('prd.revisionN', {'n': 4})} · 2026-01-02'),
+        findsOneWidget,
+      );
       expect(find.textContaining(_old), findsNothing);
     });
 

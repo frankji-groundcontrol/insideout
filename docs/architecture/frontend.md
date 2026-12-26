@@ -96,7 +96,7 @@ client/lib/
                       revisions, export)
   coach_agent/        the line to the coach agent's Web Worker (its source is
                       client/coach_agent/); a stub where no worker can run
-  l10n/               zh-CN + en-US; en.dart and zh.dart spread four namespace
+  l10n/               zh-CN + en-US; en.dart and zh.dart spread the namespace
                       files each (shell, workspace, account, prd)
 ```
 

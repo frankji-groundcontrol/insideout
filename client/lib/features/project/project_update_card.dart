@@ -89,6 +89,7 @@ class ProjectUpdateCard extends StatelessWidget {
         decision ??
         (mayChange && !_readOnly.contains(u.kind)
             ? PopupMenuButton<String>(
+                tooltip: t('common.moreActions'),
                 onSelected: (value) =>
                     value == 'edit' ? _edit(context) : _remove(context),
                 itemBuilder: (_) => [

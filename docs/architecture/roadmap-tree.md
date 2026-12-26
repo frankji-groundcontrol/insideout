@@ -156,7 +156,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `GET`, `POST /api/v1/roadmap/{nid}/evidence` | Read evidence, add an observation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/roadmap/{nid}/validate` | Human validation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only; `?locale=` is its language, else that of the caller's coach chats) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
-| `POST /api/v1/roadmap/{nid}/expand` and `/confirm` | Break a node down; `locale` in the draft request sets its language, else the PRD chat's, else the task's own text | `server/internal/api/roadmap_ai.go` |
+| `POST /api/v1/roadmap/{nid}/expand` and `/confirm` | Break a node down; `locale` in the draft request sets its language, else the PRD chat's, else the task's own text | `server/internal/api/roadmap_expand.go` |
 | `GET /api/v1/agent/context` | Agent briefing; with no focus it opens on what the caller is in charge of (see Agent context focus below) | `server/internal/api/agent_routes.go`, `server/internal/api/agent_context_charge.go` |
 
 Every node view carries `dependsOn` (see Dependencies below), `canWrite`, the

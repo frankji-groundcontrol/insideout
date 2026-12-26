@@ -44,7 +44,7 @@ void main() {
   );
 
   testWidgets(
-    'version and commit render disabled while the versions route is on screen',
+    'on the versions route commit is disabled and version leads back',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1400, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -56,23 +56,21 @@ void main() {
         initialLocation: '/prd/prd-1/versions',
       );
 
-      // Their destination is already on screen, so a tap could only be a
-      // dead one: both items render disabled instead of enabled-but-inert.
-      expect(
-        find.descendant(of: disabledButtons(), matching: find.text('Version')),
-        findsOneWidget,
-      );
+      // The commits are already on screen, so that step is disabled.
       expect(
         find.descendant(of: disabledButtons(), matching: find.text('Commit')),
         findsOneWidget,
       );
-
-      // A disabled tap stays put without crashing...
-      await tester.tap(find.text('Version'));
+      await tester.tap(find.text('Commit'));
       await tester.pumpAndSettle();
       expect(find.text('Commit prd-1'), findsOneWidget);
 
-      // ...while a step whose destination is elsewhere still navigates.
+      // Version leads back to the working text.
+      await tester.tap(find.text('Version'));
+      await tester.pumpAndSettle();
+      expect(find.text('Version prd-1'), findsOneWidget);
+
+      // A step whose destination is elsewhere still navigates.
       await tester.tap(find.text('Roadmap'));
       await tester.pumpAndSettle();
       expect(find.text('Roadmap proj-1'), findsOneWidget);

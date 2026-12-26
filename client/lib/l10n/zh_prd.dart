@@ -161,7 +161,7 @@ const zhPrd = <String, String>{
   'prd.unsaved': '有未保存的修改',
   'prd.saving': '保存中…',
   'prd.saved': '已保存',
-  'prd.snapshotSaved': '版本已保存',
+  'prd.snapshotSaved': '修订已保存',
   'prd.titleName': '标题',
   'prd.held.changed': '未保存：“{section}”在此期间被修改了。请选择保留哪个版本。',
   'prd.held.noTitle': '未保存：请给这份 PRD 起个标题。',

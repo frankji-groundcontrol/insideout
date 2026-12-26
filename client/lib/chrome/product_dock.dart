@@ -201,13 +201,15 @@ class ProductDock extends StatelessWidget {
             : null,
         pulse: workspace != null && location == '/workspace/$workspace/ideas',
       ),
-      // Version rides to the versions route; from the PRD desk the old
-      // /prd/<id> target was a self-navigation dead click. On the versions
-      // route itself there is nowhere further to go: both render disabled.
+      // Both ride to the versions route; from there Version leads back to the
+      // working text, and Commit is where the person already is.
       DockItem.version || DockItem.commit => (
-        path: prd != null && location != '/prd/$prd/versions'
-            ? '/prd/$prd/versions'
-            : null,
+        path: switch (prd) {
+          null => null,
+          final id when location != '/prd/$id/versions' => '/prd/$id/versions',
+          final id when item == DockItem.version => '/prd/$id',
+          _ => null,
+        },
         pulse: false,
       ),
       DockItem.roadmap => (

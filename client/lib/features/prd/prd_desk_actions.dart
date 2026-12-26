@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../session/appearance.dart';
 import '../../theme/block_button.dart';
+import '../../theme/block_focus.dart';
 import '../../theme/cobalt.dart';
 
 class DeskActions extends StatelessWidget {
@@ -66,16 +67,22 @@ class DeskActions extends StatelessWidget {
         // from the theme's popupMenuTheme; only the trigger face is local.
         PopupMenuButton<String>(
           tooltip: l10n.t('common.moreActions'),
-          child: Container(
-            padding: const EdgeInsets.all(Cobalt.space2),
-            decoration: BoxDecoration(
-              color: palette.surfaceRaised,
-              border: Border.all(
-                color: palette.strokeSubtle,
-                width: Cobalt.borderContainer,
+          child: MenuFocusRing(
+            child: Container(
+              padding: const EdgeInsets.all(Cobalt.space2),
+              decoration: BoxDecoration(
+                color: palette.surfaceRaised,
+                border: Border.all(
+                  color: palette.strokeSubtle,
+                  width: Cobalt.borderContainer,
+                ),
+              ),
+              child: Icon(
+                Icons.more_vert,
+                size: 16,
+                color: palette.fgSecondary,
               ),
             ),
-            child: Icon(Icons.more_vert, size: 16, color: palette.fgSecondary),
           ),
           onSelected: (value) {
             switch (value) {

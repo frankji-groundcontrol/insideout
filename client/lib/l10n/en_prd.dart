@@ -182,7 +182,7 @@ const enPrd = <String, String>{
   'prd.unsaved': 'Unsaved changes',
   'prd.saving': 'Saving…',
   'prd.saved': 'Saved',
-  'prd.snapshotSaved': 'Version saved',
+  'prd.snapshotSaved': 'Revision saved',
   'prd.titleName': 'Title',
   'prd.held.changed':
       'Not saved: “{section}” was changed meanwhile. Choose which text to keep.',

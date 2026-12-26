@@ -39,7 +39,7 @@ void main() {
 
   Future<void> snapshot(WidgetTester tester) async {
     await tapTip(tester, 'More');
-    await tap(tester, 'Save a version snapshot');
+    await tap(tester, 'Save a revision');
   }
 
   for (final size in const [Size(1400, 900), Size(420, 800)]) {
@@ -105,7 +105,7 @@ void main() {
     expect(find.text('v2'), findsOneWidget, reason: 'the note is kept');
     api.fails.clear();
     await tap(tester, 'Save');
-    expect(find.text('Version saved'), findsOneWidget);
+    expect(find.text('Revision saved'), findsOneWidget);
     expect(api.calls.last, 'getPrd', reason: 'the page shows the new version');
   });
 

@@ -226,7 +226,7 @@ class PrdDeskColumn extends StatelessWidget {
           ],
           Expanded(
             child: Text(
-              'v${prd?.currentRevision ?? 0} · ${timeAgo(prd?.updatedAt ?? '', l10n.t)}',
+              '${l10n.t('prd.revisionN', {'n': prd?.currentRevision ?? 0})} · ${timeAgo(prd?.updatedAt ?? '', l10n.t)}',
               style: text.bodySmall,
             ),
           ),
