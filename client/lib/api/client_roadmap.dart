@@ -252,6 +252,17 @@ mixin _RoadmapVerbs on _ApiCore {
     );
   }
 
+  /// What goes with a node when it is deleted, for the question before it.
+  Future<RoadmapBranch> roadmapBranch(String nodeId) async => _parse(
+    await _exec(req.getRoadmapBranch(nodeId)),
+    (d) => branchCounts(
+      live: d['liveCount'] as int?,
+      evidence: d['evidenceCount'] as int?,
+      done: d['doneCount'] as int?,
+      validated: d['validatedCount'] as int?,
+    ),
+  );
+
   Future<void> deleteRoadmapNode(String nodeId, {bool force = false}) async {
     await _parse(
       await _exec(req.deleteRoadmapNode(nodeId, force: force)),

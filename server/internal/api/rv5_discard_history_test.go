@@ -33,7 +33,7 @@ func discardNotes(t *testing.T, w *routeWorld, projectID uuid.UUID, what string)
 func TestDeletingASubtreeWithHistoryNeedsForce(t *testing.T) {
 	w := newTreeWorld(t)
 	ctx := context.Background()
-	if err := w.st.AddRoadmapEvidence(ctx, w.owner.ID, w.card.ID, "commit", "abc1234 card", ""); err != nil {
+	if err := w.st.AddRoadmapEvidence(ctx, w.owner.ID, w.card.ID, "commit", "abc1234 card", "", nil); err != nil {
 		t.Fatalf("evidence: %v", err)
 	}
 	status, body := w.call(w.owner, "DELETE", nodePath(w.payments.ID), "")
@@ -57,6 +57,25 @@ func TestDeletingASubtreeWithHistoryNeedsForce(t *testing.T) {
 	}
 }
 
+// The web asks one question before a delete; this read is what it names.
+func TestTheBranchSaysWhatADeleteWouldTake(t *testing.T) {
+	w := newTreeWorld(t)
+	ctx := context.Background()
+	if err := w.st.AddRoadmapEvidence(ctx, w.owner.ID, w.card.ID, "commit", "abc1234 card", "", nil); err != nil {
+		t.Fatalf("evidence: %v", err)
+	}
+	w.must(t, w.owner, "PATCH", nodePath(w.card.ID), `{"status":"done"}`, http.StatusOK)
+	path := nodePath(w.payments.ID) + "/branch"
+	got := decodeAs[replaceConflictView](t, w.must(t, w.owner, "GET", path, "", http.StatusOK))
+	if got.LiveCount == nil || *got.LiveCount != 2 || *got.EvidenceCount != 1 || *got.DoneCount != 1 || *got.ValidatedCount != 0 {
+		t.Errorf("branch = %+v, want 2 nodes, 1 evidence and 1 done", got)
+	}
+	// Payments is the member's own: they delete below it, never the node.
+	w.must(t, w.member, "GET", path, "", http.StatusForbidden)
+	w.must(t, w.member, "GET", nodePath(w.card.ID)+"/branch", "", http.StatusOK)
+	w.must(t, w.outsider, "GET", path, "", http.StatusNotFound)
+}
+
 func TestAForcedRebuildLeavesANote(t *testing.T) {
 	w := newBuildWorld(t)
 	ctx := context.Background()
@@ -69,7 +88,7 @@ func TestAForcedRebuildLeavesANote(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	if err := w.st.AddRoadmapEvidence(ctx, w.owner.ID, nodes[len(nodes)-1].ID, "commit", "abc1234 first", ""); err != nil {
+	if err := w.st.AddRoadmapEvidence(ctx, w.owner.ID, nodes[len(nodes)-1].ID, "commit", "abc1234 first", "", nil); err != nil {
 		t.Fatalf("evidence: %v", err)
 	}
 	w.must(t, w.owner, "POST", buildPath(prdID)+"/confirm", `{"expectedCount":3,"force":true,"tree":`+tree+`}`, http.StatusCreated)

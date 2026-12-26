@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/client.dart';
+import '../../api/errors.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/loop_focus.dart';
@@ -11,6 +12,7 @@ import '../../session/session.dart';
 import '../../theme/block_state.dart';
 import '../access/ask_access.dart';
 import '../access/page_access_dialog.dart';
+import '../access/still_open.dart';
 import 'coach_conversation.dart';
 import 'coach_draft.dart';
 import 'coach_history.dart';
@@ -18,6 +20,7 @@ import 'coach_panel.dart';
 import 'coach_side.dart';
 import 'coach_unanswered.dart';
 import 'coach_window.dart';
+import 'prd_closed.dart';
 import 'prd_desk.dart';
 import 'prd_life.dart';
 import 'prd_save_bar.dart';
@@ -37,7 +40,11 @@ class PrdPage extends StatefulWidget {
 }
 
 class _PrdPageState extends State<PrdPage>
-    with CoachConversation<PrdPage>, PrdWrites<PrdPage>, PrdLife<PrdPage> {
+    with
+        CoachConversation<PrdPage>,
+        PrdWrites<PrdPage>,
+        PrdLife<PrdPage>,
+        StillOpen<PrdPage> {
   @override
   String get prdId => widget.id;
 
@@ -122,6 +129,22 @@ class _PrdPageState extends State<PrdPage>
     }
   }
 
+  @override
+  bool get isOpen => prd != null;
+
+  @override
+  Future<bool> stillOpen(ApiClient api) async {
+    await api.getPrd(widget.id);
+    return true;
+  }
+
+  /// The text boxes keep what was typed; [PrdClosed] shows it.
+  @override
+  void onClosed(ApiException? e) => setState(() {
+    error = e;
+    prd = null;
+  });
+
   // Fails open: with the role unknown the page keeps offering every legal
   // move, and the server still answers 403 where it must.
   Future<void> _loadRole(ApiClient api, Prd prd) async {
@@ -202,11 +225,14 @@ class _PrdPageState extends State<PrdPage>
     final desk = loading
         ? const BlockLoading()
         : error != null && prd == null
-        ? pageGate(
-            AsyncSnapshot<Object?>.withError(ConnectionState.done, error!),
-            _load,
-            kind: PageKind.prd,
-            id: widget.id,
+        ? PrdClosed(
+            editors: editors,
+            gate: pageGate(
+              AsyncSnapshot<Object?>.withError(ConnectionState.done, error!),
+              _load,
+              kind: PageKind.prd,
+              id: widget.id,
+            ),
           )
         : Stack(
             children: [

@@ -137,6 +137,7 @@ var agentRoutePolicy = map[string]agentAccess{
 	"DELETE /api/v1/prds/{id}":                        humanOnly,
 	"GET /api/v1/prds/{id}/contents":                  humanOnly, // the question before that delete
 	"DELETE /api/v1/roadmap/{nid}":                    humanOnly,
+	"GET /api/v1/roadmap/{nid}/branch":                humanOnly, // asked before that delete
 	"DELETE /api/v1/updates/{uid}":                    humanOnly,
 	"DELETE /api/v1/workspaces/{id}":                  humanOnly,
 	"DELETE /api/v1/workspaces/{id}/members/{userId}": humanOnly,

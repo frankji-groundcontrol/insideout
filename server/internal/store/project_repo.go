@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -107,8 +108,15 @@ func (s *Store) ProjectRepoSync(ctx context.Context, actorID, projectID uuid.UUI
 	return repoURL, lastSHA, err
 }
 
+// SyncedCommit is one commit as the timeline records it: its line, and when it
+// was made (nil when GitHub did not say).
+type SyncedCommit struct {
+	Content     string
+	CommittedAt *time.Time
+}
+
 // SyncRepoCommits appends synced GitHub commits to a project's progress
-// timeline AND advances the sync cursor in ONE transaction. contents are
+// timeline AND advances the sync cursor in ONE transaction. commits are
 // inserted in the order given (caller orders them oldest-first so the
 // timeline reads chronologically); newestSHA becomes the new cursor.
 //
@@ -120,8 +128,8 @@ func (s *Store) ProjectRepoSync(ctx context.Context, actorID, projectID uuid.UUI
 // plus the cursor land, or nothing does, so a re-sync after a failure retries
 // cleanly. The owner/admin check (requirePlanWriter) matches what
 // ProjectRepoSync already enforced on the read side of the sync.
-func (s *Store) SyncRepoCommits(ctx context.Context, actorID, projectID uuid.UUID, contents []string, newestSHA string) (int, error) {
-	if len(contents) == 0 {
+func (s *Store) SyncRepoCommits(ctx context.Context, actorID, projectID uuid.UUID, commits []SyncedCommit, newestSHA string) (int, error) {
+	if len(commits) == 0 {
 		return 0, nil // nothing new: leave the cursor exactly where it is
 	}
 	added := 0
@@ -129,11 +137,11 @@ func (s *Store) SyncRepoCommits(ctx context.Context, actorID, projectID uuid.UUI
 		if err := requirePlanWriter(ctx, tx, projectID, actorID); err != nil {
 			return err
 		}
-		for _, content := range contents {
+		for _, c := range commits {
 			if _, err := tx.Exec(ctx, `
-				INSERT INTO insideout.project_updates (project_id, author_id, kind, content)
-				VALUES ($1, $2, 'progress', $3)`,
-				projectID, actorID, content,
+				INSERT INTO insideout.project_updates (project_id, author_id, kind, content, committed_at)
+				VALUES ($1, $2, 'progress', $3, $4)`,
+				projectID, actorID, c.Content, c.CommittedAt,
 			); err != nil {
 				return err
 			}
@@ -146,7 +154,7 @@ func (s *Store) SyncRepoCommits(ctx context.Context, actorID, projectID uuid.UUI
 		); err != nil {
 			return err
 		}
-		added = len(contents)
+		added = len(commits)
 		return nil
 	})
 	if err != nil {

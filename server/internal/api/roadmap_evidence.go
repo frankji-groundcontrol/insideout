@@ -17,6 +17,8 @@ type evidenceView struct {
 	// ObservedAt is the date a person saw a validation observation, as it
 	// was entered (YYYY-MM-DD); omitted on the machine-appended kinds.
 	ObservedAt *string `json:"observedAt,omitempty"`
+	// CommittedAt: when the commit was made (omitted when not known).
+	CommittedAt *string `json:"committedAt,omitempty"`
 }
 
 // handleListEvidence returns a node's delivery evidence, newest first, and
@@ -36,7 +38,7 @@ func (s *Server) handleListEvidence(w http.ResponseWriter, r *http.Request) {
 	for i, e := range rows {
 		views[i] = evidenceView{
 			ID: e.ID.String(), NodeID: e.NodeID.String(), Kind: e.Kind, Detail: e.Detail,
-			SourceURL: e.SourceURL, CreatedAt: e.CreatedAt.Format(timeLayout),
+			SourceURL: e.SourceURL, CreatedAt: e.CreatedAt.Format(timeLayout), CommittedAt: rfc3339(e.CommittedAt),
 		}
 		if e.ObservedAt != nil {
 			d := e.ObservedAt.Format("2006-01-02")

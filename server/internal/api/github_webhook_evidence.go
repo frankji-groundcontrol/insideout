@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // webhookEvent is the subset of GitHub delivery payloads the evidence
@@ -18,6 +19,8 @@ type webhookEvent struct {
 		Removed  []string `json:"removed"`
 		SHA      string   `json:"id"`
 		Message  string   `json:"message"`
+		// A string, so that a date nobody can read costs the date only.
+		Timestamp string `json:"timestamp"`
 	} `json:"commits"`
 	PullRequest struct {
 		Head struct {
@@ -50,6 +53,7 @@ type guideEvidence struct {
 	source string
 	labels []string
 	paths  []string
+	at     *time.Time // when the commit was made; nil when it is not one
 }
 
 // planGuideEvidence maps one event payload to the evidence it appends.
@@ -78,6 +82,9 @@ func planGuideEvidence(event string, ev *webhookEvent, repoName string) (guideEv
 			}
 			p.detail = fmt.Sprintf("push %s: %s", sha, firstLine(c.Message))
 			p.source = fmt.Sprintf("https://github.com/%s/commit/%s", repoName, c.SHA)
+			if at, err := time.Parse(time.RFC3339, c.Timestamp); err == nil {
+				p.at = &at
+			}
 		} else {
 			p.detail = "push to " + p.branch
 		}

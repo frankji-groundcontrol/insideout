@@ -77,6 +77,8 @@ void main() {
     expect(move.method, 'POST');
     expect(move.path, '/roadmap/n1/move');
     expect(move.body, {'parentId': null, 'position': 2});
+    expect(getRoadmapBranch('n1').method, 'GET');
+    expect(getRoadmapBranch('n1').path, '/roadmap/n1/branch');
     expect(deleteRoadmapNode('n1').method, 'DELETE');
     expect(deleteRoadmapNode('n1').path, '/roadmap/n1');
     expect(deleteRoadmapNode('n1', force: true).path, '/roadmap/n1?force=true');

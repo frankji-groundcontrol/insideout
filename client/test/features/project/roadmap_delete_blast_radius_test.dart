@@ -57,6 +57,10 @@ class _Api extends ApiClient {
   Future<List<RoadmapNode>> listRoadmap(String projectId) async => _tree;
 
   @override
+  Future<RoadmapBranch> roadmapBranch(String nodeId) async =>
+      branchCounts(live: const {'Root': 3, 'Child': 2}[nodeId] ?? 1);
+
+  @override
   Future<RoadmapProgress> roadmapProgress(String projectId) async =>
       RoadmapProgress.fromJson({
         'now': [],

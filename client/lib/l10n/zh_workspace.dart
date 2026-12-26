@@ -132,6 +132,7 @@ const zhWorkspace = <String, String>{
   'github.removed': '仓库已移除',
   'github.syncFailed': '同步失败 — {error}',
   'github.syncedBy': '由 {name} 同步',
+  'github.committed': '提交于 {when}',
   'github.guideFailed': '未能获取 insideout.yaml：{error}',
   'idea.titlePlaceholder': '想法标题',
   'idea.contentPlaceholder': '用一两句话描述这个想法...',

@@ -63,6 +63,10 @@ const enRoadmap = <String, String>{
       'Delete “{title}” and its {n} sub-tasks? You cannot undo this.',
   'roadmap.deleteConfirmWith':
       'Delete “{title}” and its {what}? You cannot undo this.',
+  'roadmap.deleteConfirmOneWith':
+      'Delete “{title}” and its sub-task? That includes {what}. You cannot undo this.',
+  'roadmap.deleteConfirmManyWith':
+      'Delete “{title}” and its {n} sub-tasks? That includes {what}. You cannot undo this.',
   'roadmap.finishedCount': '{n} finished tasks',
   'roadmap.finishedCountOne': '1 finished task',
   'roadmap.moveFailed': 'Not moved — {error}',
@@ -112,10 +116,6 @@ const enRoadmap = <String, String>{
   'roadmap.window.close': 'Close window',
   'roadmap.rollupShort': '{done} of {leaves} done',
   'roadmap.ownerVia': '{name} (via {via})',
-  'roadmap.deleteHistoryTitle': 'This branch has recorded work',
-  'roadmap.deleteHistoryConfirm':
-      'Deleting “{title}” also removes {what}. You cannot undo this.',
-  'roadmap.deleteHistoryAction': 'Delete anyway',
   'roadmap.prdLink': 'PRD section…',
   'roadmap.prdLinkHint':
       'Pick the part of a PRD this task comes from. If a later version changes that text, the task says so.',

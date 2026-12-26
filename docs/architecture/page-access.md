@@ -67,6 +67,13 @@ writes.
 - **Pages**: one dialog for the three kinds (`client/lib/features/access/`). The client shows
   a control by `access`; the server decides again on every write.
 
+- **A page that is open** when access ends, or the page is deleted, shows the closed page
+  within half a minute, or when its tab gets the focus back. The roadmap learns it from its
+  live stream. The project and PRD pages read themselves again every 30 seconds, never in a
+  hidden tab (`client/lib/features/access/still_open.dart`): a stream in each tab would use
+  up the browser's few connections. PRD text that was not saved stays on the closed page, to
+  be copied (`client/lib/features/prd/prd_closed.dart`).
+
 Project, PRD and task views carry `access` (`none`, `view`, `edit`, `manage`) and
 `restricted`.
 

@@ -201,7 +201,7 @@ func TestAnAgentTokenCannotWriteTheCompletionOverride(t *testing.T) {
 	requireScopeRefusal(t, "agent completion reason", status, body)
 
 	// With evidence the agent may still move the node to done.
-	if err := w.st.AddRoadmapEvidence(ctx, w.owner.ID, node.ID, "commit", "abc1234 shipped it", ""); err != nil {
+	if err := w.st.AddRoadmapEvidence(ctx, w.owner.ID, node.ID, "commit", "abc1234 shipped it", "", nil); err != nil {
 		t.Fatalf("add evidence: %v", err)
 	}
 	w.must(t, agentOwner, "PATCH", path, `{"status":"done"}`, http.StatusOK)

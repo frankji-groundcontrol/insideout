@@ -56,6 +56,10 @@ ApiCall moveRoadmapNode(
   });
 }
 
+/// What deleting a node would take along (the counts of the 409 below).
+ApiCall getRoadmapBranch(String nodeId) =>
+    ApiCall('GET', '/roadmap/$nodeId/branch');
+
 /// Deletes a node and its subtree. A subtree with evidence or done or
 /// validated nodes answers 409 `roadmap_delete_has_history` with the counts;
 /// [force] accepts that loss.
