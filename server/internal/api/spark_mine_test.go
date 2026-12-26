@@ -155,3 +155,28 @@ func TestProgressNextRanksReadyWorkBeforeWaitingWork(t *testing.T) {
 		t.Errorf("waitsOn: %+v", p.Next)
 	}
 }
+
+// Late work counts on the root it is under, started or not, until finished.
+func TestMineCountsLateWorkThatNobodyStarted(t *testing.T) {
+	w := newTreeWorld(t)
+	late := func() int {
+		type root struct {
+			Late int `json:"late"`
+		}
+		n := 0
+		for _, r := range decodeAs[[]root](t, w.must(t, w.member, "GET", "/api/v1/roadmap/mine", "", http.StatusOK)) {
+			n += r.Late
+		}
+		return n
+	}
+	before := late()
+	path := "/api/v1/roadmap/" + w.card.ID.String()
+	w.must(t, w.owner, "PATCH", path, `{"deadline":"2020-01-02"}`, http.StatusOK)
+	if got := late(); got != before+1 {
+		t.Fatalf("late = %d after Card was due long ago, want %d", got, before+1)
+	}
+	w.must(t, w.owner, "PATCH", path, `{"deadline":"2999-01-02","deadlineReason":"Moved"}`, http.StatusOK)
+	if got := late(); got != before {
+		t.Fatalf("late = %d with a date to come, want %d", got, before)
+	}
+}

@@ -86,6 +86,31 @@ func TestAnUrgentRequestFollowsItsTask(t *testing.T) {
 	wantErr(t, "a finished task", err, ErrUrgentFinished)
 }
 
+// A task moved under another one, or a project with a new owner, takes its
+// open requests along.
+func TestAnUrgentRequestFollowsAMoveAndANewProjectOwner(t *testing.T) {
+	w := newDelegateWorld(t)
+	st, ctx := w.st, context.Background()
+	if err := st.ReadQuietNotices(ctx, w.member.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AskUrgently(ctx, w.other.ID, w.card.ID, "The launch waits"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.MoveRoadmapNode(ctx, w.owner.ID, w.card.ID, &w.shipping.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	wantInbox(t, st, w.member, "out of their tree", "assigned Payments read")
+	wantInbox(t, st, w.owner, "in charge of Shipping", "urgent Card")
+
+	f := ProjectUpdateFields{Title: w.project.Title, Status: w.project.Status, OwnerID: &w.member.ID}
+	if _, err := st.UpdateProject(ctx, w.owner.ID, w.project.ID, f); err != nil {
+		t.Fatal(err)
+	}
+	wantInbox(t, st, w.owner, "the project's owner before")
+	wantInbox(t, st, w.member, "its owner now", "urgent Card", "assigned Payments read")
+}
+
 func TestUrgentRequestsAreFewAndForThoseWhoSeeTheTask(t *testing.T) {
 	w := newDelegateWorld(t)
 	st, ctx, o := w.st, context.Background(), w.other

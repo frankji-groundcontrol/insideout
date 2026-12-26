@@ -226,12 +226,16 @@ chats about a project at `/projects/{pid}/conversations`. The routes that belong
   when a second, more careful look doubts it too.
 - **Page** (`client/lib/features/project/plan_coach.dart`): the bubble over the roadmap, with a mark
   when a list waits or PRD text has changed. `plan_card.dart` stands above the composer: the newest
-  undecided list, an undo for the one just accepted, and what the check found.
+  three undecided lists and how many are older, an undo for the one accepted last (for a week),
+  and what the check found.
   `plan_changes_dialog.dart` shows one tick per change; an added task and what hangs from it are
   ticked together. A task named in an answer opens over the page (`MarkdownPaths`).
 - **After a PRD commit** that changed something, the versions page offers `?ask=commit`: the coach
   opens in a new chat with the question asked. The address loses it at once, so a reload does not
   ask again.
+- **On My Work** (`client/lib/features/my_work/my_work_coach.dart`) it is the same coach on the
+  project of the open task, or the only one, or the one the person picks. It is told which tasks
+  they are in charge of (`mine`), so "my tasks" means those. The chats are the project's own.
 - **Phone apps** run no agent, but show the lists and the check.
 
 ## Stage state machine

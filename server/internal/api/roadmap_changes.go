@@ -53,6 +53,7 @@ type changeListView struct {
 	Summary   string       `json:"summary"`
 	State     string       `json:"state"` // open, accepted, rejected or undone
 	CreatedAt string       `json:"createdAt"`
+	DecidedAt *string      `json:"decidedAt"`
 	Changes   []changeView `json:"changes"`
 	// Titles names the tasks the changes are about, by id.
 	Titles map[string]string `json:"titles"`
@@ -62,7 +63,7 @@ type changeListView struct {
 
 func changeListResponse(l store.RoadmapChangeList) changeListView {
 	v := changeListView{ID: l.ID.String(), ProjectID: l.ProjectID.String(), Summary: l.Summary, State: "open",
-		CreatedAt: l.CreatedAt.UTC().Format(time.RFC3339), Changes: make([]changeView, len(l.Changes)), Titles: l.Titles, People: l.People}
+		CreatedAt: l.CreatedAt.UTC().Format(time.RFC3339), DecidedAt: rfc3339(l.DecidedAt), Changes: make([]changeView, len(l.Changes)), Titles: l.Titles, People: l.People}
 	for i, c := range l.Changes {
 		v.Changes[i] = changeView{RoadmapChange: c.RoadmapChange, Made: idString(c.Made)}
 		if l.DecidedAt != nil {

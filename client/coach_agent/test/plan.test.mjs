@@ -56,6 +56,20 @@ test("the model is told what the server found and what the person decided", () =
   for (const part of ["Saturday, 2026-12-26", "#aaaa0001 Checkout and what is below it", "1 late:", "ask Kim", "accepted, except: add Gift wrap", '"Shop PRD", approved']) assert.ok(status.includes(part), part);
 });
 
+test("someone who may only view is told what they can change all the same", async () => {
+  const viewer = async (method, path) => path === "/projects/p" ? { ...(await api(method, path)), access: "view" } : api(method, path);
+  nodes[1].canWrite = true;
+  const theirs = createPlanHarness({ api: viewer, projectId: "p", conversationId: "c" });
+  await theirs.load();
+  assert.match(theirs.status(NOW), /can view it\. They can change only: #aaaa0002 Pay\. Suggest no change to the rest\./);
+});
+
+test("on My Work the model is told which tasks are the person's own", async () => {
+  const mine = createPlanHarness({ api, projectId: "p", mine: [id("aaaa0001"), id("bbbb0001"), id("eeee0001")], conversationId: "c" });
+  await mine.load();
+  assert.match(mine.status(NOW), /their own work\. "My tasks" means exactly these and their sub-tasks: #aaaa0001 Checkout \(sub-tasks: 1\), #bbbb0001 Ship \(sub-tasks: 0\)\./);
+});
+
 test("a list goes out with whole ids and people, tied to the chat", async () => {
   readAll();
   assert.equal(await propose(add({ ref: "r", parentId: "#aaaa0001", ownerId: "lee" }), { action: "wait", taskId: "#aaaa0002", onId: "r", reason: "Order", source: { kind: "task", taskId: "#bbbb" } }), 2);

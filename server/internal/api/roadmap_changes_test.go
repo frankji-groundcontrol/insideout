@@ -104,7 +104,7 @@ func TestAListOfChangesLandsWholeAndComesBack(t *testing.T) {
 	if got := w.plan(t); !slices.Equal(got, want) {
 		t.Fatalf("the plan is\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if done.State != "accepted" || *done.Changes[5].Accepted || done.Changes[0].Made == nil {
+	if done.State != "accepted" || done.DecidedAt == nil || *done.Changes[5].Accepted || done.Changes[0].Made == nil {
 		t.Errorf("the decided list reads %+v", done)
 	}
 	w.must(t, w.owner, "POST", path+"/decision", `{"accept":[5]}`, http.StatusConflict)

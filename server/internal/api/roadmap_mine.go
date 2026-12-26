@@ -21,8 +21,10 @@ type myRoadmapRootView struct {
 	ProjectName string                     `json:"projectName"`
 	Ancestors   []nodeRefView              `json:"ancestors"`
 	Now         []roadmaptime.ProgressItem `json:"now"`
-	WaitsOn     []nodeLinkView             `json:"waitsOn"`
-	Blocking    []nodeLinkView             `json:"blocking"`
+	// Late counts the unfinished work below it, itself included, past its date.
+	Late     int            `json:"late"`
+	WaitsOn  []nodeLinkView `json:"waitsOn"`
+	Blocking []nodeLinkView `json:"blocking"`
 }
 
 // nodeLinkView is a node across a dependency from the root.
@@ -55,12 +57,18 @@ func linkViews(links []store.RoadmapLink) []nodeLinkView {
 func myRoadmapResponse(roots []store.MyRoadmapRoot, now time.Time) []myRoadmapRootView {
 	out := make([]myRoadmapRootView, len(roots))
 	for i, root := range roots {
+		here := now.In(roadmaptime.Zone(root.Node.Zone))
 		out[i] = myRoadmapRootView{
 			Node: roadmapNodeResponse(root.Node, now), ProjectID: root.Node.ProjectID.String(),
 			WorkspaceID: root.WorkspaceID.String(), ProjectName: root.ProjectName,
 			Ancestors: make([]nodeRefView, len(root.Ancestors)),
-			Now:       roadmaptime.Assemble(root.Subtree, now.In(roadmaptime.Zone(root.Node.Zone))).Now,
+			Now:       roadmaptime.Assemble(root.Subtree, here).Now,
 			WaitsOn:   linkViews(root.WaitsOn), Blocking: linkViews(root.Blocking),
+		}
+		for _, n := range root.Subtree {
+			if n.Status != "done" && n.Status != "validated" && n.Deadline != nil && roadmaptime.DaysLeft(*n.Deadline, here) < 0 {
+				out[i].Late++
+			}
 		}
 		for j, a := range root.Ancestors {
 			out[i].Ancestors[j] = nodeRefResponse(a)

@@ -8,6 +8,7 @@ class PlanSide {
     required this.card,
     required this.onProposed,
     this.rootId,
+    this.mine,
     this.ask,
   });
 
@@ -20,6 +21,9 @@ class PlanSide {
 
   /// The task open on the page; null for the whole plan.
   final String? rootId;
+
+  /// On My Work: the tasks of this project the person is in charge of.
+  final List<String>? mine;
 
   CoachAbout get about => rootId == null ? CoachAbout.plan : CoachAbout.task;
 

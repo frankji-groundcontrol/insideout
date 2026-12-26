@@ -13,8 +13,9 @@ What waits for one person, across their workspaces (2026-12-26). Two loudness le
   the project's owner), with a reason.
 - One open request per task and sender, five a day, withdrawn ones included (`UrgentPerDay`).
 - The sender sees whether it was read, and may withdraw it.
-- Finishing the task closes it and tells the sender. When the task changes hands, the request goes
-  to the new person in charge, unread again.
+- Finishing the task closes it and tells the sender. When someone else comes to be in charge (the
+  task or one above it changes hands or moves, or the project gets a new owner), the request goes
+  to them, unread again.
 
 ## Access
 
@@ -32,8 +33,6 @@ to the asker answers it and tells them.
   stale. `users.overdue_read_at` says when late work was last read; the day turns in each task's
   workspace time zone.
 - A message about a page the reader can no longer open is left out.
-- Known limit: a task moved under another one, or a project with a new owner, keeps an open
-  request with the person it was sent to.
 
 | Route | Effect |
 | --- | --- |

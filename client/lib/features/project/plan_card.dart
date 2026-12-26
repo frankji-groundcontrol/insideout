@@ -17,19 +17,21 @@ import 'roadmap_window_layer.dart';
 class PlanCard extends StatefulWidget {
   const PlanCard({
     super.key,
-    required this.list,
+    required this.open,
     required this.made,
     required this.findings,
     required this.maxText,
     required this.onReview,
     required this.onUndo,
     this.onAsk,
+    this.project,
+    this.onSwitch,
   });
 
-  /// The newest list still to decide.
-  final ChangeList? list;
+  /// The lists still to decide, newest first.
+  final List<ChangeList> open;
 
-  /// The list just accepted.
+  /// The list accepted last, while it can be undone.
   final ChangeList? made;
   final List<PlanFinding> findings;
   final double maxText;
@@ -39,6 +41,10 @@ class PlanCard extends StatefulWidget {
   /// Sends the coach a text; null while it is busy.
   final ValueChanged<String>? onAsk;
 
+  /// On My Work: the project this is about, and the way to another one.
+  final String? project;
+  final VoidCallback? onSwitch;
+
   @override
   State<PlanCard> createState() => _PlanCardState();
 }
@@ -47,18 +53,28 @@ class _PlanCardState extends State<PlanCard> {
   /// These need someone today; a task without a date or a person can wait.
   static const _pressing = {'late', 'blocked', 'prd_changed'};
 
+  /// So many lists are named; the rest are counted.
+  static const _named = 3;
+
   bool shown = false;
 
   @override
   Widget build(BuildContext context) {
     final t = context.watch<Appearance>().t;
-    final list = widget.list;
+    final project = widget.project;
+    final more = widget.open.length - _named;
     final made = widget.made;
     final pressing = [
       ...widget.findings.where((f) => _pressing.contains(f.kind)),
     ];
     final lines = [
-      if (list != null)
+      if (project != null)
+        CoachLine(
+          t('coach.planAbout', {'project': project}),
+          label: t('coach.otherProject'),
+          onTap: widget.onSwitch,
+        ),
+      for (final list in widget.open.take(_named))
         CoachLine(
           list.summary.isEmpty
               ? t('plan.suggested', {'n': list.changes.length})
@@ -69,6 +85,7 @@ class _PlanCardState extends State<PlanCard> {
           label: t('plan.review'),
           onTap: () => widget.onReview(list),
         ),
+      if (more > 0) CoachLine(t('plan.more', {'n': more})),
       if (made != null)
         CoachLine(
           t('plan.made', {'n': made.made}),

@@ -13,6 +13,7 @@ import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../access/ask_access.dart';
 import '../project/roadmap_glance_lines.dart';
+import 'my_work_coach.dart';
 import 'my_work_data.dart';
 import 'my_work_detail.dart';
 import 'my_work_row.dart';
@@ -79,14 +80,29 @@ class _MyWorkPageState extends State<MyWorkPage> {
 
   @override
   Widget build(BuildContext context) => AppScaffold(
-    body: SafeArea(
-      bottom: false,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
-          child: _body(context),
+    body: Stack(
+      children: [
+        SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: Cobalt.contentMaxWidth,
+              ),
+              child: _body(context),
+            ),
+          ),
         ),
-      ),
+        if (_work case final work? when work.roots.isNotEmpty)
+          Positioned.fill(
+            child: MyWorkCoach(
+              work: work,
+              taskId: widget.taskId,
+              onOpen: (id) => _go(task: id),
+              onChanged: _load,
+            ),
+          ),
+      ],
     ),
   );
 
