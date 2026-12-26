@@ -19,6 +19,7 @@ func (s *Server) registerWorkspaceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/workspaces/{id}", s.requireAuth(s.handleUpdateWorkspace))
 	mux.HandleFunc("DELETE /api/v1/workspaces/{id}", s.requireAuth(s.handleDeleteWorkspace))
 	mux.HandleFunc("POST /api/v1/workspaces/{id}/transfer", s.requireAuth(s.handleTransferWorkspace))
+	mux.HandleFunc("POST /api/v1/workspaces/{id}/code", s.requireAuth(s.handleRenewCode))
 	mux.HandleFunc("GET /api/v1/workspaces/{id}/members", s.requireAuth(s.handleListMembers))
 	mux.HandleFunc("PATCH /api/v1/workspaces/{id}/members/{userId}", s.requireAuth(s.handleUpdateMemberRole))
 	mux.HandleFunc("DELETE /api/v1/workspaces/{id}/members/{userId}", s.requireAuth(s.handleRemoveMember))
@@ -130,7 +131,7 @@ func (s *Server) handleJoinWorkspace(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
 		return
 	}
-	code := strings.TrimSpace(req.Code)
+	code := strings.ToLower(strings.TrimSpace(req.Code)) // codes are lower-case hex
 	if code == "" {
 		httpx.WriteError(w, http.StatusBadRequest, "code is required", "", nil)
 		return
@@ -213,6 +214,24 @@ func (s *Server) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, workspaceResponse(*summary, userID))
+}
+
+// handleRenewCode gives the workspace a new join code; the old one stops working.
+func (s *Server) handleRenewCode(w http.ResponseWriter, r *http.Request) {
+	userID, _ := UserID(r.Context())
+	wsID, ok := pathUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	code, err := s.store.RenewInviteCode(r.Context(), userID, wsID)
+	if err != nil {
+		s.writeStoreError(w, "renew workspace code", err, errMsgs{
+			store.ErrNotFound:  "workspace not found",
+			store.ErrForbidden: "only the workspace admin or creator can do this",
+		})
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"code": code})
 }
 
 func (s *Server) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) {

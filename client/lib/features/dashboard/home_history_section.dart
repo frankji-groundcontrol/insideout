@@ -59,6 +59,8 @@ class _HomeHistorySectionState extends State<HomeHistorySection> {
         const SizedBox(height: Cobalt.space3),
         if (!summary.loaded)
           const BlockLoading()
+        else if (summary.history.isEmpty && summary.failed.isNotEmpty)
+          Text(l10n.t('home.partialEmpty'))
         else if (summary.history.isEmpty)
           BlockEmpty(
             icon: Icons.history,

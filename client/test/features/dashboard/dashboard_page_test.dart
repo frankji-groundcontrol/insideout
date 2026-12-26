@@ -31,6 +31,22 @@ class _FakeApi extends ApiClient {
   Object? listError;
   var listCalls = 0;
 
+  /// Whether the reads behind the numbers answer.
+  var readsWork = false;
+  var mineWorks = true;
+
+  Future<List<T>> _read<T>(bool works) async =>
+      works ? <T>[] : throw ApiException('boom', status: 500);
+
+  @override
+  Future<List<Project>> listProjects(String id) => _read(readsWork);
+  @override
+  Future<List<WorkspacePrd>> listWorkspacePrds(String id) => _read(readsWork);
+  @override
+  Future<List<Idea>> listIdeas(String id) => _read(readsWork);
+  @override
+  Future<List<MyRoadmapRoot>> listMyRoadmap() => _read(readsWork && mineWorks);
+
   @override
   Future<List<Workspace>> listWorkspaces() async {
     listCalls++;
@@ -119,33 +135,73 @@ void main() {
     await tester.tap(find.text('Create').last);
     await tester.pumpAndSettle();
 
+    // The dialog stays, with the reason and the name still in it.
+    expect(find.text('Server hiccup — try again'), findsOneWidget);
     expect(
-      find.text('Save failed — Server hiccup — try again'),
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Failing WS'),
+      ),
       findsOneWidget,
     );
-    expect(find.text('Failing WS'), findsNothing);
   });
 
-  testWidgets('failed workspace join shows the error and adds nothing', (
+  for (final (status, message) in [
+    (500, 'Server hiccup — try again'),
+    (404, 'No workspace has this code. Check it with the person who sent it.'),
+    (409, 'You are already in this workspace.'),
+  ]) {
+    testWidgets('a join answered with $status keeps the code and says why', (
+      tester,
+    ) async {
+      final api = _FakeApi(
+        const [],
+        onJoin: (_) => throw ApiException('boom', status: status),
+      );
+      await _pump(tester, api);
+
+      await tester.tap(find.text('Join'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'BADCODE');
+      await tester.tap(find.text('Join').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('BADCODE'), findsOneWidget);
+      expect(find.text('Joined WS'), findsNothing);
+    });
+  }
+
+  // Every read but the workspaces fails here: zeros and "Capture your first
+  // idea" would say that all work is gone.
+  testWidgets('failed reads show dashes and a Retry, not an empty start', (
     tester,
   ) async {
-    final api = _FakeApi(
-      const [],
-      onJoin: (_) => throw ApiException('boom', status: 500),
-    );
+    final api = _FakeApi([_workspace('w1', 'First WS')]);
     await _pump(tester, api);
+    expect(find.text('—'), findsNWidgets(4));
+    expect(find.text('0'), findsNothing);
+    expect(find.text('Capture your first idea'), findsNothing);
+    expect(find.text('No work history yet'), findsNothing);
 
-    await tester.tap(find.text('Join'));
+    api.readsWork = true;
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'BADCODE');
-    await tester.tap(find.text('Join').last);
-    await tester.pumpAndSettle();
+    expect(find.text('—'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Capture your first idea'), findsOneWidget);
+  });
 
-    expect(
-      find.text('Save failed — Server hiccup — try again'),
-      findsOneWidget,
-    );
-    expect(find.text('Joined WS'), findsNothing);
+  testWidgets('a failed read of my work alone leaves the other numbers', (
+    tester,
+  ) async {
+    final api = _FakeApi([_workspace('w1', 'First WS')])
+      ..readsWork = true
+      ..mineWorks = false;
+    await _pump(tester, api);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('0'), findsNWidgets(3));
+    expect(find.text('Retry'), findsOneWidget);
   });
 
   testWidgets('successful create reloads the board with the new workspace', (

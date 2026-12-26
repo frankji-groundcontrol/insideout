@@ -58,6 +58,8 @@ const zhShell = <String, String>{
   'home.historyTitle': '最近记录',
   'home.historyEmptyTitle': '还没有工作记录',
   'home.historyEmptyBody': '你创建和推进的想法、PRD 与项目进展会按时间顺序显示在这里。',
+  'home.partial': '部分内容未能加载。',
+  'home.partialEmpty': '未能加载。',
   'home.kindProject': '项目',
   'home.kindPrd': 'PRD',
   'home.kindIdea': '想法',

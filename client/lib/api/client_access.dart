@@ -37,4 +37,9 @@ mixin _AccessVerbs on _ApiCore {
   Future<void> transferWorkspace(String id, String userId) async {
     await _parse(await _exec(req.postTransferWorkspace(id, userId)), (d) => d);
   }
+
+  /// Gives the workspace a new code; the old one stops working.
+  Future<void> renewWorkspaceCode(String id) async {
+    await _parse(await _exec(req.postRenewWorkspaceCode(id)), (d) => d);
+  }
 }

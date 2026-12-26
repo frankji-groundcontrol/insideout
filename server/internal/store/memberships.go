@@ -30,6 +30,9 @@ type MemberWithUser struct {
 	Username string
 	Email    string
 	Owner    bool // of the workspace
+	// Tasks they own in it, which lose their owner when they go: everyone's for
+	// an admin, else the reader's own.
+	Tasks int
 }
 
 // GetMembership is always called with userID as both the RLS actor and
@@ -70,9 +73,10 @@ func (s *Store) ListMembers(ctx context.Context, actorID, workspaceID uuid.UUID)
 
 		rows, err := tx.Query(ctx, `
 			SELECT m.id, m.workspace_id, m.user_id, m.role, m.created_at, m.updated_at, u.username, u.email,
-			       insideout._is_workspace_owner(m.workspace_id, m.user_id)
+			       insideout._is_workspace_owner(m.workspace_id, m.user_id), COALESCE(o.tasks, 0)
 			FROM insideout.workspace_memberships m
 			JOIN insideout.users u ON u.id = m.user_id
+			LEFT JOIN insideout._member_task_counts($1) o ON o.user_id = m.user_id
 			WHERE m.workspace_id = $1
 			ORDER BY m.created_at ASC`, workspaceID,
 		)
@@ -83,7 +87,7 @@ func (s *Store) ListMembers(ctx context.Context, actorID, workspaceID uuid.UUID)
 
 		for rows.Next() {
 			var m MemberWithUser
-			if err := rows.Scan(&m.ID, &m.WorkspaceID, &m.UserID, &m.Role, &m.CreatedAt, &m.UpdatedAt, &m.Username, &m.Email, &m.Owner); err != nil {
+			if err := rows.Scan(&m.ID, &m.WorkspaceID, &m.UserID, &m.Role, &m.CreatedAt, &m.UpdatedAt, &m.Username, &m.Email, &m.Owner, &m.Tasks); err != nil {
 				return err
 			}
 			out = append(out, m)
@@ -135,7 +139,8 @@ func (s *Store) UpdateMemberRole(ctx context.Context, actorID, workspaceID, targ
 
 // RemoveMember allows a workspace admin to remove anyone, or a member to
 // remove themselves (self-leave), but not the workspace's owner
-// (ErrWorkspaceOwner).
+// (ErrWorkspaceOwner). Being removed changes the workspace's join code, which
+// the person knows; leaving does not.
 func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUserID uuid.UUID) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		if err := lockWorkspaceAdmins(ctx, tx, workspaceID); err != nil {
@@ -178,7 +183,11 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUs
 		if tag.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		return nil
+		if actorID == targetUserID {
+			return nil
+		}
+		_, err = renewInviteCodeTx(ctx, tx, workspaceID)
+		return err
 	})
 }
 

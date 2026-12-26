@@ -12,11 +12,9 @@ import '../../session/time_zone.dart';
 import '../../theme/block_action_card.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_form.dart';
-import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
-import '../../widgets/guarded_action.dart';
 import 'block_refresh.dart';
 import '../project/project_header.dart';
 import 'board_project_card.dart';
@@ -106,25 +104,27 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   Future<void> _createProject() async {
     final t = context.read<Appearance>().t;
+    final api = context.read<Session>().api;
     final values = await showBlockForm(
       context: context,
       title: t('project.newProject'),
       confirmLabel: t('project.create'),
       fields: [
-        BlockFormField(label: t('project.namePlaceholder'), required: true),
+        BlockFormField(
+          label: t('project.namePlaceholder'),
+          required: true,
+          maxLength: 200,
+        ),
       ],
+      onSubmit: (values) =>
+          api.createProject(widget.id, values.first.trim(), ''),
     );
-    final title = values?.first.trim() ?? '';
-    if (title.isEmpty || !mounted) return;
-    final done = await guardWrite(
-      context,
-      () => context.read<Session>().api.createProject(widget.id, title, ''),
-    );
-    if (done && mounted) await _reload();
+    if (values != null && mounted) await _reload();
   }
 
   Future<void> _edit(Workspace ws) async {
     final t = context.read<Appearance>().t;
+    final api = context.read<Session>().api;
     final values = await showBlockForm(
       context: context,
       title: t('common.edit'),
@@ -134,6 +134,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
           label: t('workspace.createNamePlaceholder'),
           initial: ws.title,
           required: true,
+          maxLength: 200,
         ),
         BlockFormField(
           label: t('workspace.createDescPlaceholder'),
@@ -141,34 +142,13 @@ class _WorkspacePageState extends State<WorkspacePage> {
           multiline: true,
         ),
       ],
-    );
-    if (values == null || !mounted) return;
-    final done = await guardWrite(
-      context,
-      () => context.read<Session>().api.updateWorkspace(
+      onSubmit: (values) => api.updateWorkspace(
         widget.id,
         title: values[0].trim(),
         description: values[1],
       ),
     );
-    if (done && mounted) await _reload();
-  }
-
-  Future<void> _delete() async {
-    final t = context.read<Appearance>().t;
-    final ok = await showBlockConfirm(
-      context: context,
-      title: t('workspace.deleteWorkspace'),
-      message: t('workspace.deleteWorkspaceConfirm'),
-      confirmText: t('common.delete'),
-      danger: true,
-    );
-    if (!ok || !mounted) return;
-    final done = await guardWrite(
-      context,
-      () => context.read<Session>().api.deleteWorkspace(widget.id),
-    );
-    if (done && mounted) context.go('/dashboard');
+    if (values != null && mounted) await _reload();
   }
 
   @override
@@ -204,16 +184,6 @@ class _WorkspacePageState extends State<WorkspacePage> {
     final l10n = context.watch<Appearance>();
     final width = MediaQuery.sizeOf(context).width;
     final narrow = width < Cobalt.bpNarrow;
-    final create = narrow
-        ? null
-        : BlockButton(
-            label: l10n.t('project.newProject'),
-            icon: Icons.add,
-            size: data.projects.isEmpty
-                ? BlockButtonSize.md
-                : BlockButtonSize.sm,
-            onPressed: _createProject,
-          );
     final hPad = width >= Cobalt.bpDesk
         ? Cobalt.space8
         : width >= Cobalt.bpNarrow
@@ -230,83 +200,15 @@ class _WorkspacePageState extends State<WorkspacePage> {
             narrow ? _phoneBottomInset : ProductDock.clearance,
           ),
           children: [
-            WorkspaceInviteCard(workspace: data.ws),
-            const SizedBox(height: Cobalt.space3),
-            BlockActionCard(
-              icon: Icons.lightbulb_outline,
-              label: l10n.t('workspace.ideas'),
-              onTap: () => context.go('/workspace/${widget.id}/ideas'),
-            ),
-            const SizedBox(height: Cobalt.space3),
-            BlockActionCard(
-              icon: Icons.settings_outlined,
-              label: l10n.t('workspace.settings'),
-              onTap: () => context.go('/workspace/${widget.id}/settings'),
-            ),
-            if (data.ws.canEdit &&
-                data.ws.timeZone == 'UTC' &&
-                (deviceTimeZone() ?? 'UTC') != 'UTC') ...[
-              const SizedBox(height: Cobalt.space3),
-              TimeZoneCard(workspace: data.ws, onChanged: _reload),
-            ],
-            // Only what the server would let this viewer do (rv5-FE-05).
-            if (data.ws.canEdit || data.ws.canDelete) ...[
-              const SizedBox(height: Cobalt.space4),
-              Wrap(
-                spacing: Cobalt.space3,
-                runSpacing: Cobalt.space3,
-                children: [
-                  if (data.ws.canEdit)
-                    BlockButton(
-                      label: l10n.t('common.edit'),
-                      icon: Icons.edit_outlined,
-                      variant: BlockButtonVariant.secondary,
-                      onPressed: () => _edit(data.ws),
-                    ),
-                  if (data.ws.canDelete)
-                    BlockButton(
-                      label: l10n.t('workspace.deleteWorkspace'),
-                      icon: Icons.delete_outline,
-                      variant: BlockButtonVariant.danger,
-                      onPressed: _delete,
-                    ),
-                ],
-              ),
-            ],
-            const SizedBox(height: Cobalt.space8),
-            if (data.projects.isEmpty)
-              BlockEmpty(
-                icon: Icons.account_tree_outlined,
-                title: l10n.t('project.title'),
-                body: l10n.t('project.empty'),
-                action: create,
-              )
-            else ...[
-              Row(
-                children: [
-                  Text(
-                    l10n.t('project.title').toUpperCase(),
-                    style: eyebrow(context),
-                  ),
-                  if (create != null) ...[const Spacer(), create],
-                ],
-              ),
-              const SizedBox(height: Cobalt.space3),
-              for (final p in data.projects) ...[
-                BoardProjectCard(
-                  project: p,
-                  progressFor: progressFutureFor,
-                  ownerName: projectOwnerName(p.ownerId, data.members),
-                  onOpen: () {
-                    context.read<LoopFocus>().rememberProject(
-                      p.id,
-                      workspaceId: widget.id,
-                    );
-                    context.go('/projects/${p.id}');
-                  },
-                ),
-                const SizedBox(height: Cobalt.space3),
-              ],
+            // A phone shows the projects first: they are what people come for.
+            if (narrow) ...[
+              ..._projects(l10n, data, null),
+              const SizedBox(height: Cobalt.space6),
+              ..._controls(l10n, data.ws),
+            ] else ...[
+              ..._controls(l10n, data.ws),
+              const SizedBox(height: Cobalt.space8),
+              ..._projects(l10n, data, _createButton(l10n, data)),
             ],
             const SizedBox(height: Cobalt.space8),
             WorkspacePrdList(prds: data.prds, projects: data.projects),
@@ -315,4 +217,81 @@ class _WorkspacePageState extends State<WorkspacePage> {
       ),
     );
   }
+
+  Widget _createButton(Appearance l10n, _Board data) => BlockButton(
+    label: l10n.t('project.newProject'),
+    icon: Icons.add,
+    size: data.projects.isEmpty ? BlockButtonSize.md : BlockButtonSize.sm,
+    onPressed: _createProject,
+  );
+
+  List<Widget> _controls(Appearance l10n, Workspace ws) => [
+    WorkspaceInviteCard(workspace: ws),
+    const SizedBox(height: Cobalt.space3),
+    BlockActionCard(
+      icon: Icons.lightbulb_outline,
+      label: l10n.t('workspace.ideas'),
+      onTap: () => context.go('/workspace/${widget.id}/ideas'),
+    ),
+    const SizedBox(height: Cobalt.space3),
+    BlockActionCard(
+      icon: Icons.settings_outlined,
+      label: l10n.t('workspace.settings'),
+      onTap: () => context.go('/workspace/${widget.id}/settings'),
+    ),
+    if (ws.canEdit &&
+        ws.timeZone == 'UTC' &&
+        (deviceTimeZone() ?? 'UTC') != 'UTC') ...[
+      const SizedBox(height: Cobalt.space3),
+      TimeZoneCard(workspace: ws, onChanged: _reload),
+    ],
+    // Only what the server would let this viewer do (rv5-FE-05).
+    if (ws.canEdit) ...[
+      const SizedBox(height: Cobalt.space4),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: BlockButton(
+          label: l10n.t('common.edit'),
+          icon: Icons.edit_outlined,
+          variant: BlockButtonVariant.secondary,
+          onPressed: () => _edit(ws),
+        ),
+      ),
+    ],
+  ];
+
+  /// [create] is the New project button; a phone has it floating.
+  List<Widget> _projects(Appearance l10n, _Board data, Widget? create) => [
+    if (data.projects.isEmpty)
+      BlockEmpty(
+        icon: Icons.account_tree_outlined,
+        title: l10n.t('project.title'),
+        body: l10n.t('project.empty'),
+        action: create,
+      )
+    else ...[
+      Row(
+        children: [
+          Text(l10n.t('project.title').toUpperCase(), style: eyebrow(context)),
+          if (create != null) ...[const Spacer(), create],
+        ],
+      ),
+      const SizedBox(height: Cobalt.space3),
+      for (final p in data.projects) ...[
+        BoardProjectCard(
+          project: p,
+          progressFor: progressFutureFor,
+          ownerName: projectOwnerName(p.ownerId, data.members),
+          onOpen: () {
+            context.read<LoopFocus>().rememberProject(
+              p.id,
+              workspaceId: widget.id,
+            );
+            context.go('/projects/${p.id}');
+          },
+        ),
+        const SizedBox(height: Cobalt.space3),
+      ],
+    ],
+  ];
 }

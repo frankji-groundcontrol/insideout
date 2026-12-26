@@ -29,28 +29,33 @@ class HomeSummaryStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     final wide = MediaQuery.sizeOf(context).width >= Cobalt.bpWide;
+    String count(int n, bool failed) => summary.loaded && !failed ? '$n' : '—';
+    bool failed(HistoryKind kind) => summary.failed.contains(kind);
     final blocks = [
       _StatBlock(
         label: l10n.t('workspace.ideas'),
-        value: summary.loaded ? '${summary.ideaCount}' : '—',
+        value: count(summary.ideaCount, failed(HistoryKind.idea)),
         icon: Icons.lightbulb_outline,
         onTap: onTapIdeas,
       ),
       _StatBlock(
         label: l10n.t('workspace.prds'),
-        value: summary.loaded ? '${summary.prdCount}' : '—',
+        value: count(summary.prdCount, failed(HistoryKind.prd)),
         icon: Icons.description_outlined,
         onTap: onTapPrds,
       ),
       _StatBlock(
         label: l10n.t('project.title'),
-        value: summary.loaded ? '${summary.projectCount}' : '—',
+        value: count(summary.projectCount, failed(HistoryKind.update)),
         icon: Icons.account_tree_outlined,
         onTap: onTapProjects,
       ),
       _StatBlock(
         label: l10n.t('home.attention'),
-        value: summary.loaded ? '${summary.attentionCount}' : '—',
+        value: count(
+          summary.attentionCount,
+          summary.workFailed || failed(HistoryKind.update),
+        ),
         icon: Icons.priority_high_outlined,
         highlight: summary.attentionCount > 0,
         onTap: onTapAttention,

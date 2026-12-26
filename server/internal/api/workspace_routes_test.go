@@ -60,7 +60,14 @@ func TestWorkspaceIsJoinedWithItsCodeOnce(t *testing.T) {
 	join(w.member, `{"code":"`+code+`"}`, http.StatusConflict) // already in
 	w.must(t, w.outsider, "GET", w.ws(), "", http.StatusNotFound)
 
-	got := decodeAs[workspaceView](t, join(w.outsider, `{"code":"  `+code+`  "}`, http.StatusOK))
+	// Only a manager renews the code, and the old one lets nobody in then.
+	w.must(t, w.member, "POST", w.ws()+"/code", "", http.StatusForbidden)
+	w.must(t, w.outsider, "POST", w.ws()+"/code", "", http.StatusNotFound)
+	renewed := decodeAs[map[string]string](t, w.must(t, w.owner, "POST", w.ws()+"/code", "", http.StatusOK))["code"]
+	join(w.outsider, `{"code":"`+code+`"}`, http.StatusNotFound)
+	code = renewed
+
+	got := decodeAs[workspaceView](t, join(w.outsider, `{"code":"  `+strings.ToUpper(code)+`  "}`, http.StatusOK))
 	if got.ID != w.project.WorkspaceID.String() || got.MyRole != "member" || got.MemberCount != 3 {
 		t.Fatalf("joined workspace = %+v, want the world's, as a plain member, 3 members", got)
 	}

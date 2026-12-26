@@ -30,7 +30,23 @@ const enWorkspace = <String, String>{
   'workspace.removeMember': 'Remove',
   'workspace.deleteWorkspace': 'Delete this workspace',
   'workspace.deleteWorkspaceConfirm':
-      'Delete this workspace? This cannot be undone.',
+      '“{name}” ({members}) is deleted for everyone, with all that is in it: {projects} with their roadmaps, {prds}, and every idea. This cannot be undone.',
+  'workspace.countFailed': 'Could not check what it holds — {error}',
+  'workspace.joinNotFound':
+      'No workspace has this code. Check it with the person who sent it.',
+  'workspace.joinAlready': 'You are already in this workspace.',
+  'workspace.newCode': 'New code',
+  'workspace.newCodeTitle': 'Make a new workspace code?',
+  'workspace.newCodeConfirm':
+      'The old code stops working. Everyone who is in the workspace stays.',
+  'workspace.removeTitle': 'Remove {name}?',
+  'workspace.removeConfirm':
+      '{name} can no longer open this workspace, and loses the pages shared with them. The workspace gets a new code, so the old one does not let them back in.',
+  'workspace.leaveTitle': 'Leave “{name}”?',
+  'workspace.leaveConfirm':
+      'You can no longer open this workspace, and lose the pages shared with you. Coming back does not restore them.',
+  'workspace.ownerlessTasks': '{n} tasks will have no owner.',
+  'workspace.ownerlessTasksOne': '1 task will have no owner.',
   'workspace.prds': 'PRDs',
   'workspace.prdsEmpty':
       'No PRDs yet. Turn an idea into a PRD from the ideas wall.',
@@ -136,9 +152,14 @@ const enWorkspace = <String, String>{
   'idea.titlePlaceholder': 'Idea title',
   'idea.contentPlaceholder': 'Describe the idea in a sentence or two...',
   'idea.capture': 'Capture',
+  'idea.search': 'Search ideas',
+  'idea.show.all': 'All',
+  'idea.show.open': 'Open',
+  'idea.show.converted': 'Converted',
+  'idea.noMatch': 'No idea matches.',
   'idea.empty': 'No ideas yet. What are you thinking about?',
   'idea.privateHint':
-      'Private to you — ideas are visible only to their author until converted.',
+      'Private to you. Once you convert an idea, the workspace can see its PRD.',
   'idea.convert': 'Convert to PRD',
   'idea.drop': 'Drop',
   'idea.dropConfirm': 'Drop this idea?',
@@ -199,7 +220,8 @@ const enWorkspace = <String, String>{
   'roadmap.historyNone': 'Never delegated',
   'roadmap.history.delegate': '{by} delegated to {to}',
   'roadmap.history.handback': '{from} handed back to {to}',
-  'roadmap.history.cleared': '{from} left the workspace; ownership cleared',
+  'roadmap.history.cleared':
+      '{from} is no longer in the workspace; ownership cleared',
   'roadmap.someone': 'someone',
   'roadmap.viewMine': 'Mine',
   'roadmap.mineEmpty': 'Nothing in this tree is yours yet.',

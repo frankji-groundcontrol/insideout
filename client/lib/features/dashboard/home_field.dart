@@ -6,6 +6,7 @@ import '../../api/models.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../theme/block_button.dart';
+import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
 import 'dashboard_data.dart';
 import 'home_history_section.dart';
@@ -17,8 +18,8 @@ import 'home_workspace_column.dart';
 const double _topInset = 72;
 
 /// Action-first Dashboard: header + live summary strip + balanced 2-column
-/// Start here | Workspaces row over a full-width, scrollable Recent history
-/// ledger so neither column leaves dead space.
+/// row, Start here over the scrollable Recent history | Workspaces, so neither
+/// column leaves dead space.
 class HomeField extends StatelessWidget {
   const HomeField({
     super.key,
@@ -31,6 +32,7 @@ class HomeField extends StatelessWidget {
     required this.onOpenPrd,
     required this.onOpenProject,
     required this.onCapture,
+    this.onRetry,
     this.myWork,
   });
 
@@ -44,6 +46,9 @@ class HomeField extends StatelessWidget {
   final void Function(String prdId) onOpenPrd;
   final void Function(String projectId) onOpenProject;
   final VoidCallback onCapture;
+
+  /// Reads everything again, offered when a part could not be read.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -70,16 +75,19 @@ class HomeField extends StatelessWidget {
       expand: stacked,
       onPressed: onCapture,
     );
-    final startCard = HomeStartCard(
-      workspaces: workspaces,
-      summary: summary,
-      onCreateWorkspace: onCreate,
-      onCapture: onCapture,
-      onOpenWorkspace: onOpen,
-      onOpenIdeas: onOpenIdeas,
-      onOpenPrd: onOpenPrd,
-      onOpenProject: onOpenProject,
-    );
+    // With a read failed, "Capture your first idea" may be plain wrong.
+    final startCard = summary.failed.isNotEmpty && !summary.hasNext
+        ? null
+        : HomeStartCard(
+            workspaces: workspaces,
+            summary: summary,
+            onCreateWorkspace: onCreate,
+            onCapture: onCapture,
+            onOpenWorkspace: onOpen,
+            onOpenIdeas: onOpenIdeas,
+            onOpenPrd: onOpenPrd,
+            onOpenProject: onOpenProject,
+          );
     final history = HomeHistorySection(
       summary: summary,
       showWorkspace: workspaces.length > 1,
@@ -126,6 +134,22 @@ class HomeField extends StatelessWidget {
                 ],
               ),
             const SizedBox(height: Cobalt.space6),
+            if (summary.partial) ...[
+              Row(
+                children: [
+                  Expanded(child: BlockBanner(message: l10n.t('home.partial'))),
+                  const SizedBox(width: Cobalt.space3),
+                  BlockButton(
+                    label: l10n.t('common.retry'),
+                    icon: Icons.refresh,
+                    size: BlockButtonSize.sm,
+                    variant: BlockButtonVariant.secondary,
+                    onPressed: onRetry,
+                  ),
+                ],
+              ),
+              const SizedBox(height: Cobalt.space4),
+            ],
             HomeSummaryStrip(
               summary: summary,
               onTapIdeas: firstWs == null
@@ -151,17 +175,30 @@ class HomeField extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 3, child: startCard),
+                  // The history fills the left side, however long the list of
+                  // workspaces on the right grows.
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ?startCard,
+                        if (startCard != null)
+                          const SizedBox(height: Cobalt.space6),
+                        history,
+                      ],
+                    ),
+                  ),
                   const SizedBox(width: Cobalt.space6),
                   Expanded(flex: 2, child: wsColumn),
                 ],
               ),
-              const SizedBox(height: Cobalt.space6),
-              history,
             ] else ...[
               ?myWork,
-              startCard,
-              const SizedBox(height: Cobalt.space6),
+              if (startCard != null) ...[
+                startCard,
+                const SizedBox(height: Cobalt.space6),
+              ],
               wsColumn,
               const SizedBox(height: Cobalt.space6),
               history,
