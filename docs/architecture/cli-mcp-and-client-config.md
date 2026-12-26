@@ -131,8 +131,10 @@ saved login's tokens only ever go to the server they were issued by.
   `applyAgentProfile` removes the tools in `withheldFromAgents` (Commit, the
   proposal decision, the instance switches, the deletes, the password tools).
   Without a login the registry stays whole so the process can still sign in.
-  Delegation, hand-back and the member list are never registered: every tool
-  acts through an agent-scope token, which their human-only routes refuse.
+  Delegation and hand-back are never registered: every tool acts through an
+  agent-scope token, which their human-only routes refuse. `sessionSwapTools`
+  (asking for and using an emailed code or a sign-in link, and `auth_logout`)
+  leave `tools/list` while a login is held.
   That removal is advice to the model; the server's 403 for an agent-scope
   token is what holds. See [agent token scope](./agent-token-scope.md), which also
   states the deploy order (server first, then the new binary).

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -264,7 +265,11 @@ func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, n
 			}
 		}
 		if !allowed {
-			return ErrValidation
+			next := strings.Join(prdTransitions[prd.Status], " or ")
+			if next == "" {
+				next = "no other status"
+			}
+			return fmt.Errorf("%w: from %s you can go to %s", ErrInvalidTransition, prd.Status, next)
 		}
 
 		role, err := requireMember(ctx, tx, prd.WorkspaceID, actorID)

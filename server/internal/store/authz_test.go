@@ -210,8 +210,8 @@ func TestAuthz_ProjectsAndIdeasAndPrds(t *testing.T) {
 	}
 
 	// Deny: approved is terminal — even the admin can't skip back to draft.
-	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "draft"); !errors.Is(err, ErrValidation) {
-		t.Fatalf("approved->draft: want ErrValidation, got %v", err)
+	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "draft"); !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("approved->draft: want ErrInvalidTransition, got %v", err)
 	}
 }
 

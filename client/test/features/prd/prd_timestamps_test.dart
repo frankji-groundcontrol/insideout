@@ -85,42 +85,44 @@ void main() {
       expect(find.textContaining(_old), findsNothing);
     });
 
-    testWidgets('snapshot rows without a note show relative time ($locale)', (
-      tester,
-    ) async {
-      final recent = _ago(const Duration(hours: 5));
-      final week = _ago(const Duration(days: 9));
-      final revisions = [
-        PrdRevision(id: 'r3', revision: 3, createdAt: recent),
-        // An empty note is no note.
-        PrdRevision(id: 'r2', revision: 2, createdAt: week, note: ''),
-        PrdRevision(id: 'r1', revision: 1, createdAt: _old),
-        PrdRevision(
-          id: 'r0',
-          revision: 0,
-          createdAt: _ago(const Duration(days: 2)),
-          note: 'kept the note',
-        ),
-      ];
-      await _pump(
-        tester,
-        RevisionsTable(
-          revisions: revisions,
-          selected: revisions.first,
-          onSelect: (_) {},
-          onSnapshot: () {},
-        ),
-        locale,
-      );
+    testWidgets(
+      'revision rows show relative time, with or without a note ($locale)',
+      (tester) async {
+        final recent = _ago(const Duration(hours: 5));
+        final week = _ago(const Duration(days: 9));
+        final revisions = [
+          PrdRevision(id: 'r3', revision: 3, createdAt: recent),
+          // An empty note is no note.
+          PrdRevision(id: 'r2', revision: 2, createdAt: week, note: ''),
+          PrdRevision(id: 'r1', revision: 1, createdAt: _old),
+          PrdRevision(
+            id: 'r0',
+            revision: 0,
+            createdAt: _ago(const Duration(days: 2)),
+            note: 'kept the note',
+          ),
+        ];
+        await _pump(
+          tester,
+          RevisionsTable(
+            revisions: revisions,
+            selected: revisions.first,
+            onSelect: (_) {},
+            onSnapshot: () {},
+          ),
+          locale,
+        );
 
-      expect(find.text(t('time.hoursAgo', {'n': 5})), findsOneWidget);
-      expect(find.text(t('time.daysAgo', {'n': 9})), findsOneWidget);
-      expect(find.text('2026-01-02'), findsOneWidget);
-      // A real note still wins, and its timestamp is not printed beside it.
-      expect(find.text('kept the note'), findsOneWidget);
-      for (final r in revisions) {
-        expect(find.textContaining(r.createdAt), findsNothing);
-      }
-    });
+        expect(find.text(t('time.hoursAgo', {'n': 5})), findsOneWidget);
+        expect(find.text(t('time.daysAgo', {'n': 9})), findsOneWidget);
+        expect(find.text('2026-01-02'), findsOneWidget);
+        // A note stands beside its time, never in its place.
+        expect(find.text('kept the note'), findsOneWidget);
+        expect(find.text(t('time.daysAgo', {'n': 2})), findsOneWidget);
+        for (final r in revisions) {
+          expect(find.textContaining(r.createdAt), findsNothing);
+        }
+      },
+    );
   }
 }

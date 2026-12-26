@@ -14,7 +14,7 @@ import (
 // list; a call still has to refuse, and a human restarts the process to
 // change identity.
 var sessionSwapToolNames = []string{
-	"auth_login_code_verify", "auth_magic_link_consume", "auth_logout",
+	"auth_login_code_request", "auth_login_code_verify", "auth_magic_link_request", "auth_magic_link_consume", "auth_logout",
 }
 
 func assertSessionSwapListing(t *testing.T, names []string, held bool) {
@@ -28,15 +28,10 @@ func assertSessionSwapListing(t *testing.T, names []string, held bool) {
 			t.Errorf("before any login, %s is missing", tool)
 		}
 	}
-	for _, tool := range []string{"auth_login_code_request", "auth_magic_link_request"} {
-		if !slices.Contains(names, tool) {
-			t.Errorf("%s left the list", tool)
-		}
-	}
 }
 
 // TestSessionSwapToolsLeaveTheListAfterLogin is option A. Before a login the
-// three swap tools are listed. After a successful sign-in they are not, and
+// swap tools are listed. After a successful sign-in they are not, and
 // calling one anyway still refuses.
 func TestSessionSwapToolsLeaveTheListAfterLogin(t *testing.T) {
 	cases := []struct {

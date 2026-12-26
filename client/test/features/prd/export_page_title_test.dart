@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
+import 'package:insideout/api/models.dart';
+import 'package:insideout/chrome/loop_focus.dart';
 import 'package:insideout/features/prd/export_page.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
@@ -8,7 +10,7 @@ import 'package:provider/provider.dart';
 
 // The export page offers Markdown and Print, so titling it after one option
 // ("Download Markdown") mislabels the whole page. The painted title must be
-// the neutral Export word; each format button keeps its own label.
+// the neutral Export word; each format choice keeps its own label.
 class _FakeApi extends ApiClient {
   _FakeApi()
     : super(
@@ -18,6 +20,17 @@ class _FakeApi extends ApiClient {
         writeTokens: (a, r) async {},
         clearTokens: () async {},
       );
+
+  @override
+  Future<Prd> getPrd(String id) async => Prd(
+    id: id,
+    workspaceId: 'ws1',
+    title: 'Parser',
+    sections: const {},
+    status: 'draft',
+    currentRevision: 1,
+    updatedAt: '2026-10-01T00:00:00Z',
+  );
 
   @override
   Future<String> exportPrd(
@@ -42,6 +55,7 @@ Future<void> _pump(WidgetTester tester, {required String locale}) async {
           create: (_) =>
               Appearance(store: MemorySettingsStore(), locale: locale),
         ),
+        ChangeNotifierProvider(create: (_) => LoopFocus()),
       ],
       child: const MaterialApp(home: ExportPage(prdId: 'prd-1')),
     ),
@@ -51,8 +65,8 @@ Future<void> _pump(WidgetTester tester, {required String locale}) async {
 
 void main() {
   for (final (locale, title, option) in [
-    ('en-US', 'Export', 'Download Markdown'),
-    ('zh-CN', '导出', '下载 Markdown'),
+    ('en-US', 'Export', 'Markdown'),
+    ('zh-CN', '导出', 'Markdown'),
   ]) {
     testWidgets('the page title names the page, not one option ($locale)', (
       tester,

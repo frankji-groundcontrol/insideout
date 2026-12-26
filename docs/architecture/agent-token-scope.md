@@ -180,7 +180,7 @@ no InsideOut server accepts it, so it is passed through unchanged and the regist
 stays whole. No tool is registered for a human-only route (rv5-COMP-03,
 rv5-PARA-07): every tool acts through an agent-scope token, and before a login it
 answers 401, so Commit, the proposal decision, the admin writes, every delete,
-delegation, hand-back, the member list, member roles, profile edits, account
+delegation, hand-back, member roles, profile edits, account
 deletion and validation could never succeed there. They are CLI and web verbs.
 `signup_mode` stays as the public read of `GET /auth/config`.
 

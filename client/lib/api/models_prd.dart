@@ -62,6 +62,7 @@ class PrdRevision {
     required this.id,
     required this.revision,
     required this.createdAt,
+    this.createdByName = '',
     this.note,
     this.sections = const {},
   });
@@ -69,6 +70,7 @@ class PrdRevision {
   final String id;
   final int revision;
   final String createdAt;
+  final String createdByName;
   final String? note;
   final Map<String, String> sections;
 
@@ -76,6 +78,7 @@ class PrdRevision {
     id: j['id'] as String,
     revision: (j['revision'] as num?)?.toInt() ?? 0,
     createdAt: j['createdAt'] as String,
+    createdByName: j['createdByName'] as String? ?? '',
     note: j['note'] as String?,
     sections: ((j['sections'] as Map?) ?? const {}).map(
       (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),

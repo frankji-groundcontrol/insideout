@@ -51,50 +51,6 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Email a 6-digit sign-in code to the account (uniform ok — never reveals whether it exists). Then ask the human for the digits and call auth_login_code_verify",
-    "inputSchema": {
-      "properties": {
-        "email": {
-          "description": "account email",
-          "type": "string"
-        }
-      },
-      "required": [
-        "email"
-      ],
-      "type": "object"
-    },
-    "name": "auth_login_code_request"
-  },
-  {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": false,
-      "openWorldHint": true,
-      "readOnlyHint": false
-    },
-    "description": "Email a one-time sign-in link (uniform ok). Then ask the human for the link (or just the token after token=) and call auth_magic_link_consume",
-    "inputSchema": {
-      "properties": {
-        "email": {
-          "description": "account email",
-          "type": "string"
-        }
-      },
-      "required": [
-        "email"
-      ],
-      "type": "object"
-    },
-    "name": "auth_magic_link_request"
-  },
-  {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": false,
-      "openWorldHint": true,
-      "readOnlyHint": false
-    },
     "description": "Agent: draft a branched roadmap from an approved PRD. Writes nothing, not even the project, until build_confirm.",
     "inputSchema": {
       "properties": {
@@ -508,7 +464,7 @@
           "type": "string"
         },
         "status": {
-          "description": "status transition after edits",
+          "description": "new status, applied after the edits: draft goes to reviewing, reviewing to approved or rejected, rejected back to draft",
           "type": "string"
         },
         "title": {

@@ -101,8 +101,8 @@ const (
 // and plannerExpandPromptZH (roadmap_planner_llm.go).
 const (
 	plannerPlanMVPPromptEN = `You are InsideOut's product-delivery coach. From the PRD the user provides (title and sections), break the product down into an executable MVP roadmap tree.
-Rules: one root node (the overall goal of delivering the MVP); 3-5 workstreams under the root that can advance in parallel (for example: core functionality, polish and validation, release); 2-4 concrete tasks under each workstream. Each node's title is short (12 characters or fewer), its description one sentence. Set each workstream's and task's section to the key of the PRD section it comes from directly; leave it out when there is none. Do not invent major directions the PRD does not contain. Return only through the submit_roadmap tool.`
+Rules: one root node (the overall goal of delivering the MVP); 3-5 workstreams under the root that can advance in parallel (for example: core functionality, polish and validation, release); 2-4 concrete tasks under each workstream. Each node's title is short (at most 8 words), its description one sentence. Set each workstream's and task's section to the key of the PRD section it comes from directly; leave it out when there is none. Do not invent major directions the PRD does not contain. Return only through the submit_roadmap tool.`
 
 	plannerExpandPromptEN = `You are InsideOut's product-delivery coach. The user wants one roadmap node broken down further into subtasks that can be executed directly.
-Give 3-6 subtasks: a short title (12 characters or fewer) starting with a verb, independently executable; a one-sentence description of the deliverable. Return only through the submit_subtasks tool.`
+Give 3-6 subtasks: a short title (at most 8 words) starting with a verb, independently executable; a one-sentence description of the deliverable. Return only through the submit_subtasks tool.`
 )

@@ -33,8 +33,8 @@ func runDraftCommand(cmd string, args []string) (bool, int) {
 	usage := map[string]string{
 		"build":          " <prd-id>",
 		"expand":         " <node-id>",
-		"build-confirm":  " [-expected-count N] [-force] -tree '<json>' <prd-id>",
-		"expand-confirm": " -children '<json>' <node-id>",
+		"build-confirm":  " [-expected-count N] [-force] -tree '<what build printed>' <prd-id>",
+		"expand-confirm": " -children '<what expand printed>' <node-id>",
 	}
 	if err := fs.Parse(args); err != nil || len(fs.Args()) != 1 {
 		fmt.Fprintf(os.Stderr, "usage: insideout %s%s\n", cmd, usage[cmd])

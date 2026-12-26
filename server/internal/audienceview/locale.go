@@ -67,7 +67,7 @@ var chineseViews = map[string]struct {
 		gap: map[string]string{
 			"background": "决策者需要的“为什么是它、为什么是现在”的论证",
 			"goals":      "待决策的投入与回报",
-			"risks":      "这个答案现在就需要的决定",
+			"risks":      "你需要读者做出的决定",
 		},
 	},
 	"management": {

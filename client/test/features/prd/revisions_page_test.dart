@@ -83,9 +83,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Save failed — Server hiccup — try again'),
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Server hiccup — try again'),
+      ),
       findsOneWidget,
     );
+    // The note is not lost.
+    expect(find.text('should not stick'), findsOneWidget);
     expect(find.byKey(const Key('revision-row')), findsOneWidget);
     expect(find.text('snapshot 2'), findsNothing);
   });

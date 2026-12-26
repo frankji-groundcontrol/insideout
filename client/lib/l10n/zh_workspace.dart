@@ -138,7 +138,7 @@ const zhWorkspace = <String, String>{
   'view.whyYouRead': '为什么读这一节',
   'view.gapsTitle': '该读者的未决缺口',
   'view.carriedOpen': '（尚未撰写 —— 作为未决问题携带）',
-  'view.latestCommit': '最新版本：v{n} · {name}',
+  'view.latestCommit': '最新提交的版本：{name}（修订 {n}）',
   'roadmap.setDeadline': '设置截止',
   'roadmap.clearDeadline': '清除截止',
   'roadmap.pressure.normal': '正常',

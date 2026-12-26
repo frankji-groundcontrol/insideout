@@ -145,10 +145,7 @@ func runSetupCommand(rest []string) (bool, int) {
 	createRoles := fs.Bool("create-roles", false, "with --local --postgres own: create the insideout_owner/insideout_app roles if missing, without asking")
 	check := fs.Bool("check", false, "re-run the health probes against the current config")
 	llm := fs.Bool("llm", false, "with --check: probe the legacy openai schema; current schemas need a coach turn")
-	if err := fs.Parse(rest); err != nil {
-		return true, 2
-	}
-	if fs.NArg() > 0 {
+	if err := fs.Parse(rest); err != nil || fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "usage: insideout setup [--hosted | --local --postgres bundled|own [--no-start] [--create-roles] | --check [--llm]]\n")
 		return true, 2
 	}

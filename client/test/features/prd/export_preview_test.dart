@@ -42,7 +42,7 @@ void main() {
             home: Scaffold(
               body: ExportPreview(
                 key: ValueKey(format),
-                prdId: 'draft',
+                title: 'draft',
                 format: format,
                 generate: () => result.future,
               ),
@@ -50,8 +50,6 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Generate preview'));
-      await tester.pump();
     }
 
     await start('markdown', markdown);
@@ -61,7 +59,7 @@ void main() {
     markdown.complete('# Stale document');
     await tester.pumpAndSettle();
     expect(find.text('Print copy'), findsOneWidget);
-    expect(find.text('Print / Save as PDF'), findsOneWidget);
+    expect(find.text('Open the page to print'), findsOneWidget);
     expect(tester.getSize(find.text('Full document')).height, lessThan(50));
     expect(find.textContaining('Stale document'), findsNothing);
     expect(tester.takeException(), isNull);

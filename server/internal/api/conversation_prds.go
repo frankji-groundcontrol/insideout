@@ -106,7 +106,7 @@ func (s *Server) handleDraftSection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validSectionKey[req.Section] {
-		httpx.WriteError(w, http.StatusBadRequest, "unknown section key: "+req.Section, "", nil)
+		httpx.WriteError(w, http.StatusBadRequest, unknownSectionKey(req.Section), "", nil)
 		return
 	}
 	proof := req.Proof

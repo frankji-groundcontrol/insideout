@@ -62,7 +62,8 @@ client/lib/
                       lane routes, pan/zoom view, the add-step slot and
                       drag-to-link), progress view, node menu,
                       dependency picker, edit, delegate and detail);
-                      prd (desk, coach, versions stack + commit details,
+                      prd (desk, coach, versions: the working version's
+                      card over the stack of commits + commit details,
                       revisions, export)
   coach_agent/        the line to the coach agent's Web Worker (its source is
                       client/coach_agent/); a stub where no worker can run

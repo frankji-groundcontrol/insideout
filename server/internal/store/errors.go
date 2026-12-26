@@ -14,6 +14,8 @@ var (
 	// ErrInvalidTransition: a roadmap node status move outside the legal
 	// machine (e.g. pending straight to done).
 	ErrInvalidTransition = errors.New("invalid status transition")
+	// ErrChangePlace: a decision names a change the list does not have.
+	ErrChangePlace = errors.New("there is no change")
 	// ErrChatFull: a coach chat already holds all the steps it may keep.
 	ErrChatFull = errors.New("chat full")
 	// ErrSectionChanged: a PRD section no longer holds the text an undo would replace.

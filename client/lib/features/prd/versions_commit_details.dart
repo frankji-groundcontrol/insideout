@@ -10,8 +10,8 @@ import 'versions_gap_text.dart';
 /// What a committed version records beyond its name: the change summary and the
 /// decision note (what and why), the diff against the previous commit (counts,
 /// then one line per changed section), and the open items it carried
-/// (PRODUCT.md, "Commit" and "Decision Log"). The card is a fixed height and
-/// scrolls, so the short human text comes first and the long lists last.
+/// (PRODUCT.md, "Commit" and "Decision Log"). The
+/// short human text comes first and the long lists last.
 class CommitDetails extends StatelessWidget {
   const CommitDetails({super.key, required this.commit});
 
@@ -33,12 +33,7 @@ class CommitDetails extends StatelessWidget {
         BlockTag(label: l10n.t('versions.details')),
         const SizedBox(height: Cobalt.space2),
         if (commit.changeSummary.isNotEmpty)
-          Text(
-            commit.changeSummary,
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyLarge,
-          ),
+          Text(commit.changeSummary, style: theme.textTheme.bodyLarge),
         if (commit.decisionNote.isNotEmpty) ...[
           const SizedBox(height: Cobalt.space3),
           Text(l10n.t('versions.noteTitle'), style: theme.textTheme.titleSmall),

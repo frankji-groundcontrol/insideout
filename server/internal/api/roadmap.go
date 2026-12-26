@@ -248,7 +248,7 @@ func (s *Server) handleUpdateRoadmapNode(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if req.Status != nil && !validRoadmapStatuses[*req.Status] {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid status", "", nil)
+		httpx.WriteError(w, http.StatusBadRequest, "status must be locked, pending, in_progress or done", "", nil)
 		return
 	}
 	fields, ok := roadmapNodeFields(w, r, req)
@@ -296,7 +296,7 @@ func roadmapNodeFields(w http.ResponseWriter, r *http.Request, req updateRoadmap
 		} else {
 			oid, err := uuid.Parse(*req.OwnerID)
 			if err != nil {
-				httpx.WriteError(w, http.StatusBadRequest, "ownerId must be a user id (or \"\" to clear)", "", nil)
+				httpx.WriteError(w, http.StatusBadRequest, "ownerId must be a user id", "", nil)
 				return fields, false
 			}
 			fields.OwnerID = &oid
@@ -308,7 +308,7 @@ func roadmapNodeFields(w http.ResponseWriter, r *http.Request, req updateRoadmap
 		} else {
 			dl, ok := parseDay(*req.Deadline)
 			if !ok {
-				httpx.WriteError(w, http.StatusBadRequest, "deadline must be YYYY-MM-DD or RFC3339 (or \"\" to clear)", "", nil)
+				httpx.WriteError(w, http.StatusBadRequest, "deadline must be a day like 2027-01-31", "", nil)
 				return fields, false
 			}
 			fields.Deadline = &dl

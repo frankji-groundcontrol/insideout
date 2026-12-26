@@ -30,7 +30,7 @@ var humanOnlyTools = []string{
 // not: they leave the offered list once a login is held.
 var agentTools = []string{
 	"whoami", "workspaces", "projects", "prd", "prd_update", "idea_create", "roadmap_add", "agent_context",
-	"checkpoint", "propose", "auth_login_code_request", "auth_magic_link_request",
+	"checkpoint", "propose",
 	"roadmap_node", "roadmap_mine", "roadmap_assignments", "roadmap_steps", "roadmap_glance",
 	"roadmap_prd", "roadmap_check", "roadmap_propose", "roadmap_changes", "workspace_members", "prd_tasks", "deadlines", "alerts", "roadmap_urgent", "roadmap_deadline_suggest",
 }

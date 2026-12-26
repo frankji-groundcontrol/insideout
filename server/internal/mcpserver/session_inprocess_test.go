@@ -103,8 +103,8 @@ func TestInProcessSignInRenewsAndRearms(t *testing.T) {
 	sealed = true
 	apiclient.ForgetAgentToken()
 	failed := callTool(t, s, 2, "whoami", `{}`)
-	if !failed.Result.IsError || !strings.Contains(resultText(t, failed), "auth_login_code_request") {
-		t.Fatalf("a refused in-process refresh must name the auth_* tools, got %+v", failed.Result)
+	if !failed.Result.IsError || !strings.Contains(resultText(t, failed), "restart insideout-mcp") {
+		t.Fatalf("a refused in-process refresh must say how to sign in again, got %+v", failed.Result)
 	}
 
 	// Password tools are gone while the JWT is held, and the code-verify tool
@@ -172,8 +172,8 @@ func TestInProcessFinal401NamesAuthTools(t *testing.T) {
 	setSessionToken(expired)
 
 	_, err := client(api.URL).Whoami()
-	if err == nil || !strings.Contains(err.Error(), "auth_login_code_request") || !strings.Contains(err.Error(), "restart insideout-mcp") {
-		t.Fatalf("whoami = %v, want advice to restart and sign in with auth_login_code_request (rv5-PARA-04)", err)
+	if err == nil || !strings.Contains(err.Error(), "emailed code") || !strings.Contains(err.Error(), "restart insideout-mcp") {
+		t.Fatalf("whoami = %v, want advice to restart and sign in with an emailed code (rv5-PARA-04)", err)
 	}
 }
 
@@ -244,14 +244,9 @@ func TestHeldLoginRefusesSessionSwap(t *testing.T) {
 	})
 	s := Build(api.URL)
 	names := offeredTools(t, s)
-	for _, tool := range []string{"auth_login_code_verify", "auth_magic_link_consume", "auth_logout"} {
+	for _, tool := range sessionSwapToolNames {
 		if slices.Contains(names, tool) {
 			t.Errorf("%s is still advertised while a login is held", tool)
-		}
-	}
-	for _, tool := range []string{"auth_login_code_request", "auth_magic_link_request"} {
-		if !slices.Contains(names, tool) {
-			t.Errorf("%s left the list; a held login still needs the request tools", tool)
 		}
 	}
 
