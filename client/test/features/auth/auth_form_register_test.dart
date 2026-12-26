@@ -13,8 +13,8 @@ import 'package:provider/provider.dart';
 // invitation is required" and "invalid or expired invitation", yet the
 // register form turned every failure into "Could not create account. Please
 // try again." — advice that cannot succeed when the code is the problem. A 403
-// now says the invitation is the problem; any other failure keeps the
-// generic copy.
+// now says the invitation is the problem; any other failure names its own
+// cause (new4: the one generic line helped nobody).
 class _RegisterApi extends ApiClient {
   _RegisterApi(this.failure)
     : super(
@@ -46,14 +46,14 @@ const _en = (
   submit: 'Create account',
   invite:
       'That invitation code is missing, invalid or expired. Check it, or ask an admin for a new invitation.',
-  generic: 'Could not create account. Please try again.',
+  generic: 'Server hiccup — try again',
 );
 
 const _zh = (
   locale: 'zh-CN',
   submit: '创建账号',
   invite: '邀请码缺失、无效或已过期。请检查邀请码，或向管理员索取新的邀请。',
-  generic: '创建账号失败，请重试',
+  generic: '服务器开小差了，请稍后重试',
 );
 
 // Fill the form, press submit, and let the failure land.
@@ -100,6 +100,37 @@ Future<void> _submitRegister(
 }
 
 void main() {
+  // new4: every mistake got the same sentence and no field was marked.
+  testWidgets('a used email is marked, with the way to log in below', (
+    tester,
+  ) async {
+    await _submitRegister(tester, _en, ApiException('taken', status: 409));
+    expect(
+      find.text('This email already has an account. Log in instead.'),
+      findsOneWidget,
+    );
+    expect(find.text('Log in instead'), findsOneWidget);
+  });
+
+  testWidgets('each wrong field says why before anything is sent', (
+    tester,
+  ) async {
+    await _submitRegister(tester, _en, ApiException('unused', status: 409));
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'nina.example');
+    await tester.enterText(fields.at(1), ' ');
+    await tester.enterText(fields.at(3), 'short');
+    await tester.tap(find.text(_en.submit));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter an email like name@example.com.'), findsOneWidget);
+    expect(find.text('This field is required'), findsOneWidget);
+    expect(find.text('Use at least 8 characters.'), findsOneWidget);
+    // Typing takes the mark away.
+    await tester.enterText(fields.at(0), 'nina@example.com');
+    await tester.pump();
+    expect(find.text('Enter an email like name@example.com.'), findsNothing);
+  });
+
   for (final copy in [_en, _zh]) {
     testWidgets('a rejected invitation (403) says so in ${copy.locale}', (
       tester,
@@ -114,7 +145,7 @@ void main() {
       expect(find.text(copy.generic), findsNothing);
     });
 
-    testWidgets('any other register failure keeps the generic copy in '
+    testWidgets('a server fault says so, not the invitation, in '
         '${copy.locale}', (tester) async {
       await _submitRegister(
         tester,

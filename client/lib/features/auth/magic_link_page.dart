@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../secret_query_scrub.dart';
+import '../../api/errors.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
 import 'auth_door.dart';
+import 'auth_form_errors.dart';
 
 /// `/magic-link?token=...`: the landing page for the emailed sign-in link.
-/// Consumes the one-time token on load — success lands on /dashboard,
-/// anything else shows the dead-link state.
+/// Consumes the one-time token on load — success lands on /dashboard, a
+/// refusal shows the dead-link state, and anything else, where the link may
+/// still be good, offers another try.
 class MagicLinkPage extends StatefulWidget {
   const MagicLinkPage({super.key, required this.token});
 
@@ -23,25 +25,31 @@ class MagicLinkPage extends StatefulWidget {
 }
 
 class _MagicLinkPageState extends State<MagicLinkPage> {
-  bool _working = true;
+  /// Why it did not work; null while it is tried.
+  Object? _failure;
   late final String _token;
 
   @override
   void initState() {
     super.initState();
     _token = widget.token;
-    scrubSecretQueryKeys(const ['token']);
     WidgetsBinding.instance.addPostFrameCallback((_) => _consume());
   }
 
   Future<void> _consume() async {
+    if (_failure != null) setState(() => _failure = null);
     try {
       await context.read<Session>().consumeMagicLink(_token);
       if (mounted) context.go('/dashboard');
     } catch (e) {
-      if (mounted) setState(() => _working = false);
+      if (mounted) setState(() => _failure = e);
     }
   }
+
+  bool get _refused => switch (_failure) {
+    ApiException(status: 400 || 401) => true,
+    _ => false,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +58,7 @@ class _MagicLinkPageState extends State<MagicLinkPage> {
       body: AuthDoor(
         greeting: l10n.t('magic.title'),
         onClose: () => context.go('/'),
-        child: _working
+        child: _failure == null
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -67,10 +75,27 @@ class _MagicLinkPageState extends State<MagicLinkPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  BlockBanner(message: l10n.t('magic.error')),
+                  BlockBanner(
+                    message: signInError(
+                      _failure!,
+                      l10n.t,
+                      refused: 'magic.error',
+                    ),
+                  ),
                   const SizedBox(height: Cobalt.space6),
+                  if (!_refused) ...[
+                    BlockButton(
+                      label: l10n.t('common.retry'),
+                      expand: true,
+                      onPressed: _consume,
+                    ),
+                    const SizedBox(height: Cobalt.space1),
+                  ],
                   BlockButton(
                     label: l10n.t('magic.back'),
+                    variant: _refused
+                        ? BlockButtonVariant.primary
+                        : BlockButtonVariant.ghost,
                     expand: true,
                     onPressed: () => context.go('/login'),
                   ),

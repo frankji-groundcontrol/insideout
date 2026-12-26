@@ -31,12 +31,11 @@ Finder _field(String label) => find.descendant(
   matching: find.byType(TextField),
 );
 
-Future<_FailingApi> _submit(
+Future<void> _pump(
   WidgetTester tester,
-  Object failure, {
-  String password = 'newpass123',
+  QuietAuthApi api, {
+  String token = 'T0KEN',
 }) async {
-  final api = _FailingApi(failure);
   final session = Session()
     ..ready = true
     ..api = api;
@@ -49,10 +48,19 @@ Future<_FailingApi> _submit(
               Appearance(store: MemorySettingsStore(), locale: 'en-US'),
         ),
       ],
-      child: const MaterialApp(home: ResetPasswordPage(token: 'T0KEN')),
+      child: MaterialApp(home: ResetPasswordPage(token: token)),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+Future<_FailingApi> _submit(
+  WidgetTester tester,
+  Object failure, {
+  String password = 'newpass123',
+}) async {
+  final api = _FailingApi(failure);
+  await _pump(tester, api);
   await tester.tap(find.text('Reset on this page'));
   await tester.pumpAndSettle();
   await tester.enterText(_field('New password'), password);
@@ -63,6 +71,14 @@ Future<_FailingApi> _submit(
 }
 
 void main() {
+  // new14: a form that could not be sent, and a dead link with no way on.
+  testWidgets('a link without its token offers a new one', (tester) async {
+    await _pump(tester, QuietAuthApi(), token: '');
+    expect(find.textContaining('invalid or has expired'), findsOneWidget);
+    expect(find.text('Send a new reset link'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
   testWidgets('a short password is refused before anything is sent', (
     tester,
   ) async {
@@ -74,6 +90,7 @@ void main() {
   testWidgets('a refused token reads as a dead link', (tester) async {
     await _submit(tester, ApiException('invalid', status: 401));
     expect(find.textContaining('invalid or has expired'), findsOneWidget);
+    expect(find.text('Send a new reset link'), findsOneWidget);
   });
 
   testWidgets('a throttle says wait, not dead link', (tester) async {

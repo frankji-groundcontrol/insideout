@@ -5,7 +5,7 @@ const zhPrd = <String, String>{
   'prd.status.approved': '已通过',
   'prd.status.rejected': '已驳回',
   'prd.leaveTitle': '不保存就离开？',
-  'prd.leaveMessage': '你对这份 PRD 的修改还没有保存。',
+  'prd.leaveMessage': '你的修改还没有保存。',
   'prd.leave': '离开',
   'prd.stay': '留下',
   'prd.snapshotRevision': '保存一个版本快照',

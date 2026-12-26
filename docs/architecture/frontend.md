@@ -26,6 +26,28 @@ looked up per request; buffering off for Coach SSE). Native and `flutter run` us
 register still set httpOnly cookies (unused by Flutter web) and also
 return top-level `accessToken` / `refreshToken`.
 
+### Staying signed in
+
+- The token pair is in secure storage, shared by all tabs. With "Remember me"
+  off it is in this tab's `sessionStorage` instead (`TabTokenStore`): a reload
+  keeps it, closing the tab drops it. It is plain text there, as readable to a
+  script on the page as the secure copy, whose key is in the browser too.
+- A refresh token works once. `Session` reads the shared store before its own
+  copy, so a tab carries on with a pair another tab renewed. A pair of another
+  account is ignored.
+- When the server refuses to renew a session, `Session.ended` is set and the
+  person stays on their page: `askWhenSessionEnds` (called by `buildRouter`)
+  puts a password dialog over it, and no request carries a token until they are
+  back. What they typed stays in the page and is not stored. After a sign-out in another tab
+  `SessionGate` also hides the page behind the dialog.
+- When the stored login cannot be checked at start (offline, 5xx), the tokens
+  and the address stay and the page offers Retry (`Session.unreachable`).
+- A signed-out visitor to an inner page goes to `/login?from=<path>` and lands
+  there after signing in. `afterSignIn` takes paths of this app only.
+- Secrets in emailed links (`?token=`, `?invite=`) are taken out by the router's
+  redirect (`secret_query.dart`), so they never get into the address the router
+  writes to the browser history.
+
 Web uses `usePathUrlStrategy()` so product paths (`/login`,
 `/dashboard`, `/workspace/:id`, …) are real URLs; nginx `try_files`
 falls back to `index.html`.
@@ -40,7 +62,7 @@ client/lib/
                       primitives, one concern per file (button, field, modal,
                       focus ring, chrome: banners/loaders/tags, states)
   chrome/             bottom dock + last-loop focus
-  router.dart         current product paths
+  router.dart         current product paths, last of all the page for an unknown one
   session/            Session, Appearance, auth redirect
   api/                client.dart is a library over per-resource part files
                       (core, auth, workspace, project, roadmap, prd, stream);

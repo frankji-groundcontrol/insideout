@@ -50,7 +50,8 @@ class AuthDoor extends StatelessWidget {
       color: Colors.transparent,
       child: CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
-        child: Focus(
+        // Tab stays inside the door.
+        child: FocusScope(
           autofocus: true,
           child: Stack(
             fit: StackFit.expand,

@@ -34,3 +34,25 @@ String _withoutEmptyQuery(String url) {
   final tail = hash == -1 ? '' : url.substring(hash);
   return head.substring(0, head.length - 1) + tail;
 }
+
+/// Where a link carries its secret.
+const _secretKeys = {
+  '/register': 'invite',
+  '/reset-password': 'token',
+  '/magic-link': 'token',
+};
+
+final _held = <String, String>{};
+
+/// Takes the secret of an emailed link out of [uri] before the router writes
+/// it to the address bar and the browser history: the address without it, or
+/// null when there is none. [heldSecret] has it for the page.
+String? withoutSecret(Uri uri) {
+  final secret = uri.queryParameters[_secretKeys[uri.path]];
+  if (secret == null) return null;
+  _held[uri.path] = secret;
+  return urlWithoutQueryKeys(uri.toString(), [_secretKeys[uri.path]!]);
+}
+
+/// The secret of the last link to [path], for as long as the app runs.
+String heldSecret(String path) => _held[path] ?? '';

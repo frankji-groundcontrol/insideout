@@ -58,7 +58,15 @@ class LandingPage extends StatefulWidget {
 class _LandingPageState extends State<LandingPage> {
   late AuthPrompt? _prompt = widget.initialPrompt;
 
-  void _open(AuthPrompt prompt) => setState(() => _prompt = prompt);
+  /// The door is a page of its own, so the browser's Back closes it.
+  void _open(AuthPrompt prompt) => context.go('/${prompt.name}');
+
+  /// Keeps what is typed, and the page to return to.
+  void _switch() => setState(
+    () => _prompt = _prompt == AuthPrompt.login
+        ? AuthPrompt.register
+        : AuthPrompt.login,
+  );
 
   void _close() {
     setState(() => _prompt = null);
@@ -74,56 +82,13 @@ class _LandingPageState extends State<LandingPage> {
     final theme = Theme.of(context);
     return Stack(
       children: [
-        Scaffold(
-          appBar: AppBar(
-            title: Row(
-              children: [
-                const BrandMark(size: 24),
-                const SizedBox(width: Cobalt.space2),
-                Text(l10n.t('nav.brand')),
-              ],
-            ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Cobalt.space1),
-                child: BlockIconButton(
-                  icon: Icons.translate,
-                  tooltip: l10n.t('lang.switchTo'),
-                  semanticLabel: l10n.t('lang.switchTo'),
-                  onPressed: l10n.toggleLocale,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Cobalt.space1),
-                child: BlockIconButton(
-                  icon: l10n.dark
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
-                  tooltip: l10n.t(
-                    l10n.dark ? 'theme.toggleLight' : 'theme.toggleDark',
-                  ),
-                  semanticLabel: l10n.t(
-                    l10n.dark ? 'theme.toggleLight' : 'theme.toggleDark',
-                  ),
-                  onPressed: l10n.toggleTheme,
-                ),
-              ),
-              const SizedBox(width: Cobalt.space2),
-            ],
-          ),
-          body: ScrollNotificationObserver(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 80),
-              children: [
-                _buildHero(context, l10n, theme, signedIn),
-                for (var i = 0; i < _steps.length; i++)
-                  Center(
-                    child: AssemblyStep(data: _steps[i], flip: i.isOdd),
-                  ),
-                const ClientsBand(),
-                _buildClose(context, l10n, theme, signedIn),
-              ],
-            ),
+        // Behind the door the page is out of reach for the keyboard and for
+        // screen readers, as it is for the mouse.
+        ExcludeFocus(
+          excluding: _prompt != null,
+          child: ExcludeSemantics(
+            excluding: _prompt != null,
+            child: _buildPage(context, l10n, theme, signedIn),
           ),
         ),
         if (_prompt != null)
@@ -139,14 +104,75 @@ class _LandingPageState extends State<LandingPage> {
             child: AuthForm(
               prompt: _prompt!,
               inviteCode: widget.invite,
-              onSwitch: () => _open(
-                _prompt == AuthPrompt.login
-                    ? AuthPrompt.register
-                    : AuthPrompt.login,
-              ),
+              onSwitch: _switch,
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildPage(
+    BuildContext context,
+    Appearance l10n,
+    ThemeData theme,
+    bool signedIn,
+  ) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            const BrandMark(size: 24),
+            const SizedBox(width: Cobalt.space2),
+            Text(l10n.t('nav.brand')),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Cobalt.space1),
+            child: BlockIconButton(
+              icon: Icons.translate,
+              tooltip: l10n.t('lang.switchTo'),
+              semanticLabel: l10n.t('lang.switchTo'),
+              onPressed: l10n.toggleLocale,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Cobalt.space1),
+            child: BlockIconButton(
+              icon: l10n.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+              tooltip: l10n.t(
+                l10n.dark ? 'theme.toggleLight' : 'theme.toggleDark',
+              ),
+              semanticLabel: l10n.t(
+                l10n.dark ? 'theme.toggleLight' : 'theme.toggleDark',
+              ),
+              onPressed: l10n.toggleTheme,
+            ),
+          ),
+          const SizedBox(width: Cobalt.space2),
+        ],
+      ),
+      body: ScrollNotificationObserver(
+        // Not a lazy list: a band it has built but not yet placed cannot
+        // tell InkReveal where it is, and throws while scrolling.
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 80),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHero(context, l10n, theme, signedIn),
+              for (var i = 0; i < _steps.length; i++)
+                Center(
+                  child: AssemblyStep(data: _steps[i], flip: i.isOdd),
+                ),
+              const ClientsBand(),
+              _buildClose(context, l10n, theme, signedIn),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

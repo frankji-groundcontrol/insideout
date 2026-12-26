@@ -64,7 +64,23 @@ const _codeKeys = <String, String>{
   'change_holds': 'error.changeHolds',
 };
 
+/// The first failure of several reads awaited at once with `(a, b).wait`.
+Object _first(ParallelWaitError<Object?, Object?> error) {
+  final all = switch (error.errors) {
+    final List<AsyncError?> all => all,
+    (final AsyncError? a, final AsyncError? b) => [a, b],
+    (final AsyncError? a, final AsyncError? b, final AsyncError? c) => [
+      a,
+      b,
+      c,
+    ],
+    _ => const <AsyncError?>[],
+  };
+  return all.nonNulls.firstOrNull?.error ?? error.toString();
+}
+
 String localizedError(Object error, TFn t) {
+  if (error is ParallelWaitError) return localizedError(_first(error), t);
   if (error is ApiException) {
     final byCode = _codeKeys[error.code];
     if (byCode != null) return t(byCode);

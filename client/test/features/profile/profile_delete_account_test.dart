@@ -28,6 +28,21 @@ class _Api extends ApiClient {
   final passwords = <String>[];
 
   @override
+  Future<List<Workspace>> listWorkspaces() async => [
+    for (final (title, members) in [('Solo lab', 1), ('Team', 3)])
+      Workspace(
+        id: title,
+        title: title,
+        description: '',
+        code: '',
+        status: 'active',
+        memberCount: members,
+        myRole: 'admin',
+        createdAt: '',
+      ),
+  ];
+
+  @override
   Future<void> deleteMe(String password) async {
     passwords.add(password);
     if (refuse) {
@@ -109,5 +124,19 @@ void main() {
     await _confirmWith(tester, 'nope');
     expect(session.user, isNotNull);
     expect(find.text('That is not your current password.'), findsOneWidget);
+    // The dialog stays, with what was typed, for another try.
+    expect(find.text('nope'), findsOneWidget);
+    expect(find.text('Delete forever'), findsOneWidget);
+  });
+
+  // new5: the page said shared work stays, and one-person workspaces went.
+  testWidgets('the page and the dialog say which workspaces go too', (
+    tester,
+  ) async {
+    await _pump(tester, _Api());
+    expect(find.textContaining('you are the only member'), findsOneWidget);
+    await tester.tap(find.text('Delete my account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deleted with your account: Solo lab'), findsOneWidget);
   });
 }
