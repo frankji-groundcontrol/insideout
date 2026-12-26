@@ -126,12 +126,30 @@ void announceReply(BuildContext context) => unawaited(
   ),
 );
 
+/// What a chat with the browser's coach is about, with the introduction and the
+/// suggested first messages that fit.
+enum CoachAbout {
+  prd('coach.agentIntro', 'clarify'),
+  plan('coach.planIntro', 'plan'),
+  task('coach.taskIntro', 'task');
+
+  const CoachAbout(this.intro, this.suggestions);
+
+  final String intro;
+  final String suggestions;
+}
+
 /// What the browser's coach shows before the first message is sent, framed
 /// as a distinct empty-state panel so it never reads like a reply.
 class CoachIntro extends StatelessWidget {
-  const CoachIntro({super.key, required this.onPick});
+  const CoachIntro({
+    super.key,
+    required this.onPick,
+    this.about = CoachAbout.prd,
+  });
 
   final void Function(String text)? onPick;
+  final CoachAbout about;
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +193,7 @@ class CoachIntro extends StatelessWidget {
             Semantics(
               liveRegion: true,
               child: Text(
-                l10n.t('coach.agentIntro'),
+                l10n.t(about.intro),
                 style: cobaltSerif(palette, size: 16, color: ink, height: 1.45),
               ),
             ),
@@ -183,7 +201,7 @@ class CoachIntro extends StatelessWidget {
             Divider(height: 1, thickness: 1, color: Cobalt.dark.strokeSubtle),
             const SizedBox(height: Cobalt.space3),
             CoachSuggestions(
-              suggestions: l10n.suggestions('clarify'),
+              suggestions: l10n.suggestions(about.suggestions),
               onPick: onPick,
               padding: EdgeInsets.zero,
             ),

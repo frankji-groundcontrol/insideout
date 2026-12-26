@@ -125,21 +125,23 @@ func (s *Server) roadmapProgress(r *http.Request, userID, pid uuid.UUID, root *u
 	if err != nil {
 		return roadmaptime.Progress{}, err
 	}
-	waits, err := s.store.RoadmapWaits(r.Context(), userID, pid)
+	waits, err := s.store.RoadmapWaits(r.Context(), userID, nodes)
 	if err != nil {
 		return roadmaptime.Progress{}, err
 	}
-	parents := make(map[string]bool, len(nodes))
-	for _, n := range nodes {
-		if n.ParentID != nil {
-			parents[n.ParentID.String()] = true
-		}
-	}
 	in := make([]roadmaptime.Node, 0, len(nodes))
 	for _, n := range nodes {
-		in = append(in, roadmaptime.Node{ID: n.ID.String(), Title: n.Title, Status: n.Status, Deadline: n.Deadline, Leaf: !parents[n.ID.String()], Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: waits[n.ID.String()]})
+		var prd *roadmaptime.Prd
+		if l := n.Prd; l != nil {
+			prd = &roadmaptime.Prd{PrdID: l.PrdID.String(), Title: l.Title, Section: l.Section, Changed: l.Changed}
+		}
+		in = append(in, roadmaptime.Node{ID: n.ID.String(), Title: n.Title, Status: n.Status, Deadline: n.Deadline, Leaf: n.Leaf, Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: waits[n.ID.String()], Prd: prd})
 	}
-	return roadmaptime.Assemble(in, s.now()), nil
+	now := s.now()
+	if len(nodes) > 0 {
+		now = now.In(roadmaptime.Zone(nodes[0].Zone))
+	}
+	return roadmaptime.Assemble(in, now), nil
 }
 
 func (s *Server) writeRoadmapProgressError(w http.ResponseWriter, err error) {

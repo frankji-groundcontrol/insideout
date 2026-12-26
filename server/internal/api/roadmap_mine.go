@@ -31,12 +31,23 @@ type nodeLinkView struct {
 	Title     string `json:"title"`
 	Status    string `json:"status"`
 	OwnerName string `json:"ownerName,omitempty"`
+	// Restricted: the caller cannot open it, so title is empty.
+	Restricted bool    `json:"restricted,omitempty"`
+	Deadline   *string `json:"deadline,omitempty"`
+}
+
+func rfc3339(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := t.UTC().Format(time.RFC3339)
+	return &s
 }
 
 func linkViews(links []store.RoadmapLink) []nodeLinkView {
 	out := make([]nodeLinkView, len(links))
 	for i, l := range links {
-		out[i] = nodeLinkView{ID: l.ID.String(), Title: l.Title, Status: l.Status, OwnerName: l.OwnerName}
+		out[i] = nodeLinkView{ID: l.ID.String(), Title: l.Title, Status: l.Status, OwnerName: l.OwnerName, Restricted: l.Restricted, Deadline: rfc3339(l.Deadline)}
 	}
 	return out
 }
@@ -48,7 +59,7 @@ func myRoadmapResponse(roots []store.MyRoadmapRoot, now time.Time) []myRoadmapRo
 			Node: roadmapNodeResponse(root.Node, now), ProjectID: root.Node.ProjectID.String(),
 			WorkspaceID: root.WorkspaceID.String(), ProjectName: root.ProjectName,
 			Ancestors: make([]nodeRefView, len(root.Ancestors)),
-			Now:       roadmaptime.Assemble(root.Subtree, now).Now,
+			Now:       roadmaptime.Assemble(root.Subtree, now.In(roadmaptime.Zone(root.Node.Zone))).Now,
 			WaitsOn:   linkViews(root.WaitsOn), Blocking: linkViews(root.Blocking),
 		}
 		for j, a := range root.Ancestors {

@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -20,6 +22,16 @@ func (s *Server) registerPresenceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/projects/{pid}/presence", s.requireAuth(s.handlePresenceList))
 	mux.HandleFunc("GET /api/v1/projects/{pid}/presence/stream", s.requireAuth(s.handlePresenceStream))
 	mux.HandleFunc("POST /api/v1/projects/{pid}/cursor", s.requireAuth(s.handleCursor))
+}
+
+// mayMeet allows someone who can open the project to see who is in it. Holding
+// one task inside is not enough.
+func (s *Server) mayMeet(ctx context.Context, pid, userID uuid.UUID) error {
+	p, err := s.store.GetProjectForMember(ctx, pid, userID)
+	if err == nil && p.Access == store.AccessNone {
+		return store.ErrNotFound
+	}
+	return err
 }
 
 // maxClientIDRunes caps the caller-chosen part of a presence key.
@@ -46,7 +58,7 @@ func (s *Server) handlePresenceList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := s.store.GetProjectForMember(r.Context(), pid, userID); err != nil {
+	if err := s.mayMeet(r.Context(), pid, userID); err != nil {
 		s.writeStoreError(w, "presence: get project", err, presenceProjectMsgs)
 		return
 	}
@@ -66,7 +78,7 @@ func (s *Server) handleCursor(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusTooManyRequests, "too many cursor updates", "app_throttle", nil)
 		return
 	}
-	if _, err := s.store.GetProjectForMember(r.Context(), pid, userID); err != nil {
+	if err := s.mayMeet(r.Context(), pid, userID); err != nil {
 		s.writeStoreError(w, "presence: get project", err, presenceProjectMsgs)
 		return
 	}
@@ -89,7 +101,7 @@ func (s *Server) handlePresenceStream(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := s.store.GetProjectForMember(r.Context(), pid, userID); err != nil {
+	if err := s.mayMeet(r.Context(), pid, userID); err != nil {
 		s.writeStoreError(w, "presence: get project", err, presenceProjectMsgs)
 		return
 	}
@@ -167,7 +179,7 @@ func (s *Server) streamPresence(w http.ResponseWriter, r *http.Request, flusher 
 				flusher.Flush()
 			}
 		case <-heartbeat.C:
-			if !s.streamStillAllowed(r, userID, pid) {
+			if !s.streamStillAllowed(r, userID, pid) || errors.Is(s.mayMeet(r.Context(), pid, userID), store.ErrNotFound) {
 				s.presence.Leave(pid.String(), key)
 				return
 			}

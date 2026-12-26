@@ -13,11 +13,12 @@ import (
 type planNodeView struct {
 	Title       string         `json:"title"`
 	Description string         `json:"description,omitempty"`
+	Section     string         `json:"section,omitempty"` // the PRD section it comes from
 	Children    []planNodeView `json:"children,omitempty"`
 }
 
 func planNodeResponse(n store.RoadmapPlanNode) planNodeView {
-	v := planNodeView{Title: n.Title, Description: n.Description}
+	v := planNodeView{Title: n.Title, Description: n.Description, Section: n.Section}
 	if len(n.Children) > 0 {
 		v.Children = make([]planNodeView, len(n.Children))
 		for i, c := range n.Children {
@@ -28,7 +29,7 @@ func planNodeResponse(n store.RoadmapPlanNode) planNodeView {
 }
 
 func planNodeFromView(v planNodeView) store.RoadmapPlanNode {
-	n := store.RoadmapPlanNode{Title: v.Title, Description: v.Description}
+	n := store.RoadmapPlanNode{Title: v.Title, Description: v.Description, Section: v.Section}
 	if len(v.Children) > 0 {
 		n.Children = make([]store.RoadmapPlanNode, len(v.Children))
 		for i, c := range v.Children {

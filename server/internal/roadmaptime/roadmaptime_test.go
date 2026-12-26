@@ -7,15 +7,9 @@ import (
 
 func TestPressure(t *testing.T) {
 	now := time.Date(2026, 8, 22, 12, 0, 0, 0, time.UTC)
-	cases := map[string]time.Time{
-		Overdue:  now.Add(-time.Hour),
-		HighRisk: now.Add(24 * time.Hour),
-		Near:     now.Add(3 * 24 * time.Hour),
-		Normal:   now.Add(30 * 24 * time.Hour),
-	}
-	for want, dl := range cases {
-		if got := Pressure(dl, now); got != want {
-			t.Errorf("Pressure(%v) = %s, want %s", dl, got, want)
+	for days, want := range map[int]string{-1: Overdue, 0: HighRisk, 1: HighRisk, 2: Near, 7: Near, 8: Normal} {
+		if got := Pressure(now.AddDate(0, 0, days), now); got != want {
+			t.Errorf("due in %d days: %s, want %s", days, got, want)
 		}
 	}
 	if Pressure(time.Time{}, now) != "" {
@@ -23,9 +17,20 @@ func TestPressure(t *testing.T) {
 	}
 }
 
+// The day ends where the workspace is, whatever time of day was stored.
+func TestADueDayEndsInTheWorkspacesTimeZone(t *testing.T) {
+	due := time.Date(2026, 8, 22, 9, 0, 0, 0, time.UTC)
+	at := time.Date(2026, 8, 22, 17, 0, 0, 0, time.UTC) // 01:00 on the 23rd in Shanghai
+	for zone, want := range map[string]int{"UTC": 0, "Asia/Shanghai": -1, "America/New_York": 0, "nowhere": 0} {
+		if got := DaysLeft(due, at.In(Zone(zone))); got != want {
+			t.Errorf("%s: %d days left, want %d", zone, got, want)
+		}
+	}
+}
+
 func TestNodePressureFinishedWorkHasNone(t *testing.T) {
 	now := time.Date(2026, 8, 22, 12, 0, 0, 0, time.UTC)
-	late := now.Add(-time.Hour)
+	late := now.AddDate(0, 0, -1)
 	for _, s := range []string{"done", "validated"} {
 		if got := NodePressure(s, late, now); got != "" {
 			t.Errorf("NodePressure(%s, overdue) = %q, want none", s, got)
@@ -103,5 +108,15 @@ func TestNextPutsReadyItemsBeforeWaitingOnes(t *testing.T) {
 	}
 	if p.Next[0].WaitsOn != nil {
 		t.Errorf("a ready item carries no waitsOn: %+v", p.Next[0])
+	}
+}
+
+// A reader takes the day as written, so it is written the same wherever the
+// server runs.
+func TestAssembleWritesDeadlinesInUTC(t *testing.T) {
+	due := time.Date(2027, 1, 2, 2, 0, 0, 0, time.FixedZone("there", 8*3600))
+	p := Assemble([]Node{{ID: "a", Status: "in_progress", Leaf: true, Deadline: &due}}, due)
+	if got := p.Now[0].Deadline.Format(time.RFC3339); got != "2027-01-01T18:00:00Z" {
+		t.Errorf("deadline = %s", got)
 	}
 }

@@ -90,6 +90,13 @@ Resolved two live UX confusion reports from design QA:
   [idea_poster.dart](../../client/lib/features/workspace/idea_poster.dart), and
   omitted the redundant body text when `idea.content` is empty.
 
+## Joined with task management (2026-12-26)
+
+- Workspace cards name the owner and managers; the roadmap's coach keeps its own introduction in
+  the new frame.
+- A project closed to the reader stays out of Recent history and Start here.
+- The roadmap's view toggles move into the page below 744 px, where the Back block covered them.
+
 ## Verification
 
 - `flutter analyze lib/features/prd lib/features/workspace lib/l10n test/features/prd test/features/workspace test/theme/cobalt950_slabs_test.dart` → `No issues found!`

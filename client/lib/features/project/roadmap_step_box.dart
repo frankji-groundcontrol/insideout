@@ -7,7 +7,10 @@ import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
+import '../access/page_access_person.dart';
+import '../deadlines/deadline_answer.dart';
 import 'roadmap_node_detail.dart';
+import 'roadmap_prd_link.dart';
 import 'roadmap_window_layer.dart';
 
 /// One step on the Canvas: a block as tall as its content, with the status,
@@ -72,6 +75,15 @@ class RoadmapStepBox extends StatelessWidget {
                   label: t('roadmap.status.${node.status}'),
                   tone: ShadeChip.fromStatus(node.status),
                 ),
+                if (node.restricted) ...[
+                  const SizedBox(width: Cobalt.space2),
+                  const RestrictedMark(),
+                ],
+                if (node.prd case final link?) ...[
+                  const SizedBox(width: Cobalt.space2),
+                  PrdLinkMark(link),
+                ],
+                DeadlineMark(node.agreement),
                 const Spacer(),
                 SizedBox.square(
                   dimension: Cobalt.controlHeightDense,

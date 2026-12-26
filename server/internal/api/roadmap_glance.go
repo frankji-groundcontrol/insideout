@@ -54,7 +54,7 @@ func (s *Server) handleRoadmapGlance(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.now()
 	out := roadmapGlanceView{
-		Node: roadmapNodeResponse(g.Node, now), Now: roadmaptime.Assemble(g.Subtree, now).Now,
+		Node: roadmapNodeResponse(g.Node, now), Now: roadmaptime.Assemble(g.Subtree, now.In(roadmaptime.Zone(g.Node.Zone))).Now,
 		WaitsOn: linkViews(g.WaitsOn), Blocking: linkViews(g.Blocking),
 	}
 	if c := g.InCharge; c != nil {

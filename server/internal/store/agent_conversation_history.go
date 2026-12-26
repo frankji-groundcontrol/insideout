@@ -11,13 +11,37 @@ import (
 // NewConversationForPrd starts another chat on the PRD. A current chat nobody
 // wrote in yet is handed back instead, in the new locale.
 func (s *Store) NewConversationForPrd(ctx context.Context, actorID, prdID uuid.UUID, locale string) (*AgentConversation, error) {
+	return s.newConversation(ctx, actorID, onPrd(prdID), locale, func(tx pgx.Tx) (uuid.UUID, error) {
+		prd, err := lockPrdConversations(ctx, tx, prdID, actorID)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		return prd.WorkspaceID, nil
+	})
+}
+
+// NewConversationForProject is the same on a project's plan, for anyone who can
+// open the project: what the coach suggests lands under that person's rights.
+func (s *Store) NewConversationForProject(ctx context.Context, actorID, projectID uuid.UUID, locale string) (*AgentConversation, error) {
+	return s.newConversation(ctx, actorID, onProject(projectID), locale, func(tx pgx.Tx) (uuid.UUID, error) {
+		wsID, err := projectWorkspace(ctx, tx, projectID)
+		if err != nil {
+			return wsID, err
+		}
+		return wsID, lockConversations(ctx, tx, onProject(projectID), actorID)
+	})
+}
+
+// newConversation runs admit first, which checks the actor, holds the lock and
+// answers the workspace.
+func (s *Store) newConversation(ctx context.Context, actorID uuid.UUID, on chatSubject, locale string, admit func(tx pgx.Tx) (uuid.UUID, error)) (*AgentConversation, error) {
 	var conv *AgentConversation
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		prd, err := lockPrdConversations(ctx, tx, prdID, actorID)
+		wsID, err := admit(tx)
 		if err != nil {
 			return err
 		}
-		current, err := latestConversationForPrd(ctx, tx, prdID, actorID)
+		current, err := latestConversation(ctx, tx, on, actorID)
 		if err == nil {
 			conv, err = scanAgentConversation(tx.QueryRow(ctx, `
 				UPDATE insideout.agent_conversations SET locale = $2
@@ -26,7 +50,7 @@ func (s *Store) NewConversationForPrd(ctx context.Context, actorID, prdID uuid.U
 				RETURNING `+agentConversationColumns, current.ID, NormalizeLocale(locale)))
 		}
 		if errors.Is(err, ErrNotFound) {
-			conv, err = insertAgentConversation(ctx, tx, prd.WorkspaceID, actorID, prdID, locale)
+			conv, err = insertAgentConversation(ctx, tx, wsID, actorID, on, locale)
 		}
 		return err
 	})
@@ -90,7 +114,7 @@ func (s *Store) CoachLocale(ctx context.Context, actorID, prdID uuid.UUID) (stri
 		err := tx.QueryRow(ctx, `
 			SELECT locale FROM insideout.agent_conversations
 			WHERE user_id = $1
-			ORDER BY prd_id = $2 DESC, `+lastMessageAt+` DESC, created_at DESC
+			ORDER BY (prd_id = $2) IS TRUE DESC, `+lastMessageAt+` DESC, created_at DESC
 			LIMIT 1`, actorID, prdID).Scan(&locale)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil

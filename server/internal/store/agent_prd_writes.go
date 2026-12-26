@@ -31,7 +31,7 @@ func (s *Store) DraftSection(ctx context.Context, actorID, conversationID, prdID
 	var prd *Prd
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		var err error
-		prd, err = requirePrdAuthorOrAdmin(ctx, tx, prdID, actorID)
+		prd, err = requirePrdEditor(ctx, tx, prdID, actorID)
 		if err != nil {
 			return err
 		}
@@ -107,7 +107,7 @@ func (s *Store) UndoPrdWrite(ctx context.Context, actorID, conversationID, write
 		if err != nil {
 			return err
 		}
-		prd, err = requirePrdAuthorOrAdmin(ctx, tx, prdID, actorID)
+		prd, err = requirePrdEditor(ctx, tx, prdID, actorID)
 		if err != nil || undone {
 			return err
 		}

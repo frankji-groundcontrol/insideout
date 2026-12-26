@@ -21,6 +21,16 @@ func (c *Client) RoadmapGlance(nodeID string) (json.RawMessage, error) {
 	return c.get(apiPath("roadmap", nodeID, "glance"))
 }
 
+// RoadmapPrd reads the PRD text behind a node (GET /roadmap/{id}/prd).
+func (c *Client) RoadmapPrd(nodeID string) (json.RawMessage, error) {
+	return c.get(apiPath("roadmap", nodeID, "prd"))
+}
+
+// PrdTasks lists the tasks linked to a PRD (GET /prds/{id}/tasks).
+func (c *Client) PrdTasks(prdID string) (json.RawMessage, error) {
+	return c.get(apiPath("prds", prdID, "tasks"))
+}
+
 // RoadmapMine lists the topmost nodes the caller is in charge of in a
 // workspace (GET /workspaces/{id}/roadmap/mine), or in every workspace of
 // theirs when workspaceID is "" (GET /roadmap/mine).
@@ -75,4 +85,73 @@ func (c *Client) AddRoadmapDependency(nodeID, dependsOnID string) (json.RawMessa
 func (c *Client) RemoveRoadmapDependency(nodeID, dependsOnID string) error {
 	var discard json.RawMessage
 	return c.do(http.MethodDelete, apiPath("roadmap", nodeID, "dependencies", dependsOnID), nil, &discard)
+}
+
+// DeadlineQuery narrows Deadlines; an empty field does not. Person is a user id
+// or "me", Due one of late, soon, week, later, none.
+type DeadlineQuery struct{ Workspace, Project, Person, Due string }
+
+// Deadlines lists the unfinished tasks the caller manages, the earliest date
+// first (GET /deadlines).
+func (c *Client) Deadlines(q DeadlineQuery) (json.RawMessage, error) {
+	var kv []string
+	for _, p := range [][2]string{{"workspace", q.Workspace}, {"project", q.Project}, {"person", q.Person}, {"due", q.Due}} {
+		if p[1] != "" {
+			kv = append(kv, p[0], p[1])
+		}
+	}
+	return c.get(withQuery(apiPath("deadlines"), kv...))
+}
+
+// AnswerDeadline takes one step on a node's date (POST /roadmap/{id}/deadline):
+// agree, accept or decline names the day answered, suggest another with why.
+func (c *Client) AnswerDeadline(nodeID, action, date, note string) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("roadmap", nodeID, "deadline"), map[string]any{"action": action, "date": date, "note": note})
+}
+
+// Alerts lists what waits for the caller: urgent requests, their late tasks,
+// dates to answer and the bell's quiet messages (GET /alerts).
+func (c *Client) Alerts() (json.RawMessage, error) {
+	return c.get(apiPath("alerts"))
+}
+
+// ReadAlert marks one alert as read; `late` stands for the late tasks (until
+// tomorrow) and `quiet` for all of the bell (POST /alerts/{id}/read).
+func (c *Client) ReadAlert(id string) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("alerts", id, "read"), nil)
+}
+
+// AskUrgently puts a node before the person in charge of it, with the reason
+// (POST /roadmap/{id}/urgent).
+func (c *Client) AskUrgently(nodeID, reason string) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("roadmap", nodeID, "urgent"), map[string]any{"reason": reason})
+}
+
+// WithdrawUrgent takes the caller's urgent request back
+// (DELETE /roadmap/{id}/urgent).
+func (c *Client) WithdrawUrgent(nodeID string) error {
+	var discard json.RawMessage
+	return c.do(http.MethodDelete, apiPath("roadmap", nodeID, "urgent"), nil, &discard)
+}
+
+// ProposeChanges hands in a list of roadmap changes for the caller to decide on
+// (POST /projects/{id}/changes); changes is a JSON array as the API reads it.
+func (c *Client) ProposeChanges(projectID, summary string, changes json.RawMessage) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("projects", projectID, "changes"), map[string]any{"summary": summary, "changes": changes})
+}
+
+// RoadmapChanges lists the caller's own change lists for a project, newest first.
+func (c *Client) RoadmapChanges(projectID string) (json.RawMessage, error) {
+	return c.get(apiPath("projects", projectID, "changes"))
+}
+
+// DecideChanges makes the accepted changes of a list, by place from 0; none
+// turns the list down.
+func (c *Client) DecideChanges(listID string, accept []int) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("changes", listID, "decision"), map[string]any{"accept": accept})
+}
+
+// UndoChanges takes an accepted list back.
+func (c *Client) UndoChanges(listID string) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("changes", listID, "undo"), nil)
 }

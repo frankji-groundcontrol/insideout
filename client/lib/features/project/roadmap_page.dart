@@ -12,10 +12,13 @@ import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../widgets/guarded_action.dart';
+import '../access/ask_access.dart';
+import 'plan_coach.dart';
 import 'roadmap_bands.dart';
 import 'roadmap_breadcrumb.dart';
 import 'roadmap_canvas.dart';
 import 'roadmap_controller.dart';
+import 'roadmap_glance_lines.dart';
 import 'roadmap_header.dart';
 import 'roadmap_lens_banner.dart';
 import 'roadmap_node_card.dart';
@@ -24,6 +27,7 @@ import 'roadmap_step_add.dart';
 import 'roadmap_step_flow.dart';
 import 'roadmap_tree.dart';
 import 'roadmap_window_layer.dart';
+import 'roadmap_prd_link.dart';
 
 part 'roadmap_page_views.dart';
 
@@ -33,6 +37,7 @@ class RoadmapPage extends StatefulWidget {
     required this.projectId,
     this.rootId,
     this.view,
+    this.ask,
     this.embedded = false,
     this.onReroot,
   });
@@ -46,6 +51,10 @@ class RoadmapPage extends StatefulWidget {
   /// The view to open on (`?view=canvas`). Progress when absent or
   /// unknown, as an opened node opens.
   final String? view;
+
+  /// Opens the coach and asks it something: `commit` (`?ask=commit`), what the
+  /// plan needs now that the PRD has changed.
+  final String? ask;
 
   /// Inside a node's window or phone sheet: no app chrome or dock, the view
   /// toggles in the header, and nodes open on the page's window layer.
@@ -148,7 +157,8 @@ class _RoadmapPageState extends State<RoadmapPage> {
     final choices = _choices(l10n);
     // Four toggles plus four utility icons run off a phone's left edge, so
     // there the toggles move into the header; a window has no utility block.
-    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
+    // Side by side, the Back block, four views and five icons need 144 more.
+    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow + 144;
     final header = _header(choices, narrow || widget.embedded);
     final body = _view == _RoadmapView.progress
         ? _progressBody(l10n)
@@ -182,7 +192,17 @@ class _RoadmapPageState extends State<RoadmapPage> {
         projectId: widget.projectId,
         resolve: _resolve,
         changes: _c.changes,
-        child: page,
+        child: Stack(
+          children: [
+            Positioned.fill(child: page),
+            Positioned.fill(
+              child: PlanCoach(
+                controller: _c,
+                ask: widget.ask == 'commit' ? l10n.t('plan.askCommit') : null,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -222,15 +242,22 @@ class _RoadmapPageState extends State<RoadmapPage> {
           top: widget.embedded ? Cobalt.space3 : 64,
           windowed: widget.embedded,
           viewChoices: choices,
-          onAdd: (widget.rootId == null ? _c.planWriter : _c.rootWritable)
+          onAdd: (widget.rootId == null ? _c.projectEditor : _c.rootWritable)
               ? _addRoot
               : null,
           breadcrumb: _c.read == null
               ? null
-              : RoadmapBreadcrumb(
-                  projectId: widget.projectId,
-                  read: _c.read!,
-                  onAncestor: widget.onReroot,
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RoadmapBreadcrumb(
+                      projectId: widget.projectId,
+                      read: _c.read!,
+                      onAncestor: widget.onReroot,
+                    ),
+                    if (_c.opened?.node.prd != null)
+                      PrdLinkButton(node: _c.opened!.node, onReload: _c.reload),
+                  ],
                 ),
           title: widget.rootId == null ? null : _c.opened?.node.title,
         ),

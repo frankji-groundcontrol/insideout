@@ -1,3 +1,7 @@
+export 'requests_access.dart';
+export 'requests_alerts.dart';
+export 'requests_plan.dart';
+
 /// One HTTP call the Dio wrapper issues. Tests assert method/path/body.
 class ApiCall {
   const ApiCall(this.method, this.path, [this.body]);
@@ -6,6 +10,18 @@ class ApiCall {
   final String path;
   final Map<String, dynamic>? body;
 }
+
+/// The title and description go along: the server rewrites both.
+ApiCall patchWorkspaceTimeZone(
+  String id,
+  String title,
+  String description,
+  String timeZone,
+) => ApiCall('PATCH', '/workspaces/$id', {
+  'title': title,
+  'description': description,
+  'timeZone': timeZone,
+});
 
 ApiCall patchWorkspace(
   String id, {
@@ -105,6 +121,7 @@ ApiCall patchRoadmapNode(
   String? description,
   String? status,
   String? deadline,
+  String? deadlineReason,
   String? acceptance,
   String? ownerId,
   String? completionReason,
@@ -114,11 +131,32 @@ ApiCall patchRoadmapNode(
     'description': ?description,
     'status': ?status,
     'deadline': ?deadline,
+    'deadlineReason': ?deadlineReason,
     'acceptance': ?acceptance,
     'ownerId': ?ownerId,
     'completionReason': ?completionReason,
   });
 }
+
+/// One side's answer on a node's date: agree, suggest, accept or decline.
+ApiCall answerDeadline(
+  String nodeId,
+  String action,
+  String date,
+  String note,
+) => ApiCall('POST', '/roadmap/$nodeId/deadline', {
+  'action': action,
+  'date': date,
+  'note': note,
+});
+
+/// An empty [section] drops the link; without [prdId] the server keeps the
+/// linked PRD.
+ApiCall patchNodePrd(String nodeId, String section, [String? prdId]) => ApiCall(
+  'PATCH',
+  '/roadmap/$nodeId',
+  {'prdSection': section, 'prdId': ?prdId},
+);
 
 ApiCall moveRoadmapNode(
   String nodeId, {

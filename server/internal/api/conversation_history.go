@@ -23,6 +23,8 @@ const (
 func (s *Server) registerConversationHistoryRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/prds/{id}/conversations", s.requireAuth(s.handleListPrdConversations))
 	mux.HandleFunc("POST /api/v1/prds/{id}/conversations", s.requireAuth(s.handleNewPrdConversation))
+	mux.HandleFunc("GET /api/v1/projects/{pid}/conversations", s.requireAuth(s.handleListProjectConversations))
+	mux.HandleFunc("POST /api/v1/projects/{pid}/conversations", s.requireAuth(s.handleNewProjectConversation))
 	mux.HandleFunc("PATCH /api/v1/conversations/{id}", s.requireAuth(s.handleRenameConversation))
 	mux.HandleFunc("DELETE /api/v1/conversations/{id}", s.requireAuth(s.handleDeleteConversation))
 	mux.HandleFunc("POST /api/v1/conversations/{id}/writes/{writeId}/undo", s.requireAuth(s.handleUndoPrdWrite))
@@ -46,26 +48,78 @@ func (s *Server) handleListPrdConversations(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	q := r.URL.Query().Get("q")
-	if tooLong(q, maxChatSearch) || strings.Contains(q, "\x00") || !utf8.ValidString(q) {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid search (max 200 characters)", "", nil)
+	words, ok := chatSearch(w, r)
+	if !ok {
 		return
 	}
-	words := strings.Fields(q)
 	if _, err := s.store.GetPrdForMember(r.Context(), pid, userID); err != nil {
 		s.writeStoreError(w, "get prd", err, errMsgs{store.ErrNotFound: "PRD not found"})
 		return
 	}
-	convs, err := s.store.ListConversationsForPrd(r.Context(), userID, pid, words[:min(len(words), maxChatWords)])
+	convs, err := s.store.ListConversationsForPrd(r.Context(), userID, pid, words)
 	if err != nil {
 		s.writeStoreError(w, "list prd conversations", err, nil)
 		return
 	}
+	s.writeConversations(w, convs)
+}
+
+// chatSearch reads the words of ?q=; on false it has answered.
+func chatSearch(w http.ResponseWriter, r *http.Request) ([]string, bool) {
+	q := r.URL.Query().Get("q")
+	if tooLong(q, maxChatSearch) || strings.Contains(q, "\x00") || !utf8.ValidString(q) {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid search (max 200 characters)", "", nil)
+		return nil, false
+	}
+	words := strings.Fields(q)
+	return words[:min(len(words), maxChatWords)], true
+}
+
+func (s *Server) writeConversations(w http.ResponseWriter, convs []store.AgentConversation) {
 	views := make([]conversationView, len(convs))
 	for i, c := range convs {
 		views[i] = s.conversationResponse(c)
 	}
 	httpx.WriteJSON(w, http.StatusOK, views)
+}
+
+// handleListProjectConversations lists the person's chats about a project's
+// plan, last used first, or with ?q= those that hold all its words.
+func (s *Server) handleListProjectConversations(w http.ResponseWriter, r *http.Request) {
+	userID, _ := UserID(r.Context())
+	pid, ok := pathUUID(w, r, "pid")
+	if !ok {
+		return
+	}
+	words, ok := chatSearch(w, r)
+	if !ok {
+		return
+	}
+	convs, err := s.store.ListConversationsForProject(r.Context(), userID, pid, words)
+	if err != nil {
+		s.writeStoreError(w, "list project conversations", err, errMsgs{store.ErrNotFound: "project not found"})
+		return
+	}
+	s.writeConversations(w, convs)
+}
+
+func (s *Server) handleNewProjectConversation(w http.ResponseWriter, r *http.Request) {
+	userID, _ := UserID(r.Context())
+	pid, ok := pathUUID(w, r, "pid")
+	if !ok {
+		return
+	}
+	var req startConversationRequest
+	if err := httpx.DecodeJSON(r, &req); err != nil && !errors.Is(err, io.EOF) {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
+		return
+	}
+	conv, err := s.store.NewConversationForProject(r.Context(), userID, pid, req.Locale)
+	if err != nil {
+		s.writeStoreError(w, "new project conversation", err, errMsgs{store.ErrNotFound: "project not found"})
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, s.conversationResponse(*conv))
 }
 
 func (s *Server) handleNewPrdConversation(w http.ResponseWriter, r *http.Request) {

@@ -1,12 +1,20 @@
+import 'en_access.dart';
 import 'en_account.dart';
+import 'en_alerts.dart';
+import 'en_deadlines.dart';
+import 'en_plan.dart';
 import 'en_prd.dart';
 import 'en_shell.dart';
 import 'en_workspace.dart';
 
 const enUS = <String, String>{
   ...enShell,
+  ...enAccess,
   ...enAccount,
+  ...enAlerts,
+  ...enDeadlines,
   ...enWorkspace,
+  ...enPlan,
   ...enPrd,
 };
 
@@ -25,6 +33,16 @@ const enCoachSuggest = <String, List<String>>{
     'What is vague or missing here?',
     'Challenge the scope — what should be a non-goal?',
     'What risks am I not seeing?',
+  ],
+  'plan': [
+    'What needs attention first?',
+    'Turn the PRD into tasks.',
+    'Report where we stand.',
+  ],
+  'task': [
+    'Break this task into steps.',
+    'What is holding this up?',
+    'Report where this task stands.',
   ],
   'finalize': [
     'Tighten the language across all sections.',

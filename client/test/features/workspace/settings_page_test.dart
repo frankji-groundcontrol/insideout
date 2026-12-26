@@ -80,6 +80,10 @@ class _FakeApi extends ApiClient {
   }
 
   @override
+  Future<void> transferWorkspace(String id, String userId) async =>
+      calls.add('transferWorkspace($id, $userId)');
+
+  @override
   Future<void> removeMember(String workspaceId, String userId) async {
     if (failWrites) throw ApiException('boom', status: 500);
     calls.add('removeMember($workspaceId, $userId)');
@@ -174,12 +178,14 @@ void main() {
       await tester.ensureVisible(find.text('teammate'));
       await tester.tap(_menuOf('teammate'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Admin'));
+      await tester.tap(
+        find.widgetWithText(PopupMenuItem<String>, 'Make manager'),
+      );
       await tester.pumpAndSettle();
 
       expect(api.calls, ['updateMemberRole(ws1, u2, admin)']);
       expect(find.text('teammate@example.net · Member'), findsNothing);
-      expect(find.text('teammate@example.net · Admin'), findsOneWidget);
+      expect(find.text('teammate@example.net · Manager'), findsOneWidget);
     },
   );
 
@@ -198,6 +204,34 @@ void main() {
     expect(api.calls, ['removeMember(ws1, u2)']);
     expect(find.text('teammate'), findsNothing);
     expect(find.text('me'), findsOneWidget);
+  });
+
+  testWidgets('the owner has no menu, and hands the workspace over', (
+    tester,
+  ) async {
+    final api = _FakeApi(_ws(), [
+      WorkspaceMember(
+        userId: 'u1',
+        username: 'me',
+        email: 'me@example.net',
+        role: 'admin',
+        isOwner: true,
+      ),
+      _member('u2', 'teammate', 'member'),
+    ]);
+    await _pump(tester, api);
+    expect(find.text('me@example.net · Owner'), findsOneWidget);
+    expect(_menuOf('me'), findsNothing);
+
+    await tester.ensureVisible(find.text('teammate'));
+    await tester.tap(_menuOf('teammate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make owner'));
+    await tester.pumpAndSettle();
+    expect(api.calls, isEmpty); // asks first
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(api.calls, ['transferWorkspace(ws1, u2)']);
   });
 
   // Register 4.1 pattern: a failing write must surface the localized banner,

@@ -27,6 +27,7 @@ class RoadmapController extends ChangeNotifier {
         .then((p) {
           if (_stop.isCompleted) return;
           planWriter = p.project.canWritePlan;
+          projectEditor = p.project.canEdit;
           notifyListeners();
         })
         // A failed read leaves the plan-writer items hidden; the server
@@ -62,6 +63,9 @@ class RoadmapController extends ChangeNotifier {
 
   /// The caller writes the whole plan (GET /projects/{pid} canWritePlan).
   bool planWriter = false;
+
+  /// The caller may change the project's tasks: "New item" on the whole tree.
+  bool projectEditor = false;
 
   /// The opened node's canWrite: "New item" adds under it.
   bool rootWritable = false;
@@ -163,7 +167,13 @@ class RoadmapController extends ChangeNotifier {
   }
 
   void _nameOutside(List<RoadmapNode> loaded) {
-    final ids = {for (final n in loaded) n.id};
+    // Known without a title: the caller cannot open them.
+    final ids = {
+      for (final n in loaded) ...[
+        n.id,
+        for (final w in n.restrictedWaits) w.id,
+      ],
+    };
     bool unnamed(String id) =>
         !ids.contains(id) && !outsideTitles.containsKey(id);
     if (!loaded.any((n) => n.dependsOn.any(unnamed))) return;

@@ -16,9 +16,13 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
+import '../access/page_access_dialog.dart';
+import '../deadlines/deadline_answer.dart';
+import '../access/page_access_person.dart';
 import 'roadmap_completion_prompt.dart';
 import 'roadmap_dependency_picker.dart';
 import 'roadmap_node_detail.dart';
+import 'roadmap_prd_link.dart';
 import 'roadmap_window_layer.dart';
 
 part 'roadmap_expand_draft.dart';
@@ -84,6 +88,15 @@ class RoadmapNodeCard extends StatelessWidget {
                 label: l10n.t('roadmap.status.${node.status}'),
                 tone: ShadeChip.fromStatus(node.status),
               ),
+              if (node.restricted) ...[
+                const SizedBox(width: Cobalt.space2),
+                const RestrictedMark(),
+              ],
+              if (node.prd case final link?) ...[
+                const SizedBox(width: Cobalt.space2),
+                PrdLinkMark(link),
+              ],
+              DeadlineMark(node.agreement),
               const Spacer(),
               _NodeMenu(
                 projectId: projectId,

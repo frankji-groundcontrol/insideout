@@ -32,6 +32,8 @@ const enPrd = <String, String>{
   'prd.buildMVP': 'Draft the roadmap',
   'prd.buildReplaceConfirm':
       'This project already has a roadmap with {nodes} and {evidence}. Replace it with the reviewed draft? The current tree and its evidence will be lost.',
+  'prd.sectionTasks': 'Tasks from this section ({n})',
+  'prd.sectionTaskBehind': 'this section changed since',
   'prd.nodeCount': '{n} nodes',
   'prd.nodeCountOne': '{n} node',
   'prd.evidenceCount': '{n} evidence records',
@@ -191,7 +193,7 @@ const enPrd = <String, String>{
       'The answer was too long and stops here. Ask the coach to go on.',
   'coach.replied': 'The coach replied',
   'coach.notAllowed':
-      'Only the author or a workspace admin can work on this PRD with the coach.',
+      'Only people who can edit this PRD can work on it with the coach.',
   'prd.conflict.notice':
       'This section changed while you were editing. Saving keeps your text.',
   'prd.conflict.use': 'Use the other version',

@@ -61,6 +61,30 @@ type RoadmapNode struct {
 	// DependsOn lists the nodes this one waits on, oldest link first; set by
 	// every node view (roadmap_dependencies.go).
 	DependsOn []uuid.UUID
+	// Restricted: the node does not follow what it hangs from. Access is the
+	// reading actor's level on it.
+	Restricted bool
+	Access     Access
+	// HiddenWaits are the unfinished nodes this one waits on that the actor
+	// cannot open: no title, only whom to ask.
+	HiddenWaits []HiddenTask
+	// Leaf: nothing hangs below it, tasks the actor cannot see included.
+	Leaf bool
+	// PrdID is the PRD the task is linked to; Prd is the link as the actor may
+	// see it, nil when they cannot open that PRD.
+	PrdID *uuid.UUID
+	Prd   *PrdLink
+	// Zone is the workspace's time zone, where the node's day ends. Agreement is
+	// nil while nobody is on record for its date.
+	Zone      string
+	Agreement *DeadlineAgreement
+}
+
+// HiddenTask is a node the reader may know of but not open.
+type HiddenTask struct {
+	ID        uuid.UUID
+	OwnerName string
+	Deadline  *time.Time
 }
 
 // RoadmapNodeFields are the mutable fields of a node (status transitions and
@@ -76,6 +100,8 @@ type RoadmapNodeFields struct {
 	// Absent both leave it untouched.
 	Deadline      *time.Time
 	ClearDeadline bool
+	// DeadlineReason says why an agreed date moves (setDeadlineTx).
+	DeadlineReason string
 	// Acceptance: the sentence that says what done means. An empty value is
 	// a real write (unset), matching the column default.
 	Acceptance *string
@@ -86,15 +112,18 @@ type RoadmapNodeFields struct {
 	// CompletionReason records the one-sentence override on in_progress →
 	// done. Nil leaves the column untouched.
 	CompletionReason *string
+	// PrdSection links the task to a section of PrdID (linkPrdTx); "" unlinks.
+	PrdSection *string
+	PrdID      *uuid.UUID
 }
 
-const roadmapNodeColumns = `id, project_id, parent_id, title, description, status, position, deadline, created_at, updated_at, created_by, updated_by, acceptance, owner_user_id, validation_reason, validated_by, validated_at, completion_reason`
+const roadmapNodeColumns = `id, project_id, parent_id, title, description, status, position, deadline, created_at, updated_at, created_by, updated_by, acceptance, owner_user_id, validation_reason, validated_by, validated_at, completion_reason, restricted, prd_id`
 
 // scanRoadmapNode reads the RETURNING row of a write: the bare columns. What
 // a caller is shown comes from readNodeViewTx after the write.
 func scanRoadmapNode(row pgx.Row) (*RoadmapNode, error) {
 	var n RoadmapNode
-	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason)
+	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason, &n.Restricted, &n.PrdID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -126,8 +155,7 @@ func nodeWorkspace(ctx context.Context, tx pgx.Tx, nodeID uuid.UUID) (uuid.UUID,
 }
 
 // CreateRoadmapNode appends a node under parentID (nil = root) at the next
-// sibling position. A root takes a plan writer; a child takes a writer of
-// its parent (requireNodeWriter), so a delegate adds inside their subtree.
+// sibling position, for a writer of what it goes under (requireWriterUnder).
 func (s *Store) CreateRoadmapNode(ctx context.Context, actorID, projectID uuid.UUID, parentID *uuid.UUID, title, description string) (*RoadmapNode, error) {
 	var n *RoadmapNode
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
@@ -150,12 +178,7 @@ func (s *Store) CreateRoadmapNode(ctx context.Context, actorID, projectID uuid.U
 // proposal — can make them all land or none. The caller announces the change
 // with noteRoadmapChange once its transaction has committed.
 func createRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID, parentID *uuid.UUID, title, description string) (*RoadmapNode, error) {
-	if parentID == nil {
-		// A new root is a plan write; a child is a write to its parent.
-		if err := requirePlanWriter(ctx, tx, projectID, actorID); err != nil {
-			return nil, err
-		}
-	} else {
+	if parentID != nil {
 		// The parent must live in the same project, else the tree could
 		// silently span projects.
 		var parentProject uuid.UUID
@@ -169,9 +192,9 @@ func createRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, projectID uuid
 		if parentProject != projectID {
 			return nil, ErrConflict
 		}
-		if err := requireNodeWriter(ctx, tx, *parentID, actorID); err != nil {
-			return nil, err
-		}
+	}
+	if err := requireWriterUnder(ctx, tx, projectID, parentID, actorID); err != nil {
+		return nil, err
 	}
 
 	// Same per-project advisory lock as MoveRoadmapNode: serializes the
@@ -224,66 +247,20 @@ func statusTransitionAllowed(from, to string) bool {
 // were handed, not that node. The assigned owner, when set, must be a member;
 // status moves only through the legal transitions.
 func (s *Store) UpdateRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID, f RoadmapNodeFields) (*RoadmapNode, error) {
+	return s.writeNode(ctx, actorID, nodeID, func(tx pgx.Tx) error {
+		return updateRoadmapNodeTx(ctx, tx, actorID, nodeID, f)
+	})
+}
+
+// writeNode runs one write of a node, reads its view back and announces the
+// change.
+func (s *Store) writeNode(ctx context.Context, actorID, nodeID uuid.UUID, write func(tx pgx.Tx) error) (*RoadmapNode, error) {
 	var n *RoadmapNode
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		if err := requireNodeWriter(ctx, tx, nodeID, actorID); err != nil {
+		if err := write(tx); err != nil {
 			return err
 		}
-		wsID, err := nodeWorkspace(ctx, tx, nodeID)
-		if err != nil {
-			return err
-		}
-		var current string
-		var owner *uuid.UUID
-		if err := tx.QueryRow(ctx, `SELECT status, owner_user_id FROM insideout.roadmap_nodes WHERE id = $1`, nodeID).Scan(&current, &owner); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
-			return err
-		}
-		// The web's Edit form sends the owner it shows on every save: only a
-		// real change is an owner change.
-		if (f.ClearOwner && owner != nil) || (f.OwnerID != nil && (owner == nil || *owner != *f.OwnerID)) {
-			if err := requireNodeManager(ctx, tx, nodeID, actorID); err != nil {
-				return err
-			}
-		}
-		if f.OwnerID != nil && *f.OwnerID != uuid.Nil {
-			if _, err := requireMember(ctx, tx, wsID, *f.OwnerID); err != nil {
-				return ErrOwnerNotMember
-			}
-		}
-		if f.Status != nil && !statusTransitionAllowed(current, *f.Status) {
-			return fmt.Errorf("%w: status %q cannot move to %q", ErrInvalidTransition, current, *f.Status)
-		}
-		if err := requireDoneEvidenceOrReason(ctx, tx, nodeID, current, &f); err != nil {
-			return err
-		}
-		if err := claimStartedLeaf(ctx, tx, nodeID, actorID, current, owner, &f); err != nil {
-			return err
-		}
-
-		row := tx.QueryRow(ctx, `
-			UPDATE insideout.roadmap_nodes
-			SET title = COALESCE($2, title),
-			    description = COALESCE($3, description),
-			    status = COALESCE($4, status),
-			    deadline = CASE WHEN $6 THEN NULL ELSE COALESCE($7, deadline) END,
-			    acceptance = COALESCE($8, acceptance),
-			    owner_user_id = CASE WHEN $9 THEN NULL ELSE COALESCE($10, owner_user_id) END,
-			    completion_reason = COALESCE($11, completion_reason),
-			    updated_by = $5
-			WHERE id = $1
-			RETURNING `+roadmapNodeColumns,
-			nodeID, f.Title, f.Description, f.Status, actorID, f.ClearDeadline, f.Deadline, f.Acceptance, f.ClearOwner, f.OwnerID, f.CompletionReason,
-		)
-		written, err := scanRoadmapNode(row)
-		if err != nil {
-			return err
-		}
-		if err := recordNodeUpdateTx(ctx, tx, actorID, written, current, owner); err != nil {
-			return err
-		}
+		var err error
 		n, err = readNodeViewTx(ctx, tx, actorID, nodeID)
 		return err
 	})
@@ -292,4 +269,72 @@ func (s *Store) UpdateRoadmapNode(ctx context.Context, actorID, nodeID uuid.UUID
 	}
 	s.noteRoadmapChange(n.ProjectID)
 	return n, nil
+}
+
+// updateRoadmapNodeTx is UpdateRoadmapNode inside the caller's transaction.
+func updateRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID, f RoadmapNodeFields) error {
+	if err := requireNodeWriter(ctx, tx, nodeID, actorID); err != nil {
+		return err
+	}
+	wsID, err := nodeWorkspace(ctx, tx, nodeID)
+	if err != nil {
+		return err
+	}
+	var current string
+	var owner *uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT status, owner_user_id FROM insideout.roadmap_nodes WHERE id = $1`, nodeID).Scan(&current, &owner); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	// The web's Edit form sends the owner it shows on every save: only a
+	// real change is an owner change.
+	if (f.ClearOwner && owner != nil) || (f.OwnerID != nil && (owner == nil || *owner != *f.OwnerID)) {
+		if err := requireNodeManager(ctx, tx, nodeID, actorID); err != nil {
+			return err
+		}
+		if err := requireNodeSharer(ctx, tx, nodeID, actorID); err != nil {
+			return err
+		}
+		if err := keepSightTx(ctx, tx, actorID, nodeID, f.OwnerID); err != nil {
+			return err
+		}
+	}
+	if f.OwnerID != nil && *f.OwnerID != uuid.Nil {
+		if _, err := requireMember(ctx, tx, wsID, *f.OwnerID); err != nil {
+			return ErrOwnerNotMember
+		}
+	}
+	if f.Status != nil && !statusTransitionAllowed(current, *f.Status) {
+		return fmt.Errorf("%w: status %q cannot move to %q", ErrInvalidTransition, current, *f.Status)
+	}
+	if err := requireDoneEvidenceOrReason(ctx, tx, nodeID, current, &f); err != nil {
+		return err
+	}
+	if err := claimStartedLeaf(ctx, tx, nodeID, actorID, current, owner, &f); err != nil {
+		return err
+	}
+
+	row := tx.QueryRow(ctx, `
+		UPDATE insideout.roadmap_nodes
+		SET title = COALESCE($2, title),
+		    description = COALESCE($3, description),
+		    status = COALESCE($4, status),
+		    acceptance = COALESCE($6, acceptance),
+		    owner_user_id = CASE WHEN $7 THEN NULL ELSE COALESCE($8, owner_user_id) END,
+		    completion_reason = COALESCE($9, completion_reason),
+		    updated_by = $5
+		WHERE id = $1
+		RETURNING `+roadmapNodeColumns,
+		nodeID, f.Title, f.Description, f.Status, actorID, f.Acceptance, f.ClearOwner, f.OwnerID, f.CompletionReason,
+	)
+	written, err := scanRoadmapNode(row)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(setDeadlineTx(ctx, tx, actorID, nodeID, f), linkPrdTx(ctx, tx, nodeID, f.PrdID, f.PrdSection)); err != nil {
+		return err
+	}
+	return recordNodeUpdateTx(ctx, tx, actorID, written, current, owner)
 }

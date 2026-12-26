@@ -14,6 +14,7 @@ import (
 type RoadmapPlanNode struct {
 	Title       string
 	Description string
+	Section     string // the PRD section it comes from, a key of PrdSectionKeys, or ""
 	Children    []RoadmapPlanNode
 }
 
@@ -40,6 +41,8 @@ type ReplaceOptions struct {
 	// EmptyOnly refuses any non-empty roadmap with ErrRoadmapNotEmpty: an
 	// agent token builds only onto an empty roadmap (rv5-FEAT-02).
 	EmptyOnly bool
+	// PrdID is the PRD the tree was drafted from: what its sections link to.
+	PrdID *uuid.UUID
 }
 
 // ErrRoadmapNotEmpty is an EmptyOnly replace that met a live roadmap.
@@ -86,7 +89,7 @@ func (s *Store) ReplaceRoadmapTree(ctx context.Context, actorID, projectID uuid.
 			}
 		}
 
-		if count, err = insertPlanNode(ctx, tx, actorID, projectID, nil, root); err != nil {
+		if count, err = insertPlanNode(ctx, tx, actorID, projectID, nil, opts.PrdID, root); err != nil {
 			return err
 		}
 		return seedFirstLeaf(ctx, tx, actorID, projectID)
@@ -125,8 +128,8 @@ func checkReplaceAllowed(ctx context.Context, tx pgx.Tx, projectID uuid.UUID, op
 }
 
 // insertPlanNode writes n under parentID, then its children under it, each
-// after its existing siblings. It returns how many nodes it wrote.
-func insertPlanNode(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID, parentID *uuid.UUID, n RoadmapPlanNode) (int, error) {
+// after its existing siblings, linked to their sections of prdID. It returns how many nodes it wrote.
+func insertPlanNode(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID, parentID, prdID *uuid.UUID, n RoadmapPlanNode) (int, error) {
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		INSERT INTO insideout.roadmap_nodes (project_id, parent_id, title, description, position, created_by, updated_by)
@@ -139,9 +142,14 @@ func insertPlanNode(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID
 	if err != nil {
 		return 0, err
 	}
+	if prdID != nil && n.Section != "" {
+		if err := linkPrdTx(ctx, tx, id, prdID, &n.Section); err != nil {
+			return 0, err
+		}
+	}
 	count := 1
 	for _, c := range n.Children {
-		written, err := insertPlanNode(ctx, tx, actorID, projectID, &id, c)
+		written, err := insertPlanNode(ctx, tx, actorID, projectID, &id, prdID, c)
 		if err != nil {
 			return 0, err
 		}
@@ -159,7 +167,11 @@ func seedFirstLeaf(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID)
 	_, err := tx.Exec(ctx, `
 		WITH leaf AS (
 			UPDATE insideout.roadmap_nodes leaf
-			SET status = 'in_progress', deadline = now() + interval '7 days', owner_user_id = $2
+			SET status = 'in_progress', deadline = (
+				-- A week on from today there, kept as noon UTC like every due day.
+				SELECT ((now() AT TIME ZONE w.time_zone)::date + 7 + time '12:00') AT TIME ZONE 'UTC'
+				FROM insideout.projects p JOIN insideout.workspaces w ON w.id = p.workspace_id WHERE p.id = $1
+			), deadline_by = $2, owner_user_id = $2
 			WHERE leaf.id = (
 				-- Depth first by position: one build shares one created_at.
 				WITH RECURSIVE walk AS (
@@ -180,57 +192,6 @@ func seedFirstLeaf(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID)
 		INSERT INTO insideout.roadmap_node_assignments (node_id, to_user_id, assigned_by, kind)
 		SELECT id, $2, $2, 'delegate' FROM leaf`, projectID, actorID)
 	return err
-}
-
-// expandFailAt, when > 0, makes ExpandRoadmapNode fail the Nth child insert
-// (1-based). Test-only seam to exercise single-transaction rollback — the
-// table has no title-length CHECK to trip, so this is the no-mocks failure
-// route. Never set in prod.
-var expandFailAt int
-
-// ExpandRoadmapNode inserts all proposed children under parentID in one
-// transaction — either the whole AI expansion lands or none of it does.
-// Children append after any existing siblings. It takes a writer of the parent
-// (requireNodeWriter: a delegate breaks down inside their subtree), and each
-// child goes in through createRoadmapNodeTx, behind the same per-project lock
-// as a manual add.
-func (s *Store) ExpandRoadmapNode(ctx context.Context, actorID, parentID uuid.UUID, children []RoadmapPlanNode) ([]RoadmapNode, error) {
-	var out []RoadmapNode
-	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		var projectID uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT project_id FROM insideout.roadmap_nodes WHERE id = $1`, parentID).Scan(&projectID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		// Up front, so an expansion with nothing to add is refused too.
-		if err := requireNodeWriter(ctx, tx, parentID, actorID); err != nil {
-			return err
-		}
-		var ids []uuid.UUID
-
-		for i, c := range children {
-			if expandFailAt > 0 && i+1 == expandFailAt {
-				return errors.New("expand: injected failure")
-			}
-			n, err := createRoadmapNodeTx(ctx, tx, actorID, projectID, &parentID, c.Title, c.Description)
-			if err != nil {
-				return err
-			}
-			ids = append(ids, n.ID)
-		}
-		out, err = readNodeViewsTx(ctx, tx, actorID, ids)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	if len(out) > 0 {
-		s.noteRoadmapChange(out[0].ProjectID)
-	}
-	return out, nil
 }
 
 // PrdIDForProject returns the PRD a project was built from (prds.project_id),
@@ -274,8 +235,9 @@ func (s *Store) EnsureProjectForPrd(ctx context.Context, actorID, prdID uuid.UUI
 		var linkedProject *uuid.UUID
 		var title string
 		var authorID uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT workspace_id, project_id, title, author_id FROM insideout.prds WHERE id = $1`, prdID).
-			Scan(&workspaceID, &linkedProject, &title, &authorID)
+		var restricted bool
+		err := tx.QueryRow(ctx, `SELECT workspace_id, project_id, title, author_id, restricted FROM insideout.prds WHERE id = $1`, prdID).
+			Scan(&workspaceID, &linkedProject, &title, &authorID, &restricted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -298,14 +260,23 @@ func (s *Store) EnsureProjectForPrd(ctx context.Context, actorID, prdID uuid.UUI
 		}
 
 		row := tx.QueryRow(ctx, `
-			INSERT INTO insideout.projects (workspace_id, title, description, owner_id, created_by)
-			VALUES ($1, $2, '', $3, $3)
+			INSERT INTO insideout.projects (workspace_id, title, description, owner_id, created_by, restricted)
+			VALUES ($1, $2, '', $3, $3, $4)
 			RETURNING `+projectColumns,
-			workspaceID, title, actorID,
+			workspaceID, title, actorID, restricted,
 		)
 		proj, err := scanProject(row)
 		if err != nil {
 			return err
+		}
+		// A restricted PRD builds a restricted project for the same people.
+		if restricted {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO insideout.page_grants (workspace_id, project_id, user_id, level, created_by)
+				SELECT workspace_id, $2, user_id, level, $3 FROM insideout.page_grants WHERE prd_id = $1`,
+				prdID, proj.ID, actorID); err != nil {
+				return err
+			}
 		}
 		tag, err := tx.Exec(ctx, `UPDATE insideout.prds SET project_id = $2 WHERE id = $1`, prdID, proj.ID)
 		if err != nil {

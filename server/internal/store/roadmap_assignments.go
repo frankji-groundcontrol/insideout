@@ -73,8 +73,21 @@ func addNodeUpdateTx(ctx context.Context, tx pgx.Tx, actorID, projectID, nodeID 
 	return err
 }
 
+// keepSightTx leaves the actor a view of a node they are about to stop being in
+// charge of, when that was all that let them open it.
+func keepSightTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID, to *uuid.UUID) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO insideout.page_grants (workspace_id, node_id, user_id, level, created_by)
+		SELECT insideout._project_workspace(n.project_id), n.id, $2, 1, $2 FROM insideout.roadmap_nodes n
+		WHERE n.id = $1 AND insideout._node_level(n.id, n.parent_id, n.project_id, $3, n.restricted, $2) = 0`, nodeID, actorID, to)
+	return err
+}
+
 // setNodeOwnerTx writes a new owner and records the change.
 func setNodeOwnerTx(ctx context.Context, tx pgx.Tx, actorID, nodeID uuid.UUID, from, to *uuid.UUID, kind, note string) error {
+	if err := keepSightTx(ctx, tx, actorID, nodeID, to); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE insideout.roadmap_nodes SET owner_user_id = $2, updated_by = $3 WHERE id = $1`,
 		nodeID, to, actorID); err != nil {
 		return err
@@ -97,14 +110,16 @@ func sameUser(a, b *uuid.UUID) bool {
 }
 
 // DelegateRoadmapNode makes toUserID the node's owner. It takes the rule every
-// owner change takes (requireNodeManager: a plan writer, or a writer of the
-// node's parent, so a delegate passes on descendants but not the node they
-// were handed); the new owner must be a current member (ErrOwnerNotMember).
+// owner change takes (requireNodeManager, so a delegate passes on descendants
+// but not the node they were handed, and requireNodeSharer); the new owner must be a current member (ErrOwnerNotMember).
 // Delegating to the current owner records nothing.
 func (s *Store) DelegateRoadmapNode(ctx context.Context, actorID, nodeID, toUserID uuid.UUID, note string) (*RoadmapNode, error) {
 	var n *RoadmapNode
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		if err := requireNodeManager(ctx, tx, nodeID, actorID); err != nil {
+			return err
+		}
+		if err := requireNodeSharer(ctx, tx, nodeID, actorID); err != nil {
 			return err
 		}
 		wsID, err := nodeWorkspace(ctx, tx, nodeID)

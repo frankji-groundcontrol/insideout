@@ -161,7 +161,7 @@ class _WorkspaceCard extends StatelessWidget {
           ),
           const SizedBox(height: Cobalt.space1),
           Text(
-            '${l10n.t('workspace.role.${workspace.myRole}')} · $memberText',
+            '${l10n.t('workspace.role.${workspace.roleKey}')} · $memberText',
             style: theme.textTheme.bodySmall,
           ),
           if (stats != null) ...[

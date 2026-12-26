@@ -20,15 +20,16 @@ func descendantsOf(param string) string {
 }
 
 // nodeViewSelect reads nodes as "n" with their display names, the actor's
-// write right and the ids each waits on; $1 is the actor. LEFT JOIN (D6): a
+// level and the ids each waits on; $1 is the actor. LEFT JOIN (D6): a
 // removed author (ON DELETE SET NULL) must not drop the node; NULL names flow
 // to the UI as "unknown".
-// qualifyColumns keeps the join's shared id/created_at unambiguous. CanWrite
-// calls insideout._can_write_node per row inside the one query.
+// qualifyColumns keeps the join's shared id/created_at unambiguous. The level
+// is computed per row inside the one query.
 func nodeViewSelect() string {
 	return `SELECT ` + qualifyColumns("n", roadmapNodeColumns) + `,
 		       u_cr.username, u_ed.username, COALESCE(u_ow.username, ''),
-		       insideout._can_write_node(n.id, $1), ` + dependsOnColumn + `
+		       insideout._node_level(n.id, n.parent_id, n.project_id, n.owner_user_id, n.restricted, $1), ` + dependsOnColumn + `,
+		       COALESCE((SELECT w.time_zone FROM insideout.projects p JOIN insideout.workspaces w ON w.id = p.workspace_id WHERE p.id = n.project_id), 'UTC')
 		FROM insideout.roadmap_nodes n
 		LEFT JOIN insideout.users u_cr ON u_cr.id = n.created_by
 		LEFT JOIN insideout.users u_ed ON u_ed.id = n.updated_by
@@ -37,7 +38,8 @@ func nodeViewSelect() string {
 
 func scanNodeView(row pgx.Row) (RoadmapNode, error) {
 	var n RoadmapNode
-	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason, &n.CreatorName, &n.EditorName, &n.OwnerName, &n.CanWrite, &n.DependsOn)
+	err := row.Scan(&n.ID, &n.ProjectID, &n.ParentID, &n.Title, &n.Description, &n.Status, &n.Position, &n.Deadline, &n.CreatedAt, &n.UpdatedAt, &n.CreatedBy, &n.UpdatedBy, &n.Acceptance, &n.OwnerID, &n.ValidationReason, &n.ValidatedBy, &n.ValidatedAt, &n.CompletionReason, &n.Restricted, &n.PrdID, &n.CreatorName, &n.EditorName, &n.OwnerName, &n.Access, &n.DependsOn, &n.Zone)
+	n.CanWrite = n.Access >= AccessEdit
 	if errors.Is(err, pgx.ErrNoRows) {
 		return n, ErrNotFound
 	}
@@ -46,7 +48,8 @@ func scanNodeView(row pgx.Row) (RoadmapNode, error) {
 
 // ListRoadmap returns every node of a project, roots first then grouped by
 // parent, ordered by position — the frontend assembles the tree from this
-// flat slice. Any workspace member may read.
+// flat slice: the nodes the actor can open. One whose parent they cannot open
+// still names it in ParentID.
 func (s *Store) ListRoadmap(ctx context.Context, actorID, projectID uuid.UUID) ([]RoadmapNode, error) {
 	return s.listRoadmap(ctx, actorID, projectID, nil)
 }
@@ -97,8 +100,8 @@ func (s *Store) listRoadmap(ctx context.Context, actorID, projectID uuid.UUID, r
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		setRollups(out)
-		return nil
+		rows.Close()
+		return attachBelowTx(ctx, tx, actorID, out)
 	})
 	if err != nil {
 		return nil, err

@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -62,11 +61,9 @@ func TestListMembers_MemberOnly(t *testing.T) {
 	}
 }
 
-// rv4-FR-F134, F141, F146: a workspace needs at least one admin. Role changes
-// and approvals run on admins, no flow creates an admin after the workspace
-// exists (JoinWorkspace writes members, the INSERT rule allows a first admin
-// only), and an admin-less workspace can never be administered again. So the
-// last admin can neither step down nor leave; the refusal is a conflict.
+// rv4-FR-F134, F141, F146: a workspace needs at least one admin, or it can
+// never be administered again. Its owner is that admin: they can neither step
+// down, leave nor be removed before they hand the workspace over.
 
 // rvStoreDbAdmins counts the admins of a workspace as viewer, who has to be a
 // member, sees the roster.
@@ -85,116 +82,71 @@ func rvStoreDbAdmins(t *testing.T, st *Store, viewer, workspace uuid.UUID) int {
 	return n
 }
 
-// rvStoreDbWantLastAdmin asserts the refusal: a conflict that says why.
-func rvStoreDbWantLastAdmin(t *testing.T, what string, err error) {
-	t.Helper()
-	if !errors.Is(err, ErrConflict) || err == nil || !strings.Contains(err.Error(), "at least one admin") {
-		t.Errorf("%s: want a conflict saying a workspace needs at least one admin, got %v", what, err)
-	}
-}
-
-func TestRvStoreDbLastAdmin_SelfDemoteIsRefused(t *testing.T) {
-	st := newTestStore(t)
-	ctx := context.Background()
-	a, b := mkUser(t, st), mkUser(t, st)
-	ws, err := st.CreateWorkspace(ctx, a.ID, "RV4 last admin, demote", "")
-	if err != nil {
-		t.Fatalf("create workspace: %v", err)
-	}
-	if _, err := st.JoinWorkspace(ctx, b.ID, ws.Code); err != nil {
-		t.Fatalf("join: %v", err)
-	}
-
-	rvStoreDbWantLastAdmin(t, "the only admin demoting themselves", st.UpdateMemberRole(ctx, a.ID, ws.ID, a.ID, "member"))
-	if n := rvStoreDbAdmins(t, st, b.ID, ws.ID); n != 1 {
-		t.Fatalf("%d admins after the refused demotion, want 1", n)
-	}
-
-	// None of these leaves the workspace without an admin.
-	if err := st.UpdateMemberRole(ctx, a.ID, ws.ID, a.ID, "admin"); err != nil {
-		t.Errorf("writing admin over admin: %v", err)
-	}
-	if err := st.UpdateMemberRole(ctx, a.ID, ws.ID, b.ID, "admin"); err != nil {
-		t.Fatalf("promote b: %v", err)
-	}
-	if err := st.UpdateMemberRole(ctx, a.ID, ws.ID, a.ID, "member"); err != nil {
-		t.Fatalf("a steps down while b is an admin: %v", err)
-	}
-
-	// b is now the only admin, and the rule holds for them. A plain member who
-	// tries is still told they are not an admin, not that the workspace is short.
-	rvStoreDbWantLastAdmin(t, "the new only admin demoting themselves", st.UpdateMemberRole(ctx, b.ID, ws.ID, b.ID, "member"))
-	if err := st.UpdateMemberRole(ctx, a.ID, ws.ID, b.ID, "member"); !errors.Is(err, ErrForbidden) {
-		t.Errorf("a plain member demoting the admin: want ErrForbidden, got %v", err)
-	}
-	if n := rvStoreDbAdmins(t, st, a.ID, ws.ID); n != 1 {
-		t.Fatalf("%d admins at the end, want 1", n)
-	}
-}
-
-func TestRvStoreDbLastAdmin_LeavingIsRefused(t *testing.T) {
+func TestWorkspaceOwnerStaysUntilTheyHandItOver(t *testing.T) {
 	st := newTestStore(t)
 	ctx := context.Background()
 	a, b, c := mkUser(t, st), mkUser(t, st), mkUser(t, st)
-	ws, err := st.CreateWorkspace(ctx, a.ID, "RV4 last admin, leave", "")
+	ws, err := st.CreateWorkspace(ctx, a.ID, "Hand over", "")
 	if err != nil {
 		t.Fatalf("create workspace: %v", err)
-	}
-	solo, err := st.CreateWorkspace(ctx, a.ID, "RV4 last admin, alone", "")
-	if err != nil {
-		t.Fatalf("create solo workspace: %v", err)
 	}
 	for _, u := range []*User{b, c} {
 		if _, err := st.JoinWorkspace(ctx, u.ID, ws.Code); err != nil {
 			t.Fatalf("join: %v", err)
 		}
 	}
-
-	rvStoreDbWantLastAdmin(t, "the only admin leaving", st.RemoveMember(ctx, a.ID, ws.ID, a.ID))
-	rvStoreDbWantLastAdmin(t, "the only member, an admin, leaving", st.RemoveMember(ctx, a.ID, solo.ID, a.ID))
-	if n := rvStoreDbAdmins(t, st, a.ID, ws.ID); n != 1 {
-		t.Fatalf("%d admins after the refused leave, want 1", n)
-	}
-
-	// A plain member leaves freely; with two admins one removes the other, and
-	// then the survivor is the only admin again.
-	if err := st.RemoveMember(ctx, c.ID, ws.ID, c.ID); err != nil {
-		t.Errorf("a plain member leaving: %v", err)
-	}
-	if err := st.UpdateMemberRole(ctx, a.ID, ws.ID, b.ID, "admin"); err != nil {
-		t.Fatalf("promote b: %v", err)
-	}
-	if err := st.RemoveMember(ctx, a.ID, ws.ID, b.ID); err != nil {
-		t.Errorf("an admin removing the other admin: %v", err)
-	}
-	rvStoreDbWantLastAdmin(t, "the surviving admin leaving", st.RemoveMember(ctx, a.ID, ws.ID, a.ID))
-
-	// The way out for a workspace nobody wants is deleting it.
-	for _, id := range []uuid.UUID{ws.ID, solo.ID} {
-		if err := st.DeleteWorkspace(ctx, a.ID, id); err != nil {
-			t.Errorf("the creator deleting a workspace with a single admin: %v", err)
+	want := func(what string, err, target error) {
+		t.Helper()
+		if !errors.Is(err, target) || (target == nil && err != nil) {
+			t.Errorf("%s: want %v, got %v", what, target, err)
 		}
 	}
+	want("promote b", st.UpdateMemberRole(ctx, a.ID, ws.ID, b.ID, "admin"), nil)
+	// A second admin changes nothing for the owner.
+	want("the owner stepping down", st.UpdateMemberRole(ctx, a.ID, ws.ID, a.ID, "member"), ErrWorkspaceOwner)
+	want("the owner leaving", st.RemoveMember(ctx, a.ID, ws.ID, a.ID), ErrWorkspaceOwner)
+	want("an admin demoting the owner", st.UpdateMemberRole(ctx, b.ID, ws.ID, a.ID, "member"), ErrWorkspaceOwner)
+	want("an admin removing the owner", st.RemoveMember(ctx, b.ID, ws.ID, a.ID), ErrWorkspaceOwner)
+	want("writing admin over the owner's admin", st.UpdateMemberRole(ctx, a.ID, ws.ID, a.ID, "admin"), nil)
+	// The database refuses on its own.
+	for _, q := range []string{`UPDATE insideout.workspace_memberships SET role = 'member' WHERE workspace_id = $1 AND user_id = $2`,
+		`DELETE FROM insideout.workspace_memberships WHERE workspace_id = $1 AND user_id = $2`} {
+		if tag, err := asApp(t, st, b.ID, "", q, ws.ID, a.ID); err != nil || tag.RowsAffected() != 0 {
+			t.Errorf("%s as an admin: %d rows, err %v, want 0 rows", q, tag.RowsAffected(), err)
+		}
+	}
+
+	outsider := mkUser(t, st)
+	want("an admin handing it over", st.TransferWorkspace(ctx, b.ID, ws.ID, b.ID), ErrForbidden)
+	want("an outsider handing it over", st.TransferWorkspace(ctx, outsider.ID, ws.ID, outsider.ID), ErrNotFound)
+	want("handing it to an outsider", st.TransferWorkspace(ctx, a.ID, ws.ID, outsider.ID), ErrNotFound)
+	want("handing it to a plain member", st.TransferWorkspace(ctx, a.ID, ws.ID, c.ID), nil)
+	if n := rvStoreDbAdmins(t, st, c.ID, ws.ID); n != 3 {
+		t.Errorf("%d admins after the hand-over, want a, b and c", n)
+	}
+	want("the old owner leaving", st.RemoveMember(ctx, a.ID, ws.ID, a.ID), nil)
+	want("the new owner leaving", st.RemoveMember(ctx, c.ID, ws.ID, c.ID), ErrWorkspaceOwner)
 }
 
-// Two admins demoting each other must not both succeed. The owner-side
-// transaction holds b's row so that a's demotion of b is in flight (it has
-// read two admins and waits at its UPDATE) while b's demotion of a starts: the
-// interleaving that, unserialised, ends with no admin at all.
-func TestRvStoreDbLastAdmin_TwoAdminsDemotingEachOtherKeepOne(t *testing.T) {
+// An admin demoting b while the owner hands b the workspace must not leave a
+// workspace whose owner is no admin. The owner-side transaction holds b's row
+// so the hand-over is in flight while the demotion starts.
+func TestHandOverAndDemotionDoNotCross(t *testing.T) {
 	st := newTestStore(t)
 	owner := rvStoreDbOwnerStore(t)
 	ctx := context.Background()
-	a, b := mkUser(t, st), mkUser(t, st)
-	ws, err := st.CreateWorkspace(ctx, a.ID, "RV4 last admin, race", "")
+	a, b, c := mkUser(t, st), mkUser(t, st), mkUser(t, st)
+	ws, err := st.CreateWorkspace(ctx, a.ID, "Hand over, race", "")
 	if err != nil {
 		t.Fatalf("create workspace: %v", err)
 	}
-	if _, err := st.JoinWorkspace(ctx, b.ID, ws.Code); err != nil {
-		t.Fatalf("join: %v", err)
-	}
-	if err := st.UpdateMemberRole(ctx, a.ID, ws.ID, b.ID, "admin"); err != nil {
-		t.Fatalf("promote b: %v", err)
+	for _, u := range []*User{b, c} {
+		if _, err := st.JoinWorkspace(ctx, u.ID, ws.Code); err != nil {
+			t.Fatalf("join: %v", err)
+		}
+		if err := st.UpdateMemberRole(ctx, a.ID, ws.ID, u.ID, "admin"); err != nil {
+			t.Fatalf("promote: %v", err)
+		}
 	}
 
 	hold, err := owner.Pool.Begin(ctx)
@@ -212,7 +164,7 @@ func TestRvStoreDbLastAdmin_TwoAdminsDemotingEachOtherKeepOne(t *testing.T) {
 		err error
 	}
 	done := make(chan outcome, 2)
-	go func() { done <- outcome{"a demotes b", st.UpdateMemberRole(ctx, a.ID, ws.ID, b.ID, "member")} }()
+	go func() { done <- outcome{"a hands over to b", st.TransferWorkspace(ctx, a.ID, ws.ID, b.ID)} }()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		var waiting int
@@ -223,12 +175,12 @@ func TestRvStoreDbLastAdmin_TwoAdminsDemotingEachOtherKeepOne(t *testing.T) {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("a's demotion of b never reached its UPDATE")
+			t.Fatal("the hand-over never reached its UPDATE")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	go func() { done <- outcome{"b demotes a", st.UpdateMemberRole(ctx, b.ID, ws.ID, a.ID, "member")} }()
-	time.Sleep(300 * time.Millisecond) // unserialised: b's call is finished by now; serialised: it is queued behind a's
+	go func() { done <- outcome{"c demotes b", st.UpdateMemberRole(ctx, c.ID, ws.ID, b.ID, "member")} }()
+	time.Sleep(300 * time.Millisecond) // unserialised: c's call has read who the owner is; serialised: it is queued behind a's
 	if err := hold.Rollback(ctx); err != nil {
 		t.Fatalf("release b's row: %v", err)
 	}
@@ -243,10 +195,10 @@ func TestRvStoreDbLastAdmin_TwoAdminsDemotingEachOtherKeepOne(t *testing.T) {
 		}
 	}
 	var admins int
-	if err := owner.Pool.QueryRow(ctx, `SELECT count(*) FROM insideout.workspace_memberships WHERE workspace_id = $1 AND role = 'admin'`, ws.ID).Scan(&admins); err != nil {
-		t.Fatalf("count admins: %v", err)
+	if err := owner.Pool.QueryRow(ctx, `SELECT count(*) FROM insideout.workspace_memberships WHERE workspace_id = $1 AND user_id = $2 AND role = 'admin'`, ws.ID, b.ID).Scan(&admins); err != nil {
+		t.Fatalf("read b's role: %v", err)
 	}
-	if admins < 1 {
-		t.Errorf("both demotions went through, the workspace has %d admins (%+v)", admins, results)
+	if admins != 1 {
+		t.Errorf("the new owner is no admin (%+v)", results)
 	}
 }

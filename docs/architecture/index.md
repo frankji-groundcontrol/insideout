@@ -27,6 +27,10 @@ and the bug records it links to.
   non-web clients: `clientconfig.Resolve` (which server, which identity), the
   saved 0600 session and its renewal, the MCP process and its agent profile,
   install and release, and the single-replica contract.
+- [Alerts and the bell](./alerts.md) — what waits for one person: urgent
+  requests, late work and the quiet messages
+- [Page access](./page-access.md) — who can open and change a project, a PRD
+  or a task: the one rule, shares, and the workspace owner.
 - [Agent token scope](./agent-token-scope.md) — the signed `scope` claim, the
   route policy that refuses an agent token on human-only routes, the MCP
   profile and token exchange, and the fencing of user-written text.

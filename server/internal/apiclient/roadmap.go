@@ -64,6 +64,12 @@ func (c *Client) RoadmapProgress(projectID, root string) (json.RawMessage, error
 	return c.get(withRoot(apiPath("projects", projectID, "roadmap", "progress"), root))
 }
 
+// RoadmapCheck returns GET /projects/{id}/check: what needs attention in the
+// plan, by rule; a root other than "" checks that branch.
+func (c *Client) RoadmapCheck(projectID, root string) (json.RawMessage, error) {
+	return c.get(withRoot(apiPath("projects", projectID, "check"), root))
+}
+
 // RoadmapList returns GET /projects/{id}/roadmap; a root other than "" lists
 // that node and the nodes below it (?root=).
 func (c *Client) RoadmapList(projectID, root string) (json.RawMessage, error) {
@@ -99,16 +105,20 @@ func (c *Client) RoadmapAdd(projectID, title, description string, parentID *stri
 
 // RoadmapPatch is the node edit the CLI and MCP both fill (PATCH /roadmap/{id})
 // and the request body itself: nil leaves a field alone, a pointer to "" clears
-// it (fill the clearable fields with PatchText). Deadline is RFC3339; OwnerID is
+// it (fill the clearable fields with PatchText). Deadline is a day, YYYY-MM-DD
+// or RFC3339; OwnerID is
 // a member's user id, which the server refuses to change for an agent token.
 type RoadmapPatch struct {
 	Title            *string `json:"title,omitempty"`
 	Description      *string `json:"description,omitempty"`
 	Status           *string `json:"status,omitempty"`
 	Deadline         *string `json:"deadline,omitempty"`
+	DeadlineReason   *string `json:"deadlineReason,omitempty"` // why an agreed date moves
 	Acceptance       *string `json:"acceptance,omitempty"`
 	OwnerID          *string `json:"ownerId,omitempty"`
 	CompletionReason *string `json:"completionReason,omitempty"`
+	PrdSection       *string `json:"prdSection,omitempty"`
+	PrdID            *string `json:"prdId,omitempty"`
 }
 
 // RoadmapUpdate sends patch to PATCH /roadmap/{id}.

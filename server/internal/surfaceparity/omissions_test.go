@@ -18,6 +18,7 @@ type omission struct {
 var omissions = []omission{
 	// Decisions stay with the signed-in human.
 	{"POST /api/v1/agent/proposals/{uid}/decision", "*", "mcp", true, "a decision under the proposer's own id would be the author deciding its own proposal"},
+	{"POST /api/v1/changes/{id}/decision", "*", "mcp", true, "accepting a change list is a person's decision"},
 	{"POST /api/v1/prds/{id}/commit", "*", "mcp", true, "Commit is a human's decision"},
 	{"POST /api/v1/agent/token", "*", "client,cli,mcp", true, "an agent token never mints another; the client trades for one itself (AgentScopedTo), no verb sets rootNodeId"},
 
@@ -36,6 +37,8 @@ var omissions = []omission{
 	{"POST /api/v1/conversations/{id}/stage/decline", "*", "client,cli,mcp", true, "the coach conversation is the web client's"},
 	{"POST /api/v1/prds/{id}/conversation", "*", "client,cli,mcp", true, "the coach conversation is the web client's"},
 	{"POST /api/v1/prds/{id}/conversations", "*", "client,cli,mcp", true, "the coach conversation is the web client's"},
+	{"POST /api/v1/projects/{pid}/changes", "conversationId", "client,cli,mcp", false, "the browser coach's chat, where its quotes are looked up; no other surface has one"},
+	{"POST /api/v1/projects/{pid}/conversations", "*", "client,cli,mcp", true, "the coach conversation is the web client's"},
 	{"PATCH /api/v1/conversations/{id}", "*", "client,cli,mcp", true, "the coach conversation is the web client's"},
 	{"POST /api/v1/conversations/{id}/state", "*", "client,cli,mcp", false, "the browser coach's worker saves its own state; it is not a user's action"},
 	{"POST /api/v1/conversations/{id}/summary", "*", "client,cli,mcp", false, "the browser coach's worker saves its own notes; it is not a user's action"},
@@ -53,10 +56,24 @@ var omissions = []omission{
 	{"POST /api/v1/roadmap/{nid}/delegate", "*", "mcp", true, "ownership is write authority: a human decision"},
 	{"POST /api/v1/roadmap/{nid}/handback", "*", "mcp", true, "ownership is write authority: a human decision"},
 
+	// Who can open a page.
+	{"PATCH /api/v1/projects/{pid}/access", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PUT /api/v1/projects/{pid}/access/{userId}", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PATCH /api/v1/prds/{pid}/access", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PUT /api/v1/prds/{pid}/access/{userId}", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PATCH /api/v1/roadmap/{pid}/access", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"PUT /api/v1/roadmap/{pid}/access/{userId}", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"POST /api/v1/projects/{pid}/access/ask", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"POST /api/v1/prds/{pid}/access/ask", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"POST /api/v1/roadmap/{pid}/access/ask", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+	{"POST /api/v1/workspaces/{id}/transfer", "*", "client,cli,mcp", true, "who opens a page is a human's decision, made in the web app"},
+
 	// Fields an agent-allowed route refuses to an agent token.
 	{"PATCH /api/v1/roadmap/{nid}", "ownerId", "mcp", false, "the server refuses an agent an owner change; an agent proposes one"},
 	{"PATCH /api/v1/roadmap/{nid}", "completionReason", "mcp", false, "the server refuses an agent a completion reason; done rides evidence"},
 	{"PATCH /api/v1/projects/{pid}", "ownerId", "mcp", false, "handleUpdateProject refuses an agent an ownerId"},
+
+	{"POST /api/v1/workspaces", "timeZone", "client,cli,mcp", false, "the web sends the browser's; workspace update sets it"},
 
 	// Session plumbing no verb sets.
 	{"POST /api/v1/auth/refresh", "*", "client,cli,mcp", false, "the client renews a session by itself on a 401"},

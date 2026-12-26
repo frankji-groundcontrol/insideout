@@ -36,8 +36,8 @@ func TestRvExpandConfirmRefusesAPlainMember(t *testing.T) {
 
 	code, out = w.call(w.member, http.MethodPost, confirm, body)
 	expect(t, "member confirms an expansion", code, out, http.StatusForbidden)
-	if !strings.Contains(out, "project owner, a workspace admin, or the owner of this branch") {
-		t.Errorf("the refusal reads %s, want the plan-writer rule", out)
+	if !strings.Contains(out, "you need Edit access to this node") {
+		t.Errorf("the refusal reads %s, want the write rule", out)
 	}
 	if got := rvExpandCount(t, w); got != 1 {
 		t.Fatalf("the roadmap holds %d nodes after the refused confirm, want only the parent", got)

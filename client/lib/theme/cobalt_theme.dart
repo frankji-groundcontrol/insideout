@@ -237,6 +237,7 @@ ThemeData cobaltTheme(Cobalt c, {required Brightness brightness}) {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: c.fgPrimary,
       contentTextStyle: TextStyle(color: c.fgInverse),
+      actionTextColor: c.fgInverse,
       elevation: 0,
       shape: shapeCard.copyWith(
         side: BorderSide(color: c.strokeSubtle, width: Cobalt.borderContainer),

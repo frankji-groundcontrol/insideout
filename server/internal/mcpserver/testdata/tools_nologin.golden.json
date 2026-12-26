@@ -36,6 +36,20 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "What waits for the user: urgent requests from colleagues (with the reason), late (their own late tasks), answers (dates that wait for their word), quiet (messages: work handed to them, answers to their suggestions, access asked for or given) and sent (their own open urgent requests). Marking one as read is the user's own act, so there is no tool for it",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "alerts"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "Email a one-time password-reset link (uniform ok — never reveals whether it exists)",
     "inputSchema": {
       "properties": {
@@ -348,6 +362,37 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "The unfinished tasks the user manages, over every workspace of theirs, earliest date first. Each has due (late, soon: today or tomorrow, week, later, none: no date), daysLeft, who is inCharge, and agreement: who gave the date, whether both sides agreed, the first agreed date, a suggested one, and answer when it waits for the user (agree, or decide on the suggested date)",
+    "inputSchema": {
+      "properties": {
+        "due": {
+          "description": "late|soon|week|later|none",
+          "type": "string"
+        },
+        "person": {
+          "description": "only what this person is in charge of: a user id, or me",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "only this project",
+          "type": "string"
+        },
+        "workspace_id": {
+          "description": "only this workspace",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "deadlines"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "Agent: draft subtasks for one node. Writes nothing until expand_confirm.",
     "inputSchema": {
       "properties": {
@@ -595,6 +640,28 @@
       "type": "object"
     },
     "name": "prd_list"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "The tasks linked to a PRD's sections: section, status, owner, deadline, and changed when a commit has changed the section since the task was linked. A section with no task here has no work planned for it",
+    "inputSchema": {
+      "properties": {
+        "prd_id": {
+          "description": "PRD id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prd_id"
+      ],
+      "type": "object"
+    },
+    "name": "prd_tasks"
   },
   {
     "annotations": {
@@ -1020,6 +1087,86 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "The user's change lists for a project, newest first, with what they accepted. state is open, accepted, rejected or undone",
+    "inputSchema": {
+      "properties": {
+        "project_id": {
+          "description": "project id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_changes"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "What needs attention in a project's plan, by plain rules over stored facts: findings of kind late, blocked (in progress while waiting on waitsOn, or waiting on something late or due after it), prd_changed (the PRD text it comes from changed: read roadmap_prd), undated (no date on it or above it) and no_owner. Report these as they are; with root, only that branch",
+    "inputSchema": {
+      "properties": {
+        "project_id": {
+          "description": "project id",
+          "type": "string"
+        },
+        "root": {
+          "description": "a node id: check that branch alone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_check"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Suggest another date for a node, with the reason. The date in force stays until a person who manages what the node hangs from accepts; agreeing to a date is a person's word, so there is no tool for it",
+    "inputSchema": {
+      "properties": {
+        "date": {
+          "description": "the suggested day, YYYY-MM-DD",
+          "type": "string"
+        },
+        "node_id": {
+          "description": "node id",
+          "type": "string"
+        },
+        "note": {
+          "description": "why, in a sentence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "date",
+        "note"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_deadline_suggest"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "Make a node wait on another node of its project (across branches, never its own ancestor or descendant, never around a cycle). Answers the node with dependsOn; adding an existing link is no change",
     "inputSchema": {
       "properties": {
@@ -1215,6 +1362,171 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "The PRD text a node comes from: the section as last committed, and as it was when the task was linked if a commit has changed it since (changed)",
+    "inputSchema": {
+      "properties": {
+        "node_id": {
+          "description": "roadmap node id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_prd"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Hand in a list of changes to a project's plan for the user to accept one by one, instead of making them yourself. Nothing changes until they do. The list is refused, with every problem named, when a change has no source, or is one the user could not make",
+    "inputSchema": {
+      "properties": {
+        "changes": {
+          "description": "1 to 40 changes, made in this order",
+          "items": {
+            "properties": {
+              "acceptance": {
+                "description": "the sentence that says what done means",
+                "type": "string"
+              },
+              "action": {
+                "description": "wait: taskId waits on onId; unwait drops that; remove deletes a task that has no sub-tasks, evidence or finished work",
+                "enum": [
+                  "add",
+                  "edit",
+                  "move",
+                  "wait",
+                  "unwait",
+                  "remove"
+                ],
+                "type": "string"
+              },
+              "deadline": {
+                "description": "YYYY-MM-DD; empty clears it",
+                "type": "string"
+              },
+              "description": {
+                "description": "what the task is",
+                "type": "string"
+              },
+              "onId": {
+                "description": "wait, unwait: the task it waits on (an id or a ref)",
+                "type": "string"
+              },
+              "ownerId": {
+                "description": "the person in charge, a user id from workspace_members; empty for nobody",
+                "type": "string"
+              },
+              "parentId": {
+                "description": "add, move: what it goes under (an id or a ref); leave out for the top of the plan",
+                "type": "string"
+              },
+              "prdId": {
+                "description": "with prdSection, when it is not the PRD the project was built from",
+                "type": "string"
+              },
+              "prdSection": {
+                "description": "the PRD section it comes from: background, users, goals, nonGoals, stories, requirements, constraints or risks",
+                "type": "string"
+              },
+              "reason": {
+                "description": "why, in a sentence the person can judge",
+                "type": "string"
+              },
+              "ref": {
+                "description": "add only: a short name later changes in the list use for this new task",
+                "type": "string"
+              },
+              "source": {
+                "description": "what the change rests on; one the server cannot find is refused",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "prd",
+                      "task",
+                      "said"
+                    ],
+                    "type": "string"
+                  },
+                  "prdId": {
+                    "description": "prd: the PRD, when it is not the one the project was built from",
+                    "type": "string"
+                  },
+                  "quote": {
+                    "description": "prd: words copied from that section; said: the person's own words",
+                    "type": "string"
+                  },
+                  "section": {
+                    "description": "prd: the section quoted",
+                    "type": "string"
+                  },
+                  "taskId": {
+                    "description": "task: the task it follows from",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "status": {
+                "description": "edit only; for done, the reason says how it was finished",
+                "enum": [
+                  "pending",
+                  "in_progress",
+                  "done"
+                ],
+                "type": "string"
+              },
+              "taskId": {
+                "description": "the task to change: its id, or the ref of one added earlier in the list",
+                "type": "string"
+              },
+              "title": {
+                "description": "at most 200 characters",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "reason",
+              "source"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "project_id": {
+          "description": "project id",
+          "type": "string"
+        },
+        "summary": {
+          "description": "what the list is for, in a sentence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "changes"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_propose"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "One level of a project's roadmap in order: the steps under root (default: your token's root, else the project's one root), each with its stage, its loop group, the steps it comes after with link counts, how many items it holds and what its work waits on outside the level. Open a step by passing its id as root",
     "inputSchema": {
       "properties": {
@@ -1241,7 +1553,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Partially update a node: title, description, status, deadline, acceptance. An owner change or a completion reason is a human's: file a proposal (propose) for an owner, and move a node to done on evidence",
+    "description": "Partially update a node: title, description, status, deadline, acceptance, the PRD section it comes from. An owner change or a completion reason is a human's: file a proposal (propose) for an owner, and move a node to done on evidence",
     "inputSchema": {
       "properties": {
         "acceptance": {
@@ -1249,7 +1561,11 @@
           "type": "string"
         },
         "deadline": {
-          "description": "RFC3339 deadline, or \"clear\"",
+          "description": "the day it is due (YYYY-MM-DD), or \"clear\"; refused with deadline_suggest when the date is not the user's alone to move: use roadmap_deadline_suggest",
+          "type": "string"
+        },
+        "deadline_reason": {
+          "description": "why an agreed date moves; needed when agreement.agreed is true",
           "type": "string"
         },
         "description": {
@@ -1258,6 +1574,14 @@
         },
         "node_id": {
           "description": "node id",
+          "type": "string"
+        },
+        "prd_id": {
+          "description": "the PRD of prd_section; default: the linked one, else the one the project was built from",
+          "type": "string"
+        },
+        "prd_section": {
+          "description": "the PRD section this task comes from (background, users, goals, nonGoals, stories, requirements, constraints, risks), or \"clear\"; send the same one again once the task matches its changed text",
           "type": "string"
         },
         "status": {
@@ -1275,6 +1599,33 @@
       "type": "object"
     },
     "name": "roadmap_update"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Put a node before the person in charge of it, who sees it at every login until they mark it as read. Only when the user asks for it: one open request per node, five a day",
+    "inputSchema": {
+      "properties": {
+        "node_id": {
+          "description": "node id",
+          "type": "string"
+        },
+        "reason": {
+          "description": "why it is urgent, in the user's words",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "name": "roadmap_urgent"
   },
   {
     "annotations": {
@@ -1536,7 +1887,29 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Edit a workspace's title, description or cover image; a field left out keeps its value, the word clear clears the description or cover",
+    "description": "Who is in a workspace, with the user ids that put someone in charge of a task",
+    "inputSchema": {
+      "properties": {
+        "workspace_id": {
+          "description": "workspace id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
+    "name": "workspace_members"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Edit a workspace's title, description, cover image or time zone; a field left out keeps its value, the word clear clears the description or cover",
     "inputSchema": {
       "properties": {
         "cover_url": {
@@ -1545,6 +1918,10 @@
         },
         "description": {
           "description": "new description, or clear",
+          "type": "string"
+        },
+        "time_zone": {
+          "description": "where a due day ends: a time zone name such as Asia/Shanghai",
           "type": "string"
         },
         "title": {

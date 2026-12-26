@@ -96,6 +96,7 @@ class CodeEntryPanel extends StatelessWidget {
           keyboardType: TextInputType.number,
           maxLength: 6,
           autofocus: true,
+          onSubmitted: (_) => onVerify(),
         ),
         if (error != null) ...[
           const SizedBox(height: Cobalt.space3),

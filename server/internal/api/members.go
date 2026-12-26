@@ -13,6 +13,7 @@ type memberView struct {
 	Username string `json:"username"`
 	Email    string `json:"email"`
 	Role     string `json:"role"`
+	IsOwner  bool   `json:"isOwner"` // of the workspace; their role is admin
 }
 
 func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +45,10 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 
 	views := make([]memberView, len(members))
 	for i, m := range members {
-		views[i] = memberView{UserID: m.UserID.String(), Username: m.Username, Email: m.Email, Role: m.Role}
+		views[i] = memberView{UserID: m.UserID.String(), Username: m.Username, Email: m.Email, Role: m.Role, IsOwner: m.Owner}
+		if isAgentToken(r) {
+			views[i].Email = "" // an agent needs names, not addresses
+		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, views)
 }
@@ -101,6 +105,35 @@ func (s *Server) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, "remove member", err, errMsgs{
 			store.ErrForbidden: "only a workspace admin can remove other members",
 			store.ErrNotFound:  "member not found",
+		})
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// handleTransferWorkspace gives the workspace to another member; the caller
+// stays an admin.
+func (s *Server) handleTransferWorkspace(w http.ResponseWriter, r *http.Request) {
+	actorID, _ := UserID(r.Context())
+	wsID, ok := pathUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	var req struct {
+		UserID string `json:"userId"`
+	}
+	if err := httpx.DecodeJSON(r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
+		return
+	}
+	to, ok := parseUUIDParam(w, "userId", req.UserID)
+	if !ok {
+		return
+	}
+	if err := s.store.TransferWorkspace(r.Context(), actorID, wsID, to); err != nil {
+		s.writeStoreError(w, "transfer workspace", err, errMsgs{
+			store.ErrForbidden: "only the workspace owner can hand it over",
+			store.ErrNotFound:  "workspace or member not found",
 		})
 		return
 	}

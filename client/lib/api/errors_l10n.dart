@@ -44,6 +44,23 @@ const _codeKeys = <String, String>{
   'dependency_self': 'error.dependencySelf',
   'dependency_cycle': 'error.dependencyCycle',
   'dependency_in_tree': 'error.dependencyInTree',
+  'deadline_suggest': 'error.deadlineSuggest',
+  'deadline_reason': 'error.deadlineReason',
+  'deadline_changed': 'error.deadlineChanged',
+  'urgent_own': 'error.urgentOwn',
+  'urgent_open': 'error.urgentOpen',
+  'urgent_finished': 'error.urgentFinished',
+  // A 429 that a few seconds do not fix.
+  'urgent_limit': 'error.urgentLimit',
+  'restricted_tasks': 'error.restrictedTasks',
+  // A refused list of changes to the plan; the list marks which.
+  'changes_refused': 'error.changesRefused',
+  'changes_decided': 'error.changesDecided',
+  'changes_not_undoable': 'error.changesNotUndoable',
+  'change_stale': 'error.changeStale',
+  'change_ref': 'error.changeRef',
+  'change_nothing': 'error.changeNothing',
+  'change_holds': 'error.changeHolds',
 };
 
 String localizedError(Object error, TFn t) {

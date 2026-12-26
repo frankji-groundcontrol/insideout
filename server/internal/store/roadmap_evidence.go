@@ -100,10 +100,7 @@ func (s *Store) IsRoadmapLeaf(ctx context.Context, actorID, projectID, nodeID uu
 			SELECT EXISTS (
 				SELECT 1 FROM insideout.roadmap_nodes
 				WHERE id = $1 AND project_id = $2
-			) AND NOT EXISTS (
-				SELECT 1 FROM insideout.roadmap_nodes c
-				WHERE c.parent_id = $1
-			)`, nodeID, projectID).Scan(&leaf)
+			) AND NOT insideout._has_children($1)`, nodeID, projectID).Scan(&leaf)
 	})
 	return err == nil && leaf
 }

@@ -25,8 +25,10 @@ func (s *Server) registerConversationRoutes(mux *http.ServeMux) {
 type conversationView struct {
 	ID          string `json:"id"`
 	WorkspaceID string `json:"workspaceId"`
-	PrdID       string `json:"prdId"`
-	Stage       string `json:"stage"`
+	// A chat is about a PRD or about a project's plan; the other id is absent.
+	PrdID     string `json:"prdId,omitempty"`
+	ProjectID string `json:"projectId,omitempty"`
+	Stage     string `json:"stage"`
 	// PendingStage is the proposal waiting for the person's confirmation —
 	// the client renders it as proposed, never as current (USER-01).
 	PendingStage string `json:"pendingStage,omitempty"`
@@ -56,10 +58,15 @@ type conversationView struct {
 
 func (s *Server) conversationResponse(c store.AgentConversation) conversationView {
 	view := conversationView{
-		ID: c.ID.String(), WorkspaceID: c.WorkspaceID.String(), PrdID: c.PrdID.String(),
+		ID: c.ID.String(), WorkspaceID: c.WorkspaceID.String(),
 		Stage: c.Stage, Status: c.Status, Locale: c.Locale, UpdatedAt: c.UpdatedAt.Format(timeLayout),
 		Title: chatTitle(c), Match: c.Match, LastMessageAt: c.LastMessageAt.Format(timeLayout),
 		SeesImages: s.cfg.AIImages,
+	}
+	if c.ProjectID != uuid.Nil {
+		view.ProjectID = c.ProjectID.String()
+	} else {
+		view.PrdID = c.PrdID.String()
 	}
 	applyConversationMeta(&view, c.Meta)
 	return view

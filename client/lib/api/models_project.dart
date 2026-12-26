@@ -14,6 +14,8 @@ class Project {
     this.ownerId,
     this.prdId,
     this.canWritePlan = false,
+    this.access = 'view',
+    this.restricted = false,
   });
 
   final String id;
@@ -34,8 +36,19 @@ class Project {
   /// The PRD the project was built from; null for one made by hand.
   final String? prdId;
 
-  /// Whether the caller may change the plan (owner or workspace admin).
+  /// Whether the caller may replace the plan and decide on proposals (owner
+  /// or workspace admin).
   final bool canWritePlan;
+
+  /// The caller's level: none (they may know its name alone), view, edit or
+  /// manage.
+  final String access;
+
+  /// Only named people open it.
+  final bool restricted;
+
+  /// Whether the caller may change its details and tasks.
+  bool get canEdit => canWritePlan || access == 'edit' || access == 'manage';
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
     id: j['id'] as String,
@@ -52,6 +65,8 @@ class Project {
     ownerId: j['ownerId'] as String?,
     prdId: j['prdId'] as String?,
     canWritePlan: (j['canWritePlan'] as bool?) ?? false,
+    access: (j['access'] as String?) ?? 'view',
+    restricted: j['restricted'] == true,
   );
 }
 

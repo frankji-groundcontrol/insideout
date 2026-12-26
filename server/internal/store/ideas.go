@@ -95,10 +95,9 @@ func (s *Store) ListIdeas(ctx context.Context, actorID, workspaceID uuid.UUID) (
 	return out, nil
 }
 
-// GetIdeaForMember returns the idea only to its author or the workspace's
-// admin (USER-05 private-by-default; the admin keeps read access to match
-// their drop authority), and only while they are still a member: a removed
-// author is no longer entitled (SEC-11). Fellow members get ErrNotFound —
+// GetIdeaForMember returns the idea only to its author (USER-05,
+// private-by-default; workspace admins included since 2026-12-26), and only
+// while they are still a member (SEC-11). Anyone else gets ErrNotFound:
 // existence is not disclosed.
 func (s *Store) GetIdeaForMember(ctx context.Context, ideaID, viewerID uuid.UUID) (*Idea, error) {
 	var idea *Idea
@@ -106,10 +105,9 @@ func (s *Store) GetIdeaForMember(ctx context.Context, ideaID, viewerID uuid.UUID
 		row := tx.QueryRow(ctx, `
 			SELECT `+qualifyColumns("i", ideaColumns)+`
 			FROM insideout.ideas i
-			WHERE i.id = $1
+			WHERE i.id = $1 AND i.author_id = $2
 			  AND EXISTS (SELECT 1 FROM insideout.workspace_memberships m
-			              WHERE m.workspace_id = i.workspace_id AND m.user_id = $2
-			                AND (i.author_id = $2 OR m.role = 'admin'))`,
+			              WHERE m.workspace_id = i.workspace_id AND m.user_id = $2)`,
 			ideaID, viewerID,
 		)
 		var scanErr error
@@ -163,8 +161,8 @@ func (s *Store) UpdateIdea(ctx context.Context, actorID, ideaID uuid.UUID, title
 
 // DropIdea marks the idea 'dropped' (soft terminal state, matching the
 // lifecycle in docs/plans/2026-07-20-go-rewrite/README.md §4). Requires
-// actorID to be a current member of the workspace and either the author or an
-// admin of it (SEC-11: a removed author may no longer drop).
+// actorID to be the author and a current member of the workspace (SEC-11: a
+// removed author may no longer drop).
 func (s *Store) DropIdea(ctx context.Context, actorID, ideaID uuid.UUID) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		var authorID, workspaceID uuid.UUID
@@ -177,11 +175,10 @@ func (s *Store) DropIdea(ctx context.Context, actorID, ideaID uuid.UUID) error {
 			return err
 		}
 
-		role, err := requireMember(ctx, tx, workspaceID, actorID)
-		if err != nil {
+		if _, err := requireMember(ctx, tx, workspaceID, actorID); err != nil {
 			return err
 		}
-		if authorID != actorID && role != "admin" {
+		if authorID != actorID {
 			return ErrForbidden
 		}
 
@@ -248,7 +245,7 @@ func (s *Store) ConvertIdeaWithLocale(ctx context.Context, actorID, ideaID uuid.
 			return err
 		}
 
-		conv, err = insertAgentConversation(ctx, tx, idea.WorkspaceID, actorID, prd.ID, locale)
+		conv, err = insertAgentConversation(ctx, tx, idea.WorkspaceID, actorID, onPrd(prd.ID), locale)
 		if err != nil {
 			return err
 		}

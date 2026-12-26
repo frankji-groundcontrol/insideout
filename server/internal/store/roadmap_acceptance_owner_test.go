@@ -169,6 +169,9 @@ func TestReplaceRoadmapTree_FirstLeafSeeded(t *testing.T) {
 	for _, n := range nodes {
 		if n.Status == "in_progress" && n.Deadline != nil {
 			seeded++
+			if at := n.Deadline.UTC().Format("15:04"); at != "12:00" {
+				t.Errorf("due at %s, want noon like every due day", at)
+			}
 		}
 	}
 	if seeded != 1 {

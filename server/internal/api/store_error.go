@@ -12,20 +12,39 @@ import (
 // error it leaves out answers with the default message in storeErrors.
 type errMsgs map[error]string
 
-// storeErrors maps the store's errors to a status, a code and a default
-// message, once for every handler (rv5-STRS-11). Wrapped errors come before
-// the sentinels they wrap, since errors.Is matches both. An empty code is the
-// status's own name; an empty message is the error's own text.
-var storeErrors = []struct {
+type storeError struct {
 	err    error
 	status int
 	code   string
 	msg    string
-}{
+}
+
+// storeErrors maps the store's errors to a status, a code and a default
+// message, once for every handler (rv5-STRS-11). Wrapped errors come before
+// the sentinels they wrap, since errors.Is matches both. An empty code is the
+// status's own name; an empty message is the error's own text.
+var storeErrors = []storeError{
 	{store.ErrHandoverNeedsAdmin, http.StatusForbidden, "handover_needs_admin",
 		"only a workspace admin can give the project to someone else or leave it without an owner"},
 	{store.ErrOwnerNotMember, http.StatusBadRequest, "owner_not_member", "the new owner must be a member of this workspace"},
-	{store.ErrLastAdmin, http.StatusConflict, "last_admin", "a workspace needs at least one admin"},
+	{store.ErrWorkspaceOwner, http.StatusConflict, "workspace_owner", "the workspace owner hands the workspace over first"},
+	{store.ErrGranteeNotMember, http.StatusBadRequest, "grantee_not_member", "a page is shared with members of its workspace"},
+	{store.ErrHiddenTasks, http.StatusConflict, "restricted_tasks", "this branch holds tasks you cannot open; ask a manager to delete it"},
+	{store.ErrDeadlineSuggest, http.StatusConflict, "deadline_suggest", "this date is not yours alone to move; suggest another one"},
+	{store.ErrDeadlineReason, http.StatusBadRequest, "deadline_reason", "this date was agreed; say why it moves in deadlineReason"},
+	{store.ErrDeadlineChanged, http.StatusConflict, "deadline_changed", "the date is not the one you answered; read it again"},
+	{store.ErrChangeSource, http.StatusConflict, "change_source", store.ErrChangeSource.Error()},
+	{store.ErrChangeRef, http.StatusConflict, "change_ref", store.ErrChangeRef.Error()},
+	{store.ErrChangeStale, http.StatusConflict, "change_stale", store.ErrChangeStale.Error()},
+	{store.ErrChangeNothing, http.StatusConflict, "change_nothing", store.ErrChangeNothing.Error()},
+	{store.ErrChangeHolds, http.StatusConflict, "change_holds", store.ErrChangeHolds.Error()},
+	{store.ErrChangesDecided, http.StatusConflict, "changes_decided", store.ErrChangesDecided.Error()},
+	{store.ErrChangesNotUndoable, http.StatusConflict, "changes_not_undoable", store.ErrChangesNotUndoable.Error()},
+	{store.ErrUrgentOwn, http.StatusBadRequest, "urgent_own", store.ErrUrgentOwn.Error()},
+	{store.ErrUrgentOpen, http.StatusConflict, "urgent_open", store.ErrUrgentOpen.Error()},
+	{store.ErrUrgentFinished, http.StatusConflict, "urgent_finished", store.ErrUrgentFinished.Error()},
+	{store.ErrUrgentLimit, http.StatusTooManyRequests, "urgent_limit", store.ErrUrgentLimit.Error()},
+	{store.ErrPrdLink, http.StatusBadRequest, "prd_link", "prdSection must be a section of a PRD in this workspace that you can open"},
 	{store.ErrInvalidTransition, http.StatusBadRequest, "invalid_transition", ""},
 	{store.ErrRepoTaken, http.StatusConflict, "github_repo_already_linked", "this repository is already linked to another project"},
 	{store.ErrDependencySelf, http.StatusBadRequest, "dependency_self", "a node cannot depend on itself"},
@@ -41,34 +60,35 @@ var storeErrors = []struct {
 	{store.ErrValidation, http.StatusBadRequest, "", "invalid request"},
 }
 
+// storeErrorFor finds what answers err: false, with a plain 500, for one that
+// is not the store's.
+func storeErrorFor(err error) (storeError, bool) {
+	for _, e := range storeErrors {
+		if errors.Is(err, e.err) {
+			if e.msg == "" {
+				e.msg = err.Error()
+			}
+			return e, true
+		}
+	}
+	return storeError{err: err, status: http.StatusInternalServerError, msg: "internal error"}, false
+}
+
 // isStoreError reports whether writeStoreError has a status for err, for a
 // handler whose call can fail in the store or elsewhere.
 func isStoreError(err error) bool {
-	for _, e := range storeErrors {
-		if errors.Is(err, e.err) {
-			return true
-		}
-	}
-	return false
+	_, known := storeErrorFor(err)
+	return known
 }
 
 // writeStoreError answers err from a store call: a known store error with its
 // status, code and message, anything else with a logged 500 under op.
 func (s *Server) writeStoreError(w http.ResponseWriter, op string, err error, msgs errMsgs) {
-	for _, e := range storeErrors {
-		if !errors.Is(err, e.err) {
-			continue
-		}
-		msg := msgs[e.err]
-		if msg == "" {
-			msg = e.msg
-		}
-		if msg == "" {
-			msg = err.Error()
-		}
-		httpx.WriteError(w, e.status, msg, e.code, nil)
-		return
+	e, known := storeErrorFor(err)
+	if !known {
+		s.log.Error(op, "error", err)
+	} else if msg := msgs[e.err]; msg != "" {
+		e.msg = msg
 	}
-	s.log.Error(op, "error", err)
-	httpx.WriteError(w, http.StatusInternalServerError, "internal error", "", nil)
+	httpx.WriteError(w, e.status, e.msg, e.code, nil)
 }

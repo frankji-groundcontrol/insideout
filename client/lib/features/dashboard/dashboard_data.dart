@@ -108,7 +108,9 @@ class DashboardSummary {
       final wsProjects = projectsByWorkspace[ws.id] ?? const <Project>[];
       final wsPrds = prdsByWorkspace[ws.id] ?? const <WorkspacePrd>[];
       final wsIdeas = ideasByWorkspace[ws.id] ?? const <Idea>[];
-      final wsQuiet = wsProjects.where((p) => p.flagged).toList();
+      final wsQuiet = wsProjects
+          .where((p) => p.flagged && p.access != 'none')
+          .toList();
       if (firstQuiet == null && wsQuiet.isNotEmpty) firstQuiet = wsQuiet.first;
 
       ideas += wsIdeas.length;
@@ -123,6 +125,7 @@ class DashboardSummary {
       );
 
       for (final p in wsProjects) {
+        if (p.access == 'none') continue; // closed to the reader
         final at = p.latestUpdateAt ?? p.createdAt;
         items.add(
           DashboardHistoryItem(

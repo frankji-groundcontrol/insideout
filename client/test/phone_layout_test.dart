@@ -256,9 +256,9 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // Back and Dashboard ride the top-left nav block; language, theme,
-        // profile and logout ride the top-right utility pill; the seventh is
+        // the bell, profile and logout ride the top-right utility pill; the eighth is
         // the invite card's copy button.
-        _expectRectsOnScreen(tester, find.byType(BlockIconButton), 7);
+        _expectRectsOnScreen(tester, find.byType(BlockIconButton), 8);
         // The quick-capture FAB floats over the dock's top-right corner.
         _expectOnScreen(tester.getRect(find.byTooltip(newProject)));
         await _intoView(tester, find.text('First Project'));

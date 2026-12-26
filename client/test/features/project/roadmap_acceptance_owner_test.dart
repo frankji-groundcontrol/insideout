@@ -48,6 +48,7 @@ class _MembersApi extends ApiClient {
     String? description,
     String? status,
     String? deadline,
+    String? deadlineReason,
     String? acceptance,
     String? ownerId,
     String? completionReason,

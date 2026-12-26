@@ -5,6 +5,7 @@ import 'package:insideout/api/client.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/api/requests.dart';
 import 'package:insideout/chrome/loop_focus.dart';
+import 'package:insideout/features/project/project_github_card.dart';
 import 'package:insideout/features/project/project_page.dart';
 import 'package:insideout/features/workspace/workspace_page.dart';
 import 'package:insideout/session/appearance.dart';
@@ -27,6 +28,9 @@ class _Api extends ApiClient {
 
   final saves = <String?>[];
 
+  /// Laid over the project as the server sends it.
+  Map<String, Object?> rights = const {};
+
   static final _project = {
     'id': 'p1',
     'workspaceId': 'ws1',
@@ -41,8 +45,12 @@ class _Api extends ApiClient {
   };
 
   @override
-  Future<ProjectDetail> getProject(String id) async =>
-      projectDetail({..._project, 'updates': const [], 'nextCursor': null});
+  Future<ProjectDetail> getProject(String id) async => projectDetail({
+    ..._project,
+    ...rights,
+    'updates': const [],
+    'nextCursor': null,
+  });
 
   @override
   Future<List<RoadmapNode>> listRoadmap(String projectId) async => [];
@@ -93,8 +101,12 @@ class _Api extends ApiClient {
   }
 }
 
-Future<_Api> _pump(WidgetTester tester, Widget page) async {
-  final api = _Api();
+Future<_Api> _pump(
+  WidgetTester tester,
+  Widget page, {
+  Map<String, Object?> rights = const {},
+}) async {
+  final api = _Api()..rights = rights;
   final session = Session()
     ..ready = true
     ..api = api
@@ -143,6 +155,37 @@ void main() {
   testWidgets('the project page names its owner', (tester) async {
     await _pump(tester, const ProjectPage(id: 'p1'));
     expect(find.text('Owner: dana'), findsOneWidget);
+  });
+
+  testWidgets('an editor edits the project but leaves its repository and '
+      'access alone', (tester) async {
+    await _pump(
+      tester,
+      const ProjectPage(id: 'p1'),
+      rights: {'canWritePlan': false, 'access': 'edit', 'restricted': true},
+    );
+    expect(find.text('Edit project'), findsOneWidget);
+    expect(find.text('Access'), findsNothing);
+    expect(find.byType(ProjectGithubCard), findsNothing);
+    expect(find.byTooltip('Restricted'), findsOneWidget);
+  });
+
+  testWidgets('a project someone may not open says so and leads to their '
+      'tasks', (tester) async {
+    await _pump(
+      tester,
+      const ProjectPage(id: 'p1'),
+      rights: {
+        'canWritePlan': false,
+        'access': 'none',
+        'status': '',
+        'ownerId': null,
+      },
+    );
+    expect(find.text('You cannot open this project'), findsOneWidget);
+    expect(find.text('Roadmap'), findsWidgets);
+    expect(find.text('Post an update'), findsNothing);
+    expect(find.text('No owner'), findsNothing);
   });
 
   testWidgets('a save that keeps the owner does not send it', (tester) async {

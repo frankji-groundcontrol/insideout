@@ -1,8 +1,26 @@
 part of 'roadmap_node_card.dart';
 
-/// Delegate and hand back: the owner changes on the record (an assignment
+/// Who can open the task, then delegate and hand back: the owner changes on the record (an assignment
 /// row and a feed update), not through a silent edit.
 extension _NodeDelegate on _NodeMenu {
+  Future<void> _access(BuildContext context) async {
+    final api = context.read<Session>().api;
+    String? workspaceId;
+    final read = await guardWrite(context, () async {
+      workspaceId = (await api.getProject(projectId)).project.workspaceId;
+    });
+    if (!read || !context.mounted) return;
+    await showPageAccess(
+      context,
+      kind: PageKind.task,
+      id: node.id,
+      title: node.title,
+      workspaceId: workspaceId!,
+      hasParent: true,
+    );
+    if (context.mounted) await onReload();
+  }
+
   Future<void> _delegate(BuildContext context, Appearance l10n) async {
     final api = context.read<Session>().api;
     final t = l10n.t;

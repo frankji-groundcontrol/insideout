@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../api/errors.dart';
 import '../api/errors_l10n.dart';
 import '../session/appearance.dart';
 import 'block_button.dart';
@@ -152,8 +153,18 @@ class BlockError extends StatelessWidget {
 /// The one read gate: a FutureBuilder's not-ready branch. Pages route
 /// their snapshot through this instead of hand-rolling the error/loading
 /// split, so a new page cannot leak the raw exception or drop the error
-/// half (USER-07, USER-11, r3/cq-async-branch-copypaste).
-Widget readGate(AsyncSnapshot<Object?> snap, VoidCallback onRetry) =>
-    snap.hasError
-    ? BlockError(error: snap.error, onRetry: onRetry)
-    : const BlockLoading();
+/// half (USER-07, USER-11, r3/cq-async-branch-copypaste). [closed] stands in for
+/// a 404, on a page someone may be kept out of.
+Widget readGate(
+  AsyncSnapshot<Object?> snap,
+  VoidCallback onRetry, {
+  Widget? closed,
+}) {
+  final error = snap.error;
+  if (closed != null && error is ApiException && error.status == 404) {
+    return closed;
+  }
+  return snap.hasError
+      ? BlockError(error: error, onRetry: onRetry)
+      : const BlockLoading();
+}

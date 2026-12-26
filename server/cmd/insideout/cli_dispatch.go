@@ -76,6 +76,8 @@ func runClientCommand(args []string) (handled bool, exitCode int) {
 		return runAgentCommand(cmd, rest)
 	case "presence":
 		return runRoadmapCommand(append([]string{"presence"}, rest...))
+	case "alerts", "deadlines":
+		return runDueCommand(cmd, rest)
 	case "members":
 		return runMembersCommand(rest)
 	case "idea":

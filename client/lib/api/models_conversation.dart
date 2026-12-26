@@ -1,7 +1,8 @@
 class Conversation {
   Conversation({
     required this.id,
-    required this.prdId,
+    this.prdId = '',
+    this.projectId = '',
     required this.stage,
     required this.status,
     this.pendingStage,
@@ -15,7 +16,12 @@ class Conversation {
   });
 
   final String id;
+  /// What the chat is about: a PRD, or a project's plan. The other is empty.
   final String prdId;
+  final String projectId;
+
+  bool get aboutPlan => projectId.isNotEmpty;
+
   final String stage;
   final String status;
 
@@ -52,6 +58,7 @@ class Conversation {
       Conversation(
         id: id,
         prdId: prdId,
+        projectId: projectId,
         stage: stage ?? this.stage,
         status: status,
         pendingStage: pendingStage == _unset
@@ -67,7 +74,8 @@ class Conversation {
 
   factory Conversation.fromJson(Map<String, dynamic> j) => Conversation(
     id: j['id'] as String,
-    prdId: j['prdId'] as String,
+    prdId: j['prdId'] as String? ?? '',
+    projectId: j['projectId'] as String? ?? '',
     stage: j['stage'] as String,
     status: j['status'] as String,
     pendingStage: j['pendingStage'] as String?,

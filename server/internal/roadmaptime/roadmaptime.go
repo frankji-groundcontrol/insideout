@@ -26,18 +26,18 @@ func NodePressure(status string, deadline, now time.Time) string {
 	return Pressure(deadline, now)
 }
 
-// Pressure classifies a deadline against now.
+// Pressure classifies a deadline by the days left where now's location is:
+// overdue once its day is over, high risk today and tomorrow, near within a week.
 func Pressure(deadline, now time.Time) string {
 	if deadline.IsZero() {
 		return ""
 	}
-	d := deadline.Sub(now)
-	switch {
+	switch d := DaysLeft(deadline, now); {
 	case d < 0:
 		return Overdue
-	case d <= 48*time.Hour:
+	case d <= 1:
 		return HighRisk
-	case d <= 7*24*time.Hour:
+	case d <= 7:
 		return Near
 	default:
 		return Normal
@@ -53,14 +53,28 @@ type Node struct {
 	Leaf       bool
 	Acceptance string
 	OwnerName  string
+	Prd        *Prd
 	// WaitsOn: the unfinished nodes this one waits on.
 	WaitsOn []Ref
+}
+
+// Prd is the PRD section a node comes from. Changed: a commit has changed its
+// text since the node was linked.
+type Prd struct {
+	PrdID   string `json:"prdId"`
+	Title   string `json:"title"`
+	Section string `json:"section"`
+	Changed bool   `json:"changed"`
 }
 
 // Ref names a node another waits on.
 type Ref struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// Restricted: the reader cannot open the node, so Title is empty and
+	// OwnerName says whom to ask.
+	Restricted bool   `json:"restricted,omitempty"`
+	OwnerName  string `json:"ownerName,omitempty"`
 }
 
 // ProgressItem is one entry in the Progress view.
@@ -73,6 +87,7 @@ type ProgressItem struct {
 	Acceptance string     `json:"acceptance,omitempty"`
 	OwnerName  string     `json:"ownerName,omitempty"`
 	WaitsOn    []Ref      `json:"waitsOn,omitempty"`
+	Prd        *Prd       `json:"prd,omitempty"`
 }
 
 // Progress is PRODUCT.md's default Roadmap view: Now is dominant,
@@ -135,8 +150,11 @@ func Assemble(nodes []Node, now time.Time) Progress {
 func Finished(status string) bool { return status == "done" || status == "validated" }
 
 func item(n Node, now time.Time) ProgressItem {
-	it := ProgressItem{ID: n.ID, Title: n.Title, Status: n.Status, Deadline: n.Deadline, Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: n.WaitsOn}
+	it := ProgressItem{ID: n.ID, Title: n.Title, Status: n.Status, Deadline: n.Deadline, Acceptance: n.Acceptance, OwnerName: n.OwnerName, WaitsOn: n.WaitsOn, Prd: n.Prd}
 	if n.Deadline != nil {
+		// Readers take the date as written, which has to be the UTC one.
+		utc := n.Deadline.UTC()
+		it.Deadline = &utc
 		it.Pressure = NodePressure(n.Status, *n.Deadline, now)
 	}
 	return it

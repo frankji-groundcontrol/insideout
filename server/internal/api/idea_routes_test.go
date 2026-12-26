@@ -8,9 +8,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Ideas are a personal inbox (USER-05). The list is the caller's own; the
-// workspace admin can read and drop another member's idea but not edit or
-// convert it; a fellow member is told the idea does not exist.
+// Ideas are a personal inbox (USER-05). Everyone but the author, the workspace
+// owner included, is told the idea does not exist.
 
 func TestIdeaInboxIsListedAndReadPerAuthor(t *testing.T) {
 	w := newCoverageWorld(t)
@@ -32,11 +31,10 @@ func TestIdeaInboxIsListedAndReadPerAuthor(t *testing.T) {
 	w.must(t, w.outsider, "GET", w.ws()+"/ideas", "", http.StatusNotFound)
 	w.must(t, w.member, "GET", "/api/v1/workspaces/not-a-uuid/ideas", "", http.StatusBadRequest)
 
-	for name, as := range map[string]routeUser{"the author": w.member, "a workspace admin": w.owner} {
-		if got := decodeAs[ideaView](t, w.must(t, as, "GET", path, "", http.StatusOK)); got.ID != idea.ID {
-			t.Fatalf("%s read %+v, want the idea", name, got)
-		}
+	if got := decodeAs[ideaView](t, w.must(t, w.member, "GET", path, "", http.StatusOK)); got.ID != idea.ID {
+		t.Fatalf("the author read %+v, want the idea", got)
 	}
+	w.must(t, w.owner, "GET", path, "", http.StatusNotFound)
 	other := w.newMember(t, "other")
 	w.must(t, other, "GET", path, "", http.StatusNotFound) // existence is not disclosed
 	w.must(t, w.outsider, "GET", path, "", http.StatusNotFound)
@@ -73,7 +71,7 @@ func TestIdeaEditsBelongToItsAuthorAlone(t *testing.T) {
 	other := w.newMember(t, "other")
 	const edit = `{"title":"Second draft","content":"more"}`
 
-	w.must(t, w.owner, "PATCH", path, edit, http.StatusForbidden) // an admin can read it, not rewrite it
+	w.must(t, w.owner, "PATCH", path, edit, http.StatusNotFound)
 	w.must(t, other, "PATCH", path, edit, http.StatusNotFound)
 	w.must(t, w.outsider, "PATCH", path, edit, http.StatusNotFound)
 	w.must(t, w.member, "PATCH", "/api/v1/ideas/"+uuid.NewString(), edit, http.StatusNotFound)
@@ -106,9 +104,9 @@ func TestIdeaEditsBelongToItsAuthorAlone(t *testing.T) {
 	}
 }
 
-// Dropping is the author's, or an admin's; a dropped idea leaves the inbox but
+// Dropping is the author's alone; a dropped idea leaves the inbox but
 // is kept (soft delete), so the author can still open it.
-func TestIdeaDropsAreForTheAuthorOrAnAdmin(t *testing.T) {
+func TestIdeaDropsAreForTheAuthorAlone(t *testing.T) {
 	w := newCoverageWorld(t)
 	idea := w.fileIdea(t, w.member, "To drop")
 	path := "/api/v1/ideas/" + idea.ID
@@ -119,6 +117,7 @@ func TestIdeaDropsAreForTheAuthorOrAnAdmin(t *testing.T) {
 	}
 
 	w.must(t, other, "DELETE", path, "", http.StatusNotFound)
+	w.must(t, w.owner, "DELETE", path, "", http.StatusNotFound)
 	w.must(t, w.outsider, "DELETE", path, "", http.StatusNotFound)
 	w.must(t, w.member, "DELETE", "/api/v1/ideas/"+uuid.NewString(), "", http.StatusNotFound)
 	w.must(t, w.member, "DELETE", "/api/v1/ideas/not-a-uuid", "", http.StatusBadRequest)
@@ -133,12 +132,6 @@ func TestIdeaDropsAreForTheAuthorOrAnAdmin(t *testing.T) {
 	if got := decodeAs[ideaView](t, w.must(t, w.member, "GET", path, "", http.StatusOK)); got.Status != "dropped" {
 		t.Fatalf("dropped idea reads as %q, want it kept with status dropped", got.Status)
 	}
-
-	again := w.fileIdea(t, w.member, "Dropped by an admin")
-	w.must(t, w.owner, "DELETE", "/api/v1/ideas/"+again.ID, "", http.StatusOK)
-	if inbox(w.member) != 0 {
-		t.Fatal("an admin's drop did not take the idea out of the author's inbox")
-	}
 }
 
 // Converting turns an idea into a PRD and its coach conversation, once, and
@@ -149,7 +142,7 @@ func TestIdeaConversionMakesOnePrdForItsAuthor(t *testing.T) {
 	path := "/api/v1/ideas/" + idea.ID + "/convert"
 	other := w.newMember(t, "other")
 
-	w.must(t, w.owner, "POST", path, "", http.StatusForbidden) // an admin may see it, not convert it
+	w.must(t, w.owner, "POST", path, "", http.StatusNotFound)
 	w.must(t, other, "POST", path, "", http.StatusNotFound)
 	w.must(t, w.outsider, "POST", path, "", http.StatusNotFound)
 	w.must(t, w.member, "POST", "/api/v1/ideas/"+uuid.NewString()+"/convert", "", http.StatusNotFound)

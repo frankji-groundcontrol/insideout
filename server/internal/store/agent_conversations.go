@@ -15,7 +15,8 @@ type AgentConversation struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
 	UserID      uuid.UUID
-	PrdID       uuid.UUID
+	PrdID       uuid.UUID // uuid.Nil on a chat about a project
+	ProjectID   uuid.UUID // uuid.Nil on a chat about a PRD
 	Stage       string
 	Status      string
 	// Locale is the language the coach speaks in this conversation ('en' /
@@ -30,6 +31,15 @@ type AgentConversation struct {
 	LastMessageAt time.Time
 	Match         string // set by a search only: text around the word found
 }
+
+// chatSubject is what a chat is about: a PRD or a project's plan.
+type chatSubject struct {
+	column string // of agent_conversations
+	id     uuid.UUID
+}
+
+func onPrd(id uuid.UUID) chatSubject     { return chatSubject{"prd_id", id} }
+func onProject(id uuid.UUID) chatSubject { return chatSubject{"project_id", id} }
 
 // The two locales a conversation can coach in (PRODUCT.md's first-class
 // product languages); anything else a client sends canonicalizes to zh,
@@ -56,13 +66,13 @@ func NormalizeLocale(tag string) string {
 const lastMessageAt = `COALESCE((SELECT max(m.created_at) FROM insideout.agent_messages m
 	WHERE m.conversation_id = agent_conversations.id), agent_conversations.created_at)`
 
-const agentConversationColumns = `id, workspace_id, user_id, prd_id, stage, status, locale, meta, created_at, updated_at, title,
+const agentConversationColumns = `id, workspace_id, user_id, COALESCE(prd_id, '00000000-0000-0000-0000-000000000000'), COALESCE(project_id, '00000000-0000-0000-0000-000000000000'), stage, status, locale, meta, created_at, updated_at, title,
 	COALESCE((SELECT m.content FROM insideout.agent_messages m
 		WHERE m.conversation_id = agent_conversations.id AND m.role = 'user' AND m.content <> '' ORDER BY m.created_at LIMIT 1), ''), ` + lastMessageAt
 
 func scanAgentConversation(row pgx.Row) (*AgentConversation, error) {
 	var c AgentConversation
-	err := row.Scan(&c.ID, &c.WorkspaceID, &c.UserID, &c.PrdID, &c.Stage, &c.Status, &c.Locale, &c.Meta, &c.CreatedAt, &c.UpdatedAt,
+	err := row.Scan(&c.ID, &c.WorkspaceID, &c.UserID, &c.PrdID, &c.ProjectID, &c.Stage, &c.Status, &c.Locale, &c.Meta, &c.CreatedAt, &c.UpdatedAt,
 		&c.Title, &c.FirstMessage, &c.LastMessageAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -74,12 +84,12 @@ func scanAgentConversation(row pgx.Row) (*AgentConversation, error) {
 // by ConvertIdea (ideas.go) when an idea becomes a PRD. The locale is
 // normalized to the stored two-value form; the callers pass what the
 // client sent (possibly nothing).
-func insertAgentConversation(ctx context.Context, tx pgx.Tx, workspaceID, userID, prdID uuid.UUID, locale string) (*AgentConversation, error) {
+func insertAgentConversation(ctx context.Context, tx pgx.Tx, workspaceID, userID uuid.UUID, on chatSubject, locale string) (*AgentConversation, error) {
 	row := tx.QueryRow(ctx, `
-		INSERT INTO insideout.agent_conversations (workspace_id, user_id, prd_id, locale)
+		INSERT INTO insideout.agent_conversations (workspace_id, user_id, `+on.column+`, locale)
 		VALUES ($1, $2, $3, $4)
 		RETURNING `+agentConversationColumns,
-		workspaceID, userID, prdID, NormalizeLocale(locale),
+		workspaceID, userID, on.id, NormalizeLocale(locale),
 	)
 	return scanAgentConversation(row)
 }
@@ -128,7 +138,7 @@ func (s *Store) GetLatestConversationForPrd(ctx context.Context, prdID, userID u
 	var c *AgentConversation
 	err := s.withUserContext(ctx, userID, func(tx pgx.Tx) error {
 		var scanErr error
-		c, scanErr = latestConversationForPrd(ctx, tx, prdID, userID)
+		c, scanErr = latestConversation(ctx, tx, onPrd(prdID), userID)
 		return scanErr
 	})
 	if err != nil {
@@ -137,15 +147,15 @@ func (s *Store) GetLatestConversationForPrd(ctx context.Context, prdID, userID u
 	return c, nil
 }
 
-// latestConversationForPrd must be called with an open transaction.
-func latestConversationForPrd(ctx context.Context, tx pgx.Tx, prdID, userID uuid.UUID) (*AgentConversation, error) {
+// latestConversation must be called with an open transaction.
+func latestConversation(ctx context.Context, tx pgx.Tx, on chatSubject, userID uuid.UUID) (*AgentConversation, error) {
 	return scanAgentConversation(tx.QueryRow(ctx, `
 		SELECT `+agentConversationColumns+`
 		FROM insideout.agent_conversations
-		WHERE prd_id = $1 AND user_id = $2
+		WHERE `+on.column+` = $1 AND user_id = $2
 		ORDER BY `+lastMessageAt+` DESC, created_at DESC
 		LIMIT 1`,
-		prdID, userID,
+		on.id, userID,
 	))
 }
 
@@ -162,11 +172,11 @@ func (s *Store) EnsureConversationForPrd(ctx context.Context, actorID, prdID uui
 		if err != nil {
 			return err
 		}
-		conv, err = latestConversationForPrd(ctx, tx, prdID, actorID)
+		conv, err = latestConversation(ctx, tx, onPrd(prdID), actorID)
 		if !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		conv, err = insertAgentConversation(ctx, tx, prd.WorkspaceID, actorID, prdID, locale)
+		conv, err = insertAgentConversation(ctx, tx, prd.WorkspaceID, actorID, onPrd(prdID), locale)
 		created = err == nil
 		return err
 	})
@@ -181,12 +191,16 @@ func (s *Store) EnsureConversationForPrd(ctx context.Context, actorID, prdID uui
 // check-then-insert window: the table has no unique key on the pair, so
 // concurrent starts would each add a row.
 func lockPrdConversations(ctx context.Context, tx pgx.Tx, prdID, actorID uuid.UUID) (*Prd, error) {
-	prd, err := requirePrdAuthorOrAdmin(ctx, tx, prdID, actorID)
+	prd, err := requirePrdEditor(ctx, tx, prdID, actorID)
 	if err != nil {
 		return nil, err
 	}
-	_, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, "prd_conversation:"+prdID.String()+":"+actorID.String())
-	return prd, err
+	return prd, lockConversations(ctx, tx, onPrd(prdID), actorID)
+}
+
+func lockConversations(ctx context.Context, tx pgx.Tx, on chatSubject, actorID uuid.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, on.column+"_conversation:"+on.id.String()+":"+actorID.String())
+	return err
 }
 
 // MetaTransform rewrites conversation meta inside the confirmation

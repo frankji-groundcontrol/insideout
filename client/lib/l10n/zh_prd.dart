@@ -31,6 +31,8 @@ const zhPrd = <String, String>{
   'prd.buildMVP': '起草路线图',
   'prd.buildReplaceConfirm':
       '这个项目的路线图已有 {nodes}和 {evidence}。用审阅过的草稿替换吗？当前树及其证据会丢失。',
+  'prd.sectionTasks': '来自本章节的任务（{n}）',
+  'prd.sectionTaskBehind': '之后本章节有改动',
   'prd.nodeCount': '{n} 个节点',
   'prd.nodeCountOne': '{n} 个节点',
   'prd.evidenceCount': '{n} 条证据记录',
@@ -168,7 +170,7 @@ const zhPrd = <String, String>{
   'coach.doing.chat': '正在回顾你们的对话',
   'coach.cutOff': '回答太长，在这里中断了。可以请教练继续。',
   'coach.replied': '教练已回复',
-  'coach.notAllowed': '只有作者或工作区管理员可以和教练一起修改这份 PRD。',
+  'coach.notAllowed': '只有可以编辑这份 PRD 的人才能和教练一起修改它。',
   'prd.conflict.notice': '你编辑期间，这一部分被修改了。保存将保留你的文字。',
   'prd.conflict.use': '使用另一版本',
   'prd.conflict.keep': '保留我的',

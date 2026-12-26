@@ -62,6 +62,9 @@ class RoadmapWindowLayer extends StatefulWidget {
   final Future<RoadmapNode?> Function(String nodeId) resolve;
   final Widget child;
 
+  /// When Escape last closed a window: what lies below then stays open.
+  static Duration? lastClosed;
+
   @override
   State<RoadmapWindowLayer> createState() => _RoadmapWindowLayerState();
 }
@@ -96,7 +99,9 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
       return false;
     }
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-    return _windows.closeFront();
+    final closed = _windows.closeFront();
+    if (closed) RoadmapWindowLayer.lastClosed = e.timeStamp;
+    return closed;
   }
 
   /// A first tap waits out a double-click; a second tap on the same node
@@ -116,7 +121,8 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
 
   Future<void> _open(String id) async {
     final found = await widget.resolve(id);
-    if (found == null || !mounted) return;
+    if (!mounted) return;
+    if (found == null) return _drill(id); // made since the page was read
     if (MediaQuery.sizeOf(context).width < Cobalt.bpNarrow) {
       return _sheet(found);
     }

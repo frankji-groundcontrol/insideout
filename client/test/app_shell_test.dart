@@ -124,17 +124,20 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // All four actions survive as BlockIconButtons with their tooltips;
+      // Back, Dashboard and the five utilities survive as BlockIconButtons with their tooltips;
       // no bare Material IconButton is left in the chrome.
       final buttons = tester
           .widgetList<BlockIconButton>(find.byType(BlockIconButton))
           .toList();
-      expect(buttons, hasLength(4));
+      expect(buttons, hasLength(7));
       expect(
         buttons.map((b) => b.tooltip),
         containsAll([
+          'Back',
+          'Dashboard',
           'Switch language',
           'Switch to light mode',
+          'Alerts',
           'Profile',
           'Logout',
         ]),
@@ -151,7 +154,7 @@ void main() {
       final cluster = tester.widget<Container>(
         find
             .ancestor(
-              of: find.byType(BlockIconButton).first,
+              of: find.widgetWithIcon(BlockIconButton, Icons.translate),
               matching: find.byType(Container),
             )
             .first,

@@ -9,7 +9,7 @@ import (
 
 // EraseUser tombstones one account in a single transaction. Private rows
 // (conversations and their messages, reviews, runs and their events, ideas of every
-// status, sessions, tokens, memberships) are deleted. The users row stays:
+// status, change lists, messages, sessions, tokens, memberships) are deleted. The users row stays:
 // email, username, password hash and profile text are overwritten with
 // placeholders, and the password hash does not verify. PRDs, revisions,
 // commits and projects stay, still attributed to this user id. A workspace
@@ -56,6 +56,7 @@ func (s *Store) EraseUser(ctx context.Context, userID uuid.UUID) error {
 			`DELETE FROM insideout.prd_reviews WHERE user_id = $1`,
 			`DELETE FROM insideout.ai_runs WHERE user_id = $1`,
 			`DELETE FROM insideout.ideas WHERE author_id = $1`,
+			`DELETE FROM insideout.roadmap_change_lists WHERE user_id = $1`,
 			`DELETE FROM insideout.sessions WHERE user_id = $1`,
 			`DELETE FROM insideout.auth_tokens WHERE user_id = $1`,
 			// Node ownership goes before the memberships that authorise the
@@ -63,7 +64,16 @@ func (s *Store) EraseUser(ctx context.Context, userID uuid.UUID) error {
 			`INSERT INTO insideout.roadmap_node_assignments (node_id, from_user_id, assigned_by, kind)
 			 SELECT n.id, $1, $1, 'cleared' FROM insideout.roadmap_nodes n
 			 WHERE n.owner_user_id = $1 AND insideout._is_member(insideout._project_workspace(n.project_id), $1)`,
+			// A task must stay visible to whoever lets go of it (the update is
+			// judged by the read policy too), so each gets a view grant first.
+			`INSERT INTO insideout.page_grants (workspace_id, node_id, user_id, level, created_by)
+			 SELECT insideout._project_workspace(n.project_id), n.id, $1, 1, $1 FROM insideout.roadmap_nodes n
+			 WHERE n.owner_user_id = $1 AND insideout._is_member(insideout._project_workspace(n.project_id), $1)
+			 ON CONFLICT DO NOTHING`,
 			`UPDATE insideout.roadmap_nodes SET owner_user_id = NULL WHERE owner_user_id = $1`,
+			`DELETE FROM insideout.page_grants WHERE user_id = $1`,
+			// Last of the task writes: letting go of a task writes a message.
+			`DELETE FROM insideout.notices WHERE $1 IN (user_id, sender_id)`,
 			`DELETE FROM insideout.workspace_memberships WHERE user_id = $1`,
 		}
 		for _, q := range statements {

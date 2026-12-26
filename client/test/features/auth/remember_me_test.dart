@@ -121,5 +121,11 @@ void main() {
     final loginTop = tester.getTopLeft(find.text('Log in')).dy;
     expect(checkboxTop, greaterThan(passwordBottom));
     expect(checkboxTop, lessThan(loginTop));
+
+    // Enter in the password field logs in, as the button does.
+    await tester.enterText(find.byType(TextField).last, 'secret123');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(session.isSignedIn, isTrue);
   });
 }

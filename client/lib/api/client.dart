@@ -10,13 +10,17 @@ import 'requests.dart' as req;
 import 'sse.dart';
 import 'sse_transport_stub.dart'
     if (dart.library.ui_web) 'sse_transport_web.dart';
+import '../session/time_zone.dart';
 import '../session/token_store.dart';
 
 part 'client_core.dart';
+part 'client_access.dart';
+part 'client_alerts.dart';
 part 'client_auth.dart';
 part 'client_workspace.dart';
 part 'client_project.dart';
 part 'client_roadmap.dart';
+part 'client_plan.dart';
 part 'client_prd.dart';
 part 'client_stream.dart';
 
@@ -26,9 +30,12 @@ part 'client_stream.dart';
 // ignore: library_private_types_in_public_api
 class ApiClient = _ApiCore
     with
+        _AccessVerbs,
+        _AlertVerbs,
         _AuthVerbs,
         _WorkspaceVerbs,
         _ProjectVerbs,
         _RoadmapVerbs,
+        _PlanVerbs,
         _PrdVerbs,
         _StreamVerbs;

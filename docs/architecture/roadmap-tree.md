@@ -25,6 +25,7 @@ later migrations:
 | `status` | `locked`, `pending`, `in_progress`, `done`, `validated` | `20261011140000_roadmap_validation.sql:17-19` |
 | `created_by`, `updated_by` | Attribution, `ON DELETE SET NULL` | `20260726100000_roadmap_attribution.sql:9-11` |
 | `deadline` | Explicit deadline | `20260822120000_roadmap_deadlines.sql:4` |
+| `deadline_by`, `deadline_agreed_by`, `first_deadline`, `deadline_suggested`, `deadline_suggested_by`, `deadline_note` | Where the two sides of the date stand (see Deadlines below) | `20261230100000_deadline_agreements.sql` |
 | `acceptance` | The sentence that says what done means | `20261005120000_roadmap_acceptance_owner.sql:7` |
 | `owner_user_id` | The one human owner, nullable, `ON DELETE SET NULL` | `20261005120000_roadmap_acceptance_owner.sql:8` |
 | `validation_reason`, `validated_by`, `validated_at` | The human validation milestone | `20261011140000_roadmap_validation.sql:24-29` |
@@ -37,7 +38,8 @@ change of `owner_user_id` appends a row to the append-only
 `insideout.roadmap_node_assignments` (node, from, to, assigned by, kind
 `delegate`, `handback` or `cleared`, note, time), and `project_updates` carries
 a nullable `node_id` with the kinds `node_delegated`, `node_handed_back` and
-`node_done` (`20261121110000_roadmap_node_assignments.sql`).
+`node_done` (`20261121110000_roadmap_node_assignments.sql`), and `node_deadline`
+(`20261230100000_deadline_agreements.sql`).
 
 ### The owner column
 
@@ -78,24 +80,21 @@ token (see the MCP paragraph below).
 
 ### One write rule
 
-The tree has one write rule, in SQL:
-`insideout._can_write_node(node, user)`
-(`server/db/migrations/20261121100000_roadmap_node_writer.sql`) is true for the
-project owner, a workspace admin of the node's workspace
-(`insideout._is_plan_writer`), or a current workspace member who owns the node
-or any ancestor of it. The store calls it through `requireNodeWriter` and the
-row-level security policies call it directly, so the two cannot drift. The
+A write to a node takes Edit on it, by the rule of [page access](./page-access.md):
+the project owner, a workspace admin, whoever is in charge of the node or one above
+it, or someone it is shared with. `insideout._can_write_node(node, user)` answers it,
+to the store (`requireNodeWriter`) and to the row-level security policies alike. The
 store's predicates live in `server/internal/store/authz.go`:
 
 | Write | Rule |
 | --- | --- |
 | Edit a node (title, description, status, deadline, acceptance, completion reason) | `requireNodeWriter` on the node |
-| Change a node's owner (`PATCH ownerId`, delegate) | `requireNodeManager`: a plan writer, or a writer of the node's parent |
+| Change a node's owner (`PATCH ownerId`, delegate) | `requireNodeManager`: Edit on the node and on what it hangs from; `requireNodeSharer`: Manage, when the node is not open to the whole workspace |
 | Hand a node back | its current owner only |
-| Create a node | a root: `requirePlanWriter`; a child: `requireNodeWriter` on the parent |
-| Move a node | `requireNodeManager` on the node, and `requireNodeWriter` on the new parent (a new root: `requirePlanWriter`) |
-| Delete a node and its subtree | `requireNodeManager`; a subtree with evidence or done or validated nodes only with `?force=true`, which leaves a note in the feed |
-| Break a node down (expand and its confirm) | `requireNodeWriter` on the node; the draft route refuses before the planner runs |
+| Create a node | `requireWriterUnder`: Edit on the parent (a root: the project) that reaches below |
+| Move a node | `requireNodeManager`; for a new parent also `requireNodeSharer` on the node and `requireWriterUnder` there |
+| Delete a node and its subtree | `requireNodeManager`; a subtree with evidence or done or validated nodes only with `?force=true`, which leaves a note in the feed; never when it holds a task the actor cannot see |
+| Break a node down (expand and its confirm) | `requireNodeWriter` on the node; the draft route refuses before the planner runs. The steps take over the node's PRD link |
 | Add a validation observation | `requireNodeWriter` on the node |
 | Validate a node | `requirePlanWriter` |
 | Replace the whole tree (Build) | `requirePlanWriter` |
@@ -114,12 +113,10 @@ Plan writers keep every right. Pinned on PostgreSQL by
 
 `roadmap_nodes_update` and `roadmap_nodes_delete` call
 `_can_write_node(id, current_user_id())`; `roadmap_nodes_insert` pins
-`created_by` to the caller and calls it on the parent, with
-`_is_plan_writer` for a root; `evidence_owner_insert` on `roadmap_evidence`
+`created_by` to the caller and calls `_can_write_under` on the parent; `evidence_owner_insert` on `roadmap_evidence`
 calls it on the node. A child's `project_id` must equal its parent's
 (`_node_project`), on insert and on update, so a writable parent never links
-a row into another project, and an update may not change `project_id`. `roadmap_nodes_select` stays workspace-wide, so
-every member reads the whole project (owner decision 2). The functions are
+a row into another project, and an update may not change `project_id`. `roadmap_nodes_select` shows the nodes the caller may view. The functions are
 `SECURITY DEFINER`, owned by `insideout_owner`, so a policy on
 `roadmap_nodes` never queries the table it guards (BUG-007).
 
@@ -135,7 +132,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 
 | Route | Effect | Code |
 | --- | --- | --- |
-| `GET /api/v1/projects/{pid}/roadmap` | Whole tree as a flat list, any member; `?root={nid}` restricts it to that node and its descendants, root first (404 for a node outside the project); with no `?root`, a root-scoped agent token reads its root's subtree when the root is a node of the project | `server/internal/api/roadmap_read.go`, `server/internal/store/roadmap_read.go` |
+| `GET /api/v1/projects/{pid}/roadmap` | Whole tree as a flat list, the nodes the caller may view (one can name a parent that is not in the list); `?root={nid}` restricts it to that node and its descendants, root first (404 for a node outside the project); with no `?root`, a root-scoped agent token reads its root's subtree when the root is a node of the project | `server/internal/api/roadmap_read.go`, `server/internal/store/roadmap_read.go` |
 | `GET /api/v1/projects/{pid}/roadmap/steps` | One level in dependency order (see Steps below); `?root={nid}` opens that node | `server/internal/api/roadmap_steps.go`, `server/internal/roadmaptime/steps.go` |
 | `GET /api/v1/roadmap/{nid}` | One node: `{node, ancestors: [{id, title, ownerId}] root first, projectId, projectName}` (`ownerId` is a user id or null, so a client sees that the caller owns the opened tree through an ancestor; `mine` ancestors carry it too); 404 when not visible | `server/internal/api/roadmap_read.go` |
 | `POST /api/v1/projects/{pid}/roadmap` | Create a node | `server/internal/api/roadmap.go` |
@@ -145,10 +142,17 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `POST /api/v1/roadmap/{nid}/delegate`, `/handback` | Hand a node to a member (400 for a non-member), hand it back | `server/internal/api/roadmap_delegation.go` |
 | `GET /api/v1/roadmap/{nid}/assignments` | The node's owner history, newest first | `server/internal/api/roadmap_delegation.go` |
 | `POST /api/v1/roadmap/{nid}/dependencies`, `DELETE .../dependencies/{did}` | Make a node wait on another, or stop it (see Dependencies below) | `server/internal/api/roadmap_dependencies.go` |
+| `GET /api/v1/roadmap/{nid}/prd` | The PRD text behind a node (see PRD links below); 404 with no link, or when the caller cannot open the PRD | `server/internal/api/roadmap_prd_link.go` |
+| `GET /api/v1/prds/{id}/tasks` | The nodes linked to a PRD that the caller can open: `{id, projectId, projectName, title, status, section, ownerName?, deadline?, changed}` | `server/internal/api/roadmap_prd_link.go` |
+| `POST /api/v1/roadmap/{nid}/deadline` | One side's answer on a date: `{action: agree\|suggest\|accept\|decline, date, note}` (see Deadlines below); an agent token may only suggest | `server/internal/api/roadmap_deadline.go`, `server/internal/store/roadmap_deadline.go` |
+| `GET /api/v1/deadlines` | The unfinished tasks the caller manages, over every workspace of theirs; `?workspace=`, `?project=`, `?person={id\|me}`, `?due=late\|soon\|week\|later\|none` | `server/internal/api/roadmap_deadline.go`, `server/internal/store/roadmap_deadline_list.go` |
 | `GET /api/v1/workspaces/{id}/roadmap/mine` | The topmost nodes the caller is in charge of in the workspace, each `{node, projectId, workspaceId, projectName, ancestors, now, waitsOn, blocking}`, by project then position (see People in charge below) | `server/internal/api/roadmap_mine.go`, `server/internal/store/roadmap_mine.go`, `roadmap_first_glance.go` |
 | `GET /api/v1/roadmap/mine` | The same across every workspace the caller is a member of | `server/internal/api/roadmap_mine.go` |
 | `GET /api/v1/roadmap/{nid}/glance` | One node as its person in charge sees it: `{node, inCharge, now, waitsOn, blocking}` (see People in charge below); 404 when not visible, 400 for a bad id; agent tokens may call it | `server/internal/api/roadmap_glance.go`, `server/internal/store/roadmap_glance.go` |
 | `GET /api/v1/projects/{pid}/roadmap/progress` and `/stream` | Progress view and its live ping; `?root={nid}` restricts it to one subtree, and a root-scoped agent token defaults to its root as the list does (`requestRoot`, `server/internal/api/roadmap_steps.go`); Next ranks ready items first (see People in charge below) | `server/internal/api/roadmap_progress.go` |
+| `GET /api/v1/projects/{pid}/check` | What needs attention in the plan, `{unfinished, findings}`; `?root=` as for Progress (see Check below) | `server/internal/api/roadmap_check.go` |
+| `GET`, `POST /api/v1/projects/{pid}/changes` | The caller's change lists, newest first; hand one in `{summary, changes}` (see Change lists below) | `server/internal/api/roadmap_changes.go`, `server/internal/store/roadmap_changes.go` |
+| `POST /api/v1/changes/{id}/decision` and `/undo` | Make the ticked changes `{accept: [0, 2]}`, or take them back; human-only | `server/internal/api/roadmap_changes.go` |
 | `GET`, `POST /api/v1/roadmap/{nid}/evidence` | Read evidence, add an observation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/roadmap/{nid}/validate` | Human validation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
@@ -159,9 +163,8 @@ Every node view carries `dependsOn` (see Dependencies below), `canWrite`, the
 caller's right under `_can_write_node`, and `rollup {leaves, done, validated, earliestDeadline}`
 over the leaves at or below it (a leaf counts itself; `done` counts done and
 validated, the Progress rule; `earliestDeadline` is the earliest deadline among
-the unfinished leaves). A list computes both in its one query plus Go
-(`roadmaptime.Rollups`); a single read, `mine` and every write's response
-re-read the node with one more query for the nodes below
+the unfinished leaves). Every read adds one query for the nodes below, hidden ones included
+(`roadmaptime.Rollups`)
 (`server/internal/store/roadmap_views.go`), so a write that leaves the caller
 without authority (handing back their own node) answers `canWrite: false`.
 Project views carry `canWritePlan`, the caller's plan-writer right. An agent
@@ -177,8 +180,9 @@ has one roadmap route per project (`client/lib/router.dart`). MCP exposes
 `roadmap_list` and `progress` (both take `root`), `roadmap_node`,
 `roadmap_mine`, `roadmap_update` (with `acceptance`; no owner or completion reason, which an agent token is refused) and
 `roadmap_assignments` (`server/internal/mcpserver/tools_roadmap_tree.go`); it
-has no delegate, hand-back or member-list tool, since every MCP tool acts
-through an agent-scope token and those routes are human-only. The CLI has the
+has no delegate or hand-back tool, since every MCP tool acts
+through an agent-scope token and those routes are human-only. `workspace_members` lists who can be put in
+charge; an agent gets that list without e-mail addresses (`server/internal/api/members.go`). The CLI has the
 tree verbs and those three (`roadmap show`, `mine`, `delegate`,
 `handback`, `assignments`, `--root`, `update --owner/--acceptance`, and
 `members`; `server/cmd/insideout/cli_roadmap_tree.go`) over the Go client
@@ -193,7 +197,7 @@ created_by, created_at)` holds one row per link: `node_id` waits on
 `roadmap_nodes` with `ON DELETE CASCADE` (deleting either node, or replacing
 the whole tree, drops the link), and a check refuses a node waiting on itself
 (`server/db/migrations/20261122100000_roadmap_dependencies.sql`). RLS follows
-the node's project: every member of its workspace reads the links; an insert
+the waiting node: whoever sees it reads its links; an insert
 needs `created_by` to be the caller, `_can_write_node` on `node_id`, and both
 ends in one project; a delete needs `_can_write_node` on `node_id`.
 
@@ -228,6 +232,133 @@ Known limit: a move is not checked against existing links, so moving a node
 under the node it waits on (or the reverse) keeps a link the add would now
 refuse as `dependency_in_tree`.
 
+### PRD links
+
+A node can name the PRD section it comes from (`prd_id`, `prd_section`,
+`prd_revision`, migration `20261229100000_task_prd_link.sql`,
+`server/internal/store/roadmap_prd_link.go`). One link per node.
+
+- **Set** by `PATCH /roadmap/{nid}` with `prdSection` (a section key; `""` unlinks) and
+  `prdId`, which defaults to the linked PRD, else the one the project was built from. It
+  needs write on the node and view on a PRD of the same workspace, else 400 `prd_link`.
+  Building a roadmap from a PRD links each drafted node that carries a `section`.
+- **Changed**: the section's text in the PRD's latest commit differs from its text in the
+  commit the node was linked at (`prd_revision`; the first commit, for a node linked before
+  any). Working edits never count. Sending the same section again marks the new text as
+  checked.
+- **Who sees it**: every read joins `prds` under the caller's own rights, so node views carry
+  `prd {prdId, title, section, changed}` only for someone who can open the PRD. The text is
+  never copied onto the node; `GET /roadmap/{nid}/prd` answers it with `before` when it changed.
+- **On the web**: a mark on every card, box and My Work row; the text in the node's details
+  and behind a button on an opened node; the linked tasks under each section of the PRD page,
+  which opens at a section with `/prd/{id}?section={key}`.
+
+The Go client has `RoadmapPrd` and `PrdTasks`, the CLI `roadmap prd <node-id>`,
+`roadmap prd-tasks <prd-id>` and `roadmap update --prd-section KEY|clear [--prd <prd-id>]`,
+MCP `roadmap_prd`, `prd_tasks` and `roadmap_update(prd_section, prd_id)`.
+
+### Deadlines
+
+A due date is a calendar day, stored as an instant whose UTC date is that day. An RFC3339
+date with an offset means the day it was written with. A task is **late once that day is over
+in its workspace's time zone** (`workspaces.time_zone`, an IANA name, `UTC` until an admin
+sets it). `server/internal/roadmaptime/day.go` counts the days; every node view carries them
+as `daysLeft`, and `pressure` follows: overdue below 0, high risk today and tomorrow, near
+within seven days.
+
+Two sides agree on a date: the **person in charge** (the node's owner, else the nearest one
+above it, else the project owner) and whoever has Edit on what the node hangs from
+(**above**; `insideout._deadline_sides`). Someone who is both has nobody to ask.
+
+| Where it stands | Who may do what |
+| --- | --- |
+| No date, or only your own so far | Set or change it freely |
+| The other side gave it | In charge: agree, or suggest another. A `PATCH` is refused with 409 `deadline_suggest` |
+| Agreed | Above: move it with `deadlineReason` (else 400 `deadline_reason`), and it has to be agreed again. In charge: suggest another |
+| Another date suggested | Above: accept it, or decline. Whoever suggested it may take it back |
+
+- The date in force stays in force while a suggestion waits.
+- An answer names the day it answers; 409 `deadline_changed` when that is no longer the date.
+- Accepting the date the person in charge suggested agrees it. Accepting anyone else's makes
+  it a new date for them to agree to.
+- `deadline_agreed_by` names the person in charge the agreement binds, so a new person in
+  charge has agreed to nothing. `first_deadline` is the first agreed date, kept through every move.
+- Agreeing, accepting and declining are a person's word: an agent token may set and suggest.
+- Dates from before the migration have no `deadline_by`, so nobody is asked about them.
+- Moving an agreed date and every answer write a `node_deadline` feed row.
+
+A node view carries `agreement {byId, by, agreed, waits, maySet, first, suggested, suggestedById, suggestedBy,
+note, answer}` once someone is on record for its date; `answer` is what waits for the caller:
+`agree`, or `decide` on a suggested date. `waits`: the other side has yet to agree. `maySet`:
+the caller moves the date with a `PATCH`; else they suggest. `GET /deadlines` lists what the caller has Manage on:
+a branch when it has a date of its own, an undated task when nothing hangs below it.
+
+The Go client has `Deadlines` and `AnswerDeadline`, the CLI `deadlines` and `roadmap deadline`,
+MCP `deadlines`, `roadmap_deadline_suggest` and `roadmap_update(deadline, deadline_reason)`.
+The time zone is set with `workspace update --time-zone` (MCP `workspace_update`), or on the web
+from the browser's list of zones (`client/lib/features/workspace/time_zone_card.dart`): in the
+settings, and on the workspace page while it is still `UTC` and the admin is elsewhere.
+
+On the web, `client/lib/features/deadlines/`: the `/deadlines` page (`deadlines_page.dart`, its
+grouping and filter in the address), the answers and the mark that asks for one
+(`deadline_answer.dart`), and how close a day is (`due.dart`, from `daysLeft`, also for My Work).
+A new workspace gets the browser's zone; `features/workspace/time_zone_card.dart` switches it.
+
+### Check
+
+`GET /projects/{pid}/check` finds what needs attention in what the caller can see, by rule
+(`server/internal/api/roadmap_check.go`). A finding is `{kind, id, title, status, inCharge,
+deadline, daysLeft}`; one task may have several. Finished tasks have none.
+
+| Kind | Rule |
+| --- | --- |
+| `late` | Its due day is over; the latest first |
+| `blocked` | In progress while something it waits on is unfinished; or it waits on something late, or due after it. `waitsOn` names them |
+| `prd_changed` | The PRD text it comes from changed; `prdId`, `section` |
+| `undated` | Nothing below it, and no date on it or above it |
+| `no_owner` | Nothing below it, and no owner on it or above it, so it falls to the project owner |
+
+A task under one the caller cannot see is never `undated` or `no_owner`: the answer may sit in
+the hidden part. CLI `roadmap check [--root]`, MCP `roadmap_check`.
+
+### Change lists
+
+The coach never edits a plan. It hands in a **change list**; the person it is for ticks what
+to accept, and the accepted changes land together under that person's rights. A list is one row
+of `insideout.roadmap_change_lists`, which only its person can read, so it may name what they
+alone can open (`server/internal/store/roadmap_changes.go`, `roadmap_changes_apply.go`).
+
+| Action | What it does |
+| --- | --- |
+| `add` | A new task under `parentId` (none: the top), with any of the fields of an edit. `ref` names it for later changes of the list, so a list can add a branch |
+| `edit` | `title`, `description`, `acceptance`, `deadline`, `ownerId`, `status` (`pending`, `in_progress`, `done`; for `done` the reason becomes the completion reason), `prdSection` (with `prdId`) |
+| `move` | Puts `taskId` last under `parentId` |
+| `wait`, `unwait` | `taskId` waits on `onId`, or no longer does |
+| `remove` | Deletes a bare task: one with sub-tasks, evidence, a history or finished work is refused (`change_holds`) |
+
+Each carries a `reason` and a `source`: `{kind: "prd", section, quote}` (`prdId` when it is not
+the one the project was built from), `{kind: "task", taskId}` or `{kind: "said", quote}`.
+
+- **Refused when handed in** (409 `changes_refused`, with every problem as `{change, code,
+  error}`, places from 0). The server makes the whole list in a transaction, as the person, and
+  rolls it back. What they could not do themselves fails there, as does a change that changes
+  nothing (`change_nothing`). `change_source`: the source cannot be read, or the quote is not in
+  that PRD section, as committed or as written now. A `said` quote is
+  looked up when the list comes with the `conversationId` of a chat of its person: words they did
+  not write there are refused, and the source is stored as `checked`. Without a chat it cannot be
+  checked, and the web says "your agent quotes you".
+- **Decided once**, all accepted changes or none of them. `change_stale`: a task was changed since
+  the list was made. `change_ref`: the change needs an added task that was not accepted.
+- **Undone** last change first, while no touched task has changed and no work has gathered on an
+  added one (`change_stale`). An edit's undo brings back where the date stood, agreement included.
+- An accepted reason is the reason an agreed date moves. Decisions and undos leave a note in
+  the feed that counts the changes and names nothing.
+- Undoing an added task deletes it, which takes Edit on what it hangs from.
+- There is no `remove`, and no status change: finished is a matter of evidence.
+
+The CLI has `roadmap propose`, `changes`, `decide` and `undo`; MCP has `roadmap_propose` and
+`roadmap_changes`, and no tool to decide. A person's own agent may still change tasks directly.
+
 ### People in charge
 
 Each person sees what they are in charge of at the first glance (owner,
@@ -246,7 +377,8 @@ Each person sees what they are in charge of at the first glance (owner,
   `waitsOn`), `waitsOn` (unfinished nodes outside the root that unfinished
   work inside waits on) and `blocking` (unfinished nodes outside that wait on
   unfinished work inside), each `{id, title, status, ownerName}` by title,
-  `[]` when none. Unfinished means not done or validated, on the node's own
+  `[]` when none. One the caller may not open has no title and
+  `restricted: true`, in both lists (`_waits_on`, `_waited_by`). Unfinished means not done or validated, on the node's own
   status. These sit on the `mine` wrapper; the node view is unchanged
   (`server/internal/store/roadmap_first_glance.go`,
   `server/internal/api/roadmap_mine.go`).
@@ -264,12 +396,15 @@ Each person sees what they are in charge of at the first glance (owner,
   MVP answers Maya as project owner. The Go client's `RoadmapGlance`, the CLI
   `roadmap glance <node>` and MCP `roadmap_glance` read it
   (`server/internal/store/roadmap_glance.go`).
+- **Narrow first.** Lists across workspaces (`mine`, `/deadlines`) take only nodes of
+  `insideout._my_project_ids()`. The read policy cannot use an index: alone, it would weigh
+  every task in the database.
 - **Next order.** Every Progress item carries `waitsOn`, the unfinished nodes
   it waits on as `{id, title}`, omitted when none. Next puts the ready items
   (nothing unfinished to wait on) before the waiting ones, each group by
   deadline, then keeps the first three, so a ready item due later outranks a
   waiting one due sooner (`server/internal/roadmaptime/roadmaptime.go`). The
-  web Progress card shows "Waits on: <titles>"
+  web Progress card shows the PRD mark (`prd` on the item) and "Waits on: <titles>"
   (`client/lib/features/project/roadmap_progress_view.dart`).
 - **Feed.** `GET /api/v1/projects/{pid}/updates?node={nid}` keeps the updates
   about that node and the nodes below it. Only delegation, hand-back and done

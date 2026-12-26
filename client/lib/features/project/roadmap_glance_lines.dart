@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
+import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
+import '../access/ask_access.dart';
 
 /// A first glance at a node, as My work and the opened node's banner show
 /// it: its Now items with their pressure, then what it waits on and what it
@@ -37,21 +40,37 @@ class RoadmapGlanceLines extends StatelessWidget {
         for (final item in now)
           _NowRow(item, onTap: onOpen == null ? null : () => onOpen!(item)),
         if (waitsOn.isNotEmpty)
-          _LinkLine(t('roadmap.waitsOn', {'titles': _names(waitsOn)}), full),
-        if (blocking.isNotEmpty)
           _LinkLine(
-            t('home.myWork.blocking', {'titles': _names(blocking)}),
+            t('roadmap.waitsOn', {'titles': roadmapLinkNames(t, waitsOn)}),
             full,
           ),
+        if (blocking.isNotEmpty)
+          _LinkLine(
+            t('home.myWork.blocking', {
+              'titles': roadmapLinkNames(t, blocking),
+            }),
+            full,
+          ),
+        AskAccessToLinks([...waitsOn, ...blocking]),
       ],
     );
   }
 }
 
-String _names(List<RoadmapLink> links) => [
-  for (final l in links)
-    l.ownerName.isEmpty ? l.title : '${l.title} (${l.ownerName})',
-].join(', ');
+/// A task across a dependency, with who is in charge of it; one the caller
+/// cannot open reads as "Restricted task", with its date too.
+String roadmapLinkName(TFn t, RoadmapLink link) {
+  final title = link.restricted ? t('roadmap.restrictedTask') : link.title;
+  final facts = [
+    if (link.ownerName.isNotEmpty) link.ownerName,
+    if (link.restricted && link.deadline != null)
+      t('myWork.due', {'date': isoDate(link.deadline!)}),
+  ];
+  return facts.isEmpty ? title : '$title (${facts.join(', ')})';
+}
+
+String roadmapLinkNames(TFn t, List<RoadmapLink> links) =>
+    [for (final l in links) roadmapLinkName(t, l)].join(t('roadmap.listSep'));
 
 class _NowRow extends StatelessWidget {
   const _NowRow(this.item, {this.onTap});

@@ -23,6 +23,8 @@ func addProductTools(ts toolSet) {
 	addRoadmapTools(ts)
 	addDraftTools(ts)
 	addRoadmapTreeTools(ts)
+	addDeadlineTools(ts)
+	addChangeTools(ts)
 	addRoadmapStepsTools(ts)
 	addRepoTools(ts)
 	addAgentTools(ts)

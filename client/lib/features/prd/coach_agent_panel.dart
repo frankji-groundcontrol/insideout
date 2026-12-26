@@ -18,6 +18,7 @@ import 'coach_panel_layout.dart';
 import 'coach_phase.dart';
 import 'coach_pictures.dart';
 import 'coach_review.dart';
+import 'coach_side.dart';
 
 /// The coach as an agent that runs in this browser
 /// (docs/plans/2026-12-24-coach-browser-agent.md). The worker thinks, reads and
@@ -27,43 +28,14 @@ class CoachAgentPanel extends StatefulWidget {
     super.key,
     required this.openWorker,
     required this.conversation,
-    required this.messages,
-    required this.onPrdDrafted,
-    required this.onMessage,
-    required this.onMessageDropped,
-    required this.onTurnDone,
-    this.onBeforeSend,
-    this.onBusy,
-    this.onUndoWrite,
-    this.onFindings,
-    this.openPictures,
+    required this.side,
   });
 
   final OpenAgentWorker openWorker;
   final Conversation conversation;
-  final List<ChatMessage> messages;
-  final Future<void> Function() onPrdDrafted;
 
-  /// The page's transcript: a message joins it, a refused one leaves it again,
-  /// and [onTurnDone] re-reads the stored ones.
-  final void Function(ChatMessage message) onMessage;
-  final void Function(ChatMessage message) onMessageDropped;
-  final Future<void> Function() onTurnDone;
-
-  /// Runs before a message is sent; false keeps the text and sends nothing.
-  final Future<bool> Function()? onBeforeSend;
-
-  /// True when a send starts, false once the panel is idle again.
-  final ValueChanged<bool>? onBusy;
-
-  /// Undoes one section the coach wrote.
-  final Future<void> Function(String writeId)? onUndoWrite;
-
-  /// Hears how many points of the last review are open.
-  final ValueChanged<int>? onFindings;
-
-  /// Null where no picture can be chosen.
-  final OpenPictureInput? openPictures;
+  /// The rest of what the page gives its coach.
+  final CoachSide side;
 
   @override
   State<CoachAgentPanel> createState() => _CoachAgentPanelState();
@@ -74,17 +46,23 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
   late final pictures = CoachPictures(
     PictureShelf(context.read<Session>().api, widget.conversation.id),
   );
-  late final PictureInput? input = widget.openPictures?.call(
+  late final PictureInput? input = widget.side.openPictures?.call(
     accepts: ([at]) => mounted && coachTakes(context, at),
     onPictures: pictures.add,
   );
   late final draft = CoachDraft(
     userId: context.read<Session>().user?.id,
-    prdId: widget.conversation.prdId,
-    messages: widget.messages,
+    about: widget.conversation.aboutPlan
+        ? widget.conversation.projectId
+        : widget.conversation.prdId,
+    messages: widget.side.messages,
     pictures: pictures..addListener(() => setState(() {})),
   );
-  late final review = CoachReview.of(context, widget.conversation.prdId);
+
+  /// Of the PRD; a plan has none.
+  late final CoachReview? review = widget.conversation.aboutPlan
+      ? null
+      : CoachReview.of(context, widget.conversation.prdId);
   AgentWorker? worker;
   CoachPhase phase = CoachPhase.loading;
   final reply = LiveReply();
@@ -95,6 +73,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
   bool stoppable = false; // the worker has it
   bool resent = false; // this tab was out of date and has started over
   bool replied = false;
+  bool asked = false; // what the page opened the coach with
 
   @override
   void initState() {
@@ -102,7 +81,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     draft; // reads what was typed before
     input; // listens for paste and drop
     review
-      ..addListener(() => widget.onFindings?.call(review.open.length))
+      ?..addListener(() => widget.side.onFindings?.call(review!.open.length))
       ..load();
     _load();
   }
@@ -112,7 +91,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     worker?.close();
     input?.close();
     draft.dispose();
-    review.dispose();
+    review?.dispose();
     super.dispose();
   }
 
@@ -133,6 +112,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
         context.read<Session>().api,
         widget.conversation,
         context.read<Appearance>().locale,
+        rootId: widget.side.plan?.rootId,
       ),
     );
   }
@@ -152,11 +132,11 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
       reply.clear();
     });
     if (message == null) return;
-    widget.onMessageDropped(message);
-    await widget.onTurnDone();
+    widget.side.onMessageDropped(message);
+    await widget.side.onTurnDone();
     await WidgetsBinding.instance.endOfFrame; // which brings the new messages
     if (!mounted) return;
-    isLastQuestion(widget.messages, message.content, message.images)
+    isLastQuestion(widget.side.messages, message.content, message.images)
         ? draft.settle()
         : draft.giveBack();
     _rest();
@@ -169,6 +149,10 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
       case 'ready':
         // A message still under way waited for this fresh start.
         sent == null ? setState(() => phase = CoachPhase.idle) : _prompt();
+        if (!asked && sent == null) {
+          asked = true;
+          if (widget.side.plan?.ask case final ask?) unawaited(_send(ask));
+        }
       case 'delta' || 'source' || 'activity':
         setState(() => reply.add(m));
       case 'message':
@@ -176,9 +160,11 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
         replied = true;
         _keepReply();
       case 'drafted':
-        unawaited(widget.onPrdDrafted());
+        unawaited(widget.side.onPrdDrafted());
+      case 'proposed':
+        widget.side.plan?.onProposed();
       case 'review':
-        review.hear(m);
+        review?.hear(m);
       case 'done':
         if (replied) announceReply(context);
         unawaited(_finish(answered: replied));
@@ -220,10 +206,10 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
       phase = CoachPhase.loading;
       reply.clear();
     });
-    widget.onMessageDropped(message);
-    await widget.onTurnDone();
+    widget.side.onMessageDropped(message);
+    await widget.side.onTurnDone();
     if (!mounted || !identical(sent, message)) return;
-    widget.onMessage(message); // after what the other tab said
+    widget.side.onMessage(message); // after what the other tab said
     setState(_load);
   }
 
@@ -231,7 +217,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
   void _takeBack() {
     final message = sent;
     if (message == null) return;
-    widget.onMessageDropped(message);
+    widget.side.onMessageDropped(message);
     draft.giveBack();
     setState(() {
       sent = null;
@@ -242,7 +228,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
   /// Moves the reply from the live buffer into the page's transcript.
   void _keepReply() {
     if (reply.isEmpty) return;
-    widget.onMessage(reply.message);
+    widget.side.onMessage(reply.message);
     setState(reply.clear);
   }
 
@@ -250,20 +236,20 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     _keepReply();
     draft.settle();
     sent = null;
-    await review.settle(done: answered);
-    await widget.onTurnDone();
+    await review?.settle(done: answered);
+    await widget.side.onTurnDone();
     _rest();
   }
 
   /// The turn is over, unless the next message is already on its way.
   void _rest() {
     if (!mounted || sent != null) return;
-    review.fixing = null;
+    review?.fixing = null;
     setState(() {
       reply.clear();
       if (phase == CoachPhase.working) phase = CoachPhase.idle;
     });
-    widget.onBusy?.call(false);
+    widget.side.onBusy?.call(false);
   }
 
   /// Sends the box's text and pictures, or [preset]: a suggestion, which leaves
@@ -285,9 +271,9 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
       sent = message;
       stoppable = resent = replied = false;
     });
-    widget.onBusy?.call(true);
-    widget.onMessage(message);
-    final go = await widget.onBeforeSend?.call() ?? true;
+    widget.side.onBusy?.call(true);
+    widget.side.onMessage(message);
+    final go = await widget.side.onBeforeSend?.call() ?? true;
     // The worker may have broken down meanwhile, or the panel gone.
     if (!mounted || !identical(sent, message)) return;
     if (go) return _prompt();
@@ -304,7 +290,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
   }
 
   void _stop() {
-    review.fixing = null; // half a reply mends nothing
+    review?.fixing = null; // half a reply mends nothing
     worker?.send({'type': 'stop'});
   }
 
@@ -317,22 +303,26 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
   @override
   Widget build(BuildContext context) {
     final t = context.watch<Appearance>().t;
+    final plan = widget.side.plan;
     return CoachPanelLayout(
       transcript: CoachAgentTranscript(
-        messages: [...widget.messages, if (!reply.isEmpty) reply.message],
+        messages: [...widget.side.messages, if (!reply.isEmpty) reply.message],
         busy: sent != null || phase == CoachPhase.working,
         pictures: pictures,
         seesImages: widget.conversation.seesImages,
-        onUndoWrite: widget.onUndoWrite,
+        onUndoWrite: widget.side.onUndoWrite,
         onPick: _canSend ? _send : null,
+        about: plan?.about ?? CoachAbout.prd,
       ),
       below: (maxText) => [
         CoachNotices(error: error, retry: retry),
-        CoachReviewCard(
-          review: review,
-          maxHeight: maxText,
-          onFix: _canSend ? _send : null,
-        ),
+        if (review case final review?)
+          CoachReviewCard(
+            review: review,
+            maxHeight: maxText,
+            onFix: _canSend ? _send : null,
+          ),
+        if (plan != null) plan.card(maxText, _canSend ? _send : null),
         CoachPhaseLine(
           phase: phase,
           doing: reply.doing(t),

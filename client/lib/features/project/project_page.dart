@@ -14,6 +14,8 @@ import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
+import '../access/ask_access.dart';
+import '../access/page_access_dialog.dart';
 import 'project_dialogs.dart';
 import 'project_github_card.dart';
 import 'project_header.dart';
@@ -153,7 +155,7 @@ class _ProjectPageState extends State<ProjectPage> {
         final title = project?.title ?? l10n.t('evidence.title');
         return AppScaffold(
           body: !snap.hasData
-              ? readGate(snap, _reload)
+              ? pageGate(snap, _reload, kind: PageKind.project, id: widget.id)
               : Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
@@ -170,77 +172,90 @@ class _ProjectPageState extends State<ProjectPage> {
                       children: [
                         ProjectHeader(
                           title: title,
-                          ownerName: projectOwnerName(
-                            project!.ownerId,
-                            _members,
-                          ),
+                          ownerName: project!.access == 'none'
+                              ? '' // withheld, like the rest
+                              : projectOwnerName(project.ownerId, _members),
                           flash: _flash,
+                          restricted: project.restricted,
                         ),
                         const SizedBox(height: 20),
-                        Wrap(
-                          spacing: Cobalt.space2,
-                          runSpacing: Cobalt.space2,
-                          children: [
-                            BlockButton(
-                              label: l10n.t('roadmap.title'),
-                              icon: Icons.account_tree_outlined,
-                              onPressed: () =>
-                                  context.go('/projects/${widget.id}/roadmap'),
+                        if (project.access == 'none')
+                          _withheld(l10n)
+                        else ...[
+                          Wrap(
+                            spacing: Cobalt.space2,
+                            runSpacing: Cobalt.space2,
+                            children: [
+                              BlockButton(
+                                label: l10n.t('roadmap.title'),
+                                icon: Icons.account_tree_outlined,
+                                onPressed: () => context.go(
+                                  '/projects/${widget.id}/roadmap',
+                                ),
+                              ),
+                              if (project.prdId case final String prdId)
+                                BlockButton(
+                                  label: l10n.t('project.openPrd'),
+                                  icon: Icons.description_outlined,
+                                  variant: BlockButtonVariant.secondary,
+                                  onPressed: () {
+                                    _focus.rememberPrd(prdId);
+                                    context.go('/prd/$prdId');
+                                  },
+                                ),
+                              if (project.canEdit)
+                                BlockButton(
+                                  label: l10n.t('project.edit'),
+                                  icon: Icons.edit_outlined,
+                                  variant: BlockButtonVariant.secondary,
+                                  onPressed: () => _edit(project),
+                                ),
+                              if (project.access == 'manage')
+                                BlockButton(
+                                  label: l10n.t('access.title'),
+                                  icon: Icons.group_outlined,
+                                  variant: BlockButtonVariant.secondary,
+                                  onPressed: () => _access(project),
+                                ),
+                              // Deleting a project is an admin's alone.
+                              if (_isAdmin)
+                                BlockButton(
+                                  label: l10n.t('project.delete'),
+                                  icon: Icons.delete_outline,
+                                  variant: BlockButtonVariant.danger,
+                                  onPressed: () => _delete(project),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          if (project.canWritePlan)
+                            ProjectGithubCard(
+                              projectId: widget.id,
+                              repo: repo,
+                              onChanged: _reload,
                             ),
-                            if (project.prdId case final String prdId)
-                              BlockButton(
-                                label: l10n.t('project.openPrd'),
-                                icon: Icons.description_outlined,
-                                variant: BlockButtonVariant.secondary,
-                                onPressed: () {
-                                  _focus.rememberPrd(prdId);
-                                  context.go('/prd/$prdId');
-                                },
-                              ),
-                            if (project.canWritePlan)
-                              BlockButton(
-                                label: l10n.t('project.edit'),
-                                icon: Icons.edit_outlined,
-                                variant: BlockButtonVariant.secondary,
-                                onPressed: () => _edit(project),
-                              ),
-                            // Deleting a project is an admin's alone.
-                            if (_isAdmin)
-                              BlockButton(
-                                label: l10n.t('project.delete'),
-                                icon: Icons.delete_outline,
-                                variant: BlockButtonVariant.danger,
-                                onPressed: () => _delete(project),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        ProjectGithubCard(
-                          projectId: widget.id,
-                          repo: repo,
-                          onChanged: _reload,
-                        ),
-                        ProjectLeafEvidence(future: _leafEvidence),
-                        const SizedBox(height: 20),
-                        ProjectUpdatesFeed(
-                          projectId: widget.id,
-                          updates: snap.data!.updates,
-                          nextCursor: snap.data!.nextCursor,
-                          canDecide: project.canWritePlan,
-                          onChanged: _reload,
-                          onEdit: (u, content) => context
-                              .read<Session>()
-                              .api
-                              .editUpdate(u.id, content),
-                          onRemove: (u) =>
-                              context.read<Session>().api.removeUpdate(u.id),
-                        ),
-                        BlockButton(
-                          label: l10n.t('project.addUpdate'),
-                          icon: Icons.add,
-                          expand: true,
-                          onPressed: _addUpdate,
-                        ),
+                          ProjectLeafEvidence(future: _leafEvidence),
+                          const SizedBox(height: 20),
+                          ProjectUpdatesFeed(
+                            projectId: widget.id,
+                            updates: snap.data!.updates,
+                            nextCursor: snap.data!.nextCursor,
+                            canDecide: project.canWritePlan,
+                            onChanged: _reload,
+                            onEdit: (u, content) => context
+                                .read<Session>()
+                                .api
+                                .editUpdate(u.id, content),
+                            onRemove: (u) =>
+                                context.read<Session>().api.removeUpdate(u.id),
+                          ),
+                          BlockButton(
+                            label: l10n.t('project.addUpdate'),
+                            icon: Icons.add,
+                            expand: true,
+                            onPressed: _addUpdate,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -249,6 +264,18 @@ class _ProjectPageState extends State<ProjectPage> {
       },
     );
   }
+
+  /// Someone let into tasks here, but not into the project.
+  Widget _withheld(Appearance l10n) => BlockEmpty(
+    icon: Icons.lock_outline,
+    title: l10n.t('access.withheldTitle'),
+    body: l10n.t('access.withheldBody'),
+    action: BlockButton(
+      label: l10n.t('roadmap.title'),
+      icon: Icons.account_tree_outlined,
+      onPressed: () => context.go('/projects/${widget.id}/roadmap'),
+    ),
+  );
 
   Future<void> _edit(Project data) async {
     final saved = await showProjectEdit(
@@ -269,6 +296,18 @@ class _ProjectPageState extends State<ProjectPage> {
       ),
     );
     if (done && mounted) await _reload();
+  }
+
+  Future<void> _access(Project data) async {
+    await showPageAccess(
+      context,
+      kind: PageKind.project,
+      id: data.id,
+      title: data.title,
+      workspaceId: data.workspaceId,
+      hasParent: false,
+    );
+    if (mounted) await _reload();
   }
 
   Future<void> _delete(Project data) async {

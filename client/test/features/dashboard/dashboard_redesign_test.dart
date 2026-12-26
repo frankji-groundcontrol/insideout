@@ -97,6 +97,29 @@ void main() {
     pressedRootCount: 1,
   );
 
+  test('a project closed to the reader stays out of the history', () {
+    final closed = Project.fromJson({
+      'id': 'p2',
+      'workspaceId': 'ws1',
+      'title': 'Closed',
+      'access': 'none',
+      'status': '',
+      'flagged': true,
+      'createdAt': '2026-12-26T00:00:00Z',
+    });
+    final summary = DashboardSummary.fromRaw(
+      workspaces: [ws],
+      projectsByWorkspace: {
+        'ws1': [closed],
+      },
+      prdsByWorkspace: const {},
+      ideasByWorkspace: const {},
+    );
+    expect(summary.projectCount, 1);
+    expect(summary.history, isEmpty);
+    expect(summary.quietProject, isNull);
+  });
+
   testWidgets('shows live summary counts, Start here, and sorted history', (
     tester,
   ) async {

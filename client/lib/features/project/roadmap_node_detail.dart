@@ -5,21 +5,44 @@ import '../../api/models.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
+import '../../theme/block_button.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
+import '../alerts/urgent_ask.dart';
+import '../deadlines/deadline_answer.dart';
+import 'roadmap_prd_link.dart';
 
-/// The read-only node detail: what the node is, who holds it, how far its
-/// leaves are, its evidence and who handed it to whom. Every member may read
-/// it; nothing here writes.
+/// The node detail: what the node is, the PRD text it comes from, who holds
+/// it, how far its leaves are, its evidence and who handed it to whom. Its
+/// writes are marking a changed PRD text as checked and answering its date.
+/// [onFocus] adds a button that opens the node as its own tree.
 Future<void> showRoadmapNodeDetail(
   BuildContext context,
   RoadmapNode node, {
   ({String name, String via})? inheritedOwner,
+  Future<void> Function()? onReload,
+  VoidCallback? onFocus,
 }) => showBlockModal<void>(
   context: context,
   title: node.title,
-  body: RoadmapNodeDetailBody(node: node, inheritedOwner: inheritedOwner),
+  body: RoadmapNodeDetailBody(
+    node: node,
+    inheritedOwner: inheritedOwner,
+    onReload: onReload,
+  ),
+  footer: onFocus == null
+      ? null
+      : [
+          BlockButton(
+            label: context.read<Appearance>().t('myWork.focus'),
+            icon: Icons.account_tree_outlined,
+            onPressed: () {
+              Navigator.of(context).pop();
+              onFocus();
+            },
+          ),
+        ],
 );
 
 /// Who holds [node]: its own owner, else the one it inherits and the
@@ -43,10 +66,12 @@ class RoadmapNodeDetailBody extends StatefulWidget {
     super.key,
     required this.node,
     this.inheritedOwner,
+    this.onReload,
   });
 
   final RoadmapNode node;
   final ({String name, String via})? inheritedOwner;
+  final Future<void> Function()? onReload;
 
   @override
   State<RoadmapNodeDetailBody> createState() => _RoadmapNodeDetailBodyState();
@@ -94,14 +119,19 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
           heading('roadmap.acceptance'),
           line(node.acceptance),
         ],
+        if (node.prd case final link?) ...[
+          heading('roadmap.prdFrom'),
+          PrdLinkDetail(node: node, link: link, onReload: widget.onReload),
+        ],
         heading('roadmap.owner'),
         line(
           roadmapOwnerLabel(t, node, widget.inheritedOwner) ??
               t('roadmap.ownerNone'),
         ),
-        if (node.deadline != null) ...[
+        UrgentAsk(node: node),
+        if (node.deadline != null || node.agreement != null) ...[
           heading('roadmap.deadline'),
-          line(isoDate(node.deadline!)),
+          DeadlineDetail(node: node, onReload: widget.onReload),
         ],
         if (rollup.leaves > 0) ...[
           const SizedBox(height: Cobalt.space4),

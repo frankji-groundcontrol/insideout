@@ -261,6 +261,6 @@ export function parseNotes(text) {
 /** The status as a message just before the person's newest one, which stays last. */
 export function withStatus(messages, status) {
   const at = messages.findLastIndex((m) => m.role === "user");
-  const text = `[Not typed by the person: where their PRD stands, kept by the app.\n${status}]`;
+  const text = `[Not typed by the person: where things stand, kept by the app.\n${status}]`;
   return [...messages.slice(0, at), { role: "user", content: [{ type: "text", text }], timestamp: 0 }, ...messages.slice(at)];
 }

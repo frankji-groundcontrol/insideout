@@ -48,6 +48,7 @@ class Workspace {
     required this.createdAt,
     this.canEdit = false,
     this.canDelete = false,
+    this.timeZone = 'UTC',
   });
 
   final String id;
@@ -59,10 +60,16 @@ class Workspace {
   final String myRole;
   final String createdAt;
 
+  /// Where a due day ends, an IANA name.
+  final String timeZone;
+
   /// What the server lets the viewer do (rv5-FE-05): the creator or an admin
   /// edits; only the creator deletes.
   final bool canEdit;
   final bool canDelete;
+
+  /// The viewer's role as the pages name it: only the owner deletes.
+  String get roleKey => canDelete ? 'owner' : myRole;
 
   factory Workspace.fromJson(Map<String, dynamic> j) => Workspace(
     id: j['id'] as String,
@@ -73,6 +80,7 @@ class Workspace {
     memberCount: (j['memberCount'] as num?)?.toInt() ?? 0,
     myRole: j['myRole'] as String,
     createdAt: j['createdAt'] as String,
+    timeZone: (j['timeZone'] as String?) ?? 'UTC',
     canEdit: j['canEdit'] == true,
     canDelete: j['canDelete'] == true,
   );
@@ -84,6 +92,7 @@ class WorkspaceMember {
     required this.username,
     required this.email,
     required this.role,
+    this.isOwner = false,
   });
 
   final String userId;
@@ -91,10 +100,17 @@ class WorkspaceMember {
   final String email;
   final String role;
 
+  /// The one owner of the workspace; their role is admin.
+  final bool isOwner;
+
+  /// The role as the pages name it.
+  String get roleKey => isOwner ? 'owner' : role;
+
   factory WorkspaceMember.fromJson(Map<String, dynamic> j) => WorkspaceMember(
     userId: j['userId'] as String,
     username: j['username'] as String,
     email: j['email'] as String,
     role: j['role'] as String,
+    isOwner: j['isOwner'] == true,
   );
 }

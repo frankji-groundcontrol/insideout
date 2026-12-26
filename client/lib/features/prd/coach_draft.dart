@@ -22,15 +22,15 @@ bool isLastQuestion(
 
 /// What the person has for the coach: the text and pictures beside the box, and
 /// those being sent. Both texts survive a reload and a switch of chat. They are kept per person
-/// and PRD, so another account in the same tab never sees them. Pictures last as
+/// and what the chat is about ([about], an id), so another account in the same tab never sees them. Pictures last as
 /// long as the panel.
 class CoachDraft {
   CoachDraft({
     required String? userId,
-    required String prdId,
+    required String about,
     required List<ChatMessage> messages,
     this.pictures,
-  }) : _key = userId == null ? null : 'coach.$userId.$prdId' {
+  }) : _key = userId == null ? null : 'coach.$userId.$about' {
     final unsent = _read('sending');
     if (unsent != null && !isLastQuestion(messages, unsent)) {
       box.text = _join(unsent, _read('text') ?? '');

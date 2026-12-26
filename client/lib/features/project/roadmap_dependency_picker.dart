@@ -10,6 +10,7 @@ import '../../theme/block_modal.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
+import 'roadmap_glance_lines.dart';
 
 /// "Depends on…": what [node] waits on, each link removable, and a search
 /// over the project's other nodes to add one. One pick is one write; a
@@ -81,7 +82,10 @@ class _PickerState extends State<_Picker> {
   Widget build(BuildContext context) {
     final t = context.watch<Appearance>().t;
     final theme = Theme.of(context);
-    final titles = {for (final n in widget.all) n.id: n.title};
+    final titles = {
+      for (final n in widget.all) n.id: n.title,
+      for (final w in widget.node.restrictedWaits) w.id: roadmapLinkName(t, w),
+    };
     final q = _query.trim().toLowerCase();
     final options = [
       for (final n in widget.all)

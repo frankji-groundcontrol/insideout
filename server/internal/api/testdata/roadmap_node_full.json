@@ -4,10 +4,24 @@
   "parentId": "499c4dee-afbd-46ff-a794-552c94648948",
   "title": "Pilot",
   "description": "",
-  "status": "done",
+  "status": "in_progress",
   "position": 0,
-  "deadline": "2026-03-02T20:00:00+08:00",
+  "deadline": "2026-03-02T12:00:00Z",
   "pressure": "high_risk",
+  "daysLeft": 1,
+  "agreement": {
+    "byId": "475e27aa-89f3-40c5-ae7a-2b32a5f4a9a0",
+    "by": "owner",
+    "agreed": true,
+    "waits": false,
+    "maySet": true,
+    "first": "2026-03-02",
+    "suggested": "2026-03-09",
+    "suggestedById": "475e27aa-89f3-40c5-ae7a-2b32a5f4a9a0",
+    "suggestedBy": "owner",
+    "note": "Teams start late",
+    "answer": "decide"
+  },
   "createdAt": "2026-11-21T19:59:09+08:00",
   "updatedAt": "2026-11-21T19:59:09+08:00",
   "acceptance": "Ten teams use it",
@@ -22,9 +36,17 @@
     "leaves": 1,
     "done": 0,
     "validated": 0,
-    "earliestDeadline": "2026-03-02T20:00:00+08:00"
+    "earliestDeadline": "2026-03-02T12:00:00Z"
   },
   "dependsOn": [
     "0b8f3c52-6a1e-4d3f-9c7a-2f5e8d1b4a90"
-  ]
+  ],
+  "access": "manage",
+  "restricted": false,
+  "prd": {
+    "prdId": "3d1f6a52-8c0b-4e77-b1a9-5f2c7d9e4b60",
+    "title": "Parser",
+    "section": "goals",
+    "changed": false
+  }
 }

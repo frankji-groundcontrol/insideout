@@ -24,8 +24,7 @@ type ProjectUpdate struct {
 	Decision string
 }
 
-// AddProjectUpdate requires actorID to currently be a member of the
-// project's workspace. A proposal about no node changes the plan, so only the
+// AddProjectUpdate takes View on the project. A proposal about no node changes the plan, so only the
 // project owner or a workspace admin may file one; notes, progress,
 // and blockers stay open to any member (BUG-020). AddProposal files one
 // about a node (owner decision 7).
@@ -47,15 +46,11 @@ func (s *Store) AddProjectUpdate(ctx context.Context, actorID, projectID uuid.UU
 // with its items — and needs it all to land or none of it to. A proposal that
 // names a node has had its node writer checked by the caller (AddProposal).
 func addProjectUpdateTx(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.UUID, kind, content string, nodeID *uuid.UUID) (*ProjectUpdate, error) {
-	var workspaceID uuid.UUID
-	err := tx.QueryRow(ctx, `SELECT workspace_id FROM insideout.projects WHERE id = $1`, projectID).Scan(&workspaceID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
+	kindOf, id := PageProject, projectID
+	if nodeID != nil {
+		kindOf, id = PageTask, *nodeID
 	}
-	if err != nil {
-		return nil, err
-	}
-	if _, err := requireMember(ctx, tx, workspaceID, actorID); err != nil {
+	if err := requirePage(ctx, tx, kindOf, id, actorID, AccessView); err != nil {
 		return nil, err
 	}
 	if kind == "agent_proposal" && nodeID == nil {

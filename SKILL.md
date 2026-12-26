@@ -79,6 +79,26 @@ invitee yourself. Join an existing workspace with `workspace_join` /
    pressure, `progress <project>` for the time-first view. `expand` grows
    a node via the planner. `roadmap mine <ws-id>` lists the nodes you own
    (your tree); `roadmap show <node-id>` reads one with its ancestors.
+   Link each task to the PRD section it comes from (`roadmap update
+   --prd-section goals <node-id>`, `roadmap_update` with `prd_section`), and
+   read that text before working on it (`roadmap prd`, `roadmap_prd`). When
+   it says `changed`, make the task fit the new text first, then send the
+   same section again. `roadmap prd-tasks <prd-id>` (`prd_tasks`) lists the
+   linked tasks: a section with none has no work planned.
+   `roadmap check <project>` (`roadmap_check`) lists what needs attention: late,
+   blocked, behind a changed PRD, undated, nobody's. Start a review from it and
+   report its findings as they are; do not add ones it did not find.
+   A date is agreed between the person in charge and whoever manages what
+   the task hangs from. `deadlines` lists what is late or due soon, and
+   `answer` on a date says what waits for your human. When an edit answers
+   `deadline_suggest`, suggest instead, with the reason
+   (`roadmap_deadline_suggest`, `roadmap deadline --answer suggest`). Never
+   agree to a date for them.
+   `alerts` says what waits for your human: urgent requests, their late tasks, dates
+   to answer, and messages. Open a session with it. Marking one as read is their
+   own act. `roadmap urgent --reason WHY <node-id>` (`roadmap_urgent`) puts a task
+   before the person in charge at every login until they have read it: only when
+   your human asks you to; five a day.
 5. **Track the repo**: `repo_set <project> <repo-url>` → commit the
    generated `guide` (`insideout.yaml`) at the repo root → `sync` on
    demand → **`evidence <node-id>`** to read what actually attached.
@@ -86,6 +106,23 @@ invitee yourself. Join an existing workspace with `workspace_join` /
    (`project_updates`) pages the project's feed through `nextCursor`.
 6. **Report like an agent, decide like a human** (the vocabulary — see
    below).
+
+## Working as project manager
+
+When your human asks you to plan, break down, review or report on a project:
+
+1. **Check.** `roadmap check <project>` (`roadmap_check`). Its findings are the facts; add none.
+2. **Read the source.** The PRD section a task comes from (`roadmap_prd`, `prd`), before you
+   plan or change anything because of it.
+3. **Hand in a change list** (`roadmap_propose`, `roadmap propose`). Each change says why, and
+   quotes its source: words copied from a PRD section, a task, or what your human said. Never
+   make a quote up. `workspace_members` (`members`) names who can be
+   put in charge. If you have no source for a date or a person, ask. When the
+   server refuses the list, fix every problem it names and send the whole list again.
+4. **Report** where the work stands, naming the task behind each statement.
+
+Your human accepts the list (`roadmap decide`, `roadmap undo`): never run those for them unless
+they ask you to in this conversation. Change a task directly only when they told you to.
 
 ## The agent vocabulary (non-negotiable)
 
@@ -118,7 +155,7 @@ is held). The deliberate exceptions:
 - **MCP has no tool for a human-only route**, because every MCP tool acts
   through an agent-scope token: Commit, the proposal decision, account
   deletion, validation (`evidence add`, `roadmap validate`), every delete,
-  delegation, hand-back, the member list, and the admin writes
+  delegation, hand-back, accepting or undoing a change list, the member list, and the admin writes
   (invitations, setting the signup mode). Changing a node's or a
   project's owner is also refused to an agent token, so `roadmap_update` and `project_update` take no owner; file a
   `propose` instead. Ask the human to run these from the CLI or web.

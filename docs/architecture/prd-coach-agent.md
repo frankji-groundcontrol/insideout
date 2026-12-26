@@ -206,6 +206,34 @@ answers 400). The browser sends the thinking back within a turn. When it is no
 longer known, `internal/llm/responses.go` retries once with a placeholder, which
 also covers the current coach.
 
+### On the roadmap
+
+The same agent works as the plan's project manager when its chat is about a project instead of a
+PRD. `agent_conversations` holds exactly one of `prd_id` and `project_id`
+(`server/db/migrations/20270101110000_project_conversations.sql`); a person starts and lists their
+chats about a project at `/projects/{pid}/conversations`. The routes that belong to a PRD answer
+404 for such a chat.
+
+- **Worker** (`client/coach_agent/src/plan_*.js`): `plan_view.js` writes the tree with short task
+  names, `plan_harness.js` holds what the coach may rest on, `plan_checks.js` the rules a list has
+  to pass, `plan_commands.js` its commands. It has no command that changes the plan: `propose` hands
+  in a [change list](./roadmap-tree.md#change-lists) tied to the chat.
+- **Rules in code**: a task has to be read before it is changed; a date must not have passed; a new
+  task needs a name of its own; a missing "done when" and a made-up reason are sent back once.
+  Everything the server refuses goes back to the coach, change by change.
+- **Answers are checked** like the PRD coach's, against the plan, the tasks as read, the PRD, the
+  earlier lists and the chat. The quick check doubts too much here, so a sentence is marked only
+  when a second, more careful look doubts it too.
+- **Page** (`client/lib/features/project/plan_coach.dart`): the bubble over the roadmap, with a mark
+  when a list waits or PRD text has changed. `plan_card.dart` stands above the composer: the newest
+  undecided list, an undo for the one just accepted, and what the check found.
+  `plan_changes_dialog.dart` shows one tick per change; an added task and what hangs from it are
+  ticked together. A task named in an answer opens over the page (`MarkdownPaths`).
+- **After a PRD commit** that changed something, the versions page offers `?ask=commit`: the coach
+  opens in a new chat with the question asked. The address loses it at once, so a reload does not
+  ask again.
+- **Phone apps** run no agent, but show the lists and the check.
+
 ## Stage state machine
 
 One agent, four stages, driven by `agent_conversations.stage` — not a

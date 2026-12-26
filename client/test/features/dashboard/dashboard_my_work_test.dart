@@ -140,4 +140,11 @@ void main() {
       expect(root.queryParameters['view'], isNull);
     },
   );
+
+  testWidgets('the section opens the My Work page', (tester) async {
+    final (router, _) = await _landing(tester);
+    await tester.tap(find.text('Open My Work'));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/my-work');
+  });
 }

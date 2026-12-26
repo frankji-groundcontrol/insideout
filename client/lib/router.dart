@@ -7,7 +7,10 @@ import 'features/auth/magic_link_page.dart';
 import 'features/auth/register_page.dart';
 import 'features/auth/reset_password_page.dart';
 import 'features/dashboard/dashboard_page.dart';
+import 'features/alerts/alerts_page.dart';
+import 'features/deadlines/deadlines_page.dart';
 import 'features/landing/landing_page.dart';
+import 'features/my_work/my_work_page.dart';
 import 'features/prd/export_page.dart';
 import 'features/prd/prd_page.dart';
 import 'features/prd/revisions_page.dart';
@@ -35,6 +38,15 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
   '/magic-link': (c, s) =>
       MagicLinkPage(token: s.uri.queryParameters['token'] ?? ''),
   '/dashboard': (c, s) => const DashboardPage(),
+  '/my-work': (c, s) => MyWorkPage(
+    view: s.uri.queryParameters['view'],
+    taskId: s.uri.queryParameters['task'],
+  ),
+  '/alerts': (c, s) => const AlertsPage(),
+  '/deadlines': (c, s) => DeadlinesPage(
+    by: s.uri.queryParameters['by'],
+    due: s.uri.queryParameters['due'],
+  ),
   '/profile': (c, s) => const ProfilePage(),
   '/workspace/:id': (c, s) => WorkspacePage(id: s.pathParameters['id']!),
   '/workspace/:id/ideas': (c, s) =>
@@ -45,6 +57,7 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
   '/projects/:id/roadmap': (c, s) => RoadmapPage(
     projectId: s.pathParameters['id']!,
     view: s.uri.queryParameters['view'],
+    ask: s.uri.queryParameters['ask'],
   ),
   // go_router keys a page by route pattern; key by node id so moving
   // between opened nodes builds a fresh page instead of keeping the old tree.
@@ -59,6 +72,7 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
   '/prd/:id': (c, s) => PrdPage(
     key: ValueKey(s.pathParameters['id']),
     id: s.pathParameters['id']!,
+    section: s.uri.queryParameters['section'],
   ),
   '/prd/:id/revisions': (c, s) => RevisionsPage(prdId: s.pathParameters['id']!),
   '/prd/:id/versions': (c, s) => VersionsPage(prdId: s.pathParameters['id']!),

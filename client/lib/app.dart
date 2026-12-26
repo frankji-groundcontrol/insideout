@@ -7,6 +7,8 @@ import 'chrome/app_nav_block.dart';
 import 'chrome/loop_focus.dart';
 import 'chrome/product_dock.dart';
 import 'features/prd/unsaved_edits.dart';
+import 'features/alerts/alerts_host.dart';
+import 'session/alerts.dart';
 import 'session/appearance.dart';
 import 'session/boot.dart';
 import 'session/session.dart';
@@ -52,7 +54,11 @@ class InsideOutApp extends StatelessWidget {
       supportedLocales: _materialLocales,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: router,
-      builder: (_, child) => QuietTooltips(child: child!),
+      builder: (context, child) => QuietTooltips(
+        child: context.read<AlertsController?>() == null
+            ? child!
+            : AlertsHost(onGo: router.go, child: child!),
+      ),
     );
   }
 }
@@ -96,11 +102,11 @@ class AppScaffold extends StatelessWidget {
                   bottom: false,
                   child: Padding(
                     // Left inset clears the Back + Dashboard block when shown;
-                    // right inset clears the four-button utility block.
+                    // right inset clears the five-button utility block.
                     padding: EdgeInsets.fromLTRB(
                       showNav ? 112 : Cobalt.space6,
                       Cobalt.space4,
-                      192,
+                      232,
                       0,
                     ),
                     child: Align(
@@ -166,6 +172,8 @@ class AppScaffold extends StatelessWidget {
                       ),
                       if (signedIn) ...[
                         const SizedBox(width: Cobalt.space1),
+                        const _Bell(),
+                        const SizedBox(width: Cobalt.space1),
                         BlockIconButton(
                           tooltip: appearance.t('nav.profile'),
                           onPressed: () => context.go('/profile'),
@@ -195,6 +203,28 @@ class AppScaffold extends StatelessWidget {
       floatingActionButton: fab,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: signedIn ? const ProductDock() : null,
+    );
+  }
+}
+
+/// The way to what waits for the person, with how much does.
+class _Bell extends StatelessWidget {
+  const _Bell();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.watch<Appearance>().t;
+    final n = context.watch<AlertsController?>()?.now.count ?? 0;
+    return Badge.count(
+      count: n,
+      isLabelVisible: n > 0,
+      backgroundColor: Cobalt.of(context).brand,
+      textColor: Cobalt.of(context).btnFg,
+      child: BlockIconButton(
+        tooltip: n == 0 ? t('alerts.title') : t('alerts.bell', {'n': n}),
+        onPressed: () => context.go('/alerts'),
+        icon: n == 0 ? Icons.notifications_none : Icons.notifications,
+      ),
     );
   }
 }
