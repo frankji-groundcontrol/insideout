@@ -153,6 +153,7 @@ class PrdDeskColumn extends StatelessWidget {
           child: FlatEditor(
             controller: titleCtrl,
             style: text.headlineLarge!,
+            label: context.watch<Appearance>().t('prd.titleName'),
             maxLines: null,
             readOnly: !canEdit,
             onSubmitted: (_) => onSaveTitle(),
@@ -271,6 +272,7 @@ class PrdDeskColumn extends StatelessWidget {
             FlatEditor(
               controller: sectionCtrls[key],
               style: theme.textTheme.bodyLarge!,
+              label: l10n.t('prd.sections.$key'),
               hint: l10n.t('prd.sectionHint.$key'),
               minLines: 3,
               maxLines: null,

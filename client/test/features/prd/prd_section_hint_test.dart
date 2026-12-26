@@ -123,4 +123,16 @@ void main() {
     final title = tester.widget<TextField>(find.byType(TextField).first);
     expect(title.decoration?.hintText, isNull);
   });
+
+  testWidgets('a screen reader hears which field it is in', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _mount(tester, 'en-US');
+    final fields = find.byType(TextField);
+    expect(tester.getSemantics(fields.first).label, contains('Title'));
+    expect(
+      tester.getSemantics(fields.at(1)).label,
+      contains('Background & Problem Statement'),
+    );
+    semantics.dispose();
+  });
 }

@@ -14,14 +14,16 @@ sizes, the keyboard, bad networks, CLI and MCP.
       four, phone/keyboard/Chinese, own agent and failures.
 - [x] Fix the shared dialog first (a double click left a white page; a refused
       write lost what was typed): `showBlockModal`, `showBlockForm(onSubmit:)`.
-- [ ] Fix by area, each on its own branch: access to the app, PRD desk, PRD
+- [x] Fix by area, each on its own branch: access to the app, PRD desk, PRD
       history and CLI, coach, task editing, roadmap views, workspace and ideas,
       alerts and project page, shell and focus.
-- [ ] Merge, all Go tests on real PostgreSQL, Flutter, worker, repo checks.
-- [ ] Walk the same journeys again on the rebuilt app.
-- [ ] Report in [design-qa](../design-qa/README.md), changelog, architecture, PR.
+- [x] Merge, all Go tests on real PostgreSQL, Flutter, worker, repo checks.
+- [x] Walk the same journeys again on the rebuilt app.
+- [x] Fix what the second walk found: three fixers and the lead.
+- [x] Report in [design-qa](../design-qa/README.md), changelog, architecture, PR.
 
 ## Left to the owner
 
 New functions and rules are listed in the report, not built: deleting a PRD,
-comparing and restoring versions, whether an edit ends an approval.
+comparing and restoring versions, whether an edit ends an approval, and more:
+[Left to the owner](../design-qa/2026-12-26-e2e-persona-pass.md#left-to-the-owner).

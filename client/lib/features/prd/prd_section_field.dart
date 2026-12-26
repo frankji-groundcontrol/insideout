@@ -18,6 +18,7 @@ class FlatEditor extends StatefulWidget {
     super.key,
     required this.controller,
     required this.style,
+    required this.label,
     this.hint,
     this.minLines = 1,
     this.maxLines = 1,
@@ -31,6 +32,9 @@ class FlatEditor extends StatefulWidget {
 
   final TextEditingController? controller;
   final TextStyle style;
+
+  /// Its name for a screen reader; on the page a heading says it.
+  final String label;
 
   /// What belongs in the field, shown while it is empty; the muted style
   /// comes from the theme's input decoration.
@@ -104,14 +108,18 @@ class _FlatEditorState extends State<FlatEditor> {
       : Tooltip(
           message: context.watch<Appearance>().t('prd.editSection'),
           waitDuration: const Duration(milliseconds: 600),
-          child: BlockFocus(
-            onActivate: _edit,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.text,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => _edit(d.globalPosition),
-                child: _shown(context, text),
+          child: Semantics(
+            container: true,
+            label: widget.label,
+            child: BlockFocus(
+              onActivate: _edit,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.text,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) => _edit(d.globalPosition),
+                  child: _shown(context, text),
+                ),
               ),
             ),
           ),
@@ -142,37 +150,40 @@ class _FlatEditorState extends State<FlatEditor> {
         horizontal: Cobalt.space2,
         vertical: Cobalt.space1,
       ),
-      child: TextField(
-        controller: widget.controller,
-        focusNode: node,
-        readOnly: widget.readOnly,
-        minLines: widget.minLines,
-        maxLines: widget.maxLines,
-        style: widget.style.copyWith(color: palette.fgPrimary),
-        onSubmitted: widget.onSubmitted,
-        keyboardType: widget.onSubmitted == null ? null : TextInputType.text,
-        textInputAction: widget.onSubmitted == null
-            ? null
-            : TextInputAction.done,
-        inputFormatters: [
-          if (widget.onSubmitted != null)
-            FilteringTextInputFormatter.singleLineFormatter,
-        ],
-        // The line being typed stays clear of the save bar and the dock.
-        scrollPadding: const EdgeInsets.fromLTRB(
-          20,
-          AppScaffold.utilityHeight + Cobalt.space10 + Cobalt.space3,
-          20,
-          ProductDock.clearance,
-        ),
-        decoration: InputDecoration(
-          hintText: widget.hint,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          filled: false,
-          isDense: true,
-          contentPadding: EdgeInsets.zero,
+      child: Semantics(
+        label: widget.label,
+        child: TextField(
+          controller: widget.controller,
+          focusNode: node,
+          readOnly: widget.readOnly,
+          minLines: widget.minLines,
+          maxLines: widget.maxLines,
+          style: widget.style.copyWith(color: palette.fgPrimary),
+          onSubmitted: widget.onSubmitted,
+          keyboardType: widget.onSubmitted == null ? null : TextInputType.text,
+          textInputAction: widget.onSubmitted == null
+              ? null
+              : TextInputAction.done,
+          inputFormatters: [
+            if (widget.onSubmitted != null)
+              FilteringTextInputFormatter.singleLineFormatter,
+          ],
+          // The line being typed stays clear of the save bar and the dock.
+          scrollPadding: const EdgeInsets.fromLTRB(
+            20,
+            AppScaffold.utilityHeight + Cobalt.space10 + Cobalt.space3,
+            20,
+            ProductDock.clearance,
+          ),
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            isDense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
         ),
       ),
     );

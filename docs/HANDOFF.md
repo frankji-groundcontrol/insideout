@@ -10,6 +10,11 @@ path and current warnings, never history.
 
 ## What to do next
 
+**2026-12-26:** [Seven people walked the app](design-qa/2026-12-26-e2e-persona-pass.md)
+and what they hit is fixed. Deploy server and web together and run the
+migrations up to `20270105160000`: an older server refuses the new web app's
+status changes. The report lists 17 choices for the owner.
+
 **2026-12-26:** The [PRD API fixes](changelogs/2026-12-26-prd-api-fixes.md)
 follow [task management](plans/2026-12-26-task-management.md). Back up and run
 `insideout migrate` before starting the updated server. The
