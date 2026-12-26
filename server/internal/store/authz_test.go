@@ -190,27 +190,27 @@ func TestAuthz_ProjectsAndIdeasAndPrds(t *testing.T) {
 	}
 
 	// Allow: author submits draft -> reviewing.
-	if _, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "reviewing"); err != nil {
+	if _, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "reviewing", nil); err != nil {
 		t.Fatalf("author submit for review: %v", err)
 	}
 
 	// Deny: the author cannot approve their own PRD (no self-review).
-	if _, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "approved"); !errors.Is(err, ErrForbidden) {
+	if _, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "approved", nil); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("author self-approve: want ErrForbidden, got %v", err)
 	}
 
 	// Deny: a non-admin member cannot approve either.
-	if _, err := st.UpdatePrdStatus(ctx, other.ID, prd.ID, "approved"); !errors.Is(err, ErrForbidden) {
+	if _, err := st.UpdatePrdStatus(ctx, other.ID, prd.ID, "approved", nil); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("non-admin approve: want ErrForbidden, got %v", err)
 	}
 
 	// Allow: the workspace admin approves.
-	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "approved"); err != nil {
+	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "approved", nil); err != nil {
 		t.Fatalf("admin approve: %v", err)
 	}
 
 	// Deny: approved is terminal — even the admin can't skip back to draft.
-	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "draft"); !errors.Is(err, ErrInvalidTransition) {
+	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "draft", nil); !errors.Is(err, ErrInvalidTransition) {
 		t.Fatalf("approved->draft: want ErrInvalidTransition, got %v", err)
 	}
 }

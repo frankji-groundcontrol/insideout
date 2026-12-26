@@ -262,6 +262,17 @@ void main() {
     expect(api.calls, ['read r']);
   });
 
+  testWidgets('the author reads what became of a review', (tester) async {
+    await pump(tester, {
+      'quiet': [
+        _notice('y', 'review_approved'),
+        _notice('n', 'review_rejected'),
+      ],
+    }, child: const AlertsPage());
+    expect(find.text('Lee approved this PRD.'), findsOneWidget);
+    expect(find.text('Lee rejected this PRD.'), findsOneWidget);
+  });
+
   testWidgets('a handover shows its note, a hand-back is called that', (
     tester,
   ) async {

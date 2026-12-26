@@ -44,6 +44,7 @@ const _codeKeys = <String, String>{
   'picture_gone': 'error.pictureGone',
   'picture_too_many': 'error.pictureTooMany',
   'invalid_transition': 'error.invalidTransition',
+  'prd_changed': 'error.prdChanged',
   // A refused dependency link: the reason, since a refresh fixes nothing.
   'dependency_self': 'error.dependencySelf',
   'dependency_cycle': 'error.dependencyCycle',
@@ -82,11 +83,33 @@ Object _first(ParallelWaitError<Object?, Object?> error) {
   return all.nonNulls.firstOrNull?.error ?? error.toString();
 }
 
+/// A write that got no answer in time. It may have reached the server, so it
+/// has not failed: a second try can do it twice.
+bool _unanswered(Object error) =>
+    error is DioException &&
+    error.requestOptions.method != 'GET' &&
+    const {
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.sendTimeout,
+      DioExceptionType.receiveTimeout,
+    }.contains(error.type);
+
+/// What to say after a write that threw: [failedKey] with the reason, or only
+/// that there was no answer.
+String writeError(Object error, TFn t, {String failedKey = 'write.failed'}) {
+  final why = localizedError(error, t);
+  return _unanswered(error) ? why : t(failedKey, {'error': why});
+}
+
 String localizedError(Object error, TFn t) {
   if (error is ParallelWaitError) return localizedError(_first(error), t);
   if (error is ApiException) {
     final byCode = _codeKeys[error.code];
     if (byCode != null) return t(byCode);
+    final wait = error.retryAfterSeconds;
+    if (!isCoachBackoff(error) && error.status == 429 && wait != null) {
+      return t('error.throttledFor', {'n': (wait / 60).ceil()});
+    }
     if (isCoachBackoff(error) || error.status == 429) {
       return t('error.throttled');
     }
@@ -112,6 +135,7 @@ String localizedError(Object error, TFn t) {
   if (error is DioException && (error.response?.statusCode ?? 0) >= 500) {
     return t('error.server');
   }
+  if (_unanswered(error)) return t('error.noAnswer');
   if (error is DioException || error is TimeoutException) {
     return t('error.network');
   }

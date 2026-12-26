@@ -80,6 +80,9 @@ func TestAuthThrottleLoginLocksAfterRepeatedFailures(t *testing.T) {
 	if got := rec.Header().Get("Retry-After"); got != "900" {
 		t.Fatalf("Retry-After = %q, want 900 (15-minute lockout)", got)
 	}
+	if body := rec.Body.String(); !strings.Contains(body, `"retryAfterSeconds":900`) {
+		t.Fatalf("body = %s, want the seconds for a page that cannot read the header", body)
+	}
 
 	clock.advance(cfg.lockout)
 	rec = doThrottledRequest(h, http.MethodPost, "/api/v1/auth/login", `{"email":"a@x.com","password":"wrong"}`, "")

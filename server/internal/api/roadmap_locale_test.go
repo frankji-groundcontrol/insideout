@@ -100,7 +100,7 @@ func approvedPrd(t *testing.T, st *store.Store, owner, wsID uuid.UUID, locale st
 		t.Fatalf("convert idea: %v", err)
 	}
 	for _, s := range []string{"reviewing", "approved"} {
-		if _, err := st.UpdatePrdStatus(ctx, owner, prd.ID, s); err != nil {
+		if _, err := st.UpdatePrdStatus(ctx, owner, prd.ID, s, nil); err != nil {
 			t.Fatalf("status %s: %v", s, err)
 		}
 	}

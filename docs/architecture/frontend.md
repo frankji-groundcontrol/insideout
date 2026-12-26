@@ -38,8 +38,11 @@ return top-level `accessToken` / `refreshToken`.
 - When the server refuses to renew a session, `Session.ended` is set and the
   person stays on their page: `askWhenSessionEnds` (called by `buildRouter`)
   puts a password dialog over it, and no request carries a token until they are
-  back. What they typed stays in the page and is not stored. After a sign-out in another tab
-  `SessionGate` also hides the page behind the dialog.
+  back. What they typed stays in the page and is not stored.
+- A sign-out in another tab empties the shared store. `Session` notices it at the
+  browser's storage event (`storage_watch.dart`) and before each request, which
+  the alerts make on coming back to the tab. It then ends this session too, and
+  `SessionGate` hides the page behind the dialog.
 - When the stored login cannot be checked at start (offline, 5xx), the tokens
   and the address stay and the page offers Retry (`Session.unreachable`).
 - A signed-out visitor to an inner page goes to `/login?from=<path>` and lands

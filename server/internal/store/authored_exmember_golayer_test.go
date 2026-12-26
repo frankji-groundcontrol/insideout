@@ -41,7 +41,7 @@ func TestAuthoredExMember_GoLayerDenies(t *testing.T) {
 	}
 	_, err = owner.UpdateSections(ctx, f.gone.ID, f.prd.ID, nil, map[string]string{"background": "hijacked"}, nil)
 	wantForbidden("UpdateSections", err)
-	_, err = owner.UpdatePrdStatus(ctx, f.gone.ID, f.prd.ID, "reviewing")
+	_, err = owner.UpdatePrdStatus(ctx, f.gone.ID, f.prd.ID, "reviewing", nil)
 	wantForbidden("UpdatePrdStatus", err)
 	_, err = owner.CreateRevision(ctx, f.gone.ID, f.prd.ID, nil)
 	wantForbidden("CreateRevision", err)

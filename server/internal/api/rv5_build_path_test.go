@@ -41,7 +41,7 @@ func (w *routeWorld) ownerPrd(t *testing.T, approve bool) uuid.UUID {
 	}
 	if approve {
 		for _, s := range []string{"reviewing", "approved"} {
-			if _, err := w.st.UpdatePrdStatus(ctx, w.owner.ID, prd.ID, s); err != nil {
+			if _, err := w.st.UpdatePrdStatus(ctx, w.owner.ID, prd.ID, s, nil); err != nil {
 				t.Fatalf("status %s: %v", s, err)
 			}
 		}

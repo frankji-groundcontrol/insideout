@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/errors.dart';
@@ -6,6 +7,8 @@ import 'package:insideout/api/models.dart';
 import 'package:insideout/features/prd/revisions_page.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
+import 'package:insideout/theme/block_focus.dart';
+import 'package:insideout/theme/cobalt.dart';
 import 'package:provider/provider.dart';
 
 // Register 4.1 coverage: a failing snapshot must surface the localized
@@ -93,6 +96,26 @@ void main() {
     expect(find.text('should not stick'), findsOneWidget);
     expect(find.byKey(const Key('revision-row')), findsOneWidget);
     expect(find.text('snapshot 2'), findsNothing);
+  });
+
+  // R6.6: outside the row, the list cut the ring off.
+  testWidgets('the focus ring of a row is inside it', (tester) async {
+    await _pump(tester, _FakeApi([_revision(1)], onCreate: (_) {}));
+    final row = find.byKey(const Key('revision-row'));
+    final ring = find.descendant(
+      of: row,
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.foregroundPainter is CobaltFocusRing,
+      ),
+    );
+    for (var i = 0; i < 20 && ring.evaluate().isEmpty; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    final painted = tester
+        .getRect(ring)
+        .inflate(CobaltFocusRing.gap + Cobalt.borderContainer);
+    expect(tester.getRect(row).expandToInclude(painted), tester.getRect(row));
   });
 
   testWidgets('successful snapshot reloads the revision list', (tester) async {

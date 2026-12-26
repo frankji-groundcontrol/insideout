@@ -164,6 +164,8 @@ const zhPrd = <String, String>{
   'prd.snapshotSaved': '修订已保存',
   'prd.titleName': '标题',
   'prd.held.changed': '未保存：“{section}”在此期间被修改了。请选择保留哪个版本。',
+  'prd.moveFailed': '未执行。{error}',
+  'prd.changedSince': '未执行：你打开之后，{sections}被修改了。请阅读后再决定。',
   'prd.held.noTitle': '未保存：请给这份 PRD 起个标题。',
   'prd.held.tooLong': '未保存：“{section}”太长了，{n} / {max} 个字符。',
   'versions.stackEyebrow': '第 {n} 个版本，共 {total} 个',

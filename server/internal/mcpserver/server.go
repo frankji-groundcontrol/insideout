@@ -35,9 +35,13 @@ func Build(api string) *server.MCPServer {
 	if creds, err := clientconfig.Resolve(api); err == nil {
 		api = creds.Base
 	} // else every tool call re-resolves and fails with the same error
+	hooks := withholdSessionSwapTools(api)
+	hooks.AddBeforeCallTool(leftOut)
 	s := server.NewMCPServer("insideout", "0.1.0",
 		server.WithToolCapabilities(true), // the registry narrows when a login arrives
-		server.WithHooks(withholdSessionSwapTools(api)),
+		server.WithHooks(hooks),
+		// An argument no tool has is an error, not text lost without a word.
+		server.WithStrictInputSchemaDefault(), server.WithInputSchemaValidation(),
 		server.WithInstructions("InsideOut: ideas → PRDs → roadmaps. `guide` scaffolds the "+
 			"repo-side insideout.yaml matching guide; roadmap_* manage branches; build/expand "+
 			"run the agent planner. Start from your human's work: roadmap_mine lists the nodes "+

@@ -38,6 +38,11 @@ class PrdEditors {
   static String _stored(Prd? prd, String key) =>
       (key == titleKey ? prd?.title : prd?.sections[key]) ?? '';
 
+  /// The title and the sections as they stand in the boxes.
+  Map<String, String> get texts => {
+    for (final key in [titleKey, ...sections.keys]) key: _typed(key),
+  };
+
   /// How long the text of [key] is, counted as the server counts.
   int length(String key) => _typed(key).runes.length;
 

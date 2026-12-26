@@ -162,6 +162,13 @@ class _PrdPageState extends State<PrdPage>
     return me == null || author == null || me == author;
   }
 
+  /// For a button that is gone once it did its work: left to itself, the focus
+  /// would fall back to the box used before, which may be the title.
+  void _press(VoidCallback act) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    act();
+  }
+
   Future<void> _access() async {
     await showPageAccess(
       context,
@@ -194,7 +201,7 @@ class _PrdPageState extends State<PrdPage>
                     editors: editors,
                     saving: saving,
                     savedOnce: savedOnce,
-                    onSave: saveEdits,
+                    onSave: () => _press(saveEdits),
                   ),
                 ),
               Positioned.fill(child: _coachWindow()),
@@ -281,8 +288,8 @@ class _PrdPageState extends State<PrdPage>
       isAuthor: _isAuthor,
       onAccess: prd?.access == 'manage' ? _access : null,
       conflicts: editors.conflicts,
-      onUseOther: (key) => setState(() => editors.use(key)),
-      onKeepMine: (key) => setState(() => editors.keep(key)),
+      onUseOther: (key) => _press(() => setState(() => editors.use(key))),
+      onKeepMine: (key) => _press(() => setState(() => editors.keep(key))),
       onStatus: setStatus,
       moving: moving,
     );

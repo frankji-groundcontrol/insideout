@@ -27,6 +27,8 @@ const zhAlerts = <String, String>{
   'alerts.access_asked': '{name} 申请查看此页面',
   'alerts.access_refused': '{name} 回复：暂不开放。',
   'alerts.review_asked': '{name} 请求评审。',
+  'alerts.review_approved': '{name} 通过了这份 PRD。',
+  'alerts.review_rejected': '{name} 驳回了这份 PRD。',
   'alerts.closedPage.task': '你申请查看的任务',
   'alerts.closedPage.prd': '你申请查看的 PRD',
   'alerts.closedPage.project': '你申请查看的项目',

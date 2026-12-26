@@ -60,7 +60,7 @@ func TestBuildFromPrdDraftsWithoutCommit(t *testing.T) {
 	}
 	// Approved (the build gate, rv5-PARB-01) but never committed.
 	for _, s := range []string{"reviewing", "approved"} {
-		if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, s); err != nil {
+		if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, s, nil); err != nil {
 			t.Fatalf("status %s: %v", s, err)
 		}
 	}

@@ -26,8 +26,8 @@ func (s *Server) registerAlertRoutes(mux *http.ServeMux) {
 type noticeView struct {
 	ID string `json:"id"`
 	// Kind: urgent, finished, assigned, returned, accepted, declined,
-	// access_asked, access_refused (its page has no title), shared or
-	// review_asked.
+	// access_asked, access_refused (its page has no title), shared,
+	// review_asked, review_approved or review_rejected.
 	Kind        string      `json:"kind"`
 	FromID      string      `json:"fromId"`
 	From        string      `json:"from"`

@@ -4,6 +4,14 @@ import 'package:insideout/session/token_store.dart';
 
 import '_session_server.dart';
 
+class _FlakyStore extends MemoryTokenStore {
+  bool broken = false;
+
+  @override
+  Future<String?> readAccess() async =>
+      broken ? throw StateError('cannot decrypt') : access;
+}
+
 void main() {
   late SessionServer server;
   late MemoryTokenStore store;
@@ -48,13 +56,34 @@ void main() {
     },
   );
 
-  test('a sign-out in another tab hides what this one shows', () async {
-    final session = await signedIn();
-    await store.delete(); // the other tab
-    endAll();
-    await expectLater(session.api.me(), throwsA(anything));
-    expect(session.ended, isTrue);
-    expect(session.endedElsewhere, isTrue);
+  // R1.2, R7.4: the access token still worked, so the page stayed and saved.
+  for (final (how, notice) in <(String, Future<void> Function(Session))>[
+    ('by the next request', (s) => s.api.me().then((_) {}, onError: (_) {})),
+    ('by the storage event', (s) => s.noticeSignOut()),
+  ]) {
+    test('a sign-out in another tab is noticed $how', () async {
+      final session = await signedIn();
+      server.asked.clear();
+      await store.delete(); // the other tab
+      await notice(session);
+      expect(session.ended, isTrue);
+      expect(session.endedElsewhere, isTrue);
+      expect(server.asked.where((a) => !a.endsWith(' -')), isEmpty);
+    });
+  }
+
+  test('a store that fails or is of this tab alone is no sign-out', () async {
+    final flaky = _FlakyStore();
+    final session = sessionOn(server, flaky);
+    await session.login('ada@x.test', 'pw');
+    flaky.broken = true;
+    expect(await session.readAccessToken(), accessOf('ada'));
+
+    final tab = MemoryTokenStore();
+    final alone = await signedIn(rememberMe: false, tab: tab);
+    await tab.delete(); // storage is blocked: nothing was kept
+    expect(await alone.readAccessToken(), accessOf('ada'));
+    expect(session.ended || alone.ended, isFalse);
   });
 
   test('signing out on purpose ends in no dialog', () async {

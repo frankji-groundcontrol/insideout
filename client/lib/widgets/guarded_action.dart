@@ -36,7 +36,7 @@ Future<bool> guardWrite(
         return false;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t(failedKey, {'error': localizedError(e, t)}))),
+        SnackBar(content: Text(writeError(e, t, failedKey: failedKey))),
       );
     }
     return false;
@@ -44,7 +44,7 @@ Future<bool> guardWrite(
     if (context.mounted) {
       final t = context.read<Appearance>().t;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t(failedKey, {'error': localizedError(e, t)}))),
+        SnackBar(content: Text(writeError(e, t, failedKey: failedKey))),
       );
     }
     return false;

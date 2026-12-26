@@ -95,7 +95,7 @@ func TestUpdatePrdStatus_AnApprovalOfAPrdJustTakenBackIsRefused(t *testing.T) {
 	st := newTestStore(t)
 	ctx := context.Background()
 	author, prd := mkRevisionPrd(t, st)
-	if _, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "reviewing"); err != nil {
+	if _, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "reviewing", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -113,7 +113,7 @@ func TestUpdatePrdStatus_AnApprovalOfAPrdJustTakenBackIsRefused(t *testing.T) {
 
 	approval := make(chan error, 1)
 	go func() {
-		_, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "approved")
+		_, err := st.UpdatePrdStatus(ctx, author.ID, prd.ID, "approved", nil)
 		approval <- err
 	}()
 	select { // it has read "reviewing" and now waits for the author's move

@@ -186,6 +186,9 @@ const enPrd = <String, String>{
   'prd.titleName': 'Title',
   'prd.held.changed':
       'Not saved: “{section}” was changed meanwhile. Choose which text to keep.',
+  'prd.moveFailed': 'Not done. {error}',
+  'prd.changedSince':
+      'Not done: {sections} changed after you opened this PRD. Read it, then decide again.',
   'prd.held.noTitle': 'Not saved: give this PRD a title.',
   'prd.held.tooLong':
       'Not saved: “{section}” is too long, {n} of {max} characters.',

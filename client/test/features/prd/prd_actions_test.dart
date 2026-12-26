@@ -86,8 +86,8 @@ class _RecordingApi extends ApiClient {
   }
 
   @override
-  Future<Prd> updatePrdStatus(String id, String status) async {
-    calls.add(postPrdStatus(id, status));
+  Future<Prd> updatePrdStatus(String id, String status, [String? at]) async {
+    calls.add(postPrdStatus(id, status, at));
     return _prd(status: 'approved');
   }
 

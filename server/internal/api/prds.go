@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/audienceview"
 	"github.com/frankji-groundcontrol/insideout/server/internal/export"
@@ -42,8 +43,8 @@ type prdView struct {
 	Sections        map[string]string `json:"sections"`
 	Status          string            `json:"status"`
 	CurrentRevision int               `json:"currentRevision"`
-	UpdatedAt       string            `json:"updatedAt"`
-	Access          string            `json:"access"` // view, edit or manage
+	UpdatedAt       string            `json:"updatedAt"` // whole: updateStatusRequest sends it back
+	Access          string            `json:"access"`    // view, edit or manage
 	Restricted      bool              `json:"restricted"`
 }
 
@@ -51,7 +52,7 @@ func prdResponse(p store.Prd) prdView {
 	v := prdView{
 		ID: p.ID.String(), WorkspaceID: p.WorkspaceID.String(), AuthorID: p.AuthorID.String(),
 		Title: p.Title, Sections: p.Sections, Status: p.Status, CurrentRevision: p.CurrentRevision,
-		UpdatedAt: p.UpdatedAt.Format(timeLayout), Access: p.Access.String(), Restricted: p.Restricted,
+		UpdatedAt: p.UpdatedAt.Format(time.RFC3339Nano), Access: p.Access.String(), Restricted: p.Restricted,
 	}
 	if p.IdeaID != nil {
 		id := p.IdeaID.String()
@@ -231,6 +232,9 @@ func (s *Server) handleCreateRevision(w http.ResponseWriter, r *http.Request) {
 
 type updateStatusRequest struct {
 	Status string `json:"status"`
+	// UpdatedAt of the PRD as the caller read it. Given, a PRD changed since is
+	// refused with prd_changed.
+	UpdatedAt *time.Time `json:"updatedAt"`
 }
 
 var validPrdStatuses = map[string]bool{"draft": true, "reviewing": true, "approved": true, "rejected": true}
@@ -251,7 +255,7 @@ func (s *Server) handleUpdatePrdStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	prd, err := s.store.UpdatePrdStatus(r.Context(), userID, pid, req.Status)
+	prd, err := s.store.UpdatePrdStatus(r.Context(), userID, pid, req.Status, req.UpdatedAt)
 	if err != nil {
 		s.writeStoreError(w, "update prd status", err, errMsgs{
 			store.ErrNotFound:  "PRD not found",

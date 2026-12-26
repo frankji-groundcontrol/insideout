@@ -90,5 +90,7 @@ void main() {
 
     final me = recorder.requests.singleWhere((o) => o.path == '/me');
     expect(me.receiveTimeout, const Duration(seconds: 30));
+    // On the web this one covers the wait: longer than the server's 25 s.
+    expect(me.connectTimeout, const Duration(seconds: 30));
   });
 }

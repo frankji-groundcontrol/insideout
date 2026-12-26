@@ -195,7 +195,7 @@ func TestIdeaToolDescriptionsMatchAuthorPrivateIdeas(t *testing.T) {
 // AIDEV-17: propose flattened each structured item to "title@hint" and the API
 // client cut it at the first "@" again, so the title "Notify @team" under the
 // parent "Launch" arrived as the title "Notify " and the hint "team@Launch".
-// The title-only and empty-title items guard the rest of the handler.
+// An item with no title is refused, not dropped.
 func TestProposeKeepsAtSignInItemTitle(t *testing.T) {
 	var gotPath, gotBody string
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -207,10 +207,14 @@ func TestProposeKeepsAtSignInItemTitle(t *testing.T) {
 	t.Cleanup(api.Close)
 
 	res := drive(t, api.URL, []string{
-		toolCall(1, "propose", `{"project_id":"p1","kind":"structure","summary":"s","items":[{"title":"Notify @team","parentHint":"Launch"},{"title":"Plain"},{"parentHint":"orphan"}]}`),
+		toolCall(1, "propose", `{"project_id":"p1","kind":"structure","summary":"s","items":[{"title":"Notify @team","parentHint":"Launch"},{"title":"Plain"}]}`),
+		toolCall(2, "propose", `{"project_id":"p1","kind":"structure","summary":"s","items":[{"title":"Plain"},{"parentHint":"orphan"}]}`),
 	})
 	if res[1].Result.IsError {
 		t.Fatalf("propose failed: %+v", res[1])
+	}
+	if !res[2].Result.IsError {
+		t.Error("an item with no title was accepted")
 	}
 	if gotPath != "/agent/propose" {
 		t.Errorf("path = %q, want /agent/propose", gotPath)
@@ -226,7 +230,7 @@ func TestProposeKeepsAtSignInItemTitle(t *testing.T) {
 		t.Fatalf("body %q: %v", gotBody, err)
 	}
 	if len(body.Items) != 2 {
-		t.Fatalf("items = %+v, want the two titled items (the empty title is skipped); body %q", body.Items, gotBody)
+		t.Fatalf("items = %+v, want the two items; body %q", body.Items, gotBody)
 	}
 	if got := body.Items[0]; got.Action != "add_node" || got.Title != "Notify @team" || got.ParentHint != "Launch" {
 		t.Errorf("items[0] = %+v, want add_node %q under %q", got, "Notify @team", "Launch")
