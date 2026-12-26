@@ -30,7 +30,7 @@ class _FakeApi extends ApiClient {
     'id': id,
     'workspaceId': 'ws1',
     'title': '证据页中文走查',
-    'description': '',
+    'description': '把付款做得更快',
     'status': 'active',
     'repoUrl': '',
     'ownerId': 'u1',
@@ -93,7 +93,8 @@ void main() {
     expect(find.text('证据页中文走查'), findsOneWidget);
     expect(find.text('证据'), findsOneWidget); // evidence.title eyebrow
     expect(
-      find.text('Git 与项目更新落在同一块场地上。'), // evidence.lead
+      // Its description, where a slogan stood that said nothing (age14).
+      find.text('把付款做得更快'),
       findsOneWidget,
     );
     expect(find.textContaining('关联一个 GitHub 仓库'), findsOneWidget);
@@ -101,7 +102,7 @@ void main() {
     // The roadmap jump rides the header's action wrap.
     _expectOnScreen(tester.getRect(find.widgetWithText(BlockButton, '路线图')));
 
-    // The primary action is the page-wide add-update button at the bottom.
+    // The add-update button stands beside the updates heading (pro14).
     // The fields inside the page carry Scrollables of their own, so scroll
     // the outer list by hand (the sibling tests drag it the same way).
     final addButton = find.widgetWithText(BlockButton, '发布进展');

@@ -13,9 +13,13 @@ type projectUpdateView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"projectId"`
 	AuthorID  string `json:"authorId"`
-	Kind      string `json:"kind"`
-	Content   string `json:"content"`
-	CreatedAt string `json:"createdAt"`
+	// AuthorName, and ToName: who got the task a node_delegated or
+	// node_handed_back row is about.
+	AuthorName string `json:"authorName"`
+	ToName     string `json:"toName,omitempty"`
+	Kind       string `json:"kind"`
+	Content    string `json:"content"`
+	CreatedAt  string `json:"createdAt"`
 	// Decision is "accepted" or "rejected" once a human has decided an
 	// agent proposal, and empty while it is still open.
 	Decision string `json:"decision,omitempty"`
@@ -26,7 +30,7 @@ type projectUpdateView struct {
 
 func projectUpdateResponse(u store.ProjectUpdate) projectUpdateView {
 	return projectUpdateView{
-		ID: u.ID.String(), ProjectID: u.ProjectID.String(), AuthorID: u.AuthorID.String(),
+		ID: u.ID.String(), ProjectID: u.ProjectID.String(), AuthorID: u.AuthorID.String(), AuthorName: u.AuthorName, ToName: u.ToName,
 		Kind: u.Kind, Content: u.Content, CreatedAt: u.CreatedAt.Format(timeLayout),
 		Decision: u.Decision, NodeID: uuidString(u.NodeID),
 	}

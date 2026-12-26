@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 import '../api/models.dart';
 import 'session.dart';
@@ -30,6 +31,10 @@ class AlertsController extends ChangeNotifier {
 
   Alerts now = const Alerts();
 
+  /// Whether [now] was ever read for this person; else [error] says why not.
+  bool get known => _readAt != null;
+  Object? error;
+
   /// The urgent ones stand before the app, not only in the bar on top. Those
   /// that arrive during work wait in the bar.
   bool greeting = false;
@@ -40,6 +45,8 @@ class AlertsController extends ChangeNotifier {
     _userId = id;
     _timer?.cancel();
     now = const Alerts();
+    _readAt = null;
+    error = null;
     greeting = id != null;
     // A session change can arrive while widgets build.
     scheduleMicrotask(notifyListeners);
@@ -72,11 +79,14 @@ class AlertsController extends ChangeNotifier {
       if (id != _userId) return;
       now = read;
       _readAt = DateTime.now();
+      error = null;
       // Nothing urgent at the door: what comes later waits in the bar.
       if (read.loudCount == 0) greeting = false;
       notifyListeners();
-    } on Object {
-      return;
+    } on Object catch (e) {
+      if (id != _userId) return;
+      error = e;
+      notifyListeners();
     } finally {
       _reading = false;
     }
@@ -99,6 +109,41 @@ class AlertsController extends ChangeNotifier {
     _timer?.cancel();
     _lifecycle.dispose();
     _session.removeListener(_onSession);
+    super.dispose();
+  }
+}
+
+/// A page that reads itself again when what waits for the person changes, so
+/// that it and the bell agree. While a dialog stands over the page it waits:
+/// the page under a form that is being filled in stays as it is.
+mixin FollowsAlerts<T extends StatefulWidget> on State<T> {
+  /// Null for a page shown on its own, as in a test.
+  AlertsController? _alerts;
+  String? _seen;
+
+  /// Reads the page again without taking away what it shows.
+  Future<void> onAlerts();
+
+  @override
+  void initState() {
+    super.initState();
+    _alerts = context.read<AlertsController?>()?..addListener(_check);
+    if (_alerts?.known ?? false) _seen = _alerts!.now.mark;
+  }
+
+  void _check() {
+    if (!mounted || !_alerts!.known) return;
+    final mark = _alerts!.now.mark;
+    // The first read comes with the page's own.
+    _seen ??= mark;
+    if (mark == _seen || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _seen = mark;
+    onAlerts();
+  }
+
+  @override
+  void dispose() {
+    _alerts?.removeListener(_check);
     super.dispose();
   }
 }

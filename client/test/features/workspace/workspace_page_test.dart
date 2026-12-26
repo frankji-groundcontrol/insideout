@@ -90,6 +90,7 @@ class _FakeApi extends ApiClient {
       'flagged': true,
       'latestUpdateKind': 'progress',
       'latestUpdateContent': 'shipped the invitation flow',
+      'latestUpdateAuthor': 'Olive',
       'latestUpdateAt': DateTime.now()
           .toUtc()
           .subtract(const Duration(days: 3))
@@ -106,6 +107,12 @@ class _FakeApi extends ApiClient {
       'flagged': false,
     }),
   ];
+}
+
+class _ClosedApi extends _FakeApi {
+  @override
+  Future<Workspace> getWorkspace(String id) async =>
+      throw ApiException('not found', status: 404, code: 'not_found');
 }
 
 Future<void> _pumpDesktop(WidgetTester tester, Session session) async {
@@ -149,11 +156,21 @@ void main() {
     // The latest update line: kind tag (uppercase micro tag), content,
     // relative time.
     expect(find.text('PROGRESS'), findsOneWidget);
-    expect(find.text('shipped the invitation flow'), findsOneWidget);
+    expect(find.text('Olive · shipped the invitation flow'), findsOneWidget);
     expect(find.text('3d ago'), findsOneWidget);
 
     // A board refresh affordance exists (FEAT-02: nothing refreshed before).
     expect(find.byType(RefreshIndicator), findsOneWidget);
+  });
+
+  // tea12: "not found" also stands for "not yours", and names the next step.
+  testWidgets('a closed workspace says how to get in', (tester) async {
+    final session = Session()
+      ..ready = true
+      ..api = _ClosedApi();
+    await _pumpDesktop(tester, session);
+    expect(find.text('You cannot open this workspace'), findsOneWidget);
+    expect(find.textContaining('ask someone in it for its code'), findsOne);
   });
 
   // 4.1: a failing create must surface the localized error and leave the

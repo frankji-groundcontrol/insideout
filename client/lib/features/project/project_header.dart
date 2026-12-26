@@ -7,7 +7,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/ink_motion.dart';
 import '../access/page_access_person.dart';
 
-/// The Evidence page header: the project title, its owner and the lead line.
+/// The Evidence page header: the project title, its owner and description.
 /// The dock's Evidence pulse flashes it ([flash]) — a brandSubtle fill behind
 /// a strokeStrong border that fades back out (Cobalt-Neo tokens, 0 radius).
 class ProjectHeader extends StatelessWidget {
@@ -16,10 +16,12 @@ class ProjectHeader extends StatelessWidget {
     required this.title,
     required this.ownerName,
     required this.flash,
+    this.description = '',
     this.restricted = false,
   });
 
   final String title;
+  final String description;
 
   /// Null when the project has no owner; '' while the members are unknown.
   final String? ownerName;
@@ -76,7 +78,10 @@ class ProjectHeader extends StatelessWidget {
                   : l10n.t('project.owner', {'name': ownerName}),
               style: theme.textTheme.bodySmall,
             ),
-          Text(l10n.t('evidence.lead'), style: theme.textTheme.bodyLarge),
+          if (description.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(description.trim(), style: theme.textTheme.bodyLarge),
+          ],
         ],
       ),
     );

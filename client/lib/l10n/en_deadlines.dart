@@ -23,6 +23,13 @@ const enDeadlines = <String, String>{
   'deadline.suggest': 'Suggest another date',
   'deadline.suggestTitle': 'Suggest {date}',
   'deadline.send': 'Send',
+  'deadline.suggestedDone': 'You suggested {date}. It now waits for an answer.',
+  'deadline.suggestedTo': 'You suggested {date}. Waiting for {name}.',
+  'deadline.agreeAll': 'Agree to all {n} dates from {name}',
+  'deadline.agreeAllHint':
+      'You can still suggest another date for each of them later.',
+  'deadline.agreeAllYes': 'Agree to all',
+  'deadline.agreeAllStopped': 'Not all dates were agreed: {error}',
   'deadline.why': 'Why?',
   'deadline.whyMove': 'Why does the agreed date move?',
   'deadline.whyNeeded': 'Say why, so the other side can agree again.',

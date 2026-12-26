@@ -53,6 +53,10 @@ class _ProjectPageState extends State<ProjectPage> {
     return _members.any((m) => m.userId == me && m.role == 'admin');
   }
 
+  /// The server's rule: an update is its author's, or an admin's.
+  bool _mayChange(ProjectUpdate u) =>
+      _isAdmin || u.authorId == context.read<Session>().user?.id;
+
   @override
   void initState() {
     super.initState();
@@ -140,7 +144,8 @@ class _ProjectPageState extends State<ProjectPage> {
                       children: [
                         ProjectHeader(
                           title: title,
-                          ownerName: project!.access == 'none'
+                          description: project!.description,
+                          ownerName: project.access == 'none'
                               ? '' // withheld, like the rest
                               : projectOwnerName(project.ownerId, _members),
                           flash: _flash,
@@ -150,51 +155,7 @@ class _ProjectPageState extends State<ProjectPage> {
                         if (project.access == 'none')
                           WithheldProject(projectId: widget.id)
                         else ...[
-                          Wrap(
-                            spacing: Cobalt.space2,
-                            runSpacing: Cobalt.space2,
-                            children: [
-                              BlockButton(
-                                label: l10n.t('roadmap.title'),
-                                icon: Icons.account_tree_outlined,
-                                onPressed: () => context.go(
-                                  '/projects/${widget.id}/roadmap',
-                                ),
-                              ),
-                              if (project.prdId case final String prdId)
-                                BlockButton(
-                                  label: l10n.t('project.openPrd'),
-                                  icon: Icons.description_outlined,
-                                  variant: BlockButtonVariant.secondary,
-                                  onPressed: () {
-                                    _focus.rememberPrd(prdId);
-                                    context.go('/prd/$prdId');
-                                  },
-                                ),
-                              if (project.canEdit)
-                                BlockButton(
-                                  label: l10n.t('project.edit'),
-                                  icon: Icons.edit_outlined,
-                                  variant: BlockButtonVariant.secondary,
-                                  onPressed: () => _edit(project),
-                                ),
-                              if (project.access == 'manage')
-                                BlockButton(
-                                  label: l10n.t('access.title'),
-                                  icon: Icons.group_outlined,
-                                  variant: BlockButtonVariant.secondary,
-                                  onPressed: () => _access(project),
-                                ),
-                              // Deleting a project is an admin's alone.
-                              if (_isAdmin)
-                                BlockButton(
-                                  label: l10n.t('project.delete'),
-                                  icon: Icons.delete_outline,
-                                  variant: BlockButtonVariant.danger,
-                                  onPressed: () => _delete(project),
-                                ),
-                            ],
-                          ),
+                          _buttons(project),
                           if (project.canWritePlan) ...[
                             const SizedBox(height: 20),
                             ProjectGithubCard(
@@ -213,6 +174,8 @@ class _ProjectPageState extends State<ProjectPage> {
                             updates: snap.data!.updates,
                             nextCursor: snap.data!.nextCursor,
                             canDecide: project.canWritePlan,
+                            onAdd: _addUpdate,
+                            mayChange: _mayChange,
                             onChanged: _reload,
                             onEdit: (u, content) => context
                                 .read<Session>()
@@ -220,12 +183,6 @@ class _ProjectPageState extends State<ProjectPage> {
                                 .editUpdate(u.id, content),
                             onRemove: (u) =>
                                 context.read<Session>().api.removeUpdate(u.id),
-                          ),
-                          BlockButton(
-                            label: l10n.t('project.addUpdate'),
-                            icon: Icons.add,
-                            expand: true,
-                            onPressed: _addUpdate,
                           ),
                         ],
                       ],
@@ -237,25 +194,69 @@ class _ProjectPageState extends State<ProjectPage> {
     );
   }
 
+  Widget _buttons(Project project) {
+    final l10n = context.watch<Appearance>();
+    return Wrap(
+      spacing: Cobalt.space2,
+      runSpacing: Cobalt.space2,
+      children: [
+        BlockButton(
+          label: l10n.t('roadmap.title'),
+          icon: Icons.account_tree_outlined,
+          onPressed: () => context.go('/projects/${widget.id}/roadmap'),
+        ),
+        if (project.prdId case final String prdId)
+          BlockButton(
+            label: l10n.t('project.openPrd'),
+            icon: Icons.description_outlined,
+            variant: BlockButtonVariant.secondary,
+            onPressed: () {
+              _focus.rememberPrd(prdId);
+              context.go('/prd/$prdId');
+            },
+          ),
+        if (project.canEdit)
+          BlockButton(
+            label: l10n.t('project.edit'),
+            icon: Icons.edit_outlined,
+            variant: BlockButtonVariant.secondary,
+            onPressed: () => _edit(project),
+          ),
+        if (project.access == 'manage')
+          BlockButton(
+            label: l10n.t('access.title'),
+            icon: Icons.group_outlined,
+            variant: BlockButtonVariant.secondary,
+            onPressed: () => _access(project),
+          ),
+        // Deleting a project is an admin's alone.
+        if (_isAdmin)
+          BlockButton(
+            label: l10n.t('project.delete'),
+            icon: Icons.delete_outline,
+            variant: BlockButtonVariant.danger,
+            onPressed: () => _delete(project),
+          ),
+      ],
+    );
+  }
+
   Future<void> _edit(Project data) async {
+    final api = context.read<Session>().api;
     final saved = await showProjectEdit(
       context,
       data,
       members: _isAdmin ? _members : null,
-    );
-    if (saved == null || !mounted) return;
-    final done = await guardWrite(
-      context,
-      () => context.read<Session>().api.updateProject(
+      onSave: (edit) => api.updateProject(
         widget.id,
-        title: saved.title,
-        description: saved.description,
-        status: saved.status,
+        title: edit.title,
+        description: edit.description,
+        status: edit.status,
         // Sent only when changed (PARB-08); '' hands the project to no one.
-        ownerId: saved.ownerId == (data.ownerId ?? '') ? null : saved.ownerId,
+        ownerId: edit.ownerId == (data.ownerId ?? '') ? null : edit.ownerId,
       ),
     );
-    if (done && mounted) await _reload();
+    if (saved && mounted) await _reload();
   }
 
   Future<void> _access(Project data) async {
@@ -281,17 +282,12 @@ class _ProjectPageState extends State<ProjectPage> {
   }
 
   Future<void> _addUpdate() async {
-    final posted = await showProjectAddUpdate(context);
-    if (posted == null || !mounted) return;
-    final done = await guardWrite(
+    final api = context.read<Session>().api;
+    final posted = await showProjectAddUpdate(
       context,
-      () => context.read<Session>().api.addUpdate(
-        widget.id,
-        posted.kind,
-        posted.content,
-      ),
+      onPost: (kind, content) => api.addUpdate(widget.id, kind, content),
     );
-    if (done && mounted) await _reload();
+    if (posted && mounted) await _reload();
   }
 }
 

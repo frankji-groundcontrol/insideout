@@ -53,6 +53,7 @@ void main() {
             'description': 'old desc',
             'status': 'active',
           }).project,
+          onSave: (_) async {},
         ),
       );
 
@@ -67,7 +68,11 @@ void main() {
     testWidgets('Post an update keeps its own prompt ($locale)', (
       tester,
     ) async {
-      await _open(tester, locale, showProjectAddUpdate);
+      await _open(
+        tester,
+        locale,
+        (context) => showProjectAddUpdate(context, onPost: (_, _) async {}),
+      );
 
       expect(find.text(_prompt[locale]!), findsOneWidget);
       expect(find.text(_description[locale]!), findsNothing);

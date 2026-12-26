@@ -172,6 +172,8 @@ Future<void> _pumpFeed(
         home: Scaffold(
           body: SingleChildScrollView(
             child: ProjectUpdatesFeed(
+              onAdd: () {},
+              mayChange: (_) => true,
               canDecide: true,
               projectId: 'p1',
               updates: updates,

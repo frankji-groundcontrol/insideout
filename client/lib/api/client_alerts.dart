@@ -13,6 +13,11 @@ mixin _AlertVerbs on _ApiCore {
     await _parse(await _exec(req.postAlertRead(id)), (d) => d);
   }
 
+  /// Answers a request for access with "not now".
+  Future<void> refuseAccess(String id) async {
+    await _parse(await _exec(req.postAccessRefuse(id)), (d) => d);
+  }
+
   /// Puts a task before the person in charge of it.
   Future<void> askUrgently(String nodeId, String reason) async {
     await _parse(await _exec(req.postUrgent(nodeId, reason)), (d) => d);

@@ -42,7 +42,7 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
     view: s.uri.queryParameters['view'],
     taskId: s.uri.queryParameters['task'],
   ),
-  '/alerts': (c, s) => const AlertsPage(),
+  '/alerts': (c, s) => AlertsPage(taskId: s.uri.queryParameters['task']),
   '/deadlines': (c, s) => DeadlinesPage(
     by: s.uri.queryParameters['by'],
     due: s.uri.queryParameters['due'],

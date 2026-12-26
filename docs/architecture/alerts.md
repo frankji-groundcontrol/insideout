@@ -5,7 +5,7 @@ What waits for one person, across their workspaces (2026-12-26). Two loudness le
 | | What | When it goes |
 | --- | --- | --- |
 | **Urgent** | An urgent request about a task they are in charge of; their own late tasks, as one alert | Greets them at every login and reopening until "Mark as read". Read is not done: the request stays in the bell until the task is finished. Late work is back the next day while any is late |
-| **Quiet** (the bell) | Dates that wait for their word; work handed to them or back; answers to dates they suggested; an urgent request of theirs that is finished; access asked for or given | A date: once it is answered. The rest: once read |
+| **Quiet** (the bell) | Dates that wait for their word; work handed to them or back; answers to dates they suggested; an urgent request of theirs that is finished; access asked for, given or refused; a PRD that asks for review | A date: once it is answered. The rest: once read |
 
 ## Urgent requests
 
@@ -20,14 +20,25 @@ What waits for one person, across their workspaces (2026-12-26). Two loudness le
 ## Access
 
 Whoever meets a closed page can ask for it. The answer is the same whether or not the page
-exists. The question goes to who is in charge of it, else to the workspace's owner; opening the page
-to the asker answers it and tells them.
+exists. The question goes to who is in charge of it, else to the workspace's owner. Opening the page
+to the asker answers it and tells them; so does **Not now** (`access_refused`, which carries no title).
+
+A request stays open until it is answered, or for seven days; until then a second one changes nothing.
+`asked` lists the pages the reader has an open request for, so the page still says so after a reload.
+Only a member's request is stored. Someone outside the workspace gets the same 202 and is told on
+the page what to do instead: ask for the workspace's code. The text is the same whether or not the page exists.
+
+## Reviews
+
+A PRD that goes to `reviewing` tells each admin of its workspace who can open it, except whoever sent it.
+Once its status changes again, the message leaves everybody's bell.
 
 ## How it works
 
 - `insideout.notices` (`server/db/migrations/20270103100000_notices.sql`): one row per message to one
   person, about one page. Triggers on `roadmap_nodes` and `page_grants` write the quiet ones, so
-  every way to finish, hand over or share counts. The app role inserts only urgent requests and
+  every way to finish, hand over or share counts. The history row of a handover puts its note on the
+  message and calls a hand-back that (`20270105150000_notice_answers.sql`). The app role inserts only urgent requests and
   updates only `read_at` and `closed_at`.
 - Late tasks and dates to answer are not stored: they are read from `ListDeadlines` and cannot go
   stale. `users.overdue_read_at` says when late work was last read; the day turns in each task's
@@ -36,8 +47,9 @@ to the asker answers it and tells them.
 
 | Route | Effect |
 | --- | --- |
-| `GET /api/v1/alerts` | `{urgent, late, lateRead, answers, quiet, sent}` |
+| `GET /api/v1/alerts` | `{urgent, late, lateRead, answers, quiet, sent, asked}` |
 | `POST /api/v1/alerts/{id}/read` | One message; `late` until tomorrow; `quiet` all of the bell. Never an agent token |
+| `POST /api/v1/alerts/{id}/refuse` | "Not now" to a request for access made to the caller; 404 for any other. Never an agent token |
 | `POST`, `DELETE /api/v1/roadmap/{nid}/urgent` | Ask with `{reason}`; withdraw (a person only) |
 | `POST …/access/ask` on `/projects/{id}`, `/prds/{id}`, `/roadmap/{id}` | Ask to open the page, `{note}`; always 202. Never an agent token |
 
@@ -61,3 +73,9 @@ and on coming back to it. Nothing is pushed: a live connection in each tab would
 a browser allows on plain HTTP ([BUG-031](../issues/2026-11-22-bug-031-node-window-loaded-forever.md)). `client/lib/features/alerts/alerts_host.dart` wraps every page: the full
 screen at login, at reopening and after half an hour away, else the bar. The bell's page is
 `alerts_page.dart`; asking for a closed page is `client/lib/features/access/ask_access.dart`.
+
+- An alert about a task opens its details over the page, `/alerts?task=<id>`.
+- A task handed over with a date to agree counts once in the bell.
+- My Work and Deadlines read themselves again when the alerts change (`FollowsAlerts`), but not under
+  an open dialog.
+- A first read that fails shows the error and Retry, never "Nothing waits for you".

@@ -7,6 +7,7 @@ import '../../session/alerts.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
+import '../../theme/block_chrome.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
@@ -45,6 +46,7 @@ class UrgentAsk extends StatefulWidget {
 class _UrgentAskState extends State<UrgentAsk> {
   RoadmapNode get node => widget.node;
   Future<RoadmapGlance>? _glance;
+  var _busy = false;
 
   @override
   void didUpdateWidget(UrgentAsk oldWidget) {
@@ -55,7 +57,9 @@ class _UrgentAskState extends State<UrgentAsk> {
   Future<void> _ask(BuildContext context) async {
     final t = context.read<Appearance>().t;
     final taskId = node.id;
-    final values = await showBlockForm(
+    final api = context.read<Session>().api;
+    final alerts = context.read<AlertsController>();
+    final sent = await showBlockForm(
       context: context,
       title: t('alerts.askTitle', {'title': node.title}),
       confirmLabel: t('deadline.send'),
@@ -64,14 +68,12 @@ class _UrgentAskState extends State<UrgentAsk> {
           label: t('alerts.askWhy'),
           multiline: true,
           required: true,
+          maxLength: 500,
         ),
       ],
+      onSubmit: (values) => api.askUrgently(taskId, values.first.trim()),
     );
-    if (values == null || !context.mounted || taskId != node.id) return;
-    await _write(
-      context,
-      (api) => api.askUrgently(taskId, values.first.trim()),
-    );
+    if (sent != null) await alerts.refresh();
   }
 
   Future<void> _write(
@@ -80,7 +82,10 @@ class _UrgentAskState extends State<UrgentAsk> {
   ) async {
     final alerts = context.read<AlertsController>();
     final api = context.read<Session>().api;
+    if (_busy) return;
+    setState(() => _busy = true);
     if (await guardWrite(context, () => write(api))) await alerts.refresh();
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -92,6 +97,8 @@ class _UrgentAskState extends State<UrgentAsk> {
     if (alerts == null || me == null || _finished(node)) {
       return const SizedBox.shrink();
     }
+    final toMe = alerts.now.urgent.where((n) => n.pageId == node.id);
+    if (toMe.isNotEmpty) return _asked(context, toMe);
     final sent = alerts.now.sent.where((n) => n.pageId == node.id).firstOrNull;
     if (sent != null) return _actions(context, sent);
 
@@ -120,6 +127,41 @@ class _UrgentAskState extends State<UrgentAsk> {
     );
   }
 
+  /// What others say about it to the reader, who is in charge.
+  Widget _asked(BuildContext context, Iterable<Notice> asked) {
+    final t = context.watch<Appearance>().t;
+    return Padding(
+      padding: const EdgeInsets.only(top: Cobalt.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Cobalt.space2,
+        children: [
+          BlockTag(label: t('alerts.urgent')),
+          for (final n in asked) ...[
+            Text(t('alerts.reason', {'name': n.from, 'reason': n.note})),
+            if (!n.read)
+              _button(
+                t('alerts.markRead'),
+                () => _write(context, (api) => api.readAlert(n.id)),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _button(String label, VoidCallback onPressed, {IconData? icon}) =>
+      IntrinsicWidth(
+        child: BlockButton(
+          label: label,
+          icon: icon,
+          expand: true,
+          size: BlockButtonSize.sm,
+          variant: BlockButtonVariant.secondary,
+          onPressed: _busy ? null : onPressed,
+        ),
+      );
+
   Widget _actions(BuildContext context, Notice? sent) {
     final t = context.watch<Appearance>().t;
     return Padding(
@@ -134,17 +176,12 @@ class _UrgentAskState extends State<UrgentAsk> {
                 'name': sent.to,
               }),
             ),
-          IntrinsicWidth(
-            child: BlockButton(
-              label: t(sent == null ? 'alerts.ask' : 'alerts.withdraw'),
-              icon: sent == null ? Icons.notification_important_outlined : null,
-              expand: true,
-              size: BlockButtonSize.sm,
-              variant: BlockButtonVariant.secondary,
-              onPressed: () => sent == null
-                  ? _ask(context)
-                  : _write(context, (api) => api.withdrawUrgent(node.id)),
-            ),
+          _button(
+            t(sent == null ? 'alerts.ask' : 'alerts.withdraw'),
+            () => sent == null
+                ? _ask(context)
+                : _write(context, (api) => api.withdrawUrgent(node.id)),
+            icon: sent == null ? Icons.notification_important_outlined : null,
           ),
         ],
       ),

@@ -41,12 +41,13 @@ type Notice struct {
 	ReadAt             *time.Time
 }
 
-// noticeQuery leaves out a message about a page the reader can no
-// longer open. It keeps the unread and the newest hundred.
+// noticeQuery leaves out a message about a page the reader can no longer open,
+// but for the answer "not now", which then has no title. It keeps the unread
+// and the newest hundred.
 const noticeQuery = `
 	SELECT m.id, m.kind, m.sender_id, m.user_id, s.username, u.username, m.note,
 	       CASE WHEN m.node_id IS NOT NULL THEN 'task' WHEN m.prd_id IS NOT NULL THEN 'prd' ELSE 'project' END,
-	       COALESCE(m.node_id, m.prd_id, m.project_id), COALESCE(n.title, d.title, p.title), n.project_id, COALESCE(np.title, ''),
+	       COALESCE(m.node_id, m.prd_id, m.project_id), COALESCE(n.title, d.title, p.title, ''), n.project_id, COALESCE(np.title, ''),
 	       m.created_at, m.read_at
 	FROM insideout.notices m
 	JOIN insideout.users s ON s.id = m.sender_id
@@ -55,7 +56,8 @@ const noticeQuery = `
 	LEFT JOIN insideout.projects np ON np.id = n.project_id
 	LEFT JOIN insideout.prds d ON d.id = m.prd_id
 	LEFT JOIN insideout.projects p ON p.id = m.project_id
-	WHERE (m.user_id = $1 OR m.sender_id = $1) AND m.closed_at IS NULL AND COALESCE(n.title, d.title, p.title) IS NOT NULL
+	WHERE (m.user_id = $1 OR m.sender_id = $1) AND m.closed_at IS NULL
+	  AND (m.kind = 'access_refused' OR COALESCE(n.title, d.title, p.title) IS NOT NULL)
 	  AND ($2::uuid IS NULL OR m.id = $2)
 	ORDER BY m.read_at IS NOT NULL, m.created_at DESC, m.id LIMIT 100`
 
@@ -184,5 +186,32 @@ func (s *Store) AskAccess(ctx context.Context, actorID uuid.UUID, kind PageKind,
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `SELECT insideout._ask_access($1, $2, $3)`, string(kind), id, note)
 		return err
+	})
+}
+
+// AskedAccess returns the pages the actor asked for and has no answer about.
+func (s *Store) AskedAccess(ctx context.Context, actorID uuid.UUID) (out []uuid.UUID, err error) {
+	err = s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT insideout._asked_access()`)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		return err
+	})
+	return out, err
+}
+
+// RefuseAccess answers a request for access made to the actor with "not now".
+func (s *Store) RefuseAccess(ctx context.Context, actorID, id uuid.UUID) error {
+	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
+		var done bool
+		if err := tx.QueryRow(ctx, `SELECT insideout._refuse_access($1)`, id).Scan(&done); err != nil {
+			return err
+		}
+		if !done {
+			return ErrNotFound
+		}
+		return nil
 	})
 }

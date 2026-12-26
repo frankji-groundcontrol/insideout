@@ -412,7 +412,10 @@ Each person sees what they are in charge of at the first glance (owner,
   another project answers 404. `?pending=true` keeps the agent proposals
   with no decision yet, and only for a caller who may decide them (a plan
   writer); anyone else gets an empty page. Both combine with `before` and
-  `limit` (`server/internal/store/project_updates.go`).
+  `limit` (`server/internal/store/project_updates.go`). Each row has
+  `authorName`, and `toName` when it is about a handover. The server writes
+  these sentences in English; `client/lib/features/project/project_update_text.dart`
+  words them in the reader's language, so a changed sentence changes there too.
 
 ### Agent context focus
 
