@@ -16,6 +16,7 @@ class BlockIconButton extends StatefulWidget {
     this.label,
     this.hoverAccent = true,
     this.semanticLabel,
+    this.roomy = false,
   });
 
   final IconData icon;
@@ -25,6 +26,10 @@ class BlockIconButton extends StatefulWidget {
   final String? label;
   final bool hoverAccent;
   final String? semanticLabel;
+
+  /// 44 px square instead of 36, for a thumb.
+  final bool roomy;
+  static const roomyPadding = Cobalt.space3;
 
   @override
   State<BlockIconButton> createState() => _BlockIconButtonState();
@@ -61,8 +66,12 @@ class _BlockIconButtonState extends State<BlockIconButton> {
                   ? Duration.zero
                   : Cobalt.pressDuration,
               padding: EdgeInsets.symmetric(
-                horizontal: wide ? Cobalt.space3 : Cobalt.space2,
-                vertical: Cobalt.space2,
+                horizontal: wide || widget.roomy
+                    ? BlockIconButton.roomyPadding
+                    : Cobalt.space2,
+                vertical: widget.roomy
+                    ? BlockIconButton.roomyPadding
+                    : Cobalt.space2,
               ),
               decoration: BoxDecoration(
                 color: palette.surfaceRaised,

@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'chrome/loop_focus.dart';
 import 'router.dart';
+import 'safari_accessibility_stub.dart'
+    if (dart.library.ui_web) 'safari_accessibility_web.dart';
 import 'session/alerts.dart';
 import 'session/appearance.dart';
 import 'session/boot.dart';
@@ -21,6 +23,7 @@ import 'web_url_strategy_stub.dart'
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   configureUrlStrategy();
+  keepSafariAccessible();
   final session = Session();
   final appearance = Appearance(store: SecureSettingsStore());
   final boot = BootController();

@@ -9,13 +9,12 @@ import 'chrome/app_nav_block.dart';
 import 'chrome/loop_focus.dart';
 import 'chrome/page_body.dart';
 import 'chrome/product_dock.dart';
-import 'features/prd/unsaved_edits.dart';
+import 'chrome/utility_block.dart';
 import 'features/alerts/alerts_host.dart';
 import 'session/alerts.dart';
 import 'session/appearance.dart';
 import 'session/boot.dart';
 import 'session/session.dart';
-import 'theme/block_chrome.dart';
 import 'theme/cobalt.dart';
 import 'theme/cobalt_theme.dart';
 import 'theme/quiet_tooltips.dart';
@@ -102,7 +101,6 @@ class AppScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
-    final appearance = context.watch<Appearance>();
     final signedIn = session.isSignedIn;
     final showNav = signedIn && AppNavBlock.visibleFor(context);
     final width = MediaQuery.sizeOf(context).width;
@@ -186,77 +184,7 @@ class AppScaffold extends StatelessWidget {
               right: 0,
               child: _stop(
                 2,
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Cobalt.space2,
-                      Cobalt.space2,
-                      Cobalt.space3,
-                      Cobalt.space2,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.all(Cobalt.space1),
-                      decoration: BoxDecoration(
-                        // The 95% raised surface under fgSecondary icons is the
-                        // WCAG pair frozen in cobalt_test.dart ("utility icon
-                        // pill"); BlockIconButton paints both sides of it.
-                        color: palette.surfaceRaised.withValues(alpha: 0.95),
-                        border: Border.all(
-                          color: palette.strokeSubtle,
-                          width: Cobalt.borderContainer,
-                        ),
-                        boxShadow: cast(Theme.of(context).brightness),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final action in actions ?? const <Widget>[]) ...[
-                            action,
-                            const SizedBox(width: Cobalt.space1),
-                          ],
-                          BlockIconButton(
-                            tooltip: appearance.t('lang.switchTo'),
-                            onPressed: appearance.toggleLocale,
-                            icon: Icons.translate,
-                          ),
-                          const SizedBox(width: Cobalt.space1),
-                          BlockIconButton(
-                            tooltip: appearance.t(
-                              appearance.dark
-                                  ? 'theme.toggleLight'
-                                  : 'theme.toggleDark',
-                            ),
-                            onPressed: appearance.toggleTheme,
-                            icon: appearance.dark
-                                ? Icons.light_mode_outlined
-                                : Icons.dark_mode_outlined,
-                          ),
-                          if (signedIn) ...[
-                            const SizedBox(width: Cobalt.space1),
-                            const _Bell(),
-                            const SizedBox(width: Cobalt.space1),
-                            BlockIconButton(
-                              tooltip: appearance.t('nav.profile'),
-                              onPressed: () => context.go('/profile'),
-                              icon: Icons.person_outline,
-                            ),
-                            const SizedBox(width: Cobalt.space1),
-                            BlockIconButton(
-                              tooltip: appearance.t('nav.logout'),
-                              onPressed: () async {
-                                if (!await mayLeaveEdits(context)) return;
-                                if (!context.mounted) return;
-                                await session.logout();
-                                if (context.mounted) context.go('/');
-                              },
-                              icon: Icons.logout,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                UtilityBlock(actions: actions ?? const [], phone: narrow),
               ),
             ),
           ],
@@ -273,40 +201,4 @@ class AppScaffold extends StatelessWidget {
     order: NumericFocusOrder(order),
     child: FocusTraversalGroup(child: child),
   );
-}
-
-/// The way to what waits for the person, with how much does.
-class _Bell extends StatelessWidget {
-  const _Bell();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.watch<Appearance>().t;
-    final n = context.watch<AlertsController?>()?.now.count ?? 0;
-    final palette = Cobalt.of(context);
-    return Stack(
-      children: [
-        BlockIconButton(
-          tooltip: n == 0 ? t('alerts.title') : t('alerts.bell', {'n': n}),
-          onPressed: () => context.go('/alerts'),
-          icon: n == 0 ? Icons.notifications_none : Icons.notifications,
-        ),
-        // Inside the button: the next one is painted over what hangs out.
-        if (n > 0)
-          Positioned(
-            top: 0,
-            right: 0,
-            child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: Badge(
-                  label: Text(n > 99 ? '99+' : '$n'),
-                  backgroundColor: palette.brand,
-                  textColor: palette.btnFg,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }

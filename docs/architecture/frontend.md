@@ -60,6 +60,7 @@ falls back to `index.html`.
 ```
 client/lib/
   main.dart           hydrate session + appearance; path URL strategy
+  safari_accessibility_web.dart  restart with accessibility on, so typing works in Safari
   app.dart            MaterialApp.router + signed-in AppScaffold + dock
   theme/              Cobalt tokens + ThemeData (light/dark); the block_*
                       primitives, one concern per file (button, field, modal,

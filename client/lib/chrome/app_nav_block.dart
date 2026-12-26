@@ -12,24 +12,25 @@ import 'loop_focus.dart';
 /// Resolves the logical parent route for [path] when `go_router` has no
 /// history to pop (most internal links use `context.go`).
 String parentRouteFor(String path, {String? workspaceId}) {
-  final prdChild = RegExp(r'^/prd/([^/]+)/(?:revisions|versions|view|export)$')
-      .firstMatch(path);
+  final prdChild = RegExp(
+    r'^/prd/([^/]+)/(?:revisions|versions|view|export)$',
+  ).firstMatch(path);
   if (prdChild != null) return '/prd/${prdChild.group(1)}';
   if (RegExp(r'^/prd/[^/]+$').hasMatch(path)) {
     return workspaceId != null ? '/workspace/$workspaceId' : '/dashboard';
   }
-  final roadmapNode = RegExp(r'^/projects/([^/]+)/roadmap/[^/]+$').firstMatch(
-    path,
-  );
+  final roadmapNode = RegExp(
+    r'^/projects/([^/]+)/roadmap/[^/]+$',
+  ).firstMatch(path);
   if (roadmapNode != null) return '/projects/${roadmapNode.group(1)}/roadmap';
   final roadmap = RegExp(r'^/projects/([^/]+)/roadmap$').firstMatch(path);
   if (roadmap != null) return '/projects/${roadmap.group(1)}';
   if (RegExp(r'^/projects/[^/]+$').hasMatch(path)) {
     return workspaceId != null ? '/workspace/$workspaceId' : '/dashboard';
   }
-  final wsChild = RegExp(r'^/workspace/([^/]+)/(?:ideas|settings)$').firstMatch(
-    path,
-  );
+  final wsChild = RegExp(
+    r'^/workspace/([^/]+)/(?:ideas|settings)$',
+  ).firstMatch(path);
   if (wsChild != null) return '/workspace/${wsChild.group(1)}';
   return '/dashboard';
 }
@@ -73,14 +74,12 @@ class AppNavBlock extends StatelessWidget {
     if (path == '/' || path == '/dashboard') return const SizedBox.shrink();
     final appearance = context.watch<Appearance>();
     final palette = Cobalt.of(context);
+    final phone = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
+    final gap = phone ? Cobalt.space1 : Cobalt.space2;
     return SafeArea(
+      bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          Cobalt.space3,
-          Cobalt.space2,
-          Cobalt.space2,
-          Cobalt.space2,
-        ),
+        padding: EdgeInsets.fromLTRB(Cobalt.space3, gap, 0, gap),
         child: Container(
           padding: const EdgeInsets.all(Cobalt.space1),
           decoration: BoxDecoration(
@@ -95,12 +94,14 @@ class AppNavBlock extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               BlockIconButton(
+                roomy: phone,
                 tooltip: appearance.t('nav.back'),
                 onPressed: () => _goBack(context, router),
                 icon: Icons.arrow_back,
               ),
               const SizedBox(width: Cobalt.space1),
               BlockIconButton(
+                roomy: phone,
                 tooltip: appearance.t('nav.dashboard'),
                 onPressed: () => _goDashboard(context, router),
                 icon: Icons.home_outlined,

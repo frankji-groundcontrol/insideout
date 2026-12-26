@@ -46,9 +46,10 @@ class _DockButton extends StatelessWidget {
           selected: selected,
           child: AnimatedContainer(
             duration: Cobalt.pressDuration,
-            padding: const EdgeInsets.symmetric(
+            // 44 px for a thumb where there is no label to make it taller.
+            padding: EdgeInsets.symmetric(
               horizontal: Cobalt.space3,
-              vertical: Cobalt.space2,
+              vertical: iconOnly ? Cobalt.space3 : Cobalt.space2,
             ),
             // The 16% wash below is only ~1.4:1 against its neighbours, so
             // the current item also gets a 2px btnFg edge. It is painted over
