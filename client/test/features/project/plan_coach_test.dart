@@ -94,10 +94,10 @@ class _PlanApi extends FakeApi {
   Future<ChangeList> decideChanges(String listId, List<int> accept) async {
     if (refused case final no?) throw no;
     accepted = accept;
-    lists = const [];
-    return ChangeList(
+    final decided = ChangeList(
       id: listId,
       state: accept.isEmpty ? 'rejected' : 'accepted',
+      decidedAt: DateTime.now(),
       changes: [
         for (final i in accept)
           PlanChange(
@@ -107,11 +107,16 @@ class _PlanApi extends FakeApi {
           ),
       ],
     );
+    lists = [
+      for (final l in lists) l.id == listId ? decided : l,
+    ];
+    return decided;
   }
 
   @override
   Future<ChangeList> undoChanges(String listId) async {
     undone++;
+    lists = const [];
     return ChangeList(id: listId, state: 'undone', changes: const []);
   }
 
@@ -242,6 +247,40 @@ void main() {
     await page.tap(tester, 'Undo');
     expect(page.api.undone, 1);
     expect(find.text('Undo'), findsNothing);
+  });
+
+  test('only what was decided last, and lately, is offered for undo', () {
+    final now = DateTime(2027, 1, 20);
+    ChangeList list(String id, String state, int? daysAgo) => ChangeList(
+      id: id,
+      state: state,
+      changes: const [],
+      decidedAt: daysAgo == null ? null : now.subtract(Duration(days: daysAgo)),
+    );
+    String? of(List<ChangeList> lists) => ChangeList.undoable(lists, now)?.id;
+    final open = list('open', 'open', null);
+    expect(of([open]), isNull);
+    expect(
+      of([open, list('a', 'accepted', 3), list('b', 'accepted', 1)]),
+      'b',
+      reason: 'an older list can be decided later',
+    );
+    expect(of([list('a', 'undone', 1), list('b', 'accepted', 2)]), isNull);
+    expect(of([list('a', 'accepted', 8)]), isNull);
+  });
+
+  testWidgets('several waiting lists show, each to be reviewed', (
+    tester,
+  ) async {
+    final page = _Page();
+    page.api.lists = [
+      for (var i = 0; i < 5; i++)
+        ChangeList(id: '$i', state: 'open', changes: const [], summary: 'S$i'),
+    ];
+    await page.pump(tester, agent: false);
+    await page.open(tester, _waiting);
+    expect(find.text('Review'), findsNWidgets(3));
+    expect(find.text('Older suggestions after these: 2'), findsOneWidget);
   });
 
   testWidgets('a refused list stays open and marks the change', (tester) async {

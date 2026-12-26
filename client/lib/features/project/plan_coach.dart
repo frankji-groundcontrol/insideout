@@ -32,6 +32,12 @@ class PlanCoach extends StatefulWidget {
     super.key,
     required this.controller,
     this.ask,
+    this.startOpen = false,
+    this.mine,
+    this.project,
+    this.onSwitch,
+    this.onStarted,
+    this.onChanged,
     this.openWorker = CoachSide.platformWorker,
   });
 
@@ -39,6 +45,19 @@ class PlanCoach extends StatefulWidget {
 
   /// Opens the window and sends this in a new chat.
   final String? ask;
+  final bool startOpen;
+
+  /// On My Work: the tasks of this project the person is in charge of, the
+  /// project's name when there are several, and the way to another one.
+  final List<String>? mine;
+  final String? project;
+  final VoidCallback? onSwitch;
+
+  /// The window opened its chat.
+  final VoidCallback? onStarted;
+
+  /// The plan was changed from here.
+  final Future<void> Function()? onChanged;
 
   /// Null where no agent can run: then only the lists and the check show.
   final OpenAgentWorker? openWorker;
@@ -52,8 +71,6 @@ class _PlanCoachState extends State<PlanCoach>
   List<ChangeList> lists = const [];
   List<PlanFinding> findings = const [];
 
-  /// The list accepted in this visit, which can still be undone from here.
-  ChangeList? made;
   String? _ask;
   bool _failed = false;
   Timer? _soon;
@@ -120,10 +137,15 @@ class _PlanCoachState extends State<PlanCoach>
   }
 
   Future<void> _reloaded() async {
-    await Future.wait([_c.reload().catchError((_) {}), _look()]);
+    await Future.wait([
+      _c.reload().catchError((_) {}),
+      _look(),
+      ?widget.onChanged?.call(),
+    ]);
   }
 
   Future<void> _begin() async {
+    widget.onStarted?.call();
     setState(() => _failed = false);
     await startCoach();
     if (mounted) setState(() => _failed = conversation == null);
@@ -140,7 +162,6 @@ class _PlanCoachState extends State<PlanCoach>
     if (!mounted) return;
     final decided = await showPlanChanges(context, list: list, nodes: nodes);
     if (decided == null || !mounted) return;
-    setState(() => made = decided.state == 'accepted' ? decided : null);
     await _reloaded();
   }
 
@@ -148,7 +169,6 @@ class _PlanCoachState extends State<PlanCoach>
     final api = context.read<Session>().api;
     final done = await guardWrite(context, () => api.undoChanges(list.id));
     if (!done || !mounted) return;
-    setState(() => made = null);
     await _reloaded();
   }
 
@@ -166,7 +186,7 @@ class _PlanCoachState extends State<PlanCoach>
     final api = context.read<Session>().api;
     return CoachWindow(
       title: 'coach.planTitle',
-      startOpen: widget.ask != null,
+      startOpen: widget.startOpen || widget.ask != null,
       nudge:
           lists.any((l) => l.open) ||
           findings.any((f) => f.kind == 'prd_changed'),
@@ -200,6 +220,7 @@ class _PlanCoachState extends State<PlanCoach>
             onBusy: setCoachBusy,
             plan: PlanSide(
               rootId: _c.rootId,
+              mine: widget.mine,
               ask: _ask,
               onProposed: _look,
               card: _card,
@@ -214,8 +235,10 @@ class _PlanCoachState extends State<PlanCoach>
   }
 
   Widget _card(double maxText, ValueChanged<String>? send) => PlanCard(
-    list: lists.where((l) => l.open).firstOrNull,
-    made: made,
+    project: widget.project,
+    onSwitch: coachBusy ? null : widget.onSwitch,
+    open: [...lists.where((l) => l.open)],
+    made: ChangeList.undoable(lists, DateTime.now()),
     findings: findings,
     maxText: maxText,
     onReview: _review,

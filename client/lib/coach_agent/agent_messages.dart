@@ -11,6 +11,7 @@ Map<String, Object?> agentInit(
   Conversation conversation,
   String locale, {
   String? rootId,
+  List<String>? mine,
 }) => {
   'type': 'init',
   'apiBase': Uri.base.resolve(api.baseUrl).toString(),
@@ -18,6 +19,7 @@ Map<String, Object?> agentInit(
   if (conversation.aboutPlan) ...{
     'projectId': conversation.projectId,
     'rootId': ?rootId,
+    'mine': ?mine,
   } else
     'prdId': conversation.prdId,
   'locale': locale,

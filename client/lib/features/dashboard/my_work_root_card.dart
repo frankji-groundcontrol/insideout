@@ -7,6 +7,7 @@ import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
+import '../deadlines/due.dart';
 import '../project/roadmap_glance_lines.dart';
 
 /// One root of "My work": its title and path, its Now items with their
@@ -35,6 +36,16 @@ class MyWorkRootCard extends StatelessWidget {
               Expanded(
                 child: Text(e.node.title, style: theme.textTheme.titleMedium),
               ),
+              if (root.late > 0) ...[
+                if (e.node.daysLeft case final days? when days < 0)
+                  DueChip(daysLeft: days, date: e.node.deadline!)
+                else
+                  ShadeChip(
+                    label: l10n.t('myWork.lateInside', {'n': root.late}),
+                    tone: ShadeTone.danger,
+                  ),
+                const SizedBox(width: Cobalt.space2),
+              ],
               ShadeChip(
                 label: l10n.t('roadmap.status.${e.node.status}'),
                 tone: ShadeChip.fromStatus(e.node.status),

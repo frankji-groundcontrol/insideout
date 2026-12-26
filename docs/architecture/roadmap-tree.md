@@ -354,7 +354,6 @@ the one the project was built from), `{kind: "task", taskId}` or `{kind: "said",
 - An accepted reason is the reason an agreed date moves. Decisions and undos leave a note in
   the feed that counts the changes and names nothing.
 - Undoing an added task deletes it, which takes Edit on what it hangs from.
-- There is no `remove`, and no status change: finished is a matter of evidence.
 
 The CLI has `roadmap propose`, `changes`, `decide` and `undo`; MCP has `roadmap_propose` and
 `roadmap_changes`, and no tool to decide. A person's own agent may still change tasks directly.

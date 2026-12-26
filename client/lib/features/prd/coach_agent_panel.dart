@@ -113,6 +113,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
         widget.conversation,
         context.read<Appearance>().locale,
         rootId: widget.side.plan?.rootId,
+        mine: widget.side.plan?.mine,
       ),
     );
   }

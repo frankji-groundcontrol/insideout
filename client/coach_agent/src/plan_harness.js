@@ -22,7 +22,7 @@ const REFUSALS = {
  * a list of changes has to pass. The rules hold in code; the coach only reads
  * the reasons.
  */
-export function createPlanHarness({ api, projectId, rootId, conversationId, prove }) {
+export function createPlanHarness({ api, projectId, rootId, mine, conversationId, prove }) {
   let view = createPlanView([]);
   let project, people = [], check = { findings: [] }, lists = [], prd = null;
   const said = [], talk = [];
@@ -163,10 +163,12 @@ export function createPlanHarness({ api, projectId, rootId, conversationId, prov
   function status(now = new Date()) {
     const open = rootId && view.byId.get(rootId);
     const tasks = [...view.byId.values()];
+    const below = (id) => tasks.filter((n) => n.parentId === id).reduce((sum, n) => sum + 1 + below(n.id), 0);
+    const own = mine?.filter((id) => view.byId.has(id)).map((id) => `${view.name(id)} ${view.title(view.byId.get(id))} (sub-tasks: ${below(id)})`);
     return [
       `Today is ${now.toLocaleDateString("en-GB", { weekday: "long" })}, ${localDay(now)}.`,
-      `Project: ${project.title}. This person can ${project.access === "view" ? "only view" : project.access} it.`,
-      open ? `Open on their screen: ${view.name(open.id)} ${view.title(open)} and what is below it. "This" means that task.` : "Open on their screen: the whole plan.",
+      `Project: ${project.title}. This person can ${project.access} it.${project.access === "view" ? ` They can change only: ${tasks.filter((n) => n.canWrite).map((n) => `${view.name(n.id)} ${view.title(n)}`).join(", ") || "nothing"}. Suggest no change to the rest.` : ""}`,
+      open ? `Open on their screen: ${view.name(open.id)} ${view.title(open)} and what is below it. "This" means that task.` : own ? `Open on their screen: their own work. "My tasks" means exactly these and their sub-tasks: ${own.join(", ") || "none"}. A task that waits on one of them is not its sub-task.` : "Open on their screen: the whole plan.",
       `${tasks.length} tasks, ${tasks.filter(view.finished).length} finished.`,
       `The app's check finds in the whole plan:\n${findings()}`,
       `Your earlier suggestions:\n${decisions()}`,

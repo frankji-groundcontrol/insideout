@@ -11,9 +11,45 @@ import '../project/_roadmap_tree_helpers.dart';
 class _Api extends TreeApi {
   bool empty = false;
 
+  /// A second project the caller has work in.
+  bool second = false;
+  final checked = <String>[];
+
+  static const _hiring = {
+    'id': 'z',
+    'projectId': 'p2',
+    'title': 'Hiring',
+    'status': 'pending',
+  };
+
+  @override
+  Future<List<RoadmapNode>> listRoadmap(String projectId) async =>
+      projectId == 'p2'
+      ? [RoadmapNode.fromJson(_hiring)]
+      : await super.listRoadmap(projectId);
+
+  @override
+  Future<List<ChangeList>> changeLists(String projectId) async => const [];
+
+  @override
+  Future<List<PlanFinding>> planCheck(String projectId) async {
+    checked.add(projectId);
+    return const [
+      PlanFinding(kind: 'late', id: 'a1', title: 'Refunds!', daysLeft: -3),
+    ];
+  }
+
   @override
   Future<List<MyRoadmapRoot>> listMyRoadmap() async => [
     if (!empty) MyRoadmapRoot(read: await readRoadmapNode('a')),
+    if (second)
+      MyRoadmapRoot(
+        read: RoadmapNodeRead.fromJson({
+          'node': _hiring,
+          'projectId': 'p2',
+          'projectName': 'People project',
+        }),
+      ),
   ];
 }
 
@@ -22,12 +58,15 @@ Future<(GoRouter, _Api)> _open(
   String at = '/my-work',
   bool empty = false,
   Size size = const Size(1400, 900),
+  bool second = false,
 }) async {
   tester.view
     ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final api = _Api()..empty = empty;
+  final api = _Api()
+    ..empty = empty
+    ..second = second;
   final router = await pumpTreeRouter(
     tester,
     treeSession(api, userId: 'u-dana'),
@@ -112,6 +151,37 @@ void main() {
     await tester.tap(find.text('Waiting on others'));
     await tester.pumpAndSettle();
     expect(find.text('Not waiting on anyone'), findsOneWidget);
+  });
+
+  testWidgets('the coach is about the project; a late task opens here', (
+    tester,
+  ) async {
+    final (router, api) = await _open(tester);
+    expect(api.checked, ['p1']);
+    await tester.tap(find.byTooltip('Open the coach'));
+    await tester.pumpAndSettle();
+    expect(find.text('Another project'), findsNothing);
+    await tester.tap(find.text('Show'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Refunds!'));
+    await tester.pumpAndSettle();
+    expect(_uri(router).toString(), '/my-work?view=tree&task=a1');
+  });
+
+  testWidgets('with several projects the person picks, and can switch', (
+    tester,
+  ) async {
+    final (_, api) = await _open(tester, second: true);
+    expect(api.checked, isEmpty);
+    await tester.tap(find.byTooltip('Open the coach'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Loop project').last);
+    await tester.pumpAndSettle();
+    expect(api.checked, ['p1']);
+    expect(find.text('About Loop project'), findsOneWidget);
+    await tester.tap(find.text('Another project'));
+    await tester.pumpAndSettle();
+    expect(find.text('Which project is it about?'), findsOneWidget);
   });
 
   testWidgets('nobody’s work yet reads as empty', (tester) async {

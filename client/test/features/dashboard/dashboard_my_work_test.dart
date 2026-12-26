@@ -141,6 +141,16 @@ void main() {
     },
   );
 
+  test('late work nobody started counts as pressed', () {
+    final root = {
+      'node': _node('z', 'Hiring', null),
+      'projectId': 'p1',
+      'projectName': 'Loop project',
+    };
+    expect(MyRoadmapRoot.fromJson(root).pressed, isFalse);
+    expect(MyRoadmapRoot.fromJson({...root, 'late': 1}).pressed, isTrue);
+  });
+
   testWidgets('the section opens the My Work page', (tester) async {
     final (router, _) = await _landing(tester);
     await tester.tap(find.text('Open My Work'));

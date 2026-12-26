@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
@@ -138,6 +139,8 @@ class HomeField extends StatelessWidget {
               onTapProjects: firstWs == null ? onCreate : () => onOpen(firstWs),
               onTapAttention: summary.quietProject != null
                   ? () => onOpenProject(summary.quietProject!.id)
+                  : summary.attentionCount > 0
+                  ? () => context.go('/my-work?view=date')
                   : firstWs == null
                   ? onCreate
                   : () => onOpen(firstWs),

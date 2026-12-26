@@ -110,9 +110,11 @@ class ChangeList {
     this.summary = '',
     this.titles = const {},
     this.people = const {},
+    this.decidedAt,
   });
 
   final String id;
+  final DateTime? decidedAt;
 
   /// open, accepted, rejected or undone.
   final String state;
@@ -124,6 +126,20 @@ class ChangeList {
   final Map<String, String> people;
 
   bool get open => state == 'open';
+
+  /// The list a person may still want to take back: the one of [lists] they
+  /// decided last, if they accepted it within the week before [now].
+  static ChangeList? undoable(List<ChangeList> lists, DateTime now) {
+    ChangeList? last;
+    for (final l in lists) {
+      final at = l.decidedAt;
+      if (at != null && !(last?.decidedAt?.isAfter(at) ?? false)) last = l;
+    }
+    return last?.state == 'accepted' &&
+            now.difference(last!.decidedAt!) < const Duration(days: 7)
+        ? last
+        : null;
+  }
 
   int get made => changes.where((c) => c.accepted == true).length;
 
@@ -171,5 +187,6 @@ class ChangeList {
     ],
     titles: (j['titles'] as Map?)?.cast<String, String>() ?? const {},
     people: (j['people'] as Map?)?.cast<String, String>() ?? const {},
+    decidedAt: DateTime.tryParse(j['decidedAt'] as String? ?? ''),
   );
 }

@@ -39,6 +39,7 @@ class MyRoadmapRoot {
     this.now = const [],
     this.waitsOn = const [],
     this.blocking = const [],
+    this.late = 0,
   });
 
   /// The node, its ancestors and its project, as GET /roadmap/{nid} reads.
@@ -48,8 +49,12 @@ class MyRoadmapRoot {
   final List<RoadmapLink> waitsOn;
   final List<RoadmapLink> blocking;
 
-  /// Whether any Now item is overdue or at high risk.
+  /// How much unfinished work of it is past its date, started or not.
+  final int late;
+
+  /// Whether any of it is late, or a Now item at high risk.
   bool get pressed =>
+      late > 0 ||
       now.any((i) => i.pressure == 'overdue' || i.pressure == 'high_risk');
 
   factory MyRoadmapRoot.fromJson(Map<String, dynamic> j) => MyRoadmapRoot(
@@ -61,6 +66,7 @@ class MyRoadmapRoot {
     ],
     waitsOn: roadmapLinks(j['waitsOn']),
     blocking: roadmapLinks(j['blocking']),
+    late: (j['late'] as num?)?.toInt() ?? 0,
   );
 }
 

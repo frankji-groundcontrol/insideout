@@ -37,16 +37,16 @@ const SILENCE = 40_000; // of a reply; the server sends something every 15 secon
 
 /**
  * The coach for one conversation, about a PRD (`prdId`) or a project's plan
- * (`projectId`, with the task open on screen in `rootId`): restores it, runs the
+ * (`projectId`, with the task open on screen in `rootId`, or on My Work the person's own tasks in `mine`): restores it, runs the
  * agent and saves every step. `emit` tells the page what happens; `fetchStream` is the transport.
  */
 export async function createCoach({
-  api, apiBase, getToken, conversationId, prdId, projectId, rootId, locale, emit,
+  api, apiBase, getToken, conversationId, prdId, projectId, rootId, mine, locale, emit,
   retryDelay = 2_000, saveDelays = SAVE_DELAYS, silence = SILENCE,
 }) {
   const stateUrl = `/conversations/${conversationId}/state`;
   const proxyUrl = `${apiBase}/conversations/${conversationId}`;
-  const about = { api, prdId, projectId, rootId, conversationId, prove: (what) => prove(what) };
+  const about = { api, prdId, projectId, rootId, mine, conversationId, prove: (what) => prove(what) };
   const harness = projectId ? createPlanHarness(about) : createHarness(about);
   const [state] = await Promise.all([api("GET", stateUrl), harness.load()]);
   const onRead = (texts) => {
