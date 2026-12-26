@@ -26,6 +26,7 @@ class RoadmapController extends ChangeNotifier {
     project
         .then((p) {
           if (_stop.isCompleted) return;
+          opening = p.project;
           planWriter = p.project.canWritePlan;
           projectEditor = p.project.canEdit;
           notifyListeners();
@@ -36,8 +37,7 @@ class RoadmapController extends ChangeNotifier {
     // A node's window holds no stream: a browser gives one server only six
     // connections, and every open stream keeps one (BUG 2026-11-22).
     if (!live) return;
-    // The live progress reading is project-wide: a subtree keeps its own.
-    if (rootId == null) _progressLoop();
+    _progressLoop();
     _presenceLoop();
   }
 
@@ -60,6 +60,9 @@ class RoadmapController extends ChangeNotifier {
   /// The opened node's read (ancestors and project); null for the whole tree.
   Future<RoadmapNodeRead>? read;
   late final Future<ProjectDetail> project;
+
+  /// The project once it landed: its name titles the whole tree.
+  Project? opening;
 
   /// The caller writes the whole plan (GET /projects/{pid} canWritePlan).
   bool planWriter = false;
@@ -100,6 +103,11 @@ class RoadmapController extends ChangeNotifier {
 
   DateTime _lastCursorSent = DateTime.fromMillisecondsSinceEpoch(0);
   final _retryTimers = <Timer>{};
+
+  /// The reading that follows a change, and whether the stream has spoken:
+  /// its first message is what the page has just read.
+  Timer? _soon;
+  var _heard = false;
 
   /// Completed on dispose: the live streams close their connections with it.
   final _stop = Completer<void>();
@@ -204,6 +212,33 @@ class RoadmapController extends ChangeNotifier {
     await Future.wait([nodes, progress, ?read]);
   }
 
+  static bool _isClosed(Object e) =>
+      e is ApiException && (e.status == 403 || e.status == 404);
+
+  /// Reads everything again behind what is on screen, which stays when the
+  /// server cannot be reached. A page that is closed by now says so.
+  Future<void> refresh() async {
+    if (!_live) return;
+    final was = (nodes, progress, read, _projectNodes);
+    _fetch();
+    final asked = nodes;
+    try {
+      await Future.wait([nodes, progress, ?read]);
+    } on Object catch (e) {
+      if (!identical(nodes, asked)) return; // read again since
+      if (_isClosed(e)) {
+        planWriter = projectEditor = rootWritable = false;
+        liveProgress = null;
+      } else {
+        nodes = was.$1;
+        progress = was.$2;
+        read = was.$3;
+        _projectNodes = was.$4;
+      }
+    }
+    _changed();
+  }
+
   /// Mine over [all]: the caller's branches, or the whole opened tree when
   /// an ancestor above it is theirs.
   List<RoadmapNode> mine(List<RoadmapNode> all, String userId) =>
@@ -231,7 +266,8 @@ class RoadmapController extends ChangeNotifier {
   }
 
   /// Runs [session] again each time it ends, until dispose: wait 500ms,
-  /// doubling to 5s, between runs; 401/403/404 are final.
+  /// doubling to 5s, between runs; 401/403/404 are final. The last two mean the
+  /// page was closed to the reader or is gone: it is read again to show that.
   Future<void> _retrying(Future<void> Function() session) async {
     var backoff = const Duration(milliseconds: 500);
     while (_live) {
@@ -243,7 +279,8 @@ class RoadmapController extends ChangeNotifier {
       try {
         await session();
       } on ApiException catch (e) {
-        if (e.status == 401 || e.status == 403 || e.status == 404) return;
+        if (e.status == 401) return;
+        if (_isClosed(e)) return refresh();
       } catch (_) {}
       if (!_live) return;
       if (!_shown.isCompleted) continue;
@@ -256,9 +293,19 @@ class RoadmapController extends ChangeNotifier {
 
   Future<void> _progressLoop() => _retrying(
     () => _api.progressStream(projectId, (p) {
-      liveProgress = p;
+      if (!_live) return;
+      // The reading is project-wide: an opened tree reads its own.
+      if (rootId == null) liveProgress = p;
       changes.value++;
       _changed();
+      if (_heard) {
+        // Several changes in a row are one reading.
+        _soon ??= Timer(const Duration(milliseconds: 300), () {
+          _soon = null;
+          refresh();
+        });
+      }
+      _heard = true;
     }, stop: _sessionStop),
   );
 
@@ -291,6 +338,7 @@ class RoadmapController extends ChangeNotifier {
     for (final t in _retryTimers) {
       t.cancel();
     }
+    _soon?.cancel();
     changes.dispose();
     super.dispose();
   }

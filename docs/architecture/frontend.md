@@ -58,7 +58,8 @@ client/lib/
                       retries), header, breadcrumb, bands, the canvas (one
                       level of steps ordered by lifted dependencies in
                       roadmap_step_flow.dart, drawn by the layered layout in
-                      roadmap_flow_layout*.dart, step box, flow painter,
+                      roadmap_flow_layout*.dart, more than four steps
+                      without links in rows below it, step box, flow painter,
                       lane routes, pan/zoom view, the add-step slot and
                       drag-to-link), progress view, node menu,
                       dependency picker, edit, delegate and detail);

@@ -93,6 +93,7 @@ class _MyWorkDetailState extends State<MyWorkDetail> {
                   projectEditor: _projectEditor,
                 ),
                 inheritedOwner: inherited,
+                moves: roadmapMoves(all, node),
                 openedRoot: false,
               ),
               BlockIconButton(

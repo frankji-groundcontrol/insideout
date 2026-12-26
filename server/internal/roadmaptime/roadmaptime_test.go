@@ -120,3 +120,41 @@ func TestAssembleWritesDeadlinesInUTC(t *testing.T) {
 		t.Errorf("deadline = %s", got)
 	}
 }
+
+func idsOf(items []ProgressItem) string {
+	out := ""
+	for _, it := range items {
+		out += it.ID
+	}
+	return out
+}
+
+func TestNowIsSortedByDeadline(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	var nodes []Node
+	for id, days := range map[string]int{"a": -5, "b": 1, "c": 10, "d": 40} {
+		nodes = append(nodes, Node{ID: id, Status: "in_progress", Leaf: true, Deadline: ptr(now.AddDate(0, 0, days))})
+	}
+	if got := idsOf(Assemble(nodes, now).Now); got != "abcd" {
+		t.Errorf("Now = %s, want the late one first, then by date", got)
+	}
+}
+
+// An opened node that is late says so, started or not, with or without
+// sub-tasks; work that is far off or finished stays out.
+func TestGlanceShowsWhatIsLateOrDueSoon(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	in := func(days int) *time.Time { return ptr(now.AddDate(0, 0, days)) }
+	got := Glance([]Node{
+		{ID: "e", Status: "in_progress", Leaf: true, Deadline: in(30)},
+		{ID: "c", Status: "pending", Leaf: true, Deadline: in(3)},
+		{ID: "a", Status: "pending", Leaf: true, Deadline: in(-2)},
+		{ID: "b", Status: "in_progress", Deadline: in(-1)},
+		{ID: "x", Status: "pending", Leaf: true, Deadline: in(30)},
+		{ID: "y", Status: "done", Leaf: true, Deadline: in(-3)},
+		{ID: "z", Status: "in_progress", Leaf: true},
+	}, now)
+	if idsOf(got) != "abce" || got[0].Pressure != Overdue {
+		t.Errorf("glance = %s, want abce", idsOf(got))
+	}
+}

@@ -19,12 +19,13 @@ class RoadmapHeader extends StatelessWidget {
     required this.onAdd,
     this.breadcrumb,
     this.title,
+    this.about,
     this.top = 64,
     this.windowed = false,
   });
 
   /// In a node's window: the title bar already names the node, so the big
-  /// title and the lead line go, and the toggles share one row with the
+  /// title goes, and the toggles share one row with the
   /// button.
   final bool windowed;
 
@@ -41,24 +42,37 @@ class RoadmapHeader extends StatelessWidget {
   /// The path back to the whole tree, when a node is open as its own tree.
   final Widget? breadcrumb;
 
-  /// The opened node's title, which names the page in place of "ROADMAP".
+  /// The project's name or the opened node's title; "ROADMAP" until known.
   final String? title;
+
+  /// The project's own description, on the whole tree.
+  final String? about;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
+    final name = l10n.t('roadmap.title').toUpperCase();
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ?breadcrumb,
+        if (breadcrumb == null && title != null)
+          Text(name, style: theme.textTheme.labelSmall),
         Text(
-          title ?? l10n.t('roadmap.title').toUpperCase(),
+          title ?? name,
           key: const Key('roadmap-title'),
           style: theme.textTheme.displaySmall,
         ),
-        const SizedBox(height: 8),
-        Text(l10n.t('roadmap.lead'), style: theme.textTheme.bodyLarge),
+        if (about?.trim() case final about? when about.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            about,
+            style: theme.textTheme.bodyLarge,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ],
     );
     final add = onAdd == null

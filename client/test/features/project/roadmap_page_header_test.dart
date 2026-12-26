@@ -69,7 +69,8 @@ void main() {
     expect(tester.getRect(_title).top, lessThan(before - 100));
   });
 
-  testWidgets('an opened branch is titled with its node', (tester) async {
+  testWidgets('an opened branch is titled with its node, the whole tree with '
+      'its project', (tester) async {
     final router = await pumpTreeRouter(tester, treeSession(TreeApi()));
     router.go('/projects/p1/roadmap/a');
     await tester.pumpAndSettle();
@@ -79,7 +80,8 @@ void main() {
 
     router.go('/projects/p1/roadmap');
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(_title).data, 'ROADMAP');
+    expect(tester.widget<Text>(_title).data, 'Loop project');
+    expect(find.text('ROADMAP'), findsOneWidget);
   });
 
   testWidgets('presence shows one chip per user', (tester) async {

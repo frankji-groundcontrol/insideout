@@ -11,7 +11,8 @@ import (
 
 // One node opened as its person in charge sees it (2026-11-22 view-as plan):
 // the node, who is in charge, and the first glance a `mine` root carries,
-// computed for the node's subtree.
+// computed for the node's subtree. Now also holds what is late or due within a
+// week and not started (roadmaptime.Glance).
 type roadmapGlanceView struct {
 	Node     roadmapNodeView            `json:"node"`
 	InCharge *inChargeView              `json:"inCharge"`
@@ -54,7 +55,7 @@ func (s *Server) handleRoadmapGlance(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.now()
 	out := roadmapGlanceView{
-		Node: roadmapNodeResponse(g.Node, now), Now: roadmaptime.Assemble(g.Subtree, now.In(roadmaptime.Zone(g.Node.Zone))).Now,
+		Node: roadmapNodeResponse(g.Node, now), Now: roadmaptime.Glance(g.Subtree, now.In(roadmaptime.Zone(g.Node.Zone))),
 		WaitsOn: linkViews(g.WaitsOn), Blocking: linkViews(g.Blocking),
 	}
 	if c := g.InCharge; c != nil {

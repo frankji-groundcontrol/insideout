@@ -5,6 +5,7 @@ import '../../api/models.dart';
 import '../../chrome/product_dock.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
+import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
@@ -25,7 +26,13 @@ class RoadmapProgressView extends StatelessWidget {
     required this.progress,
     required this.emptyLabel,
     this.docked = true,
+    this.more = 0,
+    this.onMore,
   });
+
+  /// How many tasks no list here shows, and the way to all of them.
+  final int more;
+  final VoidCallback? onMore;
 
   final RoadmapProgress progress;
   final String emptyLabel;
@@ -106,6 +113,20 @@ class RoadmapProgressView extends StatelessWidget {
             label: l10n.t('roadmap.bandNext'),
             items: progress.next,
           ),
+          if (more > 0) ...[
+            const SizedBox(height: Cobalt.space2),
+            RoadmapBandScaffold.capped(
+              Align(
+                alignment: Alignment.centerLeft,
+                child: BlockButton(
+                  label: l10n.t('roadmap.moreInBands', {'n': more}),
+                  variant: BlockButtonVariant.secondary,
+                  size: BlockButtonSize.sm,
+                  onPressed: onMore,
+                ),
+              ),
+            ),
+          ],
           if (progress.doneItems.isNotEmpty) ...[
             const SizedBox(height: 16),
             _ProgressBand(

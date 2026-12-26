@@ -8,8 +8,8 @@ import 'roadmap_band_scaffold.dart';
 import 'roadmap_node_card.dart';
 import 'roadmap_tree.dart';
 
-/// Lock B — Now / Next / Later bands that still hold item cards, and Done
-/// for finished work.
+/// Lock B — Now / Next / Later bands that still hold item cards, Needs
+/// deadline for work under way without a date, and Done for finished work.
 class RoadmapBands extends StatelessWidget {
   const RoadmapBands({
     super.key,
@@ -47,10 +47,10 @@ class RoadmapBands extends StatelessWidget {
       ..sort((a, b) => a.position.compareTo(b.position));
   }
 
+  /// The nodes of [items], in the server's order: the nearest date first.
   List<RoadmapNode> _matching(List<ProgressItem> items) {
-    final ids = items.map((i) => i.id).toSet();
-    return nodes.where((n) => ids.contains(n.id)).toList()
-      ..sort((a, b) => a.position.compareTo(b.position));
+    final byId = {for (final n in nodes) n.id: n};
+    return [for (final i in items) ?byId[i.id]];
   }
 
   static String bucket(RoadmapNode n) {
@@ -96,14 +96,19 @@ class RoadmapBands extends StatelessWidget {
     final now = progress == null
         ? _band(bucket, 'now')
         : _matching(progress!.now);
+    final undated = _matching(progress?.needsDeadline ?? const []);
     final next = progress == null
         ? _band(bucket, 'next')
         : _matching(progress!.next);
-    final placed = {...now, ...next}.map((n) => n.id).toSet();
+    final placed = {...now, ...undated, ...next}.map((n) => n.id).toSet();
     final rest = nodes.where((n) => !placed.contains(n.id)).toList()
       ..sort((a, b) => a.position.compareTo(b.position));
     final done = rest.where(_finished).toList();
-    final later = rest.where((n) => !_finished(n)).toList();
+    // The reading lists leaves only; a branch under way is no later work.
+    now.addAll(rest.where((n) => n.status == 'in_progress'));
+    final later = rest
+        .where((n) => !_finished(n) && n.status != 'in_progress')
+        .toList();
     Widget band(
       String key,
       List<(String?, List<RoadmapNode>)> groups, {
@@ -127,6 +132,10 @@ class RoadmapBands extends StatelessWidget {
       ),
       children: [
         band('roadmap.bandNow', [(null, now)], now: true),
+        if (undated.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          band('roadmap.needsDeadline', [(null, undated)]),
+        ],
         const SizedBox(height: 16),
         band('roadmap.bandNext', [(null, next)]),
         const SizedBox(height: 16),
@@ -174,6 +183,7 @@ class _BandRow extends StatelessWidget {
         descendants: roadmapDescendantCount(allNodes, n),
         planWriter: planWriter,
         parentWritable: roadmapParentWritable(allNodes, n),
+        moves: roadmapMoves(allNodes, n),
       );
 
   @override

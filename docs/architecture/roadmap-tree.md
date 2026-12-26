@@ -137,7 +137,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `GET /api/v1/roadmap/{nid}` | One node: `{node, ancestors: [{id, title, ownerId}] root first, projectId, projectName}` (`ownerId` is a user id or null, so a client sees that the caller owns the opened tree through an ancestor; `mine` ancestors carry it too); 404 when not visible | `server/internal/api/roadmap_read.go` |
 | `POST /api/v1/projects/{pid}/roadmap` | Create a node | `server/internal/api/roadmap.go` |
 | `PATCH /api/v1/roadmap/{nid}` | Edit fields, status and owner | `server/internal/api/roadmap.go` |
-| `POST /api/v1/roadmap/{nid}/move` | Re-parent or reorder | `server/internal/api/roadmap_move.go` |
+| `POST /api/v1/roadmap/{nid}/move` | Re-parent or reorder; a `position` past the last sibling is the place right after it | `server/internal/api/roadmap_move.go` |
 | `DELETE /api/v1/roadmap/{nid}` | Delete with subtree; 409 `roadmap_delete_has_history` with the counts unless `?force=true` (the CLI: `roadmap delete --force`) | `server/internal/api/roadmap.go`, `server/internal/store/roadmap_delete.go` |
 | `POST /api/v1/roadmap/{nid}/delegate`, `/handback` | Hand a node to a member (400 for a non-member), hand it back | `server/internal/api/roadmap_delegation.go` |
 | `GET /api/v1/roadmap/{nid}/assignments` | The node's owner history, newest first | `server/internal/api/roadmap_delegation.go` |
@@ -205,7 +205,9 @@ The store (`server/internal/store/roadmap_dependencies.go`) adds and removes a
 link behind the per-project advisory lock and pings the progress streams. It
 refuses a link between a node and its own ancestor or descendant (the tree
 already says that, `ErrDependencyInTree`) and one that closes a cycle of
-waiting (`ErrDependencyCycle`); re-adding an existing link is no change. The
+waiting (`ErrDependencyCycle`), also through sub-tasks: a node is finished only
+once those below it are, so waiting on the parent of a node that waits on you is
+a cycle (`20270105130000_dependency_through_subtasks.sql`); re-adding an existing link is no change. The
 writer of the waiting node decides; any node of the project the caller can see
 may be waited on.
 
@@ -389,8 +391,10 @@ Each person sees what they are in charge of at the first glance (owner,
   answers any visible node with `inCharge {userId, name, via, projectOwner}`:
   the node's owner, else the nearest owned ancestor's owner with `via`
   `{id, title}` naming that ancestor, else the project owner with
-  `projectOwner: true`, `null` only when none exists; `now`, `waitsOn` and
-  `blocking` mean what they mean on a `mine` root, for the node's subtree.
+  `projectOwner: true`, `null` only when none exists; `waitsOn` and
+  `blocking` mean what they mean on a `mine` root, for the node's subtree. Its
+  `now` also holds every other unfinished node there, itself included, that is
+  late or due within a week (`roadmaptime.Glance`).
   On Spark, Profile builder answers Priya via Onboarding & profiles and Spark
   MVP answers Maya as project owner. The Go client's `RoadmapGlance`, the CLI
   `roadmap glance <node>` and MCP `roadmap_glance` read it
@@ -398,6 +402,7 @@ Each person sees what they are in charge of at the first glance (owner,
 - **Narrow first.** Lists across workspaces (`mine`, `/deadlines`) take only nodes of
   `insideout._my_project_ids()`. The read policy cannot use an index: alone, it would weigh
   every task in the database.
+- **Now order.** Now is sorted by deadline, so late work leads.
 - **Next order.** Every Progress item carries `waitsOn`, the unfinished nodes
   it waits on as `{id, title}`, omitted when none. Next puts the ready items
   (nothing unfinished to wait on) before the waiting ones, each group by

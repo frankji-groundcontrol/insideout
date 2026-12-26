@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../api/models.dart';
 
 /// How many nodes sit beneath [node] in [all] — what the server's cascade
@@ -57,4 +59,37 @@ bool roadmapParentWritable(
     if (a.ownerId != null) return (name: names[a.ownerId] ?? '', via: a.title);
   }
   return null;
+}
+
+/// The place [node] takes when it moves up or down among its siblings: the
+/// place of the one it passes. Null where it is the first or the last.
+({int? up, int? down}) roadmapMoves(List<RoadmapNode> all, RoadmapNode node) {
+  final siblings =
+      all
+          .where(
+            (n) => n.projectId == node.projectId && n.parentId == node.parentId,
+          )
+          .toList()
+        ..sort((a, b) => a.position.compareTo(b.position));
+  final at = siblings.indexWhere((n) => n.id == node.id);
+  if (at < 0) return (up: null, down: null);
+  return (
+    up: at == 0 ? null : siblings[at - 1].position,
+    down: at == siblings.length - 1
+        ? null
+        : math.max(siblings[at + 1].position, node.position + 1),
+  );
+}
+
+/// [nodes] with the open work first, the nearest date leading, and finished
+/// work last.
+List<RoadmapNode> roadmapOpenFirst(List<RoadmapNode> nodes) {
+  bool finished(RoadmapNode n) => n.status == 'done' || n.status == 'validated';
+  // Dates are RFC 3339 in UTC, so they sort as text; no date comes after.
+  String due(RoadmapNode n) => (n.deadline ?? '').isEmpty ? '~' : n.deadline!;
+  return [...nodes]..sort((a, b) {
+    if (finished(a) != finished(b)) return finished(a) ? 1 : -1;
+    final byDue = due(a).compareTo(due(b));
+    return byDue != 0 ? byDue : a.position.compareTo(b.position);
+  });
 }

@@ -26,6 +26,8 @@ extension _RoadmapViews on _RoadmapPageState {
           builder: (context, nodes) => RoadmapProgressView(
             docked: !widget.embedded,
             progress: progress,
+            more: _unlisted(nodes.data ?? const [], progress),
+            onMore: () => _pick(_RoadmapView.bands),
             // Blank until the goals are known, so the wrong
             // sentence never flashes.
             emptyLabel: nodes.hasData
@@ -39,6 +41,21 @@ extension _RoadmapViews on _RoadmapPageState {
         );
       },
     );
+  }
+
+  /// How many of [all], the opened node aside, no list of [progress] shows.
+  int _unlisted(List<RoadmapNode> all, RoadmapProgress progress) {
+    final listed = {
+      widget.rootId,
+      for (final items in [
+        progress.now,
+        progress.needsDeadline,
+        progress.next,
+        progress.doneItems,
+      ])
+        for (final i in items) i.id,
+    };
+    return all.where((n) => !listed.contains(n.id)).length;
   }
 
   Widget _treeBody(Appearance l10n) {
@@ -109,7 +126,9 @@ extension _RoadmapViews on _RoadmapPageState {
             : l10n.t('roadmap.theirsEmpty', {'name': them.firstName}),
       );
     }
-    final steps = mine ? roadmapRoots(shown) : roadmapSteps(all);
+    final steps = mine
+        ? roadmapOpenFirst(roadmapRoots(shown))
+        : roadmapSteps(all);
     final layer = mine ? null : _layerParent(steps, all);
     return RoadmapCanvas(
       projectId: widget.projectId,
@@ -135,6 +154,7 @@ extension _RoadmapViews on _RoadmapPageState {
           projectEditor: _c.projectEditor,
         ),
         inheritedOwner: _inherited(n, all),
+        moves: roadmapMoves(all, n),
         openedRoot: n.id == widget.rootId,
         onAddAfter: addAfter,
         onAddParallel: addParallel,
@@ -228,6 +248,7 @@ extension _RoadmapViews on _RoadmapPageState {
       projectEditor: _c.projectEditor,
     ),
     inheritedOwner: _inherited(node, all),
+    moves: roadmapMoves(all, node),
     openedRoot: node.id == widget.rootId,
   );
 }

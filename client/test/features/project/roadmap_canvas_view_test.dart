@@ -20,6 +20,13 @@ Offset _shift(WidgetTester tester) {
 Rect _view(WidgetTester tester) =>
     tester.getRect(find.byType(InteractiveViewer));
 
+const _long = 'Security review by an outside firm of every payment step';
+
+Future<Rect> _titled(WidgetTester tester) async {
+  await pumpCanvas(tester, [canvasNode(_long, null)]);
+  return stepCard(tester, _long);
+}
+
 void main() {
   testWidgets('a flow that fits at 0.75x or more opens fitted and centred', (
     tester,
@@ -49,7 +56,7 @@ void main() {
     expect(moved.dy, greaterThan(30));
   });
 
-  testWidgets('the zoom block zooms within 0.3x and 2x, and Fit fits', (
+  testWidgets('the zoom block zooms within 0.1x and 2x, and Fit fits', (
     tester,
   ) async {
     await pumpCanvas(tester, canvasChain(6), size: const Size(800, 600));
@@ -63,11 +70,11 @@ void main() {
     }
     await tester.pump();
     expect(_scale(tester), closeTo(2.0, 0.001));
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 16; i++) {
       await tester.tap(zoomOut);
     }
     await tester.pump();
-    expect(_scale(tester), closeTo(0.3, 0.001));
+    expect(_scale(tester), closeTo(0.1, 0.001));
 
     await tester.tap(find.byKey(const Key('roadmap-zoom-fit')));
     await tester.pump();
@@ -132,5 +139,33 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('roadmap-window-title-b'))).data,
       'Search',
     );
+  });
+
+  testWidgets('many steps without links run in rows that Fit shows whole', (
+    tester,
+  ) async {
+    await pumpCanvas(tester, [
+      canvasNode('R', null),
+      canvasNode('A', 'R', position: 0),
+      canvasNode('B', 'R', position: 1, dependsOn: ['A']),
+      for (var i = 0; i < 87; i++) canvasNode('S$i', 'R', position: i + 2),
+    ], size: const Size(1440, 800));
+    expect(stepCard(tester, 'S1').top, stepCard(tester, 'S0').top);
+    expect(stepCard(tester, 'S0').top, greaterThan(stepCard(tester, 'A').top));
+
+    await tester.tap(find.byKey(const Key('roadmap-zoom-fit')));
+    await tester.pump();
+    final view = _view(tester);
+    for (final id in ['A', 'S0', 'S10', 'S86']) {
+      final card = stepCard(tester, id);
+      expect(view.contains(card.topLeft), isTrue, reason: id);
+      expect(view.contains(card.bottomRight), isTrue, reason: id);
+    }
+    expect(_scale(tester), greaterThan(0.35), reason: 'titles still read');
+  });
+
+  testWidgets('a full title line ends before the link handle', (tester) async {
+    final box = await _titled(tester);
+    expect(box.right - tester.getRect(find.text(_long)).right, greaterThan(12));
   });
 }

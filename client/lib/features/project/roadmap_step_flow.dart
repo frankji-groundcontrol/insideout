@@ -52,7 +52,9 @@ class RoadmapStepFlow {
       for (final (from, to) in counts.keys)
         if (groupOf[from] != groupOf[to]) (groupOf[from]!, groupOf[to]!),
     ]);
-    int pos(String id) => byId[id]!.position;
+    // A step's place in [steps]: by position, or as Mine sorts them.
+    final place = {for (final (i, s) in steps.indexed) s.id: i};
+    int pos(String id) => place[id]!;
     final order = List.generate(groups.length, (g) => g)
       ..sort((a, b) {
         final byColumn = column[a].compareTo(column[b]);
@@ -67,7 +69,7 @@ class RoadmapStepFlow {
       if (columns.length <= column[g]) columns.add([]);
       columns.last.addAll(
         [for (final id in groups[g]) byId[id]!]
-          ..sort((a, b) => a.position.compareTo(b.position)),
+          ..sort((a, b) => pos(a.id).compareTo(pos(b.id))),
       );
     }
     return RoadmapStepFlow._(
