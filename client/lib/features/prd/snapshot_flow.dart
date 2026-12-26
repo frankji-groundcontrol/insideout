@@ -7,9 +7,9 @@ import '../../theme/block_form.dart';
 
 /// One snapshot flow for every caller (CQ-03): prd_page and revisions_page
 /// carried byte-diverged copies of this modal + write + tail. [onCreated]
-/// runs after a successful snapshot while the context is still mounted
-/// (revisions reload its table; prd_page has no tail). A refused snapshot
-/// leaves the form open with the note and the reason.
+/// runs after a successful snapshot while the context is still mounted:
+/// each page shows the new version. A refused snapshot leaves the form open
+/// with the note and the reason.
 Future<void> showSnapshotRevision(
   BuildContext context, {
   required String prdId,
@@ -17,7 +17,7 @@ Future<void> showSnapshotRevision(
 }) async {
   final t = context.read<Appearance>().t;
   final api = context.read<Session>().api;
-  final done = await showBlockForm(
+  final saved = await showBlockForm(
     context: context,
     title: t('prd.snapshotRevision'),
     confirmLabel: t('common.save'),
@@ -27,5 +27,9 @@ Future<void> showSnapshotRevision(
       return api.createRevision(prdId, note: note.isEmpty ? null : note);
     },
   );
-  if (done != null && context.mounted) onCreated?.call();
+  if (saved == null || !context.mounted) return;
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(t('prd.snapshotSaved'))));
+  onCreated?.call();
 }

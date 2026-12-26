@@ -81,7 +81,10 @@ void main() {
     expect(expandRoadmapNode('n1').body, isEmpty);
     expect(expandRoadmapNode('n1', 'en-US').body, {'locale': 'en-US'});
     // A model may need minutes; the usual limit cut it off after 15 seconds.
-    for (final call in [expandRoadmapNode('n1'), postPrdBuild('prd1')]) {
+    for (final call in [
+      expandRoadmapNode('n1'),
+      postPrdBuild('prd1', 'en-US'),
+    ]) {
       expect(call.timeout, const Duration(minutes: 5));
     }
     expect(getIdea('i1').timeout, isNull);
@@ -131,9 +134,9 @@ void main() {
     expect(status.method, 'POST');
     expect(status.path, '/prds/prd1/status');
     expect(status.body, {'status': 'approved'});
-    final draft = postPrdBuild('prd1');
+    final draft = postPrdBuild('prd1', 'en-US');
     expect(draft.method, 'POST');
-    expect(draft.path, '/prds/prd1/build');
+    expect(draft.path, '/prds/prd1/build?locale=en-US');
     expect(draft.body, isNull);
   });
 

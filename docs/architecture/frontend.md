@@ -88,7 +88,10 @@ client/lib/
                       that write go through widgets/write_dialog.dart or
                       showBlockForm's onSubmit: they stay open with
                       what was typed until the write succeeds);
-                      prd (desk, coach, versions: the working version's
+                      prd (desk; prd_writes.dart holds everything it writes and
+                      prd_save_bar.dart says whether that is saved;
+                      prd_status_moves.dart mirrors the server's status moves,
+                      each a button; coach, versions: the working version's
                       card over the stack of commits + commit details,
                       revisions, export)
   coach_agent/        the line to the coach agent's Web Worker (its source is

@@ -237,11 +237,11 @@ ApiCall postPrdConversation(String id, String locale) =>
 ApiCall postConversationStage(String id, String stage) =>
     ApiCall('POST', '/conversations/$id/stage', {'stage': stage});
 
-/// Drafts a branched roadmap from the PRD. Nothing is written: the response
-/// is `{tree}` (plus `projectId` only when the PRD is already linked), to be
-/// sent on through [postPrdBuildConfirm]. An unapproved PRD answers 409
-/// `prd_not_approved`.
-ApiCall postPrdBuild(String id) => ApiCall.slow('POST', '/prds/$id/build');
+/// Drafts a roadmap from the PRD in [locale] and writes nothing: `{tree}` (plus
+/// `projectId` when the PRD is already linked) goes on through
+/// [postPrdBuildConfirm]. An unapproved PRD answers 409 `prd_not_approved`.
+ApiCall postPrdBuild(String id, String locale) =>
+    ApiCall.slow('POST', '/prds/$id/build?locale=$locale');
 
 /// Writes a drafted [tree] (`/build` only drafts). When the project already
 /// has roadmap nodes the server answers 409 `replace_conflict` with

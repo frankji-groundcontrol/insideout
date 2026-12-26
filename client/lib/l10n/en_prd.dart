@@ -157,6 +157,26 @@ const enPrd = <String, String>{
   'prd.workingVersion': 'Working version',
   'prd.requestReview': 'Request review',
   'prd.next.requestReview': 'Next: Request review',
+  'prd.approve': 'Approve',
+  'prd.reject': 'Reject',
+  'prd.backToDraft': 'Back to draft',
+  'prd.reviewEmpty': 'These sections are still empty:',
+  'prd.reviewAgain':
+      'This PRD goes back to review. It is not approved again until a workspace admin approves it.',
+  'prd.inReviewNote': 'In review: a workspace admin approves or rejects it.',
+  'prd.buildLater': 'You can draft the roadmap once this PRD is approved.',
+  'prd.drafting': 'Drafting…',
+  'prd.buildFailed': 'No roadmap was drafted — {error}',
+  'prd.unsaved': 'Unsaved changes',
+  'prd.saving': 'Saving…',
+  'prd.saved': 'Saved',
+  'prd.snapshotSaved': 'Version saved',
+  'prd.titleName': 'Title',
+  'prd.held.changed':
+      'Not saved: “{section}” was changed meanwhile. Choose which text to keep.',
+  'prd.held.noTitle': 'Not saved: give this PRD a title.',
+  'prd.held.tooLong':
+      'Not saved: “{section}” is too long, {n} of {max} characters.',
   'versions.stackEyebrow': 'Version {n} of {total}',
   'versions.details': 'Details',
   'coach.newChat': 'New chat',
@@ -196,7 +216,7 @@ const enPrd = <String, String>{
   'coach.notAllowed':
       'Only people who can edit this PRD can work on it with the coach.',
   'prd.conflict.notice':
-      'This section changed while you were editing. Saving keeps your text.',
+      'This text changed while you were editing. Yours is not saved until you choose.',
   'prd.conflict.use': 'Use the other version',
   'prd.conflict.keep': 'Keep mine',
   'error.conversationBusy':
@@ -205,6 +225,8 @@ const enPrd = <String, String>{
       'This chat is finished. Start a new one with the + button.',
   'error.conversationFull':
       'This chat is full. Start a new one with the + button.',
+  'error.sectionTooLong':
+      'That section is too long: 10,000 characters is the most.',
   'error.sectionChanged': 'You changed this section since. Nothing was undone.',
   'error.contentRefusal':
       'The coach could not answer that. Try saying it another way.',

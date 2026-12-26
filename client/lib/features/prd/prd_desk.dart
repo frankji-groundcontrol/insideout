@@ -5,15 +5,16 @@ import '../../api/models.dart';
 import '../../chrome/product_dock.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
-import '../../theme/block_button.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import '../access/page_access_person.dart';
 import 'prd_desk_actions.dart';
+import 'prd_editors.dart';
 import 'prd_section_conflict.dart';
 import 'prd_section_field.dart';
 import 'prd_section_tasks.dart';
+import 'prd_status_moves.dart';
 
 /// Lock D — left half of the split desk: large type, section cards, not type-rows.
 class PrdDeskColumn extends StatelessWidget {
@@ -23,12 +24,14 @@ class PrdDeskColumn extends StatelessWidget {
     required this.prd,
     required this.titleCtrl,
     required this.sectionCtrls,
-    required this.onSave,
     required this.onSaveTitle,
-    required this.onRequestReview,
     required this.onSnapshot,
     required this.onBuild,
     required this.onStatus,
+    this.places = const {},
+    this.moving,
+    this.mayBuild = true,
+    this.drafting = false,
     this.canDecide = true,
     this.canEdit = true,
     this.isAuthor = true,
@@ -44,15 +47,22 @@ class PrdDeskColumn extends StatelessWidget {
   final Prd? prd;
   final TextEditingController titleCtrl;
   final Map<String, TextEditingController> sectionCtrls;
-  final VoidCallback onSave;
   final VoidCallback onSaveTitle;
-  final VoidCallback onRequestReview;
   final VoidCallback onSnapshot;
   final VoidCallback onBuild;
   final ValueChanged<String> onStatus;
 
-  /// False when the viewer is known not to be a workspace admin: the status
-  /// menu then withholds Approved and Rejected, which the server would refuse.
+  /// The status on its way to the server.
+  final String? moving;
+
+  /// Marks the title and each section, so the page can scroll to one.
+  final Map<String, GlobalKey> places;
+
+  final bool mayBuild;
+  final bool drafting;
+
+  /// False when the viewer is known not to be a workspace admin: the page then
+  /// withholds Approve and Reject, which the server would refuse.
   final bool canDecide;
 
   /// False for someone who may only read the PRD.
@@ -70,7 +80,7 @@ class PrdDeskColumn extends StatelessWidget {
   /// The section to scroll to when the page opens.
   final String? openAt;
 
-  /// The other version of each section changed while it was being edited here.
+  /// The other version of the title and of each section changed while it was being edited here.
   final Map<String, String> conflicts;
   final ValueChanged<String>? onUseOther;
   final ValueChanged<String>? onKeepMine;
@@ -79,28 +89,6 @@ class PrdDeskColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
-    final palette = Cobalt.of(context);
-    final status = prd?.status ?? 'draft';
-    // On a phone the heading drops to headlineLarge (a 52px "REQUIREMENTS"
-    // broke mid-word) and the review button goes under the title field
-    // instead of squeezing it to a sliver.
-    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
-    final titleField = FlatEditor(
-      controller: titleCtrl,
-      style: theme.textTheme.headlineLarge!,
-      maxLines: 1,
-      readOnly: !canEdit,
-      onSubmitted: (_) => onSaveTitle(),
-    );
-    final review = !isAuthor
-        ? null
-        : BlockButton(
-            label: status == 'draft'
-                ? l10n.t('prd.next.requestReview')
-                : l10n.t('prd.requestReview'),
-            icon: Icons.arrow_forward,
-            onPressed: status == 'draft' ? onRequestReview : null,
-          );
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
@@ -115,84 +103,28 @@ class PrdDeskColumn extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                l10n.t('prd.pageTitle').toUpperCase(),
-                style: narrow
-                    ? theme.textTheme.headlineLarge
-                    : theme.textTheme.displaySmall,
-              ),
+              ..._heading(context),
               const SizedBox(height: Cobalt.space6),
-              if (narrow)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    titleField,
-                    const SizedBox(height: Cobalt.space2),
-                    ?review,
-                  ],
-                )
-              else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: titleField),
-                    const SizedBox(width: Cobalt.space3),
-                    ?review,
-                  ],
-                ),
-              const SizedBox(height: Cobalt.space6),
-              Text(
-                l10n.t('prd.workingVersion'),
-                style: theme.textTheme.titleMedium,
-              ),
-              Container(
-                width: Cobalt.space10,
-                height: Cobalt.space1,
-                margin: const EdgeInsets.only(
-                  top: Cobalt.space2,
-                  bottom: Cobalt.space3,
-                ),
-                color: palette.brand,
-              ),
-              Row(
-                children: [
-                  ShadeChip(
-                    label: l10n.t('prd.status.$status'),
-                    tone: _statusTone(status),
-                  ),
-                  const SizedBox(width: Cobalt.space3),
-                  if (prd?.restricted == true) ...[
-                    const RestrictedMark(),
-                    const SizedBox(width: Cobalt.space2),
-                  ],
-                  Expanded(
-                    child: Text(
-                      'v${prd?.currentRevision ?? 0} · ${timeAgo(prd?.updatedAt ?? '', l10n.t)}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
+              ..._version(context),
               const SizedBox(height: Cobalt.space4),
               DeskActions(
                 prdId: prdId,
                 status: prd?.status,
-                onSave: onSave,
                 onSnapshot: onSnapshot,
                 onBuild: onBuild,
-                onStatus: onStatus,
-                canDecide: canDecide,
-                canEdit: canEdit,
+                mayBuild: mayBuild,
+                drafting: drafting,
                 isAuthor: isAuthor,
                 onAccess: onAccess,
               ),
-              if (!canEdit)
+              for (final note in [
+                if (prd?.status == 'reviewing') 'prd.inReviewNote',
+                if (mayBuild && prd?.status != 'approved') 'prd.buildLater',
+                if (!canEdit) 'access.readOnly',
+              ])
                 Padding(
                   padding: const EdgeInsets.only(top: Cobalt.space3),
-                  child: Text(
-                    l10n.t('access.readOnly'),
-                    style: theme.textTheme.bodySmall,
-                  ),
+                  child: Text(l10n.t(note), style: theme.textTheme.bodySmall),
                 ),
               const SizedBox(height: Cobalt.space6),
               for (final key in prdSectionKeys)
@@ -204,10 +136,120 @@ class PrdDeskColumn extends StatelessWidget {
     );
   }
 
+  /// The page's name, the PRD's title, and where its status can go next.
+  List<Widget> _heading(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    // On a phone the heading drops to headlineLarge (a 52px "REQUIREMENTS"
+    // broke mid-word) and the status buttons go under the title field instead
+    // of squeezing it to a sliver.
+    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
+    final title = Column(
+      key: places[PrdEditors.titleKey],
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // The field's own inset would set the title right of the headings.
+        Transform.translate(
+          offset: const Offset(-FlatEditor.inset, 0),
+          child: FlatEditor(
+            controller: titleCtrl,
+            style: text.headlineLarge!,
+            maxLines: null,
+            readOnly: !canEdit,
+            onSubmitted: (_) => onSaveTitle(),
+          ),
+        ),
+        ?_conflict(PrdEditors.titleKey),
+      ],
+    );
+    final moves = PrdStatusMoves.of(
+      prd?.status,
+      canDecide: canDecide,
+      isAuthor: isAuthor,
+      moving: moving,
+      onStatus: onStatus,
+    );
+    return [
+      Text(
+        context.watch<Appearance>().t('prd.pageTitle').toUpperCase(),
+        style: narrow ? text.headlineLarge : text.displaySmall,
+      ),
+      const SizedBox(height: Cobalt.space6),
+      if (narrow) ...[
+        title,
+        const SizedBox(height: Cobalt.space2),
+        ?moves,
+      ] else
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: title),
+            if (moves != null) ...[
+              const SizedBox(width: Cobalt.space3),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: moves,
+              ),
+            ],
+          ],
+        ),
+    ];
+  }
+
+  List<Widget> _version(BuildContext context) {
+    final l10n = context.watch<Appearance>();
+    final text = Theme.of(context).textTheme;
+    final status = prd?.status ?? 'draft';
+    return [
+      Text(l10n.t('prd.workingVersion'), style: text.titleMedium),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          width: Cobalt.space10,
+          height: Cobalt.space1,
+          margin: const EdgeInsets.only(
+            top: Cobalt.space2,
+            bottom: Cobalt.space3,
+          ),
+          color: Cobalt.of(context).brand,
+        ),
+      ),
+      Row(
+        children: [
+          ShadeChip(
+            label: l10n.t('prd.status.$status'),
+            tone: _statusTone(status),
+          ),
+          const SizedBox(width: Cobalt.space3),
+          if (prd?.restricted == true) ...[
+            const RestrictedMark(),
+            const SizedBox(width: Cobalt.space2),
+          ],
+          Expanded(
+            child: Text(
+              'v${prd?.currentRevision ?? 0} · ${timeAgo(prd?.updatedAt ?? '', l10n.t)}',
+              style: text.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  /// The choice between two versions of [key]; null where there is none.
+  Widget? _conflict(String key) => switch (conflicts[key]) {
+    null => null,
+    final other => PrdSectionConflict(
+      // The place itself, for it stands under text that may be screens long.
+      key: key == PrdEditors.titleKey ? null : places[key],
+      other: other,
+      onUse: () => onUseOther?.call(key),
+      onKeep: () => onKeepMine?.call(key),
+    ),
+  };
+
   Widget _section(BuildContext context, String key) {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
-    final other = conflicts[key];
     return Padding(
       padding: const EdgeInsets.only(bottom: Cobalt.space4),
       child: FieldCard(
@@ -215,6 +257,7 @@ class PrdDeskColumn extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
+              key: conflicts.containsKey(key) ? null : places[key],
               l10n.t('prd.sections.$key'),
               style: theme.textTheme.titleLarge,
             ),
@@ -234,12 +277,7 @@ class PrdDeskColumn extends StatelessWidget {
               markdown: true,
               readOnly: !canEdit,
             ),
-            if (other != null)
-              PrdSectionConflict(
-                other: other,
-                onUse: () => onUseOther?.call(key),
-                onKeep: () => onKeepMine?.call(key),
-              ),
+            ?_conflict(key),
             PrdSectionTasks([
               for (final task in tasks)
                 if (task.section == key) task,

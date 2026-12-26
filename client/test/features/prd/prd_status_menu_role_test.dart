@@ -10,11 +10,10 @@ import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
 import 'package:provider/provider.dart';
 
-// The status menu offered Approved and Rejected to every viewer, but the server
-// answers 403 to anyone but a workspace admin (store/prds.go UpdatePrdStatus),
-// so a plain member's click could only fail. The menu reads the viewer's role
-// from the workspace and, while that is unknown, keeps offering both: the
-// server still decides.
+// Approve and Reject were entries of the More menu (prd12): an admin asked to
+// review had to know that. They are buttons now, for a workspace admin only,
+// since the server answers 403 to anyone else (store/prds.go UpdatePrdStatus).
+// While the role is unknown the page keeps offering both: the server decides.
 class _RoleApi extends ApiClient {
   _RoleApi(this.role)
     : super(
@@ -59,7 +58,7 @@ class _RoleApi extends ApiClient {
   }
 }
 
-Future<void> _openMenu(WidgetTester tester, ApiClient api) async {
+Future<void> _open(WidgetTester tester, ApiClient api) async {
   final session = Session()
     ..ready = true
     ..api = api;
@@ -90,41 +89,31 @@ Future<void> _openMenu(WidgetTester tester, ApiClient api) async {
   );
   // The page loads first; the role lookup lands a moment after it.
   await tester.pumpAndSettle();
-  await tester.tap(find.byTooltip('More'));
-  await tester.pumpAndSettle();
 }
 
-bool _enabled(WidgetTester tester, String label) => tester
-    .widget<PopupMenuItem<String>>(
-      find.widgetWithText(PopupMenuItem<String>, label),
-    )
-    .enabled;
-
 void main() {
-  testWidgets('a plain member is not offered Approved or Rejected', (
+  testWidgets('a plain member is not offered Approve or Reject', (
     tester,
   ) async {
-    await _openMenu(tester, _RoleApi('member'));
+    await _open(tester, _RoleApi('member'));
 
-    expect(_enabled(tester, 'Approved'), isFalse);
-    expect(_enabled(tester, 'Rejected'), isFalse);
+    expect(find.text('Approve'), findsNothing);
+    expect(find.text('Reject'), findsNothing);
   });
 
   testWidgets('a workspace admin can approve or reject a PRD in review', (
     tester,
   ) async {
-    await _openMenu(tester, _RoleApi('admin'));
+    await _open(tester, _RoleApi('admin'));
 
-    expect(_enabled(tester, 'Approved'), isTrue);
-    expect(_enabled(tester, 'Rejected'), isTrue);
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Reject'), findsOneWidget);
   });
 
-  testWidgets('while the role is unknown the menu stays as it was', (
-    tester,
-  ) async {
-    await _openMenu(tester, _RoleApi(null));
+  testWidgets('while the role is unknown both are offered', (tester) async {
+    await _open(tester, _RoleApi(null));
 
-    expect(_enabled(tester, 'Approved'), isTrue);
-    expect(_enabled(tester, 'Rejected'), isTrue);
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Reject'), findsOneWidget);
   });
 }
