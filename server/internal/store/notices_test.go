@@ -189,5 +189,5 @@ func TestAnAnsweredSuggestionTellsWhoeverMadeIt(t *testing.T) {
 	if err := st.EraseUser(ctx, w.owner.ID); err != nil && !errors.Is(err, ErrWorkspaceOwner) {
 		t.Fatal(err)
 	}
-	wantInbox(t, st, w.member, "an erased sender takes their messages along")
+	wantInbox(t, st, w.member, "an erased sender takes their messages along, but for the workspace they left behind", "workspace_given Delegate probe")
 }

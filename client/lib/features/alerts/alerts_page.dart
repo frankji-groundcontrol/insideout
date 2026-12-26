@@ -82,7 +82,9 @@ class _AlertsPageState extends State<AlertsPage> {
       await _write((s) => s.api.readAlert(n.id));
     }
     // The page behind "not now" stays closed.
-    if (mounted && n.kind != 'access_refused') context.go(n.path);
+    if (mounted && n.kind != 'access_refused' && n.path.isNotEmpty) {
+      context.go(n.path);
+    }
   }
 
   @override
@@ -174,12 +176,16 @@ class _AlertsPageState extends State<AlertsPage> {
         _row(
           n,
           [
-            t('alerts.${n.kind}', {'name': n.from, 'date': n.note}),
+            t('alerts.${n.kind}', {
+              'name': n.from.isEmpty ? t('alerts.goneName') : n.from,
+              'date': n.note,
+            }),
             // For a date the note is the day, which the sentence has.
             if (const {
                   'access_asked',
                   'assigned',
                   'returned',
+                  'review_rejected',
                 }.contains(n.kind) &&
                 n.note.isNotEmpty)
               n.note,
@@ -192,7 +198,7 @@ class _AlertsPageState extends State<AlertsPage> {
                     _button(
                       t('alerts.letView'),
                       () => _write(
-                        (s) => s.api.sharePage(n.page, n.pageId, n.fromId, (
+                        (s) => s.api.sharePage(n.page!, n.pageId, n.fromId, (
                           level: 'view',
                           below: true,
                         )),
@@ -284,7 +290,7 @@ class _AlertsPageState extends State<AlertsPage> {
                       children: [
                         Text(
                           n.title.isEmpty
-                              ? t('alerts.closedPage.${n.page.name}')
+                              ? t('alerts.closedPage.${n.page?.name}')
                               : n.title,
                           style: text.titleSmall,
                         ),

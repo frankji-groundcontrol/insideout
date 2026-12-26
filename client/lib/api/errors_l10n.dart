@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 
 import 'errors.dart';
+import 'requests.dart' show idempotencyHeader;
 
 /// USER-11 (review 2): the UI is zh-CN-first, but every FutureBuilder
 /// error branch rendered the raw English server text as page content.
@@ -43,6 +44,7 @@ const _codeKeys = <String, String>{
   'picture_quota': 'error.pictureQuota',
   'picture_gone': 'error.pictureGone',
   'picture_too_many': 'error.pictureTooMany',
+  'request_running': 'error.requestRunning',
   'invalid_transition': 'error.invalidTransition',
   'prd_changed': 'error.prdChanged',
   // A refused dependency link: the reason, since a refresh fixes nothing.
@@ -85,7 +87,7 @@ Object _first(ParallelWaitError<Object?, Object?> error) {
 }
 
 /// A write that got no answer in time. It may have reached the server, so it
-/// has not failed: a second try can do it twice.
+/// has not failed: without an [idempotencyHeader] a second try can do it twice.
 bool _unanswered(Object error) =>
     error is DioException &&
     error.requestOptions.method != 'GET' &&
@@ -136,7 +138,12 @@ String localizedError(Object error, TFn t) {
   if (error is DioException && (error.response?.statusCode ?? 0) >= 500) {
     return t('error.server');
   }
-  if (_unanswered(error)) return t('error.noAnswer');
+  if (_unanswered(error)) {
+    final once = (error as DioException).requestOptions.headers.containsKey(
+      idempotencyHeader,
+    );
+    return t(once ? 'error.noAnswerOnce' : 'error.noAnswer');
+  }
   if (error is DioException || error is TimeoutException) {
     return t('error.network');
   }

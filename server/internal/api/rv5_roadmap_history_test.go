@@ -40,7 +40,7 @@ func TestARebuildOverEvidenceNeedsForce(t *testing.T) {
 			break
 		}
 	}
-	if err := w.st.AddRoadmapEvidence(ctx, w.owner.ID, leaf, "commit", "abc1234 first", ""); err != nil {
+	if err := w.st.AddRoadmapEvidence(ctx, w.owner.ID, leaf, "commit", "abc1234 first", "", nil); err != nil {
 		t.Fatalf("add evidence: %v", err)
 	}
 

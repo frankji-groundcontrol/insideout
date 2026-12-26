@@ -27,7 +27,7 @@ class _DraftApi extends ApiClient {
     id: id,
     workspaceId: 'ws-1',
     title: 'Ship a thing',
-    sections: const {},
+    sections: const {'risks': 'One'}, // empty, it starts with the coach
     status: 'draft',
     currentRevision: 1,
     updatedAt: '2026-10-05T00:00:00Z',

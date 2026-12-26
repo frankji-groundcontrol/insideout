@@ -77,6 +77,8 @@ void main() {
     expect(move.method, 'POST');
     expect(move.path, '/roadmap/n1/move');
     expect(move.body, {'parentId': null, 'position': 2});
+    expect(getRoadmapBranch('n1').method, 'GET');
+    expect(getRoadmapBranch('n1').path, '/roadmap/n1/branch');
     expect(deleteRoadmapNode('n1').method, 'DELETE');
     expect(deleteRoadmapNode('n1').path, '/roadmap/n1');
     expect(deleteRoadmapNode('n1', force: true).path, '/roadmap/n1?force=true');
@@ -112,6 +114,13 @@ void main() {
     expect(getConversation('c1').path, '/conversations/c1');
   });
 
+  test('a restore names the revision in its path', () {
+    final call = postRestoreRevision('prd1', 3);
+    expect(call.method, 'POST');
+    expect(call.path, '/prds/prd1/revisions/3/restore');
+    expect(call.body, isNull);
+  });
+
   test('revision snapshot omits body unless a note is set', () {
     final bare = postPrdRevision('prd1');
     expect(bare.method, 'POST');
@@ -142,6 +151,13 @@ void main() {
       'status': 'approved',
       'updatedAt': 'T',
     });
+    expect(postPrdRejection('prd1', 'No numbers', 'T').body, {
+      'status': 'rejected',
+      'reason': 'No numbers',
+      'updatedAt': 'T',
+    });
+    expect(postPrdMove('prd1', null).body, {'projectId': null});
+    expect(deletePrd('prd1').method, 'DELETE');
     final draft = postPrdBuild('prd1', 'en-US');
     expect(draft.method, 'POST');
     expect(draft.path, '/prds/prd1/build?locale=en-US');

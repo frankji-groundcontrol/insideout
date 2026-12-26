@@ -65,8 +65,9 @@ read `GET /projects/{pid}`, edit `PATCH /projects/{pid}`, the paged updates
 feed `GET /projects/{pid}/updates`, posting and editing an update);
 ideas (list, create, update, convert); PRDs (the workspace list
 `GET /workspaces/{id}/prds`, read, update, view, readiness, export,
-commits list, revisions list and create, and `POST /prds/{id}/status` to `draft` or
-`reviewing` only); roadmap (list, with an optional `?root=` subtree, one-node
+commits list, revisions list, create and restore, move to another project, and
+`POST /prds/{id}/status` to `draft` or `reviewing` only; its text and status
+are closed to an agent while the PRD is approved: 403 `prd_approved`); roadmap (list, with an optional `?root=` subtree, one-node
 read `GET /roadmap/{nid}`, the caller's own tree `GET /workspaces/{id}/roadmap/mine`,
 a node's owner history `GET /roadmap/{nid}/assignments`, add, update, move,
 dependencies, guide, progress, the ordered steps `GET /projects/{pid}/roadmap/steps`,
@@ -84,7 +85,12 @@ non-empty `completionReason`, the human's override for done without evidence, an
 any `ownerId` (owner decision 4, 2026-11-21: owning a node grants write rights
 over its subtree, so an agent files a proposal instead), and `PATCH /projects/{pid}`
 refuses any `ownerId`, null included (rv5-PARB-04: an owner change is a human
-decision). An agent still moves a
+decision). `PATCH /prds/{id}` and
+`POST /prds/{id}/status` refuse an agent token an approved PRD with 403 `prd_approved`:
+a person approved that text, so the agent files a proposal. On any other PRD the write
+names the version the handler read, so an approval in between refuses it. The browser
+coach writes on its person's word through `POST /conversations/{id}/draft`; into an
+approved PRD only with `endApproval`, else 409 `prd_approved`. An agent still moves a
 node to done when it has evidence. A proposal about no node stays a plan-writer
 right (BUG-020); a proposal that names a `nodeId` may be filed by anyone who may
 write that node (owner decision 7), so an agent acting for a delegate proposes
@@ -96,7 +102,7 @@ Human-only (the rest, and part of the status route): delegating a node and handi
 (`POST /roadmap/{nid}/delegate`, `POST /roadmap/{nid}/handback`, owner
 decision 4); proposal decision (`POST /agent/proposals/{uid}/decision`);
 Commit (`POST /prds/{id}/commit`); all six `/admin/*` routes (`signup_mode`,
-`invite_*`, the mail probe); every `DELETE` (ideas, roadmap nodes, projects,
+`invite_*`, the mail probe); every `DELETE` (ideas, PRDs and the count before one, roadmap nodes, projects,
 updates, workspaces, members, coach chats); member roles; `PATCH /me`; the other
 coach conversation routes (among them starting and renaming a chat, undoing
 what the coach wrote, and uploading and reading pictures); evidence entry and validation; the SSE streams and cursor;

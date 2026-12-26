@@ -32,7 +32,8 @@ import (
 // read it. users (pre-auth login and registration, users.go), ai_runs (the
 // stale-run reaper, 20260721160000) and agent_conversations / agent_messages
 // (the idle-conversation purge, 20261020140000) are, and agent_images as far as
-// they were never sent (their purge, 20261225230000): each has a
+// they were never sent (their purge, 20261225230000), and kept_answers (their
+// purge, 20270106130000): each has a
 // `insideout.current_user_id() IS NULL` policy clause on purpose.
 var rlsTables = map[string]bool{
 	"agent_conversations":      true,
@@ -42,6 +43,7 @@ var rlsTables = map[string]bool{
 	"agent_prd_writes":         false,
 	"ai_runs":                  true,
 	"ideas":                    false,
+	"kept_answers":             true,
 	"notices":                  false,
 	"page_grants":              false,
 	"prd_commits":              false,
@@ -138,7 +140,7 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("proposal decision", err)
 	node, err := st.CreateRoadmapNode(ctx, member.ID, proj.ID, nil, "Walk node", "")
 	must("roadmap node", err)
-	must("roadmap evidence", st.AddRoadmapEvidence(ctx, member.ID, node.ID, "commit", "walk evidence", ""))
+	must("roadmap evidence", st.AddRoadmapEvidence(ctx, member.ID, node.ID, "commit", "walk evidence", "", nil))
 	_, err = st.DelegateRoadmapNode(ctx, member.ID, node.ID, member.ID, "walk")
 	must("node assignment", err)
 	theirs, err := st.CreateRoadmapNode(ctx, admin.ID, proj.ID, nil, "Walk node of the admin", "")
@@ -165,7 +167,7 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("prd commit", err)
 	file := "walk file"
 	must("agent file", st.SaveAgentState(ctx, member.ID, conv.ID, 0, coachStep("walk reply"), map[string]*string{"walk.md": &file}))
-	_, err = st.DraftSection(ctx, member.ID, conv.ID, prd.ID, "goals", "walk goal", "", nil)
+	_, err = st.DraftSection(ctx, member.ID, conv.ID, prd.ID, "goals", "walk goal", "", nil, false)
 	must("agent prd write", err)
 	must("prd fact", st.AddPrdFact(ctx, member.ID, prd.ID, conv.ID, PrdFact{Kind: FactSaid, Topic: "who", Text: "walkers", Quote: "walkers"}, nil))
 	must("prd review", st.StartPrdReview(ctx, member.ID, prd.ID, conv.ID, 1))
@@ -175,6 +177,8 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("agent message", err)
 	_, err = st.CreateAIRun(ctx, ws.ID, &conv.ID, member.ID, "walk prompt")
 	must("ai run", err)
+	_, err = st.ClaimKey(ctx, member.ID, "walk", "walk")
+	must("kept answer", err)
 	return member, outsider
 }
 

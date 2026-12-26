@@ -70,7 +70,7 @@ lookups do not recurse under FORCE RLS.
 
 26 tables carry RLS, every one of them `FORCE`d (`workspace_memberships` too,
 since the 2026-08-19 role split): `agent_conversations`, `agent_files`, `agent_images`,
-`agent_messages`, `agent_prd_writes`, `ai_runs`, `ideas`, `notices`, `page_grants`, `prd_commits`, `prd_facts`, `prd_reviews`, `prd_revisions`, `prds`, `project_updates`,
+`agent_messages`, `agent_prd_writes`, `ai_runs`, `ideas`, `kept_answers`, `notices`, `page_grants`, `prd_commits`, `prd_facts`, `prd_reviews`, `prd_revisions`, `prds`, `project_updates`,
 `projects`, `proposal_decisions`, `proposal_items`, `roadmap_change_lists`, `roadmap_dependencies`,
 `roadmap_evidence`,
 `roadmap_node_assignments`, `roadmap_nodes`, `users`, `workspace_memberships`
@@ -81,7 +81,7 @@ and `workspaces`.
 intentionally left without RLS: backend-only auth plumbing, deployment
 settings, system telemetry and bookkeeping with no per-end-user access story.
 
-Four system-context exceptions are load-bearing and deliberate, and they are
+Five system-context exceptions are load-bearing and deliberate, and they are
 the only RLS tables that trust an unset `app.user_id`
 (`current_user_id() IS NULL`), since `insideout_app` is never called by
 anything but this repo's own backend. `users`: `CreateUser` (registration) and
@@ -94,7 +94,8 @@ reaper (`ReapStaleAIRuns`) is a background sweep with no acting user
 (migration `20260721160000`). `agent_conversations` and `agent_messages`: that
 same reaper deletes a coach conversation 365 days after its newest message, or
 after the conversation's own creation when it has none (migration
-`20261020140000`). Joining a workspace by its workspace code has a
+`20261020140000`). `kept_answers`: the reaper deletes answers kept for a repeated
+request after 24 hours (migration `20270106130000`). Joining a workspace by its workspace code has a
 similar, narrower exception: `JoinWorkspace` sets a second session variable,
 `app.join_code`, so the one-time "look up a workspace I'm not a member of yet,
 by the code I was given" read can pass RLS without a blanket bypass (see the
@@ -187,6 +188,17 @@ revision number in one transaction. The
 allows a workspace admin to insert a revision under their own identity only
 when a commit by that same person already matches the PRD and revision number.
 The author's existing policy still covers standalone snapshots.
+
+[RestoreRevision](../../server/internal/store/prd_restore.go)
+(`POST /prds/{id}/revisions/{revision}/restore`) writes the title and sections
+of a revision through `updateSections`, the path of every edit, so the rules of
+an edit hold for it. Under the same advisory lock and in the same transaction it
+records the text it replaced, unless a revision holds that already, and then the
+restored text. The handler hands over the `updated_at` it read: a PRD saved in
+between answers 409. Both rows carry `restore_of`, the revision asked for; the
+[restore policy](../../server/db/migrations/20270106110000_prd_restore.sql)
+lets an editor who is not the author insert only such rows. Revisions keep the
+title since that migration; restoring an older one leaves the title as it is.
 [BUG-032](../issues/2026-12-26-bug-032-prd-commit-permissions.md) records the
 failure cases and tests.
 

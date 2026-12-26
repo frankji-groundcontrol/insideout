@@ -92,6 +92,8 @@ type draftSectionRequest struct {
 	Was string `json:"was"`
 	// Proof is what the plain lines rest on.
 	Proof []store.Proof `json:"proof"`
+	// EndApproval: the person agreed that this sets an approved PRD back to draft.
+	EndApproval bool `json:"endApproval"`
 }
 
 // handleDraftSection writes one section of the conversation's own PRD.
@@ -118,7 +120,7 @@ func (s *Server) handleDraftSection(w http.ResponseWriter, r *http.Request) {
 		}
 		proof = agent.CheckProof(proof, req.Markdown, words)
 	}
-	prd, err := s.store.DraftSection(r.Context(), conv.UserID, conv.ID, conv.PrdID, req.Section, req.Markdown, req.Was, proof)
+	prd, err := s.store.DraftSection(r.Context(), conv.UserID, conv.ID, conv.PrdID, req.Section, req.Markdown, req.Was, proof, req.EndApproval)
 	if err != nil {
 		s.writePrdWriteError(w, "draft prd section", err, errMsgs{
 			store.ErrNotFound:  "save the coach's reply before drafting for it",

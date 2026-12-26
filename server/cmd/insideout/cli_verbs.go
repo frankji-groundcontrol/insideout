@@ -51,7 +51,7 @@ var cliVerbs = []cliVerb{
 	{groupWork, "guide", "print or write a project's insideout.yaml guide"},
 
 	{groupPRD, "prds", "list a workspace's PRDs, newest first"},
-	{groupPRD, "prd", "show a PRD (prd update edits its title, sections or status)"},
+	{groupPRD, "prd", "show a PRD (prd update edits its title, sections or status, prd move changes its project, prd delete --yes removes it)"},
 	{groupPRD, "view", "render a PRD for an audience (--export FILE writes markdown)"},
 	{groupPRD, "export", "export the whole PRD: markdown, one audience, or print HTML (--out FILE)"},
 	{groupPRD, "readiness", "report how ready a PRD is to commit"},
@@ -59,6 +59,7 @@ var cliVerbs = []cliVerb{
 	{groupPRD, "versions", "list a PRD's committed versions"},
 	{groupPRD, "revisions", "list a PRD's revisions"},
 	{groupPRD, "snapshot", "snapshot a PRD's current revision (--note)"},
+	{groupPRD, "restore", "bring back the text of an earlier revision; the text it replaces stays in the history"},
 
 	{groupRoadmap, "roadmap", "list, show, add, update, move or delete nodes; glance; mine; delegate, handback; depend, undepend; deadline; urgent; validate; progress; check (what needs attention); propose, changes, decide, undo (lists of changes); steps"},
 	{groupRoadmap, "deadlines", "list the unfinished tasks you manage by due date (--due late, --person, --project)"},

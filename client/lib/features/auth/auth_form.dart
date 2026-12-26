@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../api/errors.dart';
 import '../../session/appearance.dart';
 import '../../session/auth_redirect.dart';
+import '../../session/emailed_page.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
@@ -177,7 +178,7 @@ class _AuthFormState extends State<AuthForm> {
       final address = email.text.trim();
       if (_magic || _code && !codeSent) {
         final word = await (_magic
-            ? session.api.requestMagicLink(address)
+            ? requestLinkTo(next, session.api, address)
             : session.api.requestLoginCode(address));
         if (!mounted) return;
         setState(() {

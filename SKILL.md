@@ -75,7 +75,7 @@ invitee yourself. Join an existing workspace with `workspace_join` /
    risks. A PRD's status goes `draft` → `reviewing` → `approved` or
    `rejected` → `draft` (`prd update --status reviewing <id>`): the author
    submits and reopens, a workspace admin approves or rejects, and `build`
-   needs an approved PRD. `snapshot` records a working revision; `prd_export` (CLI
+   needs an approved PRD. `snapshot` records a working revision, `restore` brings an earlier one back; `prd_export` (CLI
    `export`) renders markdown, optionally per audience, or print HTML.
 4. **Grow the roadmap**: `roadmap_add/update/move` (delete is the
    human's `roadmap delete`), `roadmap update --deadline` for time

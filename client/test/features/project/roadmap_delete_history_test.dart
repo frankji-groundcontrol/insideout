@@ -9,9 +9,9 @@ import '_roadmap_tree_helpers.dart';
 // person has read what goes with it, and then with force. rv5-TREEX-02:
 // deleting the opened root leaves for the parent's tree, not a dead route.
 
-/// Deletes [title] from its menu in [view]: the Canvas shows steps, so an
+/// Picks Delete in [title]'s menu in [view]: the Canvas shows steps, so an
 /// opened root is deleted from its Bands card.
-Future<void> _deleteFromMenu(
+Future<void> _askInMenu(
   WidgetTester tester,
   String title, {
   String view = 'Canvas',
@@ -32,48 +32,70 @@ Future<void> _deleteFromMenu(
   await tester.pumpAndSettle();
   await tester.tap(find.text('Delete').last);
   await tester.pumpAndSettle();
-  // The blast-radius confirm comes first.
+}
+
+/// The same, and says yes to the question.
+Future<void> _deleteFromMenu(
+  WidgetTester tester,
+  String title, {
+  String view = 'Canvas',
+}) async {
+  await _askInMenu(tester, title, view: view);
   await tester.tap(find.text('Delete').last);
   await tester.pumpAndSettle();
 }
 
-const _lossLine =
-    'Deleting “Payments” also removes 1 finished task and 1 evidence record. '
-    'You cannot undo this.';
+const _question =
+    'Delete “Payments” and its sub-task? That includes 1 finished task and '
+    '1 evidence record. You cannot undo this.';
 
 void main() {
-  testWidgets('a branch with history states the loss and sends force', (
+  testWidgets('one question names a branch\'s history, then force is sent', (
     tester,
   ) async {
     final api = TreeApi()..history = true;
     final router = await pumpTreeRouter(tester, treeSession(api));
     router.go('/projects/p1/roadmap');
     await tester.pumpAndSettle();
-    await _deleteFromMenu(tester, 'Payments');
+    await _askInMenu(tester, 'Payments');
 
-    expect(find.text('This branch has recorded work'), findsOneWidget);
-    expect(find.text(_lossLine), findsOneWidget);
-    await tester.tap(find.text('Delete anyway'));
+    expect(find.text(_question), findsOneWidget);
+    expect(api.deletes, isEmpty);
+    await tester.tap(find.text('Delete').last);
     await tester.pumpAndSettle();
-
-    expect(api.deletes, [
-      (nodeId: 'a', force: false),
-      (nodeId: 'a', force: true),
-    ]);
+    expect(find.byType(Dialog), findsNothing);
+    expect(api.deletes, [(nodeId: 'a', force: true)]);
     expect(find.text('Payments'), findsNothing);
   });
 
-  testWidgets('declining the loss sends no forced delete', (tester) async {
+  testWidgets('declining the question deletes nothing', (tester) async {
     final api = TreeApi()..history = true;
     final router = await pumpTreeRouter(tester, treeSession(api));
     router.go('/projects/p1/roadmap');
     await tester.pumpAndSettle();
-    await _deleteFromMenu(tester, 'Payments');
+    await _askInMenu(tester, 'Payments');
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(api.deletes, [(nodeId: 'a', force: false)]);
+    expect(api.deletes, isEmpty);
     expect(find.text('Payments'), findsWidgets);
+  });
+
+  testWidgets('history recorded after the question is asked about', (
+    tester,
+  ) async {
+    final api = TreeApi()
+      ..history = true
+      ..late = true;
+    final router = await pumpTreeRouter(tester, treeSession(api));
+    router.go('/projects/p1/roadmap');
+    await tester.pumpAndSettle();
+    await _deleteFromMenu(tester, 'Payments');
+    expect(api.deletes, [(nodeId: 'a', force: false)]);
+    expect(find.text(_question), findsOneWidget);
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(api.deletes.last, (nodeId: 'a', force: true));
   });
 
   testWidgets('deleting the opened root opens the parent\'s tree', (
@@ -125,7 +147,7 @@ void main() {
     );
     await tester.tap(find.text('Delete').last);
     await tester.pumpAndSettle();
-    expect(find.text('This branch has recorded work'), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
     expect(api.deletes, [(nodeId: 'a1', force: true)]);
   });
 }

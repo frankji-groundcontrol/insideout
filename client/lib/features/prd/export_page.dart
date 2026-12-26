@@ -10,6 +10,7 @@ import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_field.dart';
+import '../../theme/block_selectable.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/block_state.dart';
 import '../../theme/field_card.dart';
@@ -202,7 +203,7 @@ class _ExportPreviewState extends State<ExportPreview> {
   void _save(String text) {
     if (widget.format == 'markdown') {
       _saveOrCopy(text, 'md', 'text/markdown');
-    } else if (!openTextInNewTab(text, mime: 'text/html')) {
+    } else if (!openPrintPage(text)) {
       _saveOrCopy(text, 'html', 'text/html');
     }
   }
@@ -266,7 +267,7 @@ class _ExportPreviewState extends State<ExportPreview> {
               child: SingleChildScrollView(
                 controller: _previewScroll,
                 primary: false,
-                child: SelectableText(
+                child: BlockSelectable(
                   markdown ? text : printPreviewText(text),
                   style: theme.textTheme.bodySmall,
                 ),

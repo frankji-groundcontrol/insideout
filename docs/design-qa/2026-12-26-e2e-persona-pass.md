@@ -61,7 +61,38 @@ better but not complete and one is left.
 was invisible on windows of 900 px and more, and the double click still emptied
 the app with a screen reader on. Both are fixed and were looked at live.
 
-## Better, but not complete
+## Decided and built afterwards
+
+The owner: "make descisions on your own and close the open gaps". All 17
+choices below and the gaps in the next list are decided and built. The answers
+and reasons stand in the [plan](../plans/2026-12-26-owner-choices.md).
+
+The rebuilt app was walked again with a real server, database and model:
+
+| Walk | Result |
+| --- | --- |
+| Life of a PRD: empty, review, reject with a reason, approve, edit, compare, restore, move, print, delete | works |
+| People and door: workspace code, removal, a page closed while open, one delete question, a lost answer, sign-out in another tab, emailed link, lock | works |
+| Coach: asks before it ends an approval (10 of 10), keeps the PRD's language in a roadmap draft, reads a picture without a false mark | works, after two fixes below |
+| Firefox, WebKit and an emulated iPhone 14: log in, add a task, write a PRD, open the coach, export | works, after one fix below |
+| New dialogs at 390 px in Chinese, dark and light | nothing cut or covered |
+
+The walk found six more faults, all fixed:
+
+- **Nobody could log in with Safari's engine and accessibility on**: what was
+  typed never reached the app ([frame](../changelogs/2026-12-26-choices-frame.md)).
+- A screen reader met an empty box where the app shows text to copy: kept
+  unsaved text, export, invitation links, the reset code, diagram sources.
+- The page that keeps unsaved text had its icon cut by the top bar.
+- "Move to a project" offered only "No project" and did not say why.
+- The coach doubted a correction it had just been told ("nothing says 2 days").
+- It marked true statements about the PRD's status and its earlier text.
+
+What is still open stands under [Not tested](#not-tested), and: one of ten
+corrections in the chat still got an open question nobody asked for. The coach
+says so when it does it, and Undo takes it back.
+
+## Better, but not complete (before the decisions)
 
 - After a save that got no answer, the app now says it may have worked, but
   lists do not reload by themselves: pressing again can still make a duplicate.
@@ -77,9 +108,9 @@ the app with a screen reader on. Both are fixed and were looked at live.
 - The rest waits for a decision below: a reason for a rejection, comparing
   versions, telling people about role changes, an empty PRD's main button.
 
-## Left to the owner
+## The choices
 
-These are new functions or rules, so they were not built:
+New functions or rules, so they were not built in the first two rounds:
 
 1. Delete a PRD, or move it to another project.
 2. Compare two versions of a PRD, and restore an older one.
@@ -110,8 +141,8 @@ These are new functions or rules, so they were not built:
 ## Not tested
 
 - Real e-mail, a real GitHub repository with sync and webhooks.
-- Real phones, touch gestures, on-screen keyboards, a real screen reader, and
-  browsers other than Chromium.
+- Real phones, on-screen keyboards, a real screen reader, and Safari itself
+  (its engine was tried).
 - About 35 of the 61 MCP tools by hand (all have the surface parity test), the
   install scripts and the admin commands.
 - The daily limit and outage messages of the coach.

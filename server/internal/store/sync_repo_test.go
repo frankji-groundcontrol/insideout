@@ -43,7 +43,7 @@ func TestSyncRepoCommits_Atomic(t *testing.T) {
 
 	// A sync of two commits inserts both (oldest-first order preserved) and
 	// advances the cursor in the same breath.
-	added, err := st.SyncRepoCommits(ctx, owner.ID, proj.ID, []string{"first", "second"}, "sha-2")
+	added, err := st.SyncRepoCommits(ctx, owner.ID, proj.ID, []SyncedCommit{{Content: "first"}, {Content: "second"}}, "sha-2")
 	if err != nil {
 		t.Fatalf("sync: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestSyncRepoCommits_Atomic(t *testing.T) {
 	}
 
 	// A later sync appends and advances again.
-	if _, err := st.SyncRepoCommits(ctx, owner.ID, proj.ID, []string{"third"}, "sha-3"); err != nil {
+	if _, err := st.SyncRepoCommits(ctx, owner.ID, proj.ID, []SyncedCommit{{Content: "third"}}, "sha-3"); err != nil {
 		t.Fatalf("second sync: %v", err)
 	}
 	if n := countUpdates(); n != 3 {
@@ -82,7 +82,7 @@ func TestSyncRepoCommits_Atomic(t *testing.T) {
 
 	// An outsider (not owner, not workspace admin) must write nothing.
 	outsider := mkUser(t, st)
-	if _, err := st.SyncRepoCommits(ctx, outsider.ID, proj.ID, []string{"intruder"}, "sha-bad"); err == nil {
+	if _, err := st.SyncRepoCommits(ctx, outsider.ID, proj.ID, []SyncedCommit{{Content: "intruder"}}, "sha-bad"); err == nil {
 		t.Fatalf("outsider sync succeeded, want error")
 	}
 	if n := countUpdates(); n != 3 {

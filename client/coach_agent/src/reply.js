@@ -1,47 +1,36 @@
 // The coach's answer in the chat: what it states as a fact has to be known, too.
-import { linksIn, pageOf } from "./checks.js";
+import { linksIn, pageOf, sentencesOf } from "./checks.js";
 
 const HAN = /[\u4e00-\u9fff]/;
 /** The mark behind a paragraph: `whole` when it holds nothing but guesses. */
 const GUESS = (text, whole) => (HAN.test(text) ? (whole ? "（这一点我没有依据）" : "（其中有的地方我没有依据）") : whole ? " *(I have nothing to back this up)*" : " *(I cannot back up all of this)*");
-/** Heads the material of a chat with pictures: only the coach has seen them. */
-export const PICTURE = "# Pictures\nThe person attached a picture to this chat. The coach sees it and you do not. What the coach reads from it or says that it shows is held by the picture: free. So is every name, number, state and date it takes from there, also in a summary, in a judgement, or beside the PRD. Doubt only what cannot come from a picture.";
 /** For an answer whose check failed: the person has to know. */
 export const unchecked = (text) => `${text}\n\n${HAN.test(text) ? "（这条回答没能和你说过的话核对。）" : "*(I could not check this answer against what you told me.)*"}`;
 
 /** Ends in a question mark, whatever closes behind it. */
 export const isQuestion = (sentence) => /[?？][\s*_"”’')）\]]*$/.test(sentence);
 
+/** A line in bold without a sentence in it. */
+const BOLD_HEADING = /^\s*\*\*[^*.!?。！？]+\*\*[:：]?\s*$/;
+
 /** The sentences of a text, without headings and diagrams. */
 export function statements(text) {
   return text.replace(/^[ \t]*```[\s\S]*?^[ \t]*```/gm, "").split("\n").flatMap((line) => {
-    if (/^\s*#/.test(line) || /^[\s|:-]*$/.test(line)) return [];
+    if (/^\s*#/.test(line) || /^[\s|:-]*$/.test(line) || BOLD_HEADING.test(line)) return [];
     if (/^\s*\|/.test(line)) return [line.trim()];
-    return line.replace(/^\s*(?:[-*+•>]|\d+[.)、])\s+/, "").split(/(?<=[.!?][*"”')]{0,3})(?=\s+\S)|(?<=[。！？][”"）*]{0,3})(?=\S)/).reduce(joined, []);
+    return sentencesOf(line.replace(/^\s*(?:[-*+•>]|\d+[.)、])\s+/, ""));
   }).map((s) => s.trim()).filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
-/** Puts a sentence back to the one before while a quotation or bracket is open. */
-function joined(done, sentence) {
-  const last = done.at(-1);
-  if (last === undefined || closed(last)) return [...done, sentence];
-  return [...done.slice(0, -1), last + sentence];
-}
-const count = (text, sign) => text.split(sign).length;
-const closed = (text) => count(text, '"') % 2 === 1 && count(text, "“") <= count(text, "”") && count(text, "(") <= count(text, ")") && count(text, "（") <= count(text, "）");
-
 /**
  * Has `prove` look twice: the first look is quick and doubts too much, so only
- * what a careful one doubts as well is marked. It cannot see a picture, so there
- * it gets what the coach read from it: the sentences nobody doubted.
+ * what a careful one doubts as well is marked.
  */
 export const twice = (prove) => async (what) => {
   const first = await prove(what);
   const doubted = first.filter((l) => l.why);
   if (!doubted.length) return first;
-  const seen = first.filter((l) => !l.why).map((l) => l.line);
-  const material = what.material?.startsWith(PICTURE) ? `${what.material}\n# What the coach read from the picture\n${seen.join("\n")}` : what.material;
-  return prove({ ...what, material, effort: "low", lines: doubted.map(({ line }) => ({ line })) }).catch(() => first);
+  return prove({ ...what, effort: "low", lines: doubted.map(({ line }) => ({ line })) }).catch(() => first);
 };
 
 /**

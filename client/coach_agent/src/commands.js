@@ -84,16 +84,18 @@ export function insideoutCommand({ api, prdId, conversationId, emit, onRead, har
   }
 
   async function write({ section, text, remark, proof }) {
+    const was = seen[section] ?? "";
     try {
       // An unseen section counts as empty, so the server refuses if it is not.
-      const prd = await api("POST", `${conversation}/draft`, { section, markdown: text, was: seen[section] ?? "", proof });
+      const prd = await api("POST", `${conversation}/draft`, { section, markdown: text, was, proof, ...(harness.mayEndApproval() && { endApproval: true }) });
       seen[section] = prd.sections[section];
     } catch (e) {
+      if (e.code === "prd_approved") throw new Error(harness.stillApproved(section)); // approved since it was read
       if (e.status !== 409) throw e;
       delete seen[section];
       throw new Error(`${section} holds text you have not seen. Run "insideout prd ${section}" by itself, read it, then draft again.`);
     }
-    emit({ type: "drafted", section });
+    emit({ type: "drafted", section, was });
     return `wrote ${section}\n${remark}`.trimEnd();
   }
 

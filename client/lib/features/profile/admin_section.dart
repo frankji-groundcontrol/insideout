@@ -10,6 +10,7 @@ import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
+import '../../theme/block_selectable.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
 import 'invitation_ledger.dart';
@@ -103,12 +104,12 @@ class _AdminSectionState extends State<AdminSection> {
               l10n.t(notEmailed ? 'admin.codeNotEmailed' : 'admin.codeOnce'),
             ),
             const SizedBox(height: Cobalt.space3),
-            SelectableText(
+            BlockSelectable(
               code,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: Cobalt.space2),
-            SelectableText(url, style: const TextStyle(fontSize: 12)),
+            BlockSelectable(url, style: const TextStyle(fontSize: 12)),
           ],
         ),
         footer: [

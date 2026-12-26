@@ -11,6 +11,7 @@ class Prd {
     this.projectId,
     this.access = 'edit',
     this.restricted = false,
+    this.reviewNote = '',
   });
 
   final String id;
@@ -29,6 +30,9 @@ class Prd {
   /// Only named people open it.
   final bool restricted;
 
+  /// Why it was rejected, until it goes to review again.
+  final String reviewNote;
+
   factory Prd.fromJson(Map<String, dynamic> j) => Prd(
     id: j['id'] as String,
     workspaceId: j['workspaceId'] as String,
@@ -43,6 +47,26 @@ class Prd {
     projectId: j['projectId'] as String?,
     access: (j['access'] as String?) ?? 'edit',
     restricted: j['restricted'] == true,
+    reviewNote: (j['reviewNote'] as String?) ?? '',
+  );
+}
+
+/// What a delete takes along; the tasks stay and lose their link.
+class PrdContents {
+  const PrdContents({
+    this.chats = 0,
+    this.revisions = 0,
+    this.commits = 0,
+    this.tasks = 0,
+  });
+
+  final int chats, revisions, commits, tasks;
+
+  factory PrdContents.fromJson(Map<String, dynamic> j) => PrdContents(
+    chats: j['chats'] as int,
+    revisions: j['revisions'] as int,
+    commits: j['commits'] as int,
+    tasks: j['tasks'] as int,
   );
 }
 
@@ -61,6 +85,7 @@ class PrdRevision {
   PrdRevision({
     required this.id,
     required this.revision,
+    this.title,
     required this.createdAt,
     this.createdByName = '',
     this.note,
@@ -69,6 +94,9 @@ class PrdRevision {
 
   final String id;
   final int revision;
+
+  /// Null in a revision from before titles were kept.
+  final String? title;
   final String createdAt;
   final String createdByName;
   final String? note;
@@ -77,6 +105,7 @@ class PrdRevision {
   factory PrdRevision.fromJson(Map<String, dynamic> j) => PrdRevision(
     id: j['id'] as String,
     revision: (j['revision'] as num?)?.toInt() ?? 0,
+    title: j['title'] as String?,
     createdAt: j['createdAt'] as String,
     createdByName: j['createdByName'] as String? ?? '',
     note: j['note'] as String?,

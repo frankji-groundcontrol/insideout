@@ -4,6 +4,8 @@ import 'en_alerts.dart';
 import 'en_deadlines.dart';
 import 'en_plan.dart';
 import 'en_prd.dart';
+import 'en_prd_life.dart';
+import 'en_prd_history.dart';
 import 'en_roadmap.dart';
 import 'en_shell.dart';
 import 'en_workspace.dart';
@@ -18,6 +20,8 @@ const enUS = <String, String>{
   ...enRoadmap,
   ...enPlan,
   ...enPrd,
+  ...enPrdLife,
+  ...enPrdHistory,
 };
 
 const enCoachSuggest = <String, List<String>>{

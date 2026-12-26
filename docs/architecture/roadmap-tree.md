@@ -33,7 +33,9 @@ later migrations:
 
 The store selects every column except `meta`
 (`server/internal/store/roadmap.go`). Evidence rows hang off a node in
-`insideout.roadmap_evidence` (`20260821130000_roadmap_evidence.sql`). Every
+`insideout.roadmap_evidence` (`20260821130000_roadmap_evidence.sql`). A synced
+commit keeps its own date in `committed_at`, there and on its `project_updates`
+row (`20270106140000_commit_dates.sql`); null on other rows and older ones. Every
 change of `owner_user_id` appends a row to the append-only
 `insideout.roadmap_node_assignments` (node, from, to, assigned by, kind
 `delegate`, `handback` or `cleared`, note, time), and `project_updates` carries
@@ -138,6 +140,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `POST /api/v1/projects/{pid}/roadmap` | Create a node | `server/internal/api/roadmap.go` |
 | `PATCH /api/v1/roadmap/{nid}` | Edit fields, status and owner. `base: {title, description, acceptance}`, optional, says what a written text was based on: when somebody else changed that text since, nothing is written (409 `node_changed`). The web sends it for each text it writes; the CLI and MCP do not | `server/internal/api/roadmap.go` |
 | `POST /api/v1/roadmap/{nid}/move` | Re-parent or reorder; a `position` past the last sibling is the place right after it | `server/internal/api/roadmap_move.go` |
+| `GET /api/v1/roadmap/{nid}/branch` | What that delete would take: `{liveCount, evidenceCount, doneCount, validatedCount}`, to whoever may delete the node; human-only | `server/internal/api/roadmap_delete.go` |
 | `DELETE /api/v1/roadmap/{nid}` | Delete with subtree; 409 `roadmap_delete_has_history` with the counts unless `?force=true` (the CLI: `roadmap delete --force`) | `server/internal/api/roadmap_delete.go`, `server/internal/store/roadmap_delete.go` |
 | `POST /api/v1/roadmap/{nid}/delegate`, `/handback` | Hand a node to a member (400 for a non-member), hand it back | `server/internal/api/roadmap_delegation.go` |
 | `GET /api/v1/roadmap/{nid}/assignments` | The node's owner history, newest first | `server/internal/api/roadmap_delegation.go` |
@@ -155,7 +158,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `POST /api/v1/changes/{id}/decision` and `/undo` | Make the ticked changes `{accept: [0, 2]}`, or take them back; human-only | `server/internal/api/roadmap_changes.go` |
 | `GET`, `POST /api/v1/roadmap/{nid}/evidence` | Read evidence, add an observation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/roadmap/{nid}/validate` | Human validation | `server/internal/api/roadmap_validation.go` |
-| `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only; `?locale=` is its language, else that of the caller's coach chats) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
+| `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only; drafted in the language of the PRD's text, Chinese or English; for a PRD without text in `?locale=`, else that of the caller's coach chats) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
 | `POST /api/v1/roadmap/{nid}/expand` and `/confirm` | Break a node down; `locale` in the draft request sets its language, else the PRD chat's, else the task's own text | `server/internal/api/roadmap_expand.go` |
 | `GET /api/v1/agent/context` | Agent briefing; with no focus it opens on what the caller is in charge of (see Agent context focus below) | `server/internal/api/agent_routes.go`, `server/internal/api/agent_context_charge.go` |
 
@@ -592,9 +595,10 @@ tree, the ancestors (`roadmapInheritedOwner`). The canvas folds a
 branch behind a chevron that shows how many nodes it hides, remembered for
 the page session; every card's bar and "n of m done" come from the server
 `rollup`, so validated counts as finished and every leaf below counts, not
-only direct children. A delete over a branch with history shows the 409's
-counts in the build flow's words and resends with `force=true` only when the
-person confirms; deleting the opened root opens its parent's tree, or the
+only direct children. A delete asks once: it reads `/branch` first, names the
+sub-tasks, finished tasks and evidence that go, and then sends `force=true` where
+there is history. Only when history is recorded while the question stands does the
+409 bring a second one; deleting the opened root opens its parent's tree, or the
 project's whole tree for a top-level node. Known limitation:
 in an opened tree the root's parent is not loaded, so a delegate who holds a
 branch above it (but is not a plan writer) sees no Move, Delete or Delegate

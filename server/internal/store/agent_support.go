@@ -2,30 +2,30 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-// PrdByProject returns the PRD linked to a project (there is at most
-// one), for agent context assembly. RLS applies with actorID.
+// PrdByProject returns the PRD a project works from, for agent context
+// assembly: the newest of its PRDs (PrdIDForProject's rule), nil with none.
+// RLS applies with actorID.
 func (s *Store) PrdByProject(ctx context.Context, actorID, projectID uuid.UUID) (*Prd, error) {
-	var p Prd
-	var ideaID, projID *uuid.UUID
-	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `
+	var p *Prd
+	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) (err error) {
+		p, err = scanPrd(tx.QueryRow(ctx, `
 			SELECT `+prdColumns+` FROM insideout.prds
-			WHERE project_id = $1 ORDER BY created_at LIMIT 1`, projectID,
-		).Scan(&p.ID, &p.WorkspaceID, &ideaID, &projID, &p.AuthorID, &p.Title, &p.Sections, &p.Status, &p.CurrentRevision, &p.CreatedAt, &p.UpdatedAt)
+			WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1`, projectID))
+		return err
 	})
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	p.IdeaID, p.ProjectID = ideaID, projID
-	return &p, nil
+	return p, nil
 }
 
 // EvidenceCountsByProject counts evidence rows per roadmap node of a

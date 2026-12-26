@@ -59,7 +59,7 @@ export async function createCoach({
   let done = []; // what the coach did for the current message, in words
   const wrote = new Set(); // the sections it wrote for it
   const told = (e) => {
-    if (e.type === "drafted") wrote.add(e.section), done.push(`The coach wrote or changed the section ${e.section}.`);
+    if (e.type === "drafted") wrote.add(e.section), done.push(`The coach wrote or changed the section ${e.section}. ${e.was ? `It said before:\n${e.was}` : "It was empty."}`);
     if (e.type === "source") done.push(`The coach read the PRD "${e.title}".`);
     if (e.type === "proposed") done.push(`The coach handed the person a list of ${e.count} suggested changes. The plan itself has not changed.`);
     if (e.what === "web") done.push("The coach searched or read the web.");
@@ -119,11 +119,11 @@ export async function createCoach({
     streamProxy(model, context, { ...options, authToken: await getToken(), proxyUrl: proxyUrl + path });
 
   /** What stands behind each line. When this cannot be found out, a draft is not written. */
-  async function prove({ lines, material, view, effort }) {
+  async function prove({ lines, material, whole, pictures, view, effort }) {
     const size = Math.max(5, Math.ceil(lines.length / PROOFS_AT_ONCE)); // side by side, since the person waits
     const groups = Array.from({ length: Math.ceil(lines.length / size) }, (_, i) => lines.slice(i * size, (i + 1) * size));
     const look = (group) => {
-      const check = () => backing({ view, effort, lines: group, material, model: MODEL, streamFn: proxied("/check"), signal: AbortSignal.any([halt.signal, AbortSignal.timeout(PROOF_TIMEOUT)]) });
+      const check = () => backing({ view, effort, lines: group, material, whole, pictures, model: MODEL, streamFn: proxied("/check"), signal: AbortSignal.any([halt.signal, AbortSignal.timeout(PROOF_TIMEOUT)]) });
       return check().catch((e) => (halt.signal.aborted ? Promise.reject(e) : check()));
     };
     try {

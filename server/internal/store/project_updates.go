@@ -22,6 +22,9 @@ type ProjectUpdate struct {
 	// NodeID names the roadmap node a node_* row is about (nil otherwise,
 	// or once the node is deleted).
 	NodeID *uuid.UUID
+	// CommittedAt: when the commit was made, on a synced one (nil on the rest,
+	// and on those synced before the column was).
+	CommittedAt *time.Time
 	// Decision is set only for an agent_proposal that a human has
 	// accepted or rejected. Empty means still open.
 	Decision string
@@ -165,7 +168,7 @@ func (s *Store) listProjectUpdates(ctx context.Context, actorID, projectID uuid.
 				       COALESCE(pd.decision, ''), pu.node_id, COALESCE(au.username, ''), COALESCE((
 				         -- An owner change writes both rows at the same moment.
 				         SELECT t.username FROM insideout.roadmap_node_assignments a JOIN insideout.users t ON t.id = a.to_user_id
-				         WHERE pu.kind IN ('node_delegated', 'node_handed_back') AND a.node_id = pu.node_id AND a.created_at = pu.created_at LIMIT 1), '')
+				         WHERE pu.kind IN ('node_delegated', 'node_handed_back') AND a.node_id = pu.node_id AND a.created_at = pu.created_at LIMIT 1), ''), pu.committed_at
 				FROM insideout.project_updates pu
 				LEFT JOIN insideout.proposal_decisions pd ON pd.update_id = pu.id
 				LEFT JOIN insideout.users au ON au.id = pu.author_id
@@ -184,7 +187,7 @@ func (s *Store) listProjectUpdates(ctx context.Context, actorID, projectID uuid.
 
 		for rows.Next() {
 			var u ProjectUpdate
-			if err := rows.Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt, &u.Decision, &u.NodeID, &u.AuthorName, &u.ToName); err != nil {
+			if err := rows.Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt, &u.Decision, &u.NodeID, &u.AuthorName, &u.ToName, &u.CommittedAt); err != nil {
 				return err
 			}
 			out = append(out, u)
@@ -227,9 +230,9 @@ func (s *Store) UpdateProjectUpdate(ctx context.Context, actorID, updateID uuid.
 		err = tx.QueryRow(ctx, `
 			UPDATE insideout.project_updates SET content = $2
 			WHERE id = $1
-			RETURNING id, project_id, author_id, kind, content, created_at, `+authorName,
+			RETURNING id, project_id, author_id, kind, content, created_at, committed_at, `+authorName,
 			updateID, content,
-		).Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt, &u.AuthorName)
+		).Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt, &u.CommittedAt, &u.AuthorName)
 		// A concurrent delete between the SELECT above and this UPDATE removes
 		// the row, so RETURNING yields nothing and Scan returns ErrNoRows — map
 		// it to ErrNotFound (404) instead of leaking an opaque error as a 500,

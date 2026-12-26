@@ -81,11 +81,11 @@ class ProductDock extends StatelessWidget {
                   boxShadow: cast(brightness),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Cobalt.space3,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: narrow ? Cobalt.space2 : Cobalt.space3,
                     vertical: Cobalt.space2,
                   ),
-                  // Six icons are 12px too wide for a 360px phone.
+                  // Six icons are a little too wide for a 320px phone.
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
@@ -93,8 +93,8 @@ class ProductDock extends StatelessWidget {
                       children: [
                         for (final item in DockItem.values)
                           Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Cobalt.space1,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: narrow ? 2 : Cobalt.space1,
                             ),
                             child: Builder(
                               builder: (context) {

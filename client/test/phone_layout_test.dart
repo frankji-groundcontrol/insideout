@@ -65,6 +65,7 @@ class _FakeApi extends ApiClient {
       'status': 'active',
       'memberCount': 1,
       'myRole': 'admin',
+      'canEdit': true,
       'createdAt': '2026-10-06T00:00:00Z',
     }),
   ];
@@ -78,6 +79,7 @@ class _FakeApi extends ApiClient {
     'status': 'active',
     'memberCount': 2,
     'myRole': 'admin',
+    'canEdit': true,
     'createdAt': '2026-01-01T00:00:00Z',
   });
 
@@ -255,10 +257,10 @@ void main() {
         await _pumpSignedIn(tester, locale: locale, location: '/workspace/ws1');
         expect(tester.takeException(), isNull);
 
-        // Back and Dashboard ride the top-left nav block; language, theme,
-        // the bell, profile and logout ride the top-right utility pill; the eighth is
+        // Back and Dashboard ride the top-left nav block; the bell and profile
+        // ride the top-right utility pill, beside the More menu; the fifth is
         // the invite card's copy button.
-        _expectRectsOnScreen(tester, find.byType(BlockIconButton), 8);
+        _expectRectsOnScreen(tester, find.byType(BlockIconButton), 5);
         // The quick-capture FAB floats over the dock's top-right corner.
         _expectOnScreen(tester.getRect(find.byTooltip(newProject)));
         await _intoView(tester, find.text('First Project'));

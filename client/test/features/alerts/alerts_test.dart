@@ -266,11 +266,11 @@ void main() {
     await pump(tester, {
       'quiet': [
         _notice('y', 'review_approved'),
-        _notice('n', 'review_rejected'),
+        _notice('n', 'review_rejected', 'No numbers.'),
       ],
     }, child: const AlertsPage());
     expect(find.text('Lee approved this PRD.'), findsOneWidget);
-    expect(find.text('Lee rejected this PRD.'), findsOneWidget);
+    expect(find.text('Lee rejected this PRD. — No numbers.'), findsOneWidget);
   });
 
   testWidgets('a handover shows its note, a hand-back is called that', (

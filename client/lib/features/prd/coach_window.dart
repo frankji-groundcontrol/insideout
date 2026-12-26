@@ -33,6 +33,7 @@ class CoachWindow extends StatefulWidget {
     this.title = 'coach.title',
     this.nudge = false,
     this.startOpen = false,
+    this.asked = 0,
   });
 
   /// How many replies and review points there are: a new one while closed
@@ -61,6 +62,9 @@ class CoachWindow extends StatefulWidget {
   /// Something waits here for the person: marks the closed bubble.
   final bool nudge;
   final bool startOpen;
+
+  /// How often the page asked for it: one more opens the window.
+  final int asked;
 
   static const minSize = Size(320, 360);
   static const width = 440.0;
@@ -99,6 +103,7 @@ class _CoachWindowState extends State<CoachWindow> {
     super.didUpdateWidget(old);
     if (_open || !_opened) _seen = widget.replies;
     if (widget.chats == null) _listing = false;
+    if (widget.asked != old.asked) _toggle(true);
   }
 
   @override

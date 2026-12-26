@@ -162,7 +162,7 @@ func (s *Server) attachGuideEvidence(ctx context.Context, event, repoName string
 			if err != nil {
 				continue
 			}
-			if err := s.store.AddRoadmapEvidence(ctx, *po.OwnerID, nodeID, plan.kind, plan.detail, plan.source); err != nil {
+			if err := s.store.AddRoadmapEvidence(ctx, *po.OwnerID, nodeID, plan.kind, plan.detail, plan.source, plan.at); err != nil {
 				s.log.Warn("webhook: evidence", "node", id, "error", err)
 				continue
 			}
@@ -204,16 +204,20 @@ func (s *Server) syncGithubProject(ctx context.Context, userID, projectID uuid.U
 	if len(fresh) == 0 {
 		return 0, repoURL, nil
 	}
-	contents := make([]string, 0, len(fresh))
+	commits := make([]store.SyncedCommit, 0, len(fresh))
 	for i := len(fresh) - 1; i >= 0; i-- {
 		c := fresh[i]
 		sha := c.SHA
 		if len(sha) > 7 {
 			sha = sha[:7]
 		}
-		contents = append(contents, fmt.Sprintf("[github %s] %s — %s", sha, c.Message, c.Author))
+		synced := store.SyncedCommit{Content: fmt.Sprintf("[github %s] %s — %s", sha, c.Message, c.Author)}
+		if !c.Date.IsZero() {
+			synced.CommittedAt = &c.Date
+		}
+		commits = append(commits, synced)
 	}
-	added, err = s.store.SyncRepoCommits(ctx, userID, projectID, contents, fresh[0].SHA)
+	added, err = s.store.SyncRepoCommits(ctx, userID, projectID, commits, fresh[0].SHA)
 	if err != nil {
 		return 0, repoURL, err
 	}

@@ -20,15 +20,15 @@ func runClientCommand(args []string) (handled bool, exitCode int) {
 	// Two-word verbs whose first word is also a verb of its own.
 	if len(rest) > 0 {
 		switch cmd + " " + rest[0] {
-		case "prd update":
-			return runPrdUpdate(rest[1:])
+		case "prd update", "prd move":
+			return runPrdEdit(rest[0], rest[1:])
 		case "workspaces create":
 			return runWorkspacesCreate(rest[1:])
 		case "projects create":
 			return runProjectsCreate(rest[1:])
 		case "project update", "update add", "workspace update":
 			return runProjectCommand(cmd+" "+rest[0], rest[1:])
-		case "project delete", "workspace delete", "member role", "member remove", "update edit", "update delete", "profile update":
+		case "project delete", "prd delete", "workspace delete", "member role", "member remove", "update edit", "update delete", "profile update":
 			return runPeopleCommand(cmd+" "+rest[0], rest[1:])
 		case "account delete", "evidence add", "roadmap validate":
 			return runHumanCommand(cmd+" "+rest[0], rest[1:])
@@ -66,7 +66,7 @@ func runClientCommand(args []string) (handled bool, exitCode int) {
 		return runGithubCommand(cmd, rest)
 	case "guide":
 		return runGuideCommand(rest)
-	case "commit", "versions", "revisions", "snapshot":
+	case "commit", "versions", "revisions", "snapshot", "restore":
 		return runPrdVersionCommand(cmd, rest)
 	case "view":
 		return runPrdView(rest)

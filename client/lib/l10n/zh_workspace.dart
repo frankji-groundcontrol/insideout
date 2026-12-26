@@ -21,6 +21,7 @@ const zhWorkspace = <String, String>{
   'workspace.settings': '设置',
   'workspace.settingsTitle': '工作区设置',
   'workspace.inviteHint': '把这个工作区代码分享给队友：',
+  'workspace.askCode': '想让别人加入？请向管理员要工作区代码：{names}',
   'workspace.inviteAccountHint':
       '队友需要先有 InsideOut 账号。若注册仅限邀请，管理员可在「个人资料 > 管理」中创建站点邀请。',
   'workspace.membersTitle': '成员',
@@ -40,7 +41,8 @@ const zhWorkspace = <String, String>{
   'workspace.removeConfirm':
       '{name} 将无法再打开这个工作区，也会失去共享给他们的页面。工作区代码会更换，旧代码无法再用来加入。',
   'workspace.leaveTitle': '退出“{name}”？',
-  'workspace.leaveConfirm': '你将无法再打开这个工作区，也会失去共享给你的页面。重新加入不会恢复它们。',
+  'workspace.leaveConfirm':
+      '你将无法再打开这个工作区，也会失去共享给你的页面。重新加入不会恢复它们。工作区代码会更换，旧代码无法再用来加入。',
   'workspace.ownerlessTasks': '{n} 项任务将没有负责人。',
   'workspace.ownerlessTasksOne': '1 项任务将没有负责人。',
   'workspace.prds': 'PRD 文档',
@@ -130,6 +132,7 @@ const zhWorkspace = <String, String>{
   'github.removed': '仓库已移除',
   'github.syncFailed': '同步失败 — {error}',
   'github.syncedBy': '由 {name} 同步',
+  'github.committed': '提交于 {when}',
   'github.guideFailed': '未能获取 insideout.yaml：{error}',
   'idea.titlePlaceholder': '想法标题',
   'idea.contentPlaceholder': '用一两句话描述这个想法...',

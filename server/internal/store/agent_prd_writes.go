@@ -27,7 +27,9 @@ type Proof struct {
 // on the coach's last saved step. ErrConflict means the section no longer says
 // `was`; ErrNotFound means the last saved step is not the coach's, so the person
 // would never see the change. `proof` is kept for the person to look at.
-func (s *Store) DraftSection(ctx context.Context, actorID, conversationID, prdID uuid.UUID, section, markdown, was string, proof []Proof) (*Prd, error) {
+// ErrPrdApproved: the change would end an approval, and endApproval does not say
+// that the person knows.
+func (s *Store) DraftSection(ctx context.Context, actorID, conversationID, prdID uuid.UUID, section, markdown, was string, proof []Proof, endApproval bool) (*Prd, error) {
 	var prd *Prd
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		var err error
@@ -40,6 +42,9 @@ func (s *Store) DraftSection(ctx context.Context, actorID, conversationID, prdID
 		}
 		if markdown == was {
 			return nil
+		}
+		if prd.Status == "approved" && !endApproval {
+			return ErrPrdApproved
 		}
 		prd, err = updateSections(ctx, tx, actorID, prdID, nil, map[string]string{section: markdown}, &prd.UpdatedAt)
 		if err != nil {

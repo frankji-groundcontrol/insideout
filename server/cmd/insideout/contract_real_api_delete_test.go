@@ -28,7 +28,7 @@ func TestCLIDeletesABranchWithHistoryOnlyWithForce(t *testing.T) {
 	ws := cliJSON[doc](t, "workspaces", "create", "--title", "Delete "+sfx)
 	pr := cliJSON[doc](t, "projects", "create", "--title", "Board "+sfx, ws.ID)
 	node := cliJSON[doc](t, "roadmap", "add", "--title", "Branch "+sfx, pr.ID)
-	if err := w.st.AddRoadmapEvidence(context.Background(), uuid.MustParse(claims.Subject), uuid.MustParse(node.ID), "commit", "abc1234 branch", ""); err != nil {
+	if err := w.st.AddRoadmapEvidence(context.Background(), uuid.MustParse(claims.Subject), uuid.MustParse(node.ID), "commit", "abc1234 branch", "", nil); err != nil {
 		t.Fatalf("evidence: %v", err)
 	}
 

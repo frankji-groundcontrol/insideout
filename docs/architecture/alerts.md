@@ -5,7 +5,7 @@ What waits for one person, across their workspaces (2026-12-26). Two loudness le
 | | What | When it goes |
 | --- | --- | --- |
 | **Urgent** | An urgent request about a task they are in charge of; their own late tasks, as one alert | Greets them at every login and reopening until "Mark as read". Read is not done: the request stays in the bell until the task is finished. Late work is back the next day while any is late |
-| **Quiet** (the bell) | Dates that wait for their word; work handed to them or back; answers to dates they suggested; an urgent request of theirs that is finished; access asked for, given or refused; a PRD that asks for review; what became of their own PRD | A date: once it is answered. The rest: once read |
+| **Quiet** (the bell) | Dates that wait for their word; work handed to them or back; answers to dates they suggested; an urgent request of theirs that is finished; access asked for, given or refused; a PRD that asks for review; what became of their own PRD; what happened to their place in a workspace | A date: once it is answered. The rest: once read |
 
 ## Urgent requests
 
@@ -34,12 +34,33 @@ A PRD that goes to `reviewing` tells each admin of its workspace who can open it
 Once its status changes again, the message leaves everybody's bell.
 
 `approved` and `rejected` tell the author (`review_approved`, `review_rejected`), unless they decided
-themselves. That message closes at the next status change too. A rejection carries no reason.
+themselves. That message closes at the next status change too. The note of a
+rejection is its reason (`prds.review_note`, `20270106100000_prd_life.sql`).
+
+## Somebody's place in a workspace
+
+| Kind | Who hears it |
+| --- | --- |
+| `made_admin`, `made_member` | The person whose role changed |
+| `workspace_given` | The new owner, also when the old one deleted their account |
+| `removed` | The person who was removed |
+| `workspace_deleted` | Everyone who was in it |
+
+- Triggers on `workspace_memberships` and `workspaces` write them (`20270106120000_membership_notices.sql`).
+  What people did themselves, leaving included, is not told to them.
+- They carry the workspace's name as it was (`workspace_title`) and who did it, nothing else from inside.
+  `page` is `{kind: "workspace", id, title}`. For `removed` and `workspace_deleted` the row has no
+  `workspace_id`: it outlives the workspace, passes the read policy for its one reader, and has `id` `""`,
+  so nothing links there. The other three go out of sight with the membership.
+- A newer word on the role replaces the older ones; whoever goes loses them.
+- The reader may share no workspace with the sender any more, so `_notice_sender()` gives the name, for
+  these messages only; `from` is `""` when that account was deleted.
+- No email is sent about them.
 
 ## How it works
 
 - `insideout.notices` (`server/db/migrations/20270103100000_notices.sql`): one row per message to one
-  person, about one page. Triggers on `roadmap_nodes` and `page_grants` write the quiet ones, so
+  person, about one page or one workspace. Triggers on `roadmap_nodes` and `page_grants` write the quiet ones, so
   every way to finish, hand over or share counts. The history row of a handover puts its note on the
   message and calls a hand-back that (`20270105150000_notice_answers.sql`). A trigger on `prds` writes those about reviews
   (`20270105160000_notice_review_outcome.sql`). The app role inserts only urgent requests and

@@ -23,7 +23,11 @@ func (s *Server) registerPrdRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/prds/{id}", s.requireAuth(s.handleUpdatePrd))
 	mux.HandleFunc("GET /api/v1/prds/{id}/revisions", s.requireAuth(s.handleListRevisions))
 	mux.HandleFunc("POST /api/v1/prds/{id}/revisions", s.requireAuth(s.handleCreateRevision))
+	mux.HandleFunc("POST /api/v1/prds/{id}/revisions/{revision}/restore", s.requireAuth(s.handleRestoreRevision))
 	mux.HandleFunc("POST /api/v1/prds/{id}/status", s.requireAuth(s.handleUpdatePrdStatus))
+	mux.HandleFunc("GET /api/v1/prds/{id}/contents", s.requireAuth(s.handlePrdContents))
+	mux.HandleFunc("DELETE /api/v1/prds/{id}", s.requireAuth(s.handleDeletePrd))
+	mux.HandleFunc("POST /api/v1/prds/{id}/move", s.requireAuth(s.handleMovePrd))
 	mux.HandleFunc("GET /api/v1/prds/{id}/export", s.requireAuth(s.handleExportPrd))
 	mux.HandleFunc("GET /api/v1/prds/{id}/conversation", s.requireAuth(s.handleGetPrdConversation))
 }
@@ -46,13 +50,14 @@ type prdView struct {
 	UpdatedAt       string            `json:"updatedAt"` // whole: updateStatusRequest sends it back
 	Access          string            `json:"access"`    // view, edit or manage
 	Restricted      bool              `json:"restricted"`
+	ReviewNote      string            `json:"reviewNote,omitempty"` // why it was rejected
 }
 
 func prdResponse(p store.Prd) prdView {
 	v := prdView{
 		ID: p.ID.String(), WorkspaceID: p.WorkspaceID.String(), AuthorID: p.AuthorID.String(),
 		Title: p.Title, Sections: p.Sections, Status: p.Status, CurrentRevision: p.CurrentRevision,
-		UpdatedAt: p.UpdatedAt.Format(time.RFC3339Nano), Access: p.Access.String(), Restricted: p.Restricted,
+		UpdatedAt: p.UpdatedAt.Format(time.RFC3339Nano), Access: p.Access.String(), Restricted: p.Restricted, ReviewNote: p.ReviewNote,
 	}
 	if p.IdeaID != nil {
 		id := p.IdeaID.String()
@@ -126,11 +131,16 @@ func (s *Server) handleUpdatePrd(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	prd, err := s.store.UpdateSections(r.Context(), userID, pid, req.Title, req.Sections, nil) // manual save: no CAS, the human always wins
+	readAt, ok := s.agentReadsPrd(w, r, userID, pid) // nil for a person: no CAS, the human always wins
+	if !ok {
+		return
+	}
+	prd, err := s.store.UpdateSections(r.Context(), userID, pid, req.Title, req.Sections, readAt)
 	if err != nil {
 		s.writePrdWriteError(w, "update prd sections", err, errMsgs{
 			store.ErrNotFound:  "PRD not found",
 			store.ErrForbidden: prdEditRequired,
+			store.ErrConflict:  "the PRD changed while you wrote; read it again",
 		})
 		return
 	}
@@ -152,6 +162,7 @@ func (s *Server) writePrdWriteError(w http.ResponseWriter, op string, err error,
 type revisionView struct {
 	ID        string            `json:"id"`
 	Revision  int               `json:"revision"`
+	Title     *string           `json:"title,omitempty"` // absent before titles were kept
 	Sections  map[string]string `json:"sections"`
 	CreatedBy string            `json:"createdBy"`
 	// CreatedByName is in the list only; the answer to a new snapshot leaves it out.
@@ -162,7 +173,7 @@ type revisionView struct {
 
 func revisionResponse(rev store.PrdRevision) revisionView {
 	return revisionView{
-		ID: rev.ID.String(), Revision: rev.Revision, Sections: rev.Sections,
+		ID: rev.ID.String(), Revision: rev.Revision, Title: rev.Title, Sections: rev.Sections,
 		CreatedBy: rev.CreatedBy.String(), CreatedByName: rev.CreatedByName, Note: rev.Note, CreatedAt: rev.CreatedAt.Format(timeLayout),
 	}
 }
@@ -228,42 +239,6 @@ func (s *Server) handleCreateRevision(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, revisionResponse(*rev))
-}
-
-type updateStatusRequest struct {
-	Status string `json:"status"`
-	// UpdatedAt of the PRD as the caller read it. Given, a PRD changed since is
-	// refused with prd_changed.
-	UpdatedAt *time.Time `json:"updatedAt"`
-}
-
-var validPrdStatuses = map[string]bool{"draft": true, "reviewing": true, "approved": true, "rejected": true}
-
-func (s *Server) handleUpdatePrdStatus(w http.ResponseWriter, r *http.Request) {
-	userID, _ := UserID(r.Context())
-	pid, ok := pathUUID(w, r, "id")
-	if !ok {
-		return
-	}
-	var req updateStatusRequest
-	if err := httpx.DecodeJSON(r, &req); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
-		return
-	}
-	if !validPrdStatuses[req.Status] {
-		httpx.WriteError(w, http.StatusBadRequest, "status must be draft, reviewing, approved or rejected", "", nil)
-		return
-	}
-
-	prd, err := s.store.UpdatePrdStatus(r.Context(), userID, pid, req.Status, req.UpdatedAt)
-	if err != nil {
-		s.writeStoreError(w, "update prd status", err, errMsgs{
-			store.ErrNotFound:  "PRD not found",
-			store.ErrForbidden: "you don't have permission for this transition",
-		})
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, prdResponse(*prd))
 }
 
 func (s *Server) handleExportPrd(w http.ResponseWriter, r *http.Request) {

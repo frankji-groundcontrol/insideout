@@ -49,9 +49,34 @@ func (c *Client) UpdatePrd(id string, title *string, sections map[string]string)
 	return c.requestJSON(http.MethodPatch, apiPath("prds", id), body)
 }
 
-// SetPrdStatus transitions a PRD's status.
-func (c *Client) SetPrdStatus(id, status string) (json.RawMessage, error) {
-	return c.requestJSON(http.MethodPost, apiPath("prds", id, "status"), map[string]string{"status": status})
+// SetPrdStatus transitions a PRD's status. reason, at most one, says why it is
+// rejected.
+func (c *Client) SetPrdStatus(id, status string, reason ...string) (json.RawMessage, error) {
+	body := map[string]string{"status": status}
+	if len(reason) > 0 && reason[0] != "" {
+		body["reason"] = reason[0]
+	}
+	return c.requestJSON(http.MethodPost, apiPath("prds", id, "status"), body)
+}
+
+// NoProject reads where a PRD goes: "none" is no project.
+func NoProject(v string) string {
+	if v == "none" {
+		return ""
+	}
+	return v
+}
+
+// MovePrd puts a PRD into a project of its workspace; "" takes it out of its
+// project.
+func (c *Client) MovePrd(id, projectID string) (json.RawMessage, error) {
+	return c.requestJSON(http.MethodPost, apiPath("prds", id, "move"), map[string]string{"projectId": projectID})
+}
+
+// DeletePrd deletes a PRD with its chats, revisions and commits.
+func (c *Client) DeletePrd(id string) error {
+	var discard json.RawMessage
+	return c.do(http.MethodDelete, apiPath("prds", id), nil, &discard)
 }
 
 // NodeEvidence returns the GitHub evidence attached to a roadmap node —

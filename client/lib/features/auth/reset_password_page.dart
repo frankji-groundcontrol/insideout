@@ -13,6 +13,7 @@ import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
+import '../../theme/block_selectable.dart';
 import '../../theme/cobalt.dart';
 import 'auth_door.dart';
 
@@ -157,7 +158,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       children: [
         Text(l10n.t('reset.cliHint'), style: style.bodyMedium),
         const SizedBox(height: Cobalt.space4),
-        SelectableText(_token, style: style.titleMedium),
+        BlockSelectable(_token, style: style.titleMedium),
         const SizedBox(height: Cobalt.space3),
         Text(l10n.t('reset.cliCommand'), style: style.bodySmall),
         if (copied) ...[

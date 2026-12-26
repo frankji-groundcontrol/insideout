@@ -8,8 +8,8 @@ import (
 )
 
 // EraseUser tombstones one account in a single transaction. Private rows
-// (conversations and their messages, reviews, runs and their events, ideas of every
-// status, change lists, messages, sessions, tokens, memberships) are deleted. The users row stays:
+// (conversations and their messages, reviews, runs and their events, kept
+// answers, ideas of every status, change lists, messages, sessions, tokens, memberships) are deleted. The users row stays:
 // email, username, password hash and profile text are overwritten with
 // placeholders, and the password hash does not verify. PRDs, revisions,
 // commits and projects stay, still attributed to this user id. A workspace
@@ -55,6 +55,7 @@ func (s *Store) EraseUser(ctx context.Context, userID uuid.UUID) error {
 			`DELETE FROM insideout.agent_conversations WHERE user_id = $1`,
 			`DELETE FROM insideout.prd_reviews WHERE user_id = $1`,
 			`DELETE FROM insideout.ai_runs WHERE user_id = $1`,
+			`DELETE FROM insideout.kept_answers WHERE user_id = $1`,
 			`DELETE FROM insideout.ideas WHERE author_id = $1`,
 			`DELETE FROM insideout.roadmap_change_lists WHERE user_id = $1`,
 			`DELETE FROM insideout.sessions WHERE user_id = $1`,

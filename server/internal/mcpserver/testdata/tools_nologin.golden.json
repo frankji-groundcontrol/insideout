@@ -37,7 +37,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "What waits for the user: urgent requests from colleagues (with the reason), late (their own late tasks), answers (dates that wait for their word), quiet (messages: work handed to them, answers to their suggestions, access asked for or given) and sent (their own open urgent requests). Marking one as read is the user's own act, so there is no tool for it",
+    "description": "What waits for the user: urgent requests from colleagues (with the reason), late (their own late tasks), answers (dates that wait for their word), quiet (messages: work handed to them, answers to their suggestions, access asked for or given, a workspace where they got another role, were removed, or that was deleted) and sent (their own open urgent requests). Marking one as read is the user's own act, so there is no tool for it",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -680,6 +680,34 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "Move a PRD to another project of its workspace, or out of its project. Its author or a workspace admin may, with edit access to the target. Tasks keep their link to it",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "prd_id": {
+          "description": "PRD id",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "the project it goes to, or none",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prd_id",
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "name": "prd_move"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "The tasks linked to a PRD's sections: section, status, owner, deadline, and changed when a commit has changed the section since the task was linked. A section with no task here has no work planned for it",
     "inputSchema": {
       "additionalProperties": false,
@@ -703,7 +731,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Edit PRD sections/title directly (section keys: background, users, goals, nonGoals, stories, requirements, constraints, risks); optional status transition applies after edits",
+    "description": "Edit PRD sections/title directly (section keys: background, users, goals, nonGoals, stories, requirements, constraints, risks), unless it is approved: then use propose. Optional status transition applies after edits; approving and rejecting are a person's",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1044,6 +1072,34 @@
       "type": "object"
     },
     "name": "repo_set"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Make the title and sections of an earlier revision the PRD's text again. Recorded as a new revision; the text it replaces is kept in the history. Refused for an approved PRD: propose the change instead",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "prd_id": {
+          "description": "PRD id",
+          "type": "string"
+        },
+        "revision": {
+          "description": "revision number, from revisions",
+          "type": "number"
+        }
+      },
+      "required": [
+        "prd_id",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "name": "restore"
   },
   {
     "annotations": {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { honest, leftOff, PICTURE, statements, twice } from "../src/reply.js";
+import { honest, leftOff, statements, twice } from "../src/reply.js";
 
 const doubt = (...bad) => async (all) => all.map((line) => ({ line, ...(bad.some((b) => line.includes(b)) && { why: "made up" }) }));
 
@@ -25,10 +25,14 @@ test("a message that ran out of steps says what is written and what is missing",
   assert.match(leftOff(["非目标", "功能需求"], [], true), /已写好：\*\*非目标\*\*、\*\*功能需求\*\*。$/);
 });
 
-test("the careful look knows what the coach read from a picture", async () => {
+test("a bold heading states nothing, and a sentence runs on behind a quoted question", () => {
+  assert.deepEqual(statements("**Edges**\n**页面底部：**\n**Lee is late.**"), ["**Lee is late.**"]);
+  assert.deepEqual(statements('Asking "would you have bought one?" fixes that, e.g. in May. Good.'), ['Asking "would you have bought one?" fixes that, e.g. in May.', "Good."]);
+});
+
+test("the careful look gets the pictures and the whole answer, as the first one does", async () => {
   const looks = [];
-  const prove = async ({ material, lines }) => (looks.push(material), lines.map((l) => ({ ...l, ...(!material.includes("PRDs: 0") && /no PRD/.test(l.line) && { why: "not said" }) })));
-  const lines = [{ line: "PRDs: 0" }, { line: "The app shows no PRD." }];
-  assert.ok((await twice(prove)({ lines, material: `${PICTURE}\nTalk` })).every((l) => !l.why));
-  assert.ok((await twice(prove)({ lines, material: "Talk" })).some((l) => l.why), "without a picture nothing is added");
+  const what = { lines: [{ line: "a" }, { line: "b" }], material: "Talk", pictures: [{ id: "1" }], whole: "a b" };
+  await twice(async (w) => (looks.push(w), w.lines.map((l) => ({ ...l, ...(l.line === "b" && { why: "no" }) }))))(what);
+  assert.deepEqual(looks, [what, { ...what, lines: [{ line: "b" }], effort: "low" }]);
 });

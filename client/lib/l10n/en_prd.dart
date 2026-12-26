@@ -8,6 +8,10 @@ const enPrd = <String, String>{
   'prd.leaveMessage': 'Your changes are not saved.',
   'prd.leave': 'Leave',
   'prd.stay': 'Stay',
+  'prd.unsavedTitle': 'Your unsaved text',
+  'prd.unsavedHint':
+      'This page closed before it was saved. Copy it if you want to keep it.',
+  'prd.unsavedCopied': 'Copied',
   'prd.snapshotRevision': 'Save a revision',
   'prd.revisionHistory': 'Revision history',
   'prd.sections.background': 'Background & Problem Statement',

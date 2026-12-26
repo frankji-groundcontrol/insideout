@@ -25,7 +25,9 @@ var (
 // withdrawn ones included.
 const UrgentPerDay = 5
 
-// Notice is one open message, with the page it is about.
+// Notice is one open message, with the page it is about. Page is 'workspace'
+// for one about the reader's place in a workspace, and PageID is nil when they
+// are outside it now or it is gone. SenderName is empty for a deleted account.
 type Notice struct {
 	ID                 uuid.UUID
 	Kind               string
@@ -43,21 +45,24 @@ type Notice struct {
 
 // noticeQuery leaves out a message about a page the reader can no longer open,
 // but for the answer "not now", which then has no title. It keeps the unread
-// and the newest hundred.
+// and the newest hundred. Who sent a message about a workspace is named even
+// when the reader shares none with them any more.
 const noticeQuery = `
-	SELECT m.id, m.kind, m.sender_id, m.user_id, s.username, u.username, m.note,
-	       CASE WHEN m.node_id IS NOT NULL THEN 'task' WHEN m.prd_id IS NOT NULL THEN 'prd' ELSE 'project' END,
-	       COALESCE(m.node_id, m.prd_id, m.project_id), COALESCE(n.title, d.title, p.title, ''), n.project_id, COALESCE(np.title, ''),
+	SELECT m.id, m.kind, m.sender_id, m.user_id, COALESCE(s.username, insideout._notice_sender(m.id), ''), u.username, m.note,
+	       CASE WHEN m.workspace_title IS NOT NULL THEN 'workspace' WHEN m.node_id IS NOT NULL THEN 'task' WHEN m.prd_id IS NOT NULL THEN 'prd' ELSE 'project' END,
+	       COALESCE(m.node_id, m.prd_id, m.project_id, m.workspace_id, '00000000-0000-0000-0000-000000000000'),
+	       COALESCE(n.title, d.title, p.title, m.workspace_title, ''), n.project_id, COALESCE(np.title, ''),
 	       m.created_at, m.read_at
 	FROM insideout.notices m
-	JOIN insideout.users s ON s.id = m.sender_id
+	LEFT JOIN insideout.users s ON s.id = m.sender_id
 	JOIN insideout.users u ON u.id = m.user_id
 	LEFT JOIN insideout.roadmap_nodes n ON n.id = m.node_id
 	LEFT JOIN insideout.projects np ON np.id = n.project_id
 	LEFT JOIN insideout.prds d ON d.id = m.prd_id
 	LEFT JOIN insideout.projects p ON p.id = m.project_id
 	WHERE (m.user_id = $1 OR m.sender_id = $1) AND m.closed_at IS NULL
-	  AND (m.kind = 'access_refused' OR COALESCE(n.title, d.title, p.title) IS NOT NULL)
+	  AND (m.workspace_title IS NOT NULL
+	       OR s.id IS NOT NULL AND (m.kind = 'access_refused' OR COALESCE(n.title, d.title, p.title) IS NOT NULL))
 	  AND ($2::uuid IS NULL OR m.id = $2)
 	ORDER BY m.read_at IS NOT NULL, m.created_at DESC, m.id LIMIT 100`
 

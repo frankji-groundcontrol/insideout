@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/client.dart';
+import '../../api/errors.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/loop_focus.dart';
@@ -11,6 +12,7 @@ import '../../session/session.dart';
 import '../../theme/block_state.dart';
 import '../access/ask_access.dart';
 import '../access/page_access_dialog.dart';
+import '../access/still_open.dart';
 import 'coach_conversation.dart';
 import 'coach_draft.dart';
 import 'coach_history.dart';
@@ -18,7 +20,9 @@ import 'coach_panel.dart';
 import 'coach_side.dart';
 import 'coach_unanswered.dart';
 import 'coach_window.dart';
+import 'prd_closed.dart';
 import 'prd_desk.dart';
+import 'prd_life.dart';
 import 'prd_save_bar.dart';
 import 'prd_writes.dart';
 import 'unsaved_edits.dart';
@@ -36,7 +40,11 @@ class PrdPage extends StatefulWidget {
 }
 
 class _PrdPageState extends State<PrdPage>
-    with CoachConversation<PrdPage>, PrdWrites<PrdPage> {
+    with
+        CoachConversation<PrdPage>,
+        PrdWrites<PrdPage>,
+        PrdLife<PrdPage>,
+        StillOpen<PrdPage> {
   @override
   String get prdId => widget.id;
 
@@ -61,6 +69,7 @@ class _PrdPageState extends State<PrdPage>
   Object? error;
   bool loading = true;
   List<PrdTask> tasks = const [];
+  int _coachAsked = 0;
   int findings = 0; // open points of the last review: news for the bubble too
   late final HasEdits _hasEdits = editors.holdsEdits;
 
@@ -120,6 +129,22 @@ class _PrdPageState extends State<PrdPage>
     }
   }
 
+  @override
+  bool get isOpen => prd != null;
+
+  @override
+  Future<bool> stillOpen(ApiClient api) async {
+    await api.getPrd(widget.id);
+    return true;
+  }
+
+  /// The text boxes keep what was typed; [PrdClosed] shows it.
+  @override
+  void onClosed(ApiException? e) => setState(() {
+    error = e;
+    prd = null;
+  });
+
   // Fails open: with the role unknown the page keeps offering every legal
   // move, and the server still answers 403 where it must.
   Future<void> _loadRole(ApiClient api, Prd prd) async {
@@ -169,6 +194,20 @@ class _PrdPageState extends State<PrdPage>
     act();
   }
 
+  /// The author and the workspace's admins move and delete it.
+  bool get _keeps => _isAuthor || _canDecide;
+
+  @override
+  void onMoved(Prd moved) {
+    planWriter = null;
+    unawaited(_loadRole(context.read<Session>().api, moved));
+  }
+
+  void _openCoach() {
+    setState(() => _coachAsked++);
+    if (conversation == null) startCoach();
+  }
+
   Future<void> _access() async {
     await showPageAccess(
       context,
@@ -186,11 +225,14 @@ class _PrdPageState extends State<PrdPage>
     final desk = loading
         ? const BlockLoading()
         : error != null && prd == null
-        ? pageGate(
-            AsyncSnapshot<Object?>.withError(ConnectionState.done, error!),
-            _load,
-            kind: PageKind.prd,
-            id: widget.id,
+        ? PrdClosed(
+            editors: editors,
+            gate: pageGate(
+              AsyncSnapshot<Object?>.withError(ConnectionState.done, error!),
+              _load,
+              kind: PageKind.prd,
+              id: widget.id,
+            ),
           )
         : Stack(
             children: [
@@ -206,6 +248,7 @@ class _PrdPageState extends State<PrdPage>
               saving: saving,
               savedOnce: savedOnce,
               onSave: () => _press(saveEdits),
+              approved: prd!.status == 'approved',
             )
           : null,
     );
@@ -216,6 +259,7 @@ class _PrdPageState extends State<PrdPage>
     final hasIdea = coachHasIdea(prd!, chat == null ? null : messages);
     return CoachWindow(
       replies: messages.where((m) => m.role != 'user').length + findings,
+      asked: _coachAsked,
       startOpen: hasIdea && coachFitsBeside(context),
       nudge: hasIdea || CoachDraft.waits(context, widget.id, messages),
       chatTitle: chat?.title,
@@ -290,6 +334,9 @@ class _PrdPageState extends State<PrdPage>
       canEdit: canEdit,
       isAuthor: _isAuthor,
       onAccess: prd?.access == 'manage' ? _access : null,
+      onMove: _keeps ? movePrd : null,
+      onDelete: _keeps ? removePrd : null,
+      onCoach: canEdit ? _openCoach : null,
       conflicts: editors.conflicts,
       onUseOther: (key) => _press(() => setState(() => editors.use(key))),
       onKeepMine: (key) => _press(() => setState(() => editors.keep(key))),

@@ -195,8 +195,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         const SizedBox(height: Cobalt.space3),
                         WorkspaceInviteCard(
                           workspace: snap.data!.ws,
+                          members: snap.data!.members,
                           showAccountHint: false,
-                          onNewCode: snap.data!.ws.canEdit ? _newCode : null,
+                          onNewCode: _newCode,
                         ),
                         const SizedBox(height: Cobalt.space8),
                         Text(

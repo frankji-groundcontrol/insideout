@@ -33,6 +33,7 @@ Prd prdAt(
   String title = 'Ship a thing',
   String status = 'draft',
   String author = 'u-author',
+  String reviewNote = '',
 }) => Prd(
   id: 'prd-1',
   workspaceId: 'ws-1',
@@ -42,6 +43,7 @@ Prd prdAt(
   access: access,
   status: status,
   currentRevision: 1,
+  reviewNote: reviewNote,
   updatedAt: DateTime.utc(2026, 12, 1, 0, minute).toIso8601String(),
 );
 
@@ -69,6 +71,7 @@ class ChatsApi extends ApiClient {
   String title = 'Ship a thing';
   String status = 'draft';
   String author = 'u-author'; // the page's person is u-me
+  String reviewNote = '';
   var sections = <String, String>{};
   var _minute = 0;
 
@@ -96,6 +99,7 @@ class ChatsApi extends ApiClient {
     title: title,
     status: status,
     author: author,
+    reviewNote: reviewNote,
   );
 
   @override
@@ -131,6 +135,12 @@ class ChatsApi extends ApiClient {
     this.status = status;
     write(const {});
     return _prd();
+  }
+
+  @override
+  Future<Prd> rejectPrd(String id, String reason, [String? readAt]) {
+    reviewNote = reason;
+    return updatePrdStatus(id, 'rejected', readAt);
   }
 
   @override
@@ -250,6 +260,10 @@ Future<void> pumpPrdPage(
           id: s.pathParameters['id']!,
           section: s.uri.queryParameters['section'],
         ),
+      ),
+      GoRoute(
+        path: '/workspace/:id',
+        builder: (_, _) => const Text('the workspace'),
       ),
     ],
   );

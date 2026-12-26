@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insideout/theme/block_selectable.dart';
 import 'package:insideout/theme/cobalt.dart';
 import 'package:insideout/theme/cobalt_theme.dart';
 import 'package:insideout/widgets/diagram/diagram_view.dart';
@@ -80,7 +81,7 @@ void main() {
     expect(find.text('gitGraph\n  commit'), findsOneWidget);
     // And is drawn once it can be.
     await _show(tester, _wide);
-    expect(find.byType(SelectableText), findsNothing);
+    expect(find.byType(BlockSelectable), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

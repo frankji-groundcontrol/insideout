@@ -63,6 +63,40 @@ void main() {
     expect(find.text('prd 2'), findsOneWidget);
   });
 
+  testWidgets('typed text counts, except where a page watches its own', (
+    tester,
+  ) async {
+    final page = TextEditingController();
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          key: key,
+          body: TextField(controller: page),
+        ),
+      ),
+    );
+    bool holds() => holdsText(Navigator.of(key.currentContext!).context);
+    expect(holds(), isFalse);
+    page.text = 'typed';
+    expect(holds(), isTrue);
+
+    bool saved() => false;
+    watchEdits(saved);
+    addTearDown(() => unwatchEdits(saved));
+    expect(holds(), isFalse);
+
+    // A form over that page is not the page's to watch.
+    showDialog<void>(
+      context: key.currentContext!,
+      builder: (_) => const Dialog(child: TextField()),
+    );
+    await tester.pumpAndSettle();
+    expect(holds(), isFalse);
+    await tester.enterText(find.byType(TextField).last, 'more');
+    expect(holds(), isTrue);
+  });
+
   testWidgets('without edits nothing asks', (tester) async {
     await leave(tester, edits: false);
     expect(find.text('prd 2'), findsOneWidget);

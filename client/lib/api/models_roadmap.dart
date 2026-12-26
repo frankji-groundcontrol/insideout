@@ -250,7 +250,8 @@ class PresenceEntry {
 }
 
 /// One row of GET /roadmap/{id}/evidence: a node's delivery evidence, newest
-/// first. [observedAt] is set on a human validation observation only.
+/// first. [observedAt] is set on a human validation observation only,
+/// [committedAt], in local time, on a commit whose date is known.
 class NodeEvidence {
   NodeEvidence({
     required this.id,
@@ -260,6 +261,7 @@ class NodeEvidence {
     required this.sourceUrl,
     required this.createdAt,
     this.observedAt,
+    this.committedAt,
   });
 
   final String id;
@@ -269,6 +271,7 @@ class NodeEvidence {
   final String sourceUrl;
   final String createdAt;
   final String? observedAt;
+  final DateTime? committedAt;
 
   factory NodeEvidence.fromJson(Map<String, dynamic> j) => NodeEvidence(
     id: j['id'] as String,
@@ -278,5 +281,24 @@ class NodeEvidence {
     sourceUrl: (j['sourceUrl'] as String?) ?? '',
     createdAt: j['createdAt'] as String,
     observedAt: j['observedAt'] as String?,
+    committedAt: DateTime.tryParse(
+      j['committedAt'] as String? ?? '',
+    )?.toLocal(),
   );
 }
+
+/// What a delete of a node takes along: the tasks below it, and how many tasks
+/// of the whole branch are finished and how much evidence it holds.
+typedef RoadmapBranch = ({int subtasks, int finished, int evidence});
+
+/// From the server's counts, which count the node itself.
+RoadmapBranch branchCounts({
+  int? live,
+  int? evidence,
+  int? done,
+  int? validated,
+}) => (
+  subtasks: (live ?? 1) - 1,
+  finished: (done ?? 0) + (validated ?? 0),
+  evidence: evidence ?? 0,
+);

@@ -33,8 +33,9 @@ type throttleCategory int
 
 const (
 	// throttleCredentials counts only failed responses (401) against
-	// email+IP and IP keys; failLimit failures within failWindow lock both
-	// keys for lockout. A success (2xx) clears them.
+	// email+IP and IP keys; within failWindow failLimit failures lock the
+	// first and ipFailLimit the second, for lockout. A success (2xx) clears
+	// both.
 	throttleCredentials throttleCategory = iota
 	// throttleSends counts every request: sendLimit per sendWindow per
 	// email+IP, with the per-IP cap as a backstop — each hit to a real
@@ -49,28 +50,33 @@ const (
 // from defaultThrottleConfig (tests shrink the numbers and inject a fake
 // clock instead of sleeping).
 type throttleConfig struct {
-	failLimit  int           // credential failures within failWindow before lockout
-	failWindow time.Duration // how long a failure counts for
-	lockout    time.Duration // how long a tripped key refuses attempts
-	sendLimit  int           // send requests per sendWindow per email+IP
-	sendWindow time.Duration
-	ipLimit    int // requests per ipWindow per IP (backstop for every category)
-	ipWindow   time.Duration
+	failLimit int // credential failures of one email+IP within failWindow before lockout
+	// ipFailLimit is the same for a whole IP. It is far higher: an office
+	// shares one address, and one person's typos must not lock out the rest.
+	ipFailLimit int
+	failWindow  time.Duration // how long a failure counts for
+	lockout     time.Duration // how long a tripped key refuses attempts
+	sendLimit   int           // send requests per sendWindow per email+IP
+	sendWindow  time.Duration
+	ipLimit     int // requests per ipWindow per IP (backstop for every category)
+	ipWindow    time.Duration
 }
 
 // defaultThrottleConfig follows the issue's target design: docmind's 8
 // failures -> 15-minute lockout on credentials, 3 sends / 10 minutes per
-// email on the mail endpoints, plus a per-IP backstop so an attacker
-// rotating addresses can't turn volume abuse into unlimited probing.
+// email on the mail endpoints, 40 failures for a whole IP (owner decision
+// 2026-12-26: one office shares one address), plus a per-IP backstop so an
+// attacker rotating addresses can't turn volume abuse into unlimited probing.
 func defaultThrottleConfig() throttleConfig {
 	return throttleConfig{
-		failLimit:  8,
-		failWindow: 15 * time.Minute,
-		lockout:    15 * time.Minute,
-		sendLimit:  3,
-		sendWindow: 10 * time.Minute,
-		ipLimit:    30,
-		ipWindow:   time.Minute,
+		failLimit:   8,
+		ipFailLimit: 40,
+		failWindow:  15 * time.Minute,
+		lockout:     15 * time.Minute,
+		sendLimit:   3,
+		sendWindow:  10 * time.Minute,
+		ipLimit:     30,
+		ipWindow:    time.Minute,
 	}
 }
 
@@ -123,9 +129,9 @@ func (t *authThrottle) locked(key string) (bool, time.Duration) {
 	return false, 0
 }
 
-// recordFail adds a failure to a credential key; reaching failLimit trips a
+// recordFail adds a failure to a credential key; reaching limit trips a
 // lockout and starts a fresh window once it expires.
-func (t *authThrottle) recordFail(key string) {
+func (t *authThrottle) recordFail(key string, limit int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if len(t.fails) > throttleMaxEntries {
@@ -138,7 +144,7 @@ func (t *authThrottle) recordFail(key string) {
 		t.fails[key] = e
 	}
 	e.count++
-	if e.count >= t.cfg.failLimit {
+	if e.count >= limit {
 		e.lockedUntil = now.Add(t.cfg.lockout)
 		e.count = 0
 		e.windowStart = now
@@ -196,8 +202,8 @@ func (t *authThrottle) evictHitsLocked(window time.Duration) {
 
 // withAuthThrottle rate-limits the auth endpoints listed in
 // authThrottleRules. Credential endpoints lock after failLimit 401s per
-// email+IP (and per IP); mail-sending endpoints cap sends per email+IP; all
-// of it has a per-IP backstop. The 429 is the same uniform answer for known
+// email+IP and after ipFailLimit per IP; mail-sending endpoints cap sends per
+// email+IP; all of it has a per-IP backstop. The 429 is the same uniform answer for known
 // and unknown accounts, so the throttle never doubles as an
 // account-existence oracle.
 func (s *Server) withAuthThrottle(next http.Handler) http.Handler {
@@ -248,8 +254,8 @@ func (s *Server) withAuthThrottle(next http.Handler) http.Handler {
 		next.ServeHTTP(rec, r)
 		switch {
 		case rec.status == http.StatusUnauthorized:
-			s.authThrottle.recordFail(ipKey)
-			s.authThrottle.recordFail(accountKey)
+			s.authThrottle.recordFail(ipKey, s.authThrottle.cfg.ipFailLimit)
+			s.authThrottle.recordFail(accountKey, s.authThrottle.cfg.failLimit)
 		case rec.status < http.StatusBadRequest:
 			s.authThrottle.clearFails(ipKey, accountKey)
 		}

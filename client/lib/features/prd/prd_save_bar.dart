@@ -17,12 +17,16 @@ class PrdSaveBar extends StatelessWidget {
     required this.saving,
     required this.savedOnce,
     required this.onSave,
+    this.approved = false,
   });
 
   final PrdEditors editors;
   final bool saving;
   final bool savedOnce;
   final VoidCallback onSave;
+
+  /// A save sets the PRD back to draft, and the bar says so beforehand.
+  final bool approved;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -72,13 +76,21 @@ class PrdSaveBar extends StatelessWidget {
             color: palette.fgSecondary,
           ),
           const SizedBox(width: Cobalt.space2),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              t(open ? 'prd.unsaved' : 'prd.saved'),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: palette.fgPrimary),
+          Flexible(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                t(
+                  !open
+                      ? 'prd.saved'
+                      : approved
+                      ? 'prd.unsavedApproved'
+                      : 'prd.unsaved',
+                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: palette.fgPrimary),
+              ),
             ),
           ),
           if (open) ...[

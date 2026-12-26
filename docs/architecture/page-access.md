@@ -35,10 +35,12 @@ following actions also depend on authorship and workspace role. Granting
 | --- | --- |
 | Save a standalone snapshot | The PRD author |
 | Commit a named version | The PRD author or a workspace admin, using a human session |
+| Restore a revision | Anyone who may edit the PRD |
 
-Both require current workspace membership. The server checks each write.
+All require current workspace membership. The server checks each write.
 The [database policies](./database-and-rls.md#prd-history-writes)
-allow the revision that accompanies an admin's commit.
+allow the revision that accompanies an admin's commit, and those a restore
+writes.
 
 ## Where it lives
 
@@ -65,6 +67,13 @@ allow the revision that accompanies an admin's commit.
 - **Pages**: one dialog for the three kinds (`client/lib/features/access/`). The client shows
   a control by `access`; the server decides again on every write.
 
+- **A page that is open** when access ends, or the page is deleted, shows the closed page
+  within half a minute, or when its tab gets the focus back. The roadmap learns it from its
+  live stream. The project and PRD pages read themselves again every 30 seconds, never in a
+  hidden tab (`client/lib/features/access/still_open.dart`): a stream in each tab would use
+  up the browser's few connections. PRD text that was not saved stays on the closed page, to
+  be copied (`client/lib/features/prd/prd_closed.dart`).
+
 Project, PRD and task views carry `access` (`none`, `view`, `edit`, `manage`) and
 `restricted`.
 
@@ -79,6 +88,16 @@ Project, PRD and task views carry `access` (`none`, `view`, `edit`, `manage`) an
 - **A restricted PRD builds a restricted project** for the same people.
 - **A project someone may not open** but holds a task or PRD in appears by name, with
   `access: none` and nothing else.
+- **Moving a PRD** (`POST /prds/{id}/move {projectId}`, null for none) takes its author or a
+  workspace admin, and edit on the project it goes to that reaches the pages below. It never
+  opens what was hidden: a PRD that a restricted project kept from the workspace becomes
+  restricted itself, for the people who could open it by name. A PRD everyone could open
+  follows its new project. A task keeps its link to the PRD in whichever project the task is:
+  a task may come from any PRD of the workspace, and who may not open the PRD sees no link.
+- **Deleting a PRD** (`DELETE /prds/{id}`) takes its author or a workspace admin. Its chats,
+  revisions and commits go; tasks stay without the link; the idea it came from can be
+  converted again. `GET /prds/{id}/contents` counts all of it, hidden tasks and other
+  people's chats too, for the question before.
 - **Hidden tasks** still count in totals and still block. A blocker appears without its
   title, with who is in charge and its date (`restrictedWaits`). A branch that holds one
   cannot be deleted by someone who cannot see it (409 `restricted_tasks`). A task's path
@@ -93,8 +112,10 @@ Project, PRD and task views carry `access` (`none`, `view`, `edit`, `manage`) an
 they cannot leave (409 `workspace_owner`) before `POST /workspaces/{id}/transfer {userId}`.
 Only they can delete the workspace.
 
-The workspace code lets anyone who has it join. Removing somebody replaces it in the same
-transaction, since they know it; leaving does not. A manager replaces it with
+The workspace code lets anyone who has it join. Only managers get it: `code` is `""` in every
+answer to anyone else, and the web names the managers to ask. It is replaced whenever a membership
+ends (removed, left, account deleted), in the same transaction, by the trigger on
+`workspace_memberships`, which also [tells](./alerts.md#somebodys-place-in-a-workspace) whoever was removed. A manager replaces it with
 `POST /workspaces/{id}/code` (a person only, never an agent), which the web calls "New code".
 `GET /workspaces/{id}/members` carries `taskCount`, the tasks each member owns, for the question
 before a removal: everyone's to a manager, else only one's own

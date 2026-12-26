@@ -214,7 +214,7 @@ void main() {
   });
 
   // flutter test runs off the web, so download_stub.dart is the helper in play:
-  // downloadTextFile and openTextInNewTab both report false, as on iOS/Android.
+  // downloadTextFile and openPrintPage both report false, as on iOS/Android.
   testWidgets('Download copies the markdown where no file can be saved', (
     tester,
   ) async {

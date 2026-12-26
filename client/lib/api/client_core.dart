@@ -29,6 +29,7 @@ abstract class _ApiCore {
         validateStatus: (s) => s != null && s < 500,
       ),
     );
+    _dio.interceptors.add(_CreateOnce());
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {

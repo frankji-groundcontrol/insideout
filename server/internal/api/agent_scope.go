@@ -29,7 +29,8 @@ const (
 	agentOK
 	// agentSubmit is the PRD status route: an agent may take a PRD to draft or
 	// reviewing (the author's moves), never to approved or rejected (the
-	// workspace admin's review gate). The request body decides.
+	// workspace admin's review gate). The request body decides. The handler
+	// refuses an approved PRD (agentReadsPrd).
 	agentSubmit
 )
 
@@ -79,6 +80,7 @@ var agentRoutePolicy = map[string]agentAccess{
 	"GET /api/v1/prds/{id}/revisions":     agentOK,
 	"POST /api/v1/prds/{id}/revisions":    agentOK,
 	"POST /api/v1/prds/{id}/status":       agentSubmit,
+	"POST /api/v1/prds/{id}/move":         agentOK,
 	"GET /api/v1/projects/{pid}/roadmap":  agentOK,
 	"GET /api/v1/roadmap/{nid}":           agentOK,
 	"POST /api/v1/projects/{pid}/roadmap": agentOK,
@@ -118,6 +120,9 @@ var agentRoutePolicy = map[string]agentAccess{
 	"POST /api/v1/projects/{pid}/sync-github":         agentOK,
 	"GET /api/v1/projects/{pid}/presence":             agentOK,
 
+	// An edit like any other: handleRestoreRevision refuses an approved PRD.
+	"POST /api/v1/prds/{id}/revisions/{revision}/restore": agentOK,
+
 	// The instance: signup mode, invitations, the mail probe.
 	"GET /api/v1/admin/settings":                 humanOnly,
 	"PUT /api/v1/admin/settings":                 humanOnly,
@@ -129,7 +134,10 @@ var agentRoutePolicy = map[string]agentAccess{
 	// Every delete.
 	"DELETE /api/v1/ideas/{iid}":                      humanOnly,
 	"DELETE /api/v1/projects/{pid}":                   humanOnly,
+	"DELETE /api/v1/prds/{id}":                        humanOnly,
+	"GET /api/v1/prds/{id}/contents":                  humanOnly, // the question before that delete
 	"DELETE /api/v1/roadmap/{nid}":                    humanOnly,
+	"GET /api/v1/roadmap/{nid}/branch":                humanOnly, // asked before that delete
 	"DELETE /api/v1/updates/{uid}":                    humanOnly,
 	"DELETE /api/v1/workspaces/{id}":                  humanOnly,
 	"DELETE /api/v1/workspaces/{id}/members/{userId}": humanOnly,

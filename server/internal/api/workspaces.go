@@ -30,7 +30,8 @@ type workspaceView struct {
 	Title       string  `json:"title"`
 	Description string  `json:"description"`
 	CoverURL    *string `json:"coverUrl"`
-	Code        string  `json:"code"`
+	// Code lets anyone who has it join: "" for a viewer who is no manager.
+	Code string `json:"code"`
 	// TimeZone (an IANA name) is where a due day ends.
 	TimeZone    string `json:"timeZone"`
 	Status      string `json:"status"`
@@ -46,6 +47,9 @@ type workspaceView struct {
 // workspaceResponse is w as viewerID sees it.
 func workspaceResponse(w store.WorkspaceSummary, viewerID uuid.UUID) workspaceView {
 	creator := w.CreatorID == viewerID
+	if !creator && w.MyRole != "admin" {
+		w.Code = ""
+	}
 	return workspaceView{
 		ID: w.ID.String(), Title: w.Title, Description: w.Description, CoverURL: w.CoverURL,
 		Code: w.Code, TimeZone: w.TimeZone, Status: w.Status, MemberCount: w.MemberCount, MyRole: w.MyRole,

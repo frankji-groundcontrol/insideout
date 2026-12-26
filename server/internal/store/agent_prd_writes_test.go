@@ -39,7 +39,7 @@ func (d *draftWorld) save(step []AgentStep) {
 }
 
 func (d *draftWorld) draft(text, was string) error {
-	_, err := d.st.DraftSection(d.t.Context(), d.u.ID, d.conv.ID, d.conv.PrdID, "goals", text, was, nil)
+	_, err := d.st.DraftSection(d.t.Context(), d.u.ID, d.conv.ID, d.conv.PrdID, "goals", text, was, nil, false)
 	return err
 }
 
