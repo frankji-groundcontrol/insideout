@@ -458,6 +458,18 @@ test("a change to a text that stands brings no open question of its own", async 
   script = [{ run: "insideout prd goals" }, draft("Refunds in 2 days"), { text: "ok" }];
   await coach.prompt("change the goals: Refunds in 2 days, not 3");
   assert.equal(prd.sections.goals, "Refunds in 2 days");
+  const asks = "Refunds in 1 day\nOPEN QUESTION: from when do we count?";
+  script = [{ run: "insideout prd goals" }, draft(asks), { text: "ok" }];
+  await coach.prompt("change the goals: Refunds in 1 day");
+  assert.match(last(), /goals was not written: .*not for these open questions.*\n- OPEN QUESTION: from when do we count\?/);
+  assert.equal(prd.sections.goals, "Refunds in 2 days");
+  // It is theirs to leave something open, and a goal without a measure has to.
+  for (const [wish, text] of [["change the goals: Refunds in 1 day, but I don't know from when we count", asks], ["change the goals: Refunds feel painless", "Refunds feel painless\nOPEN QUESTION: how is that seen?"]]) {
+    prd.sections.goals = "Refunds in 2 days";
+    script = [{ run: "insideout prd goals" }, draft(text), { text: "ok" }];
+    await coach.prompt(wish);
+    assert.equal(prd.sections.goals, text);
+  }
 });
 
 test("a word to write now counts for that message only", async () => {

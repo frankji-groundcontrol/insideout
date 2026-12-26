@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkDraft, claims, markedLines, markLine, strangeNumbers, unmarked as unmarkedOf } from "../src/checks.js";
+import { addedQuestions, checkDraft, claims, markedLines, markLine, strangeNumbers, unmarked as unmarkedOf } from "../src/checks.js";
 import { SECTIONS } from "../src/commands.js";
 import { FIELDS } from "../src/fields.js";
 import { GUIDES, TOPICS } from "../src/guide.js";
@@ -91,4 +91,11 @@ test("every kind of line can be marked, and then counts as marked", () => {
   }
   assert.equal(markLine("- 护士顶班", "- 护士顶班"), "- [假设] 护士顶班");
   assert.deepEqual(claims("# Title\n**Head**\nMust:\n|---|---|\n2. Proposed: a mail"), []);
+});
+
+test("a new open question is told from one that stood there or was put in other words", () => {
+  const was = "In 5 days.\n- OPEN QUESTION: who pays?";
+  assert.deepEqual(addedQuestions("In 2 days. OPEN QUESTION: from when?\n- OPEN QUESTION: who pays?", was), ["OPEN QUESTION: from when?"]);
+  assert.deepEqual(addedQuestions("In 2 days.\n- OPEN QUESTION: who bears the cost?", was), []);
+  assert.deepEqual(addedQuestions("2 天内到账。待确认：从何时起算？", "5 天内到账。"), ["待确认：从何时起算？"]);
 });

@@ -1,5 +1,5 @@
 import { withoutWorn, worn } from "./asked.js";
-import { checkDraft, claims, linksIn, markedLines, markLine, pageOf, sentencesOf, strangeNumbers, unmarked } from "./checks.js";
+import { addedQuestions, checkDraft, claims, linksIn, markedLines, markLine, pageOf, sentencesOf, strangeNumbers, unmarked } from "./checks.js";
 import { FIELDS, fieldMenu } from "./fields.js";
 import { GUIDES, TOPICS } from "./guide.js";
 import { goesAhead, onlyAsks, opened, permitted, titlesFor, warnsOfDraft } from "./permission.js";
@@ -18,6 +18,8 @@ const MAX_FIELDS = 2; // each brings three questions
 const UNSURE = /\b(do ?n['’]?t|do not|does ?n['’]?t|not|no|never|haven['’]?t|can['’]?t|cannot|unsure|unknown|unclear|nobody|none|idk|dunno|decide|up to you|skip|later|hard to say|tbd|whatever|keine?|nicht|pas)\b|不|没|未|无|随便|你定|你来定|再说|看情况|先空着|ない|わから|모르/i;
 /** A "fact" that says nobody knows it. */
 const NO_FACT = /[?？]|\bunknown\b|\bnot (yet )?(known|said|sure|decided)\b|\bno idea\b|不知道|未知|不清楚|说不(上来|准|好)|没想过|未定/i;
+/** Lets a question into a text that stands: they want one, or do not know something themselves. */
+const LEAVES_OPEN = /\bopen (question|point|issue)|\b(assum|unsure|unknown|undecided|unclear|tbd)|(\b(not|no)|n['’]?t) (yet )?(know|sure|certain|decided|idea|clear)|\bto be (decided|confirmed)|待[^\s，。]{0,2}(确认|定|决)|未定|未知|假设|疑问|不(知道|清楚|确定)|没(想好|定|决定)|说不(准|好|上来)/i;
 /** Takes up what the coach has just proposed. Keep it like `agrees` in server/internal/agent/browser_facts.go. */
 const AGREES = /^\s*((yes|yep|yeah|sure|ok(ay)?|exactly|correct|agreed|sounds good|perfect)\b|(right|good|fine)([,.!]|\s*$)|(好|可以|同意|对|行|是|没错|嗯)[的啊呀吧了]*([\s，。,.!！、；]|$))|\b(go|happy) with (it|that)\b|我同意/i;
 
@@ -43,6 +45,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
   const read = []; // texts of other PRDs handed over, and proposals the person agreed to
   const pages = new Map(); // what was found and read on the web, by address
   const warned = new Set();
+  const begun = new Set(); // sections that were empty when the coach began on them for the newest message
 
   const pictures = () => attached.flat();
   const of = (kind) => state.facts.filter((f) => f.kind === kind);
@@ -73,6 +76,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
     hurried = goesAhead(text);
     granted.clear();
     denied.clear();
+    begun.clear();
     for (const section in refusals) delete refusals[section];
     if (last && last !== told.at(-1)) told.push(last);
     said.push(text);
@@ -182,7 +186,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
    * in which every plain line is proven or marked by us, or with `refused`.
    */
   async function proven(all, prd) {
-    const looked = await sorted(all, prd);
+    const looked = (await sorted(all, prd)).map((d) => (d.refused ? d : { ...d, refused: uninvited(d, prd) }));
     const checked = await backed(looked.filter((d) => !d.refused), prd);
     return looked.map((d) => (d.refused ? d : checked.shift()));
   }
@@ -230,6 +234,25 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
     }), known);
   }
 
+  function ruled(section, markdown, prd) {
+    const own = Object.values(prd.sections).flatMap((text) => unmarked(text ?? ""));
+    const sources = [prd.title, ...own, ...said, ...read, ...state.facts.flatMap((f) => [f.text, f.quote])];
+    return checkDraft(section, markdown, sources, { pictures: pictures().length > 0, pages, linked: Object.values(prd.sections) });
+  }
+
+  /** Why a change to a text that stands may not bring its open questions: nobody asked for them. */
+  function uninvited({ section, markdown }, prd) {
+    const was = prd.sections[section]?.trim() ?? "";
+    if (!was) begun.add(section);
+    const newest = said.at(-1) ?? "";
+    if (begun.has(section) || LEAVES_OPEN.test(AGREES.test(newest) ? `${newest}\n${before}` : newest)) return undefined;
+    const added = addedQuestions(markdown, was);
+    // Unless a rule asks for the question: a goal that nobody gave a measure for.
+    if (!added.length || ruled(section, added.reduce((text, q) => text.replace(q, ""), markdown), prd).must.length) return undefined;
+    refusals[section] = (refusals[section] ?? 0) + 1;
+    return `${section} was not written: they asked for a change to a text that stands, not for these open questions. Draft it again without them, and ask at most one of them in the chat:\n${added.map((q) => `- ${q}`).join("\n")}`;
+  }
+
   /** Throws, with what to do, when the rules that need no model refuse the text. Returns a remark or "". */
   function admit(section, markdown, prd) {
     if (asksOnly() || denied.has(section)) throw new Error(unasked(section, prd));
@@ -241,9 +264,7 @@ export function createHarness({ api, prdId, conversationId, locale, prove }) {
       throw new Error(`too early to write ${section}. Still open:\n${list(open)}\nNote what the person already said about these (insideout note), or ask them. If they told you to write now, note that: go:, and their words.`);
     }
     if (!guided) throw new Error(`read this, then draft again:\n\n${guide()}`);
-    const own = Object.values(prd.sections).flatMap((text) => unmarked(text ?? ""));
-    const sources = [prd.title, ...own, ...said, ...read, ...state.facts.flatMap((f) => [f.text, f.quote])];
-    const { must, should } = checkDraft(section, markdown, sources, { pictures: pictures().length > 0, pages, linked: Object.values(prd.sections) });
+    const { must, should } = ruled(section, markdown, prd);
     const gaps = topics().filter((t) => !isKnown(t) && t[2][0] === section);
     const was = prd.sections[section]?.trim() ?? "";
     // A text that stands gets no question it did not have: they asked for one change.
