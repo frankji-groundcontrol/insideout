@@ -65,6 +65,7 @@ class _FakeApi extends ApiClient {
       'status': 'active',
       'memberCount': 1,
       'myRole': 'admin',
+      'canEdit': true,
       'createdAt': '2026-10-06T00:00:00Z',
     }),
   ];
@@ -78,6 +79,7 @@ class _FakeApi extends ApiClient {
     'status': 'active',
     'memberCount': 2,
     'myRole': 'admin',
+    'canEdit': true,
     'createdAt': '2026-01-01T00:00:00Z',
   });
 

@@ -71,6 +71,15 @@ func TestAskedPagesAreListedUntilAnswered(t *testing.T) {
 	}
 }
 
+func TestARemovedMemberReadsItWithNoWayBack(t *testing.T) {
+	w := newRouteWorld(t)
+	w.must(t, w.owner, "DELETE", "/api/v1/workspaces/"+w.project.WorkspaceID.String()+"/members/"+w.member.ID.String(), "", http.StatusOK)
+	a := decodeAs[alertsView](t, w.must(t, w.member, "GET", "/api/v1/alerts", "", http.StatusOK))
+	if len(a.Quiet) != 1 || a.Quiet[0].Kind != "removed" || a.Quiet[0].From == "" || a.Quiet[0].Page != (pageRefView{Kind: "workspace", Title: "Route tests"}) {
+		t.Fatalf("messages = %+v, want one that they were removed, with no id to open", a.Quiet)
+	}
+}
+
 func TestABadRepositoryAddressSaysSo(t *testing.T) {
 	w := newRouteWorld(t)
 	code, body := putRepo(t, w, "https://gitlab.com/foo/bar")

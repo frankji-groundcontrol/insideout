@@ -53,7 +53,20 @@ class _Api extends ApiClient {
   Future<List<Project>> listProjects(String workspaceId) async => [];
 
   @override
-  Future<List<WorkspaceMember>> listMembers(String id) async => [];
+  Future<List<WorkspaceMember>> listMembers(String id) async => [
+    for (final (name, role, owner) in [
+      ('Ben', 'admin', false),
+      ('Ana', 'admin', true),
+      ('Mia', 'member', false),
+    ])
+      WorkspaceMember(
+        userId: name,
+        username: name,
+        email: '$name@example.net',
+        role: role,
+        isOwner: owner,
+      ),
+  ];
 
   @override
   Future<List<WorkspacePrd>> listWorkspacePrds(String workspaceId) async => [];
@@ -123,6 +136,20 @@ void main() {
     expect(find.text('Save'), findsNothing);
     expect(find.text('New code'), findsNothing);
     expect(find.text(_delete), findsNothing);
+  });
+
+  testWidgets('a member reads whom to ask for the workspace code', (
+    tester,
+  ) async {
+    final api = _Api('member', canEdit: false, canDelete: false);
+    for (final page in const [
+      WorkspacePage(id: 'ws1'),
+      SettingsPage(workspaceId: 'ws1'),
+    ]) {
+      await _pump(tester, api, page);
+      expect(find.textContaining('CODE12'), findsNothing);
+      expect(find.textContaining('workspace code: Ana, Ben'), findsOneWidget);
+    }
   });
 
   testWidgets('a refused edit keeps the dialog with the typed text', (

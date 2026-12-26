@@ -236,18 +236,12 @@ func (s *Store) RenewInviteCode(ctx context.Context, actorID, workspaceID uuid.U
 			return err
 		}
 		var err error
-		code, err = renewInviteCodeTx(ctx, tx, workspaceID)
+		if code, err = generateInviteCode(); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE insideout.workspaces SET code = $2 WHERE id = $1`, workspaceID, code)
 		return err
 	})
-	return code, err
-}
-
-func renewInviteCodeTx(ctx context.Context, tx pgx.Tx, workspaceID uuid.UUID) (string, error) {
-	code, err := generateInviteCode()
-	if err != nil {
-		return "", err
-	}
-	_, err = tx.Exec(ctx, `UPDATE insideout.workspaces SET code = $2 WHERE id = $1`, workspaceID, code)
 	return code, err
 }
 

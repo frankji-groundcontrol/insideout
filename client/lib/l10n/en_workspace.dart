@@ -22,6 +22,8 @@ const enWorkspace = <String, String>{
   'workspace.settings': 'Settings',
   'workspace.settingsTitle': 'Workspace settings',
   'workspace.inviteHint': 'Share this workspace code with teammates:',
+  'workspace.askCode':
+      'To bring somebody in, ask a manager for the workspace code: {names}',
   'workspace.inviteAccountHint':
       'Teammates need an InsideOut account first. If sign-up is invitation-only, an admin can create a site invitation under Profile > Admin.',
   'workspace.membersTitle': 'Members',
@@ -44,7 +46,7 @@ const enWorkspace = <String, String>{
       '{name} can no longer open this workspace, and loses the pages shared with them. The workspace gets a new code, so the old one does not let them back in.',
   'workspace.leaveTitle': 'Leave “{name}”?',
   'workspace.leaveConfirm':
-      'You can no longer open this workspace, and lose the pages shared with you. Coming back does not restore them.',
+      'You can no longer open this workspace, and lose the pages shared with you. Coming back does not restore them. The workspace gets a new code, so the old one does not let you back in.',
   'workspace.ownerlessTasks': '{n} tasks will have no owner.',
   'workspace.ownerlessTasksOne': '1 task will have no owner.',
   'workspace.prds': 'PRDs',

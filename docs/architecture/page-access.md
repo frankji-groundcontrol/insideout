@@ -93,8 +93,10 @@ Project, PRD and task views carry `access` (`none`, `view`, `edit`, `manage`) an
 they cannot leave (409 `workspace_owner`) before `POST /workspaces/{id}/transfer {userId}`.
 Only they can delete the workspace.
 
-The workspace code lets anyone who has it join. Removing somebody replaces it in the same
-transaction, since they know it; leaving does not. A manager replaces it with
+The workspace code lets anyone who has it join. Only managers get it: `code` is `""` in every
+answer to anyone else, and the web names the managers to ask. It is replaced whenever a membership
+ends (removed, left, account deleted), in the same transaction, by the trigger on
+`workspace_memberships`, which also [tells](./alerts.md#somebodys-place-in-a-workspace) whoever was removed. A manager replaces it with
 `POST /workspaces/{id}/code` (a person only, never an agent), which the web calls "New code".
 `GET /workspaces/{id}/members` carries `taskCount`, the tasks each member owns, for the question
 before a removal: everyone's to a manager, else only one's own

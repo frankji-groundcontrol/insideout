@@ -18,7 +18,7 @@ func addDeadlineTools(ts toolSet) {
 			return call(c.Deadlines(apiclient.DeadlineQuery{Workspace: optStr(req, "workspace_id"), Project: optStr(req, "project_id"),
 				Person: optStr(req, "person"), Due: optStr(req, "due")}))
 		})
-	ts.add("alerts", "What waits for the user: urgent requests from colleagues (with the reason), late (their own late tasks), answers (dates that wait for their word), quiet (messages: work handed to them, answers to their suggestions, access asked for or given) and sent (their own open urgent requests). Marking one as read is the user's own act, so there is no tool for it", nil,
+	ts.add("alerts", "What waits for the user: urgent requests from colleagues (with the reason), late (their own late tasks), answers (dates that wait for their word), quiet (messages: work handed to them, answers to their suggestions, access asked for or given, a workspace where they got another role, were removed, or that was deleted) and sent (their own open urgent requests). Marking one as read is the user's own act, so there is no tool for it", nil,
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			return call(c.Alerts())
 		})

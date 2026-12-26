@@ -60,7 +60,7 @@ type pagePersonView struct {
 }
 
 type pageRefView struct {
-	Kind  string `json:"kind"` // project, prd or task
+	Kind  string `json:"kind"` // project, prd or task; workspace in an alert
 	ID    string `json:"id"`
 	Title string `json:"title"`
 }

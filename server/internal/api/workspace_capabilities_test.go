@@ -60,4 +60,20 @@ func TestWorkspaceViewsCarryTheViewersEditAndDeleteRights(t *testing.T) {
 	if joined.CanEdit || joined.CanDelete {
 		t.Fatalf("joined workspace = %+v, want a new member able to do neither", joined)
 	}
+
+	// The code is a manager's to give: no answer carries it to anyone else.
+	hidden := func(where string, got workspaceView, manager bool) {
+		t.Helper()
+		if (got.Code != "") != manager {
+			t.Errorf("%s: code %q, want one for managers only", where, got.Code)
+		}
+	}
+	hidden("a new member", decodeAs[workspaceView](t, w.must(t, w.outsider, "GET", w.ws(), "", http.StatusOK)), false)
+	for _, as := range []routeUser{w.owner, other, w.member} {
+		manager := as.ID != w.member.ID
+		hidden("GET", decodeAs[workspaceView](t, w.must(t, as, "GET", w.ws(), "", http.StatusOK)), manager)
+		for _, got := range decodeAs[[]workspaceView](t, w.must(t, as, "GET", "/api/v1/workspaces", "", http.StatusOK)) {
+			hidden("list", got, manager)
+		}
+	}
 }
