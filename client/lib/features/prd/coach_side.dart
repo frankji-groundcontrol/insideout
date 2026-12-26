@@ -29,6 +29,7 @@ class CoachSide extends StatelessWidget {
     this.onBusy,
     this.onUndoWrite,
     this.onFindings,
+    this.hasIdea = false,
     this.plan,
     this.openWorker = platformWorker,
     this.openPictures = pictures.openPictureInput,
@@ -52,6 +53,9 @@ class CoachSide extends StatelessWidget {
   final ValueChanged<bool>? onBusy;
   final Future<void> Function(String writeId)? onUndoWrite;
   final ValueChanged<int>? onFindings;
+
+  /// The PRD is still the idea it was made from.
+  final bool hasIdea;
 
   /// Set where the coach works on a project's plan instead of a PRD.
   final PlanSide? plan;

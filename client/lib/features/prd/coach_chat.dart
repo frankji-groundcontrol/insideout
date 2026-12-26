@@ -131,7 +131,8 @@ void announceReply(BuildContext context) => unawaited(
 enum CoachAbout {
   prd('coach.agentIntro', 'clarify'),
 
-  /// A PRD made from an idea, which stands in the chat as the first message.
+  /// A PRD made from an idea; what was written under its title stands in the
+  /// chat as the first message.
   idea('coach.ideaIntro', ''),
   plan('coach.planIntro', 'plan'),
   task('coach.taskIntro', 'task');

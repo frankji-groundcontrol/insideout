@@ -164,6 +164,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the history keeps no room for the bottom bar', (tester) async {
+    tester.view.padding = const FakeViewPadding(bottom: 120);
+    await _pumpHome(tester, workspaces: [ws], summary: populated);
+    final oldest = find.text('Voice notes');
+    final list = find.ancestor(of: oldest, matching: find.byType(ListView));
+    expect(
+      tester.getRect(list.first).bottom - tester.getRect(oldest).bottom,
+      lessThan(60),
+    );
+  });
+
   testWidgets('guides an empty workspace user to capture their first idea', (
     tester,
   ) async {

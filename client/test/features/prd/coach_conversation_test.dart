@@ -145,24 +145,35 @@ void main() {
     },
   );
 
-  testWidgets('beside an idea nobody has worked on the coach is open', (
+  testWidgets('the coach is open beside an idea only where it covers nothing', (
     tester,
   ) async {
+    const wide = Size(2048, 900);
     final open = find.byTooltip('Close the coach');
-    await pumpPrdPage(tester, api, openCoach: false);
+    final waits = find.byTooltip('Open the coach: something waits for you');
+    await pumpPrdPage(tester, api, openCoach: false, size: wide);
+    expect(open, findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const Key('coach-window'))).left,
+      greaterThanOrEqualTo(
+        tester.getRect(find.byType(SingleChildScrollView).first).right,
+      ),
+    );
+    for (final size in const [Size(1440, 900), Size(600, 900)]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpPrdPage(tester, api, openCoach: false, size: size);
+      expect(open, findsNothing, reason: 'it would cover the PRD');
+      expect(waits, findsOneWidget);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    api.empty.add('a'); // the idea was a title only
+    await pumpPrdPage(tester, api, openCoach: false, size: wide);
     expect(open, findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
-    await pumpPrdPage(
-      tester,
-      api,
-      openCoach: false,
-      size: const Size(600, 900),
-    );
-    expect(open, findsNothing, reason: 'it would cover the PRD');
-    await tester.pumpWidget(const SizedBox.shrink());
     api.sections = {'background': 'Written'};
-    await pumpPrdPage(tester, api, openCoach: false);
+    await pumpPrdPage(tester, api, openCoach: false, size: wide);
     expect(open, findsNothing);
+    expect(waits, findsNothing);
   });
 
   testWidgets('a message that a reload held up marks the bubble', (

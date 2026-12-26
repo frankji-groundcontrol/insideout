@@ -4,12 +4,13 @@ import { insideoutCommand, SECTIONS } from "./commands.js";
 import { nextNotes } from "./compact.js";
 import { fitContext, textOf } from "./context.js";
 import { createHarness, withStatus } from "./harness.js";
+import { titlesFor } from "./permission.js";
 import { planCommand } from "./plan_commands.js";
 import { createPlanHarness } from "./plan_harness.js";
 import { planPrompt } from "./plan_prompt.js";
 import { backing } from "./proof.js";
 import { languageOf, systemPrompt } from "./prompt.js";
-import { unchecked } from "./reply.js";
+import { leftOff, unchecked } from "./reply.js";
 import { reviewPrd } from "./reviewer.js";
 import { saveState } from "./save.js";
 import { failWhenSilent } from "./silence.js";
@@ -56,8 +57,9 @@ export async function createCoach({
     harness.sawOther(texts);
   };
   let done = []; // what the coach did for the current message, in words
+  const wrote = new Set(); // the sections it wrote for it
   const told = (e) => {
-    if (e.type === "drafted") done.push(`The coach wrote or changed the section ${e.section}.`);
+    if (e.type === "drafted") wrote.add(e.section), done.push(`The coach wrote or changed the section ${e.section}.`);
     if (e.type === "source") done.push(`The coach read the PRD "${e.title}".`);
     if (e.type === "proposed") done.push(`The coach handed the person a list of ${e.count} suggested changes. The plan itself has not changed.`);
     if (e.what === "web") done.push("The coach searched or read the web.");
@@ -214,6 +216,7 @@ export async function createCoach({
     halt = new AbortController();
     waited = false;
     done = [];
+    wrote.clear();
     await check();
     harness.hear(text, images, textOf(history().findLast((m) => m.role === "assistant" && textOf(m)) ?? { content: "" }));
     // Only the ids of the pictures travel and are saved; the server adds the pictures.
@@ -228,12 +231,25 @@ export async function createCoach({
     if (!problem) return false;
     if (halt.signal.aborted && !refusal && !stalled) return true;
     const error = stalled ?? refusal ?? streamError(problem);
+    if (error.code === "too_many_steps" && wrote.size) return await tellWhere();
     if (savedCount === savedBefore) {
       agent.state.messages = agent.state.messages.slice(0, before);
       harness.unhear();
       error.undone = true; // the page gives the text back
     }
     throw error;
+  }
+
+  /** Ends a message without steps left with what is done and what is missing; the coach itself cannot say it any more. */
+  async function tellWhere() {
+    const { sections } = await api("GET", `/prds/${prdId}`);
+    const named = (which) => SECTIONS.filter(which).map((s) => titlesFor(locale)[s]);
+    const text = leftOff(named((s) => wrote.has(s)), named((s) => !sections[s]?.trim()), locale === "zh-CN");
+    const last = history().findLast((m) => m.role === "assistant");
+    agent.state.messages = [...agent.state.messages, { ...last, content: [{ type: "text", text }], stopReason: "stop", timestamp: Date.now() }];
+    await save();
+    emit({ type: "message", text });
+    return false;
   }
 
   /**
@@ -272,7 +288,7 @@ export async function createCoach({
   async function makeReview() {
     const prd = await api("GET", `/prds/${prdId}`);
     const read = () => reviewPrd({
-      prd, facts: harness.coaching.facts, fieldTopics: harness.fieldTopics(), language: languageOf(locale), model: MODEL,
+      prd, titles: titlesFor(locale), facts: harness.coaching.facts, fieldTopics: harness.fieldTopics(), language: languageOf(locale), model: MODEL,
       streamFn: proxied("/review"),
     });
     emit({ type: "review", state: "started" });

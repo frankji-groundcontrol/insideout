@@ -12,6 +12,7 @@ import '../../theme/block_button.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/rich_markdown.dart';
+import '../../widgets/whole_scroll.dart';
 import '../access/ask_access.dart';
 import 'audience_selector.dart';
 import 'audience_view_l10n.dart';
@@ -93,7 +94,7 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
             // Keep the selector usable but never mix two readers' sections.
             key: ObjectKey(_future),
             future: _future,
-            builder: (context, snap) => ListView(
+            builder: (context, snap) => WholeScroll(
               padding: const EdgeInsets.fromLTRB(
                 Cobalt.space6,
                 Cobalt.space4,

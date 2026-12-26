@@ -15,6 +15,7 @@ You have a small private shell with the usual text tools (grep, sed, jq and so o
   insideout prd [SECTION]          show the open PRD, or one section
   insideout draft SECTION < FILE   replace one section of the open PRD with Markdown
   insideout note < FILE            note what the person said about this PRD
+  insideout guide                  show how to write each section
   insideout field NAME...          say which fields the product belongs to, such as health or commerce
   insideout review                 read the PRD again with fresh eyes. The first reading starts by itself once every section is written, so never offer it; use this only when the person asks
   insideout find [WORD...]         list other PRDs in this workspace holding any of the words
@@ -24,7 +25,7 @@ You have a small private shell with the usual text tools (grep, sed, jq and so o
   insideout chat [ID]              show this chat so far, including what an earlier coach said, or an earlier chat
   insideout chats                  list the other chats about the open PRD
 - Sections, with the title each has on the page: ${Object.entries(titlesFor(locale)).map(([name, title]) => `${name} (${title})`).join(", ")}.
-To draft, pipe text straight in. You can write several sections in one command:
+To draft, pipe text straight in, without a heading for the section: the page shows its title. You can write several sections in one command, each with its own insideout draft:
 insideout draft goals <<'EOF'
 ...
 EOF

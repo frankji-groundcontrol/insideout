@@ -78,6 +78,8 @@ class _HomeHistorySectionState extends State<HomeHistorySection> {
                 thumbVisibility: true,
                 child: ListView.separated(
                   controller: _scroll,
+                  // Else it keeps room for the bottom bar, as a page does.
+                  padding: EdgeInsets.zero,
                   shrinkWrap: true,
                   primary: false,
                   itemCount: summary.history.length,

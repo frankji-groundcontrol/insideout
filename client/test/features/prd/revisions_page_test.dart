@@ -6,6 +6,7 @@ import 'package:insideout/api/models.dart';
 import 'package:insideout/features/prd/revisions_page.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
+import 'package:insideout/widgets/rich_markdown.dart';
 import 'package:provider/provider.dart';
 
 // Register 4.1 coverage: a failing snapshot must surface the localized
@@ -40,11 +41,15 @@ PrdRevision _revision(int n) => PrdRevision(
   sections: const {'problem': 'text'},
 );
 
-Future<void> _pump(WidgetTester tester, _FakeApi api) async {
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeApi api, {
+  Size size = const Size(1400, 900),
+}) async {
   final session = Session();
   session.ready = true;
   session.api = api;
-  await tester.binding.setSurfaceSize(const Size(1400, 900));
+  await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     MultiProvider(
@@ -121,5 +126,30 @@ void main() {
 
     expect(find.byKey(const Key('revision-row')), findsNWidgets(2));
     expect(find.text('second snapshot'), findsOneWidget);
+  });
+
+  // The error it avoids needs a browser: Flutter's menu for selected text.
+  testWidgets('text that scrolls away stays built, wide and narrow', (
+    tester,
+  ) async {
+    for (final size in const [Size(1400, 900), Size(390, 844)]) {
+      await _pump(
+        tester,
+        _FakeApi([
+          PrdRevision(
+            id: 'rev-1',
+            revision: 1,
+            createdAt: '2026-10-01T00:00:00Z',
+            sections: {for (final k in prdSectionKeys) k: '$k line\n\n' * 40},
+          ),
+        ]),
+        size: size,
+      );
+      expect(
+        find.byType(RichMarkdown, skipOffstage: false),
+        findsNWidgets(prdSectionKeys.length),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 }

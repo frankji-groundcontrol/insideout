@@ -114,7 +114,39 @@ void main() {
     await tester.tap(find.text('Capture'));
     await tester.pumpAndSettle();
     expect(api.ideas.single.content, long.trim());
-    expect(api.ideas.single.title.length, lessThanOrEqualTo(200));
+    expect(api.ideas.single.title, '${('word ' * 15).trim()}…');
+    expect(
+      tester.widget<Text>(find.textContaining('WORD WORD')).maxLines,
+      3,
+      reason: 'a title never stretches the row',
+    );
+
+    for (final (text, title) in [
+      ('Gift cards for regulars. ${'word ' * 20}', 'Gift cards for regulars'),
+      ('Sell gift cards? ${'word ' * 20}', 'Sell gift cards?'),
+      ('给常客的礼品卡，收银台能查余额。${'很长的说明' * 20}', '给常客的礼品卡，收银台能查余额'),
+      ('Short thought. It fits.', 'Short thought. It fits.'),
+    ]) {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.text('Capture'));
+      await tester.pumpAndSettle();
+      expect(api.ideas.last.title, title);
+      expect(api.ideas.last.content, title == text ? '' : text.trim());
+    }
+  });
+
+  testWidgets('a captured idea shows although a search was on', (tester) async {
+    final api = _Api([for (var i = 0; i < 8; i++) _idea('i$i', 'Idea $i')]);
+    await _pump(tester, api);
+    await tester.tap(find.widgetWithText(BlockChoice, 'Converted'));
+    await tester.enterText(find.byType(TextField).last, 'nothing like it');
+    await tester.pumpAndSettle();
+    expect(find.text('No idea matches.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Student discount');
+    await tester.tap(find.text('Capture'));
+    await tester.pumpAndSettle();
+    expect(_card('student discount'), findsOneWidget);
+    expect(find.text('nothing like it'), findsNothing);
   });
 
   testWidgets('a long wall is searched, and hides converted ideas', (

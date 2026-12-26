@@ -63,7 +63,8 @@ class CoachWindow extends StatefulWidget {
   final bool startOpen;
 
   static const minSize = Size(320, 360);
-  static const _size = Size(440, 640);
+  static const width = 440.0;
+  static const _size = Size(width, 640);
 
   @override
   State<CoachWindow> createState() => _CoachWindowState();

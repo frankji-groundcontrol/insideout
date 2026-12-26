@@ -206,10 +206,11 @@ class _PrdPageState extends State<PrdPage>
 
   Widget _coachWindow() {
     final chat = conversation;
+    final hasIdea = coachHasIdea(prd!, chat == null ? null : messages);
     return CoachWindow(
       replies: messages.where((m) => m.role != 'user').length + findings,
-      startOpen: coachStartsOpen(context, prd!, messages),
-      nudge: CoachDraft.waits(context, widget.id, messages),
+      startOpen: hasIdea && coachFitsBeside(context),
+      nudge: hasIdea || CoachDraft.waits(context, widget.id, messages),
       chatTitle: chat?.title,
       onNewChat: canEdit && chat != null && messages.isNotEmpty
           ? newChat
@@ -239,6 +240,7 @@ class _PrdPageState extends State<PrdPage>
         onBeforeSend: saveForCoach,
         onBusy: setCoachBusy,
         onUndoWrite: undoWrite,
+        hasIdea: hasIdea,
         onFindings: (n) => mounted ? setState(() => findings = n) : null,
         classic: _classicCoach,
       ),
