@@ -11,7 +11,10 @@ import 'my_work_root_card.dart';
 /// across their workspaces (one GET /roadmap/mine), the ones with overdue or
 /// high-risk Now work first. Hidden while loading and when there is none.
 class MyWorkSection extends StatefulWidget {
-  const MyWorkSection({super.key});
+  const MyWorkSection({super.key, this.onPressedCount});
+
+  /// Called once with how many roots have overdue or high-risk Now work.
+  final ValueChanged<int>? onPressedCount;
 
   @override
   State<MyWorkSection> createState() => _MyWorkSectionState();
@@ -28,7 +31,11 @@ class _MyWorkSectionState extends State<MyWorkSection> {
         .read<Session>()
         .api
         .listMyRoadmap()
-        .then(_pressedFirst)
+        .then((roots) {
+          final sorted = _pressedFirst(roots);
+          widget.onPressedCount?.call(sorted.where((r) => r.pressed).length);
+          return sorted;
+        })
         .catchError((Object _) => const <MyRoadmapRoot>[]);
   }
 

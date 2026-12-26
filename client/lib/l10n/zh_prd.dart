@@ -1,6 +1,5 @@
 // Chinese: the PRD desk: prd, versions, coach, and the coach stage names.
 const zhPrd = <String, String>{
-  'prd.title': 'PRD',
   'prd.status.draft': '草稿',
   'prd.status.reviewing': '评审中',
   'prd.status.approved': '已通过',
@@ -156,6 +155,8 @@ const zhPrd = <String, String>{
   'coach.undo': '撤销',
   'coach.proof.show': '你的原话',
   'coach.proof.hide': '收起',
+  'coach.proof.tooltip': '显示支撑教练所写内容的原话依据（来自你、PRD 或网页）。',
+  'coach.proof.hideTooltip': '隐藏依据原话',
   'coach.proof.you': '你说过：“{quote}”',
   'coach.proof.prd': 'PRD 原文：“{quote}”',
   'coach.proof.page': '网页上写着：“{quote}”',

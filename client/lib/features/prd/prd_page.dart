@@ -71,11 +71,12 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
       // closed for onStageChanged — nothing below runs once unmounted.
       if (!mounted) return;
       editors.show(loaded);
-      focus.rememberWorkspace(loaded.workspaceId);
+      focus.rememberWorkspace(loaded.workspaceId, notify: true);
       if (loaded.projectId != null) {
         focus.rememberProject(
           loaded.projectId!,
           workspaceId: loaded.workspaceId,
+          notify: true,
         );
       }
       setState(() {

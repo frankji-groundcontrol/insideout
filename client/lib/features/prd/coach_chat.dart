@@ -126,7 +126,8 @@ void announceReply(BuildContext context) => unawaited(
   ),
 );
 
-/// What the browser's coach says before its first reply, with suggestions.
+/// What the browser's coach shows before the first message is sent, framed
+/// as a distinct empty-state panel so it never reads like a reply.
 class CoachIntro extends StatelessWidget {
   const CoachIntro({super.key, required this.onPick});
 
@@ -135,15 +136,60 @@ class CoachIntro extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
-    return Column(
-      children: [
-        CoachLine(l10n.t('coach.agentIntro')),
-        const SizedBox(height: Cobalt.space4),
-        CoachSuggestions(
-          suggestions: l10n.suggestions('clarify'),
-          onPick: onPick,
+    final palette = Cobalt.of(context);
+    final ink = coachInk(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Cobalt.space6),
+      child: Container(
+        padding: const EdgeInsets.all(Cobalt.space4),
+        decoration: BoxDecoration(
+          color: Cobalt.dark.surfaceRaised,
+          border: Border.all(
+            color: Cobalt.dark.strokeSubtle,
+            width: Cobalt.borderDivider,
+          ),
         ),
-      ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const SizedBox(
+                  width: Cobalt.space2,
+                  height: Cobalt.space2,
+                  child: ColoredBox(color: Cobalt.hue500),
+                ),
+                const SizedBox(width: Cobalt.space2),
+                Text(
+                  coachRoleLabel(l10n.t, 'assistant').toUpperCase(),
+                  style: cobaltSerif(
+                    palette,
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: ink.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Cobalt.space3),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l10n.t('coach.agentIntro'),
+                style: cobaltSerif(palette, size: 16, color: ink, height: 1.45),
+              ),
+            ),
+            const SizedBox(height: Cobalt.space4),
+            Divider(height: 1, thickness: 1, color: Cobalt.dark.strokeSubtle),
+            const SizedBox(height: Cobalt.space3),
+            CoachSuggestions(
+              suggestions: l10n.suggestions('clarify'),
+              onPick: onPick,
+              padding: EdgeInsets.zero,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

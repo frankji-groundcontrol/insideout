@@ -35,7 +35,8 @@ class CoachAgentTranscript extends StatelessWidget {
     shelf: pictures.shelf,
     onUndoWrite: onUndoWrite,
     tail: [
-      if (messages.every((m) => m.role == 'user')) CoachIntro(onPick: onPick),
+      if (!busy && messages.every((m) => m.role == 'user'))
+        CoachIntro(onPick: onPick),
     ],
     footer: CoachPictureRow(pictures: pictures, seesImages: seesImages),
   );

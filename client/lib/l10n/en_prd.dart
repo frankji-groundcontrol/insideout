@@ -1,6 +1,5 @@
 // English: the PRD desk: prd, versions, coach, and the coach stage names.
 const enPrd = <String, String>{
-  'prd.title': 'PRD',
   'prd.status.draft': 'Draft',
   'prd.status.reviewing': 'In review',
   'prd.status.approved': 'Approved',
@@ -176,6 +175,9 @@ const enPrd = <String, String>{
   'coach.undo': 'Undo',
   'coach.proof.show': 'Your words',
   'coach.proof.hide': 'Hide',
+  'coach.proof.tooltip':
+      'Show the exact quotes from you, the PRD, or web pages that back up what the coach wrote.',
+  'coach.proof.hideTooltip': 'Hide the source quotes',
   'coach.proof.you': 'You said: “{quote}”',
   'coach.proof.prd': 'The PRD said: “{quote}”',
   'coach.proof.page': 'A web page says: “{quote}”',

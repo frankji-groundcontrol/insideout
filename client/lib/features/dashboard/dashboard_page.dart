@@ -10,8 +10,15 @@ import '../../session/session.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_state.dart';
 import '../../widgets/guarded_action.dart';
+import '../workspace/block_refresh.dart';
+import 'dashboard_data.dart';
 import 'home_field.dart';
 import 'my_work_section.dart';
+
+typedef _DashboardBundle = ({
+  List<Workspace> workspaces,
+  DashboardSummary summary,
+});
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -21,25 +28,37 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  late Future<List<Workspace>> _future;
+  late Future<List<Workspace>> _workspacesFuture;
+  DashboardSummary _summary = const DashboardSummary();
+  var _pressedRoots = 0;
+  var _summarySeq = 0;
 
   @override
   void initState() {
     super.initState();
-    _future = _fetch();
+    _workspacesFuture = _fetchWorkspaces();
   }
 
-  Future<List<Workspace>> _fetch() =>
-      context.read<Session>().api.listWorkspaces();
+  Future<List<Workspace>> _fetchWorkspaces() async {
+    final api = context.read<Session>().api;
+    final list = await api.listWorkspaces();
+    final seq = ++_summarySeq;
+    loadDashboardSummary(api, list).then((summary) {
+      if (mounted && seq == _summarySeq) {
+        setState(() => _summary = summary.withPressedRoots(_pressedRoots));
+      }
+    });
+    return list;
+  }
 
   Future<void> _reload() async {
     setState(() {
-      _future = _fetch();
+      _summary = const DashboardSummary();
+      _workspacesFuture = _fetchWorkspaces();
     });
+    await _workspacesFuture;
   }
 
-  /// Creates a workspace and returns its id, or null when the form was
-  /// cancelled or the write failed — the caller decides where to land.
   Future<String?> _create() async {
     final t = context.read<Appearance>().t;
     final values = await showBlockForm(
@@ -92,42 +111,73 @@ class _DashboardPageState extends State<DashboardPage> {
     context.go('/workspace/${w.id}');
   }
 
+  void _openIdeas(String workspaceId) {
+    context.read<LoopFocus>().rememberWorkspace(workspaceId);
+    context.go('/workspace/$workspaceId/ideas');
+  }
+
+  void _openPrd(String prdId) {
+    context.read<LoopFocus>().rememberPrd(prdId);
+    context.go('/prd/$prdId');
+  }
+
+  void _openProject(String projectId) {
+    context.read<LoopFocus>().rememberProject(projectId);
+    context.go('/projects/$projectId');
+  }
+
   Future<void> _capture(List<Workspace> list) async {
     if (list.isEmpty) {
-      // USER-09: with no workspace yet, the capture CTA implies creating
-      // one — then completes the promise by landing on its ideas wall
-      // instead of stranding the user back on the dashboard.
       final id = await _create();
       if (id == null || !mounted) return;
-      context.read<LoopFocus>().rememberWorkspace(id);
-      context.go('/workspace/$id/ideas');
+      _openIdeas(id);
       return;
     }
-    context.read<LoopFocus>().rememberWorkspace(list.first.id);
-    context.go('/workspace/${list.first.id}/ideas');
+    _openIdeas(list.first.id);
   }
 
   @override
   Widget build(BuildContext context) {
-    context.watch<Appearance>();
+    final l10n = context.watch<Appearance>();
     return AppScaffold(
       body: FutureBuilder<List<Workspace>>(
-        future: _future,
+        future: _workspacesFuture,
         builder: (context, snap) {
           if (!snap.hasData) return readGate(snap, _reload);
-          final list = snap.data!;
-          return HomeField(
-            workspaces: list,
-            onCreate: _create,
-            onJoin: _join,
-            onOpen: _openWorkspace,
-            onCapture: () => _capture(list),
-            // Keyed by the workspaces, so a create or join reads again.
-            myWork: MyWorkSection(
-              key: ValueKey(list.map((w) => w.id).join(',')),
-            ),
-          );
+          final data = (workspaces: snap.data!, summary: _summary);
+          return _buildBody(l10n, data);
         },
+      ),
+    );
+  }
+
+  Widget _buildBody(Appearance l10n, _DashboardBundle data) {
+    return BlockRefresh(
+      label: l10n.t('common.refresh'),
+      onRefresh: _reload,
+      child: HomeField(
+        workspaces: data.workspaces,
+        summary: data.summary,
+        onCreate: _create,
+        onJoin: _join,
+        onOpen: _openWorkspace,
+        onOpenIdeas: _openIdeas,
+        onOpenPrd: _openPrd,
+        onOpenProject: _openProject,
+        onCapture: () => _capture(data.workspaces),
+        myWork: MyWorkSection(
+          key: ValueKey(data.workspaces.map((w) => w.id).join(',')),
+          onPressedCount: (count) {
+            if (!mounted || count == _pressedRoots) return;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              setState(() {
+                _pressedRoots = count;
+                _summary = _summary.withPressedRoots(count);
+              });
+            });
+          },
+        ),
       ),
     );
   }
