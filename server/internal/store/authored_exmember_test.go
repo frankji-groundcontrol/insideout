@@ -229,7 +229,14 @@ func TestAuthoredExMember_StoreRefuses(t *testing.T) {
 
 	f.wantUntouched(t, st)
 
-	if _, err := st.JoinWorkspace(ctx, f.gone.ID, f.ws.Code); err != nil {
+	// The code they knew went with them; a manager has to give them a new one.
+	_, err = st.JoinWorkspace(ctx, f.gone.ID, f.ws.Code)
+	wantNotFound("rejoin with the old code", err)
+	code, err := st.RenewInviteCode(ctx, f.admin.ID, f.ws.ID)
+	if err != nil {
+		t.Fatalf("renew code: %v", err)
+	}
+	if _, err := st.JoinWorkspace(ctx, f.gone.ID, code); err != nil {
 		t.Fatalf("rejoin: %v", err)
 	}
 	if _, err := st.UpdateSections(ctx, f.gone.ID, f.prd.ID, nil, map[string]string{"background": "back"}, nil); err != nil {

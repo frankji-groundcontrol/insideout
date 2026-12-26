@@ -104,7 +104,15 @@ func TestMembersAreRemovedByAnAdminOrLeaveOnTheirOwn(t *testing.T) {
 		t.Fatalf("workspaces listed for a member who left = %+v, want none", listed)
 	}
 
+	code := func() string {
+		return decodeAs[workspaceView](t, w.must(t, w.owner, "GET", w.ws(), "", http.StatusOK)).Code
+	}
+	old := code()                                                // w.member left on their own, which keeps it
 	w.must(t, w.owner, "DELETE", path(other), "", http.StatusOK) // an admin removes anyone
+	if code() == old {
+		t.Fatal("the join code the removed member knows still stands")
+	}
+	w.must(t, other, "POST", "/api/v1/workspaces/join", `{"code":"`+old+`"}`, http.StatusNotFound)
 	w.must(t, other, "GET", w.ws(), "", http.StatusNotFound)
 	if n := count(); n != 1 {
 		t.Fatalf("%d members at the end, want only the owner", n)

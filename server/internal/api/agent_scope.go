@@ -195,6 +195,7 @@ var agentRoutePolicy = map[string]agentAccess{
 	"PUT /api/v1/roadmap/{pid}/access/{userId}":     humanOnly,
 	"DELETE /api/v1/roadmap/{pid}/access/{userId}":  humanOnly,
 	"POST /api/v1/workspaces/{id}/transfer":         humanOnly,
+	"POST /api/v1/workspaces/{id}/code":             humanOnly,
 }
 
 // agentMayCall reports whether an agent-scope token may call the route the mux

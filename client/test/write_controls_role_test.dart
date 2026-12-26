@@ -128,8 +128,9 @@ void main() {
     expect(find.text('Edit'), findsNothing);
   });
 
+  // In the settings alone: it is too loud on the board.
   testWidgets('an admin sees the workspace delete', (tester) async {
-    await _pump(tester, _Api('admin'), const WorkspacePage(id: 'ws1'));
+    await _pump(tester, _Api('admin'), const SettingsPage(workspaceId: 'ws1'));
     expect(find.text('Delete this workspace'), findsOneWidget);
   });
 

@@ -64,6 +64,8 @@ const enShell = <String, String>{
   'home.historyEmptyTitle': 'No work history yet',
   'home.historyEmptyBody':
       'Ideas, PRDs, and project updates you work on will appear here in chronological order.',
+  'home.partial': 'Some of this could not be loaded.',
+  'home.partialEmpty': 'Could not be loaded.',
   'home.kindProject': 'Project',
   'home.kindPrd': 'PRD',
   'home.kindIdea': 'Idea',

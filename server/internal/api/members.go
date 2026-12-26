@@ -14,6 +14,8 @@ type memberView struct {
 	Email    string `json:"email"`
 	Role     string `json:"role"`
 	IsOwner  bool   `json:"isOwner"` // of the workspace; their role is admin
+	// TaskCount: tasks they own here; 0 for others unless the caller is an admin.
+	TaskCount int `json:"taskCount"`
 }
 
 func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
@@ -45,7 +47,7 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 
 	views := make([]memberView, len(members))
 	for i, m := range members {
-		views[i] = memberView{UserID: m.UserID.String(), Username: m.Username, Email: m.Email, Role: m.Role, IsOwner: m.Owner}
+		views[i] = memberView{UserID: m.UserID.String(), Username: m.Username, Email: m.Email, Role: m.Role, IsOwner: m.Owner, TaskCount: m.Tasks}
 		if isAgentToken(r) {
 			views[i].Email = "" // an agent needs names, not addresses
 		}

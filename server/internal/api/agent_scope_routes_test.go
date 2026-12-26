@@ -133,6 +133,7 @@ var humanOnlyRoutes = []string{
 	"PUT /api/v1/roadmap/{pid}/access/{userId}",
 	"DELETE /api/v1/roadmap/{pid}/access/{userId}",
 	"POST /api/v1/workspaces/{id}/transfer",
+	"POST /api/v1/workspaces/{id}/code",
 	"POST /api/v1/agent/proposals/{uid}/decision",
 	"POST /api/v1/prds/{id}/commit",
 	"POST /api/v1/agent/token",

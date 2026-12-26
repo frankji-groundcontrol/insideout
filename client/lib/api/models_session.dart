@@ -98,6 +98,7 @@ class WorkspaceMember {
     required this.email,
     required this.role,
     this.isOwner = false,
+    this.taskCount = 0,
   });
 
   final String userId;
@@ -108,6 +109,10 @@ class WorkspaceMember {
   /// The one owner of the workspace; their role is admin.
   final bool isOwner;
 
+  /// The tasks they own here, which lose their owner when they go. Only an
+  /// admin gets other people's.
+  final int taskCount;
+
   /// The role as the pages name it.
   String get roleKey => isOwner ? 'owner' : role;
 
@@ -117,5 +122,6 @@ class WorkspaceMember {
     email: j['email'] as String,
     role: j['role'] as String,
     isOwner: j['isOwner'] == true,
+    taskCount: (j['taskCount'] as num?)?.toInt() ?? 0,
   );
 }

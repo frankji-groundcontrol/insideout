@@ -94,7 +94,7 @@ void main() {
     expect(find.text('想法'), findsNWidgets(2)); // idea.wallTitle
     expect(find.text('工作台'), findsOneWidget); // nav.dashboard
     expect(
-      find.textContaining('仅自己可见——想法默认只有作者能看到'),
+      find.textContaining('仅自己可见。转为 PRD 后'),
       findsOneWidget, // idea.privateHint
     );
 

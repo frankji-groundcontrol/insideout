@@ -43,11 +43,10 @@ class IdeaPoster extends StatelessWidget {
     final palette = Cobalt.of(context);
     final isConverted = idea.prdId != null;
     final statusKey = _statusKey(idea);
-    // The whole poster does what its button does; the button and the menu
-    // keep their own taps, which win over this one.
-    final primary = isConverted ? onOpenPrd : onConvert;
+    // A tap on the card only opens: the PRD, or the idea to read and edit.
+    // Converting shows it to the workspace for good, so only the button does.
     return FieldCard(
-      onTap: primary,
+      onTap: isConverted ? onOpenPrd : onEdit,
       padding: EdgeInsets.zero,
       child: Container(
         constraints: const BoxConstraints(minHeight: 200),
@@ -147,7 +146,7 @@ class IdeaPoster extends StatelessWidget {
                           ? BlockButtonVariant.secondary
                           : BlockButtonVariant.primary,
                       trailingIcon: Icons.arrow_forward,
-                      onPressed: primary,
+                      onPressed: isConverted ? onOpenPrd : onConvert,
                     ),
                   ),
                 ],

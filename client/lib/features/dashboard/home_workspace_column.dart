@@ -10,8 +10,8 @@ import '../../theme/cobalt_theme.dart';
 import '../../theme/field_card.dart';
 import 'dashboard_data.dart';
 
-/// Right-hand workspace directory: actual workspace cards first, with compact
-/// Create / Join controls tucked cleanly below instead of towering above them.
+/// Right-hand workspace directory: compact Create / Join controls under the
+/// heading, where any number of workspaces leaves them in sight, then the cards.
 class HomeWorkspaceColumn extends StatelessWidget {
   const HomeWorkspaceColumn({
     super.key,
@@ -62,16 +62,6 @@ class HomeWorkspaceColumn extends StatelessWidget {
       children: [
         Text(l10n.t('workspace.title').toUpperCase(), style: eyebrow(context)),
         const SizedBox(height: Cobalt.space3),
-        for (var i = 0; i < workspaces.length; i++) ...[
-          if (i > 0) const SizedBox(height: Cobalt.space3),
-          _WorkspaceCard(
-            workspace: workspaces[i],
-            stats: summary.byWorkspace[workspaces[i].id],
-            onOpen: () => onOpen(workspaces[i]),
-            onOpenIdeas: () => onOpenIdeas(workspaces[i].id),
-          ),
-        ],
-        const SizedBox(height: Cobalt.space3),
         Row(
           children: [
             Expanded(
@@ -97,6 +87,17 @@ class HomeWorkspaceColumn extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: Cobalt.space3),
+        for (var i = 0; i < workspaces.length; i++) ...[
+          if (i > 0) const SizedBox(height: Cobalt.space3),
+          _WorkspaceCard(
+            workspace: workspaces[i],
+            stats: summary.byWorkspace[workspaces[i].id],
+            failed: summary.failed,
+            onOpen: () => onOpen(workspaces[i]),
+            onOpenIdeas: () => onOpenIdeas(workspaces[i].id),
+          ),
+        ],
       ],
     );
   }
@@ -106,15 +107,18 @@ class _WorkspaceCard extends StatelessWidget {
   const _WorkspaceCard({
     required this.workspace,
     required this.stats,
+    required this.failed,
     required this.onOpen,
     required this.onOpenIdeas,
   });
 
   final Workspace workspace;
   final WorkspaceStats? stats;
+  final Set<HistoryKind> failed;
   final VoidCallback onOpen;
   final VoidCallback onOpenIdeas;
 
+  /// The counts that could be read.
   String _countsLine(Appearance l10n, WorkspaceStats s) {
     final ideas = l10n.t(
       s.ideaCount == 1 ? 'home.ideaCountOne' : 'home.ideaCount',
@@ -128,7 +132,11 @@ class _WorkspaceCard extends StatelessWidget {
       s.projectCount == 1 ? 'home.projectCountOne' : 'home.projectCount',
       {'n': s.projectCount},
     );
-    return '$ideas · $prds · $projects';
+    return [
+      if (!failed.contains(HistoryKind.idea)) ideas,
+      if (!failed.contains(HistoryKind.prd)) prds,
+      if (!failed.contains(HistoryKind.update)) projects,
+    ].join(' · ');
   }
 
   @override
@@ -164,7 +172,7 @@ class _WorkspaceCard extends StatelessWidget {
             '${l10n.t('workspace.role.${workspace.roleKey}')} · $memberText',
             style: theme.textTheme.bodySmall,
           ),
-          if (stats != null) ...[
+          if (stats != null && failed.length < HistoryKind.values.length) ...[
             const SizedBox(height: Cobalt.space2),
             Text(
               _countsLine(l10n, stats!),

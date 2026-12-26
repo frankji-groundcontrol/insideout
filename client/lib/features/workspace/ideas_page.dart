@@ -13,6 +13,9 @@ import '../../theme/block_state.dart';
 import '../../widgets/guarded_action.dart';
 import 'ideas_wall.dart';
 
+/// The server's limit for an idea's title.
+const _titleMax = 200;
+
 class IdeasPage extends StatefulWidget {
   const IdeasPage({super.key, required this.workspaceId});
 
@@ -30,6 +33,8 @@ class _IdeasPageState extends State<IdeasPage> {
   late final LoopFocus _focus = context.read<LoopFocus>();
   String? _workspaceTitle;
   var _lastPulse = 0;
+  var _capturing = false;
+  var _converting = false;
 
   /// The dock's Capture/Ideas tap while this wall is on screen (FE-08): back
   /// to the top, into the capture field. The counter filters other notices.
@@ -95,17 +100,26 @@ class _IdeasPageState extends State<IdeasPage> {
   }
 
   Future<void> _captureNow() async {
-    final title = _capture.text.trim();
-    if (title.isEmpty) return;
+    final text = _capture.text.trim();
+    if (text.isEmpty || _capturing) return;
+    // A title holds 200 characters; a longer thought goes whole into the body.
+    final title = String.fromCharCodes(text.runes.take(_titleMax)).trim();
+    setState(() => _capturing = true);
     // 4.2: on failure the SnackBar shows and the typed text stays in the
     // field for a retry — only a successful write clears it.
     final ok = await guardWrite(
       context,
-      () =>
-          context.read<Session>().api.createIdea(widget.workspaceId, title, ''),
+      () => context.read<Session>().api.createIdea(
+        widget.workspaceId,
+        title,
+        text.runes.length > _titleMax ? text : '',
+      ),
     );
-    if (!ok || !mounted) return;
-    _capture.clear();
+    if (!mounted) return;
+    setState(() => _capturing = false);
+    if (!ok) return;
+    // What was typed meanwhile is the next idea.
+    if (_capture.text.trim() == text) _capture.clear();
     await _reload();
   }
 
@@ -130,6 +144,7 @@ class _IdeasPageState extends State<IdeasPage> {
 
   Future<void> _edit(Idea idea) async {
     final t = context.read<Appearance>().t;
+    final api = context.read<Session>().api;
     final values = await showBlockForm(
       context: context,
       title: t('common.edit'),
@@ -139,6 +154,7 @@ class _IdeasPageState extends State<IdeasPage> {
           label: t('idea.titlePlaceholder'),
           initial: idea.title,
           required: true,
+          maxLength: _titleMax,
         ),
         BlockFormField(
           label: t('idea.contentPlaceholder'),
@@ -146,17 +162,30 @@ class _IdeasPageState extends State<IdeasPage> {
           multiline: true,
         ),
       ],
+      onSubmit: (values) =>
+          api.updateIdea(idea.id, title: values[0].trim(), content: values[1]),
     );
-    if (values == null || !mounted) return;
-    final done = await guardWrite(
-      context,
-      () => context.read<Session>().api.updateIdea(
+    if (values != null && mounted) await _reload();
+  }
+
+  Future<void> _convert(Idea idea) async {
+    if (_converting) return;
+    _converting = true;
+    // 4.2: on failure the guard shows the error and the idea card stays as-is,
+    // so retrying is safe.
+    await guardWrite(context, () async {
+      // The minted conversation coaches in the app's language.
+      final ids = await context.read<Session>().api.convertIdea(
         idea.id,
-        title: values[0].trim(),
-        content: values[1],
-      ),
-    );
-    if (done && mounted) await _reload();
+        locale: context.read<Appearance>().locale,
+      );
+      final prdId = ids['prdId'];
+      if (prdId != null && mounted) {
+        context.read<LoopFocus>().rememberPrd(prdId);
+        context.go('/prd/$prdId');
+      }
+    });
+    _converting = false;
   }
 
   @override
@@ -174,25 +203,11 @@ class _IdeasPageState extends State<IdeasPage> {
             capture: _capture,
             captureFocus: _captureFocus,
             scroll: _scroll,
+            capturing: _capturing,
             onCapture: _captureNow,
             onEdit: _edit,
             onDrop: _drop,
-            onConvert: (idea) async {
-              // 4.2: on failure the guard shows the error and the idea card
-              // stays as-is — nothing is cleared, so retrying is safe.
-              await guardWrite(context, () async {
-                // The minted conversation coaches in the app's language.
-                final ids = await context.read<Session>().api.convertIdea(
-                  idea.id,
-                  locale: l10n.locale,
-                );
-                final prdId = ids['prdId'];
-                if (prdId != null && context.mounted) {
-                  context.read<LoopFocus>().rememberPrd(prdId);
-                  context.go('/prd/$prdId');
-                }
-              });
-            },
+            onConvert: _convert,
             onOpenPrd: (idea) {
               if (idea.prdId == null) return;
               context.read<LoopFocus>().rememberPrd(idea.prdId!);

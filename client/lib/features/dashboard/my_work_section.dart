@@ -15,8 +15,9 @@ import 'my_work_root_card.dart';
 class MyWorkSection extends StatefulWidget {
   const MyWorkSection({super.key, this.onPressedCount});
 
-  /// Called once with how many roots have overdue or high-risk Now work.
-  final ValueChanged<int>? onPressedCount;
+  /// Called once with how many roots have overdue or high-risk Now work, or
+  /// with null when the read failed: the page then says so and offers a retry.
+  final ValueChanged<int?>? onPressedCount;
 
   @override
   State<MyWorkSection> createState() => _MyWorkSectionState();
@@ -39,7 +40,10 @@ class _MyWorkSectionState extends State<MyWorkSection> {
           }
           return roots;
         })
-        .catchError((Object _) => const <MyRoadmapRoot>[]);
+        .catchError((Object _) {
+          if (mounted) widget.onPressedCount?.call(null);
+          return const <MyRoadmapRoot>[];
+        });
   }
 
   @override
