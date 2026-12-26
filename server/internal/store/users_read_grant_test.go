@@ -118,7 +118,7 @@ func TestUsersReadGrant_OnlyLoginCarriesCredential(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetUserByID: %v", err)
 	}
-	updated, err := st.UpdateProfile(ctx, created.ID, "grant", "bio", []string{}, nil)
+	updated, err := st.UpdateProfile(ctx, created.ID, "grant", "bio", []string{}, nil, nil)
 	if err != nil {
 		t.Fatalf("UpdateProfile: %v", err)
 	}

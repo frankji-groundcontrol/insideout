@@ -43,6 +43,8 @@ type MePatch struct {
 	Bio       *string  `json:"bio,omitempty"`
 	Keywords  []string `json:"keywords,omitempty"`
 	AvatarURL *string  `json:"avatarUrl,omitempty"`
+	// MailAlerts turns the emails about urgent requests on or off.
+	MailAlerts *bool `json:"mailAlerts,omitempty"`
 }
 
 // Over fills the fields PATCH /me rewrites on every call (username, bio,

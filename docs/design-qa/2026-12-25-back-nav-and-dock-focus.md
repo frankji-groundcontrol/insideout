@@ -6,7 +6,7 @@ Design QA feedback on `/prd/<id>` (`PrdPage` / `AppScaffold` / `LoopFocus`).
 
 > "I cannot go back to last page?"
 >
-> *(Screenshot of `http://127.0.0.1:27173/prd/87415f6b-c46b-47d5-b0a7-2d9598d0c960` showing no Back/Home button and dimmed `Capture`, `Ideas`, `Roadmap`, and `Evidence` dock items.)*
+> *(Screenshot of `http://127.0.0.1:27173/prd/<id>` showing no Back/Home button and dimmed `Capture`, `Ideas`, `Roadmap`, and `Evidence` dock items.)*
 
 ## Root causes confirmed in code
 

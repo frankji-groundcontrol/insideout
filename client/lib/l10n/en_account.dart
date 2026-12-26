@@ -176,6 +176,9 @@ const enAccount = <String, String>{
   'profile.bioPlaceholder': 'Tell us about yourself...',
   'profile.keywords': 'Keywords',
   'profile.keywordsPlaceholder': 'Comma separated, e.g.: product,design,dev',
+  'profile.mailAlerts': 'Email me when something urgent waits',
+  'profile.mailAlertsHint':
+      'Only what you have not read here after ten minutes, at most one email an hour, and only on servers that send email.',
   'profile.save': 'Save',
   'profile.saveSuccess': 'Saved successfully',
 };

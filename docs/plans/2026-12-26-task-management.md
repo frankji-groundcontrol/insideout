@@ -177,7 +177,7 @@ rights (owner, 2026-12-26). The change list is the web coach's only way to write
   Projects that exist stay as they are.
 - This replaces decision 2 of 2026-11-21 ("a default view, not a wall") from step 2 on.
 
-Left out for now: email and phone notifications, time tracking, performance scores.
+Left out for now: phone notifications (email came with [the hardening](../changelogs/2026-12-26-harden-limits.md)), time tracking, performance scores.
 
 ## Checklist
 

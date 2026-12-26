@@ -22,7 +22,7 @@ var peopleUsage = map[string]string{
 	"member remove":    "insideout member remove <workspace-id> <user-id>",
 	"update edit":      "insideout update edit --content C <update-id>",
 	"update delete":    "insideout update delete <update-id>",
-	"profile update":   "insideout profile update [--username U] [--bio B|clear] [--keywords a,b|clear] [--avatar URL|clear]",
+	"profile update":   "insideout profile update [--username U] [--bio B|clear] [--keywords a,b|clear] [--avatar URL|clear] [--mail-alerts on|off]",
 }
 
 // runPeopleCommand runs one of the peopleUsage verbs; a bare `member` or
@@ -38,7 +38,7 @@ func runPeopleCommand(verb string, args []string) (bool, int) {
 	fs := flag.NewFlagSet(verb, flag.ContinueOnError)
 	api := apiFlag(fs)
 	var yes *bool
-	var role, content, username, bio, keywords, avatar *string
+	var role, content, username, bio, keywords, avatar, mailAlerts *string
 	wantIDs := 1
 	switch verb {
 	case "project delete", "workspace delete":
@@ -55,6 +55,7 @@ func runPeopleCommand(verb string, args []string) (bool, int) {
 		bio = fs.String("bio", "", "new bio, or clear")
 		keywords = fs.String("keywords", "", "comma-separated keywords, or clear")
 		avatar = fs.String("avatar", "", "avatar image URL, or clear")
+		mailAlerts = fs.String("mail-alerts", "", "emails about urgent requests: on or off")
 		wantIDs = 0
 	}
 	bad := !ok || fs.Parse(args) != nil || len(fs.Args()) != wantIDs ||
@@ -63,7 +64,12 @@ func runPeopleCommand(verb string, args []string) (bool, int) {
 	if username != nil {
 		patch = apiclient.MePatch{Username: apiclient.NonEmpty(*username), Bio: apiclient.PatchText(*bio),
 			Keywords: keywordList(*keywords), AvatarURL: apiclient.PatchText(*avatar)}
-		bad = bad || (patch.Username == nil && patch.Bio == nil && patch.Keywords == nil && patch.AvatarURL == nil)
+		if *mailAlerts != "" {
+			on := *mailAlerts == "on"
+			patch.MailAlerts = &on
+			bad = bad || (!on && *mailAlerts != "off")
+		}
+		bad = bad || (patch.Username == nil && patch.Bio == nil && patch.Keywords == nil && patch.AvatarURL == nil && patch.MailAlerts == nil)
 	}
 	if bad {
 		fmt.Fprintln(os.Stderr, "usage: "+usage)

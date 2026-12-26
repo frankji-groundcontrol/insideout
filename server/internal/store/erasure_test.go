@@ -162,7 +162,7 @@ func TestErase_Account(t *testing.T) {
 		t.Fatalf("set password: %v", err)
 	}
 	avatar := "https://cdn.example.invalid/a.png"
-	if _, err := st.UpdateProfile(ctx, erased.ID, "erased-name-"+uuid.NewString()[:8], address, []string{"kw"}, &avatar); err != nil {
+	if _, err := st.UpdateProfile(ctx, erased.ID, "erased-name-"+uuid.NewString()[:8], address, []string{"kw"}, &avatar, nil); err != nil {
 		t.Fatalf("profile: %v", err)
 	}
 

@@ -25,6 +25,7 @@ type userView struct {
 	Bio        string   `json:"bio"`
 	Keywords   []string `json:"keywords"`
 	SystemRole string   `json:"systemRole,omitempty"`
+	MailAlerts bool     `json:"mailAlerts"`
 }
 
 func userResponse(u *store.User) userView {
@@ -36,6 +37,7 @@ func userResponse(u *store.User) userView {
 		Bio:        u.Bio,
 		Keywords:   u.Keywords,
 		SystemRole: u.SystemRole,
+		MailAlerts: u.MailAlerts,
 	}
 }
 
@@ -55,6 +57,8 @@ type updateMeRequest struct {
 	Keywords []string `json:"keywords"`
 	// AvatarURL: absent keeps the stored avatar; null or "" clears it.
 	AvatarURL json.RawMessage `json:"avatarUrl"`
+	// MailAlerts: absent keeps it.
+	MailAlerts *bool `json:"mailAlerts"`
 }
 
 func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +82,7 @@ func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 		req.Keywords = []string{}
 	}
 
-	user, err := s.store.UpdateProfile(r.Context(), userID, req.Username, req.Bio, req.Keywords, avatar)
+	user, err := s.store.UpdateProfile(r.Context(), userID, req.Username, req.Bio, req.Keywords, avatar, req.MailAlerts)
 	if err != nil {
 		s.writeStoreError(w, "update profile", err, nil)
 		return

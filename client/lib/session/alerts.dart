@@ -6,7 +6,9 @@ import '../api/models.dart';
 import 'session.dart';
 
 /// Keeps what waits for the signed-in person: read when they sign in or
-/// reopen the app, then once a minute while the app is in view.
+/// reopen the app, then every few seconds while the app is in view. Asked for,
+/// not pushed: a live connection in each tab would use up the six that a
+/// browser allows on plain HTTP (BUG-031).
 class AlertsController extends ChangeNotifier {
   AlertsController(this._session) {
     _session.addListener(_onSession);
@@ -14,7 +16,7 @@ class AlertsController extends ChangeNotifier {
     _onSession();
   }
 
-  static const _every = Duration(minutes: 1);
+  static const _every = Duration(seconds: 10);
 
   /// Coming back after this long counts as opening the app again.
   static const _away = Duration(minutes: 30);
@@ -24,6 +26,7 @@ class AlertsController extends ChangeNotifier {
   Timer? _timer;
   String? _userId;
   DateTime? _readAt;
+  bool _reading = false;
 
   Alerts now = const Alerts();
 
@@ -43,7 +46,9 @@ class AlertsController extends ChangeNotifier {
     if (id == null) return;
     _timer = Timer.periodic(_every, (_) {
       final state = WidgetsBinding.instance.lifecycleState;
-      if (state == null || state == AppLifecycleState.resumed) refresh();
+      if (state != null && state != AppLifecycleState.resumed) return;
+      // A slow server is not asked again before it has answered.
+      if (!_reading) refresh();
     });
     refresh();
   }
@@ -61,6 +66,7 @@ class AlertsController extends ChangeNotifier {
   Future<void> refresh() async {
     final id = _userId;
     if (id == null) return;
+    _reading = true;
     try {
       final read = await _session.api.alerts();
       if (id != _userId) return;
@@ -71,6 +77,8 @@ class AlertsController extends ChangeNotifier {
       notifyListeners();
     } on Object {
       return;
+    } finally {
+      _reading = false;
     }
   }
 

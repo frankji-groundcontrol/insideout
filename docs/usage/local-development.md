@@ -196,6 +196,13 @@ localhost port passes CORS without extra config.
 Hosted web uses same-origin `/api/v1` behind nginx
 ([deployment.md](./deployment.md#railway-current-public-deploy)).
 
+**Keep it running (macOS).** `./scripts/service.sh install` builds the server and
+the web app and starts both when you sign in, and again after a crash. Run it
+again after pulling new code; it applies new migrations, so
+[back up](./backup-restore.md) first. `status` says whether both answer,
+`uninstall` removes them. Both listen on this machine only; logs are in
+`~/Library/Logs/insideout`.
+
 **Ports.** The server runs on 27180 and the web client on 27173, under both
 `scripts/dev.sh` and `docker compose`, so they do not clash with other apps. To
 use others, set `INSIDEOUT_ADDR` and `INSIDEOUT_PUBLIC_URL` in `.env` and pass the

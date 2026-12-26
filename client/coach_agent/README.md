@@ -46,5 +46,9 @@ API=http://127.0.0.1:PORT node eval/run.mjs OUT_DIR [scenario ...]
 `GRADE_ONLY=1` grades the chats already in `OUT_DIR` again. A run takes 10 to 20 minutes. Run it before and after changing the prompt, the
 guides or the harness: the results vary a little from run to run.
 
+`API=… node eval/plan.mjs [ROUNDS]` asks the project manager questions with known
+answers on a plan made for them. Rules decide what is wrong, no model. Three
+rounds take three minutes.
+
 Versions are pinned exactly. Upgrade one at a time: Pi's stream format is
 mirrored in `server/internal/agent/browser_stream.go`.

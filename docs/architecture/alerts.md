@@ -44,9 +44,20 @@ to the asker answers it and tells them.
 Store `server/internal/store/notices.go`, routes `server/internal/api/alerts.go`. CLI `alerts`, `alerts read`,
 `roadmap urgent`; MCP `alerts`, `roadmap_urgent`.
 
+## By email
+
+A person who is not in the app gets an email when an urgent request or a request for access has lain
+unread for ten minutes: `RunAlertMail` (`server/internal/api/alert_mail.go`) looks once a minute, and
+`_take_alert_mail()` decides. At most one email an hour for each person, only about pages they can
+still open, once per message, and again after the hour when sending failed. It holds numbers and a
+link, no titles or names: nothing in the app proves that an address belongs to its account. `mailAlerts`
+on `PATCH /me` (the profile page, `insideout profile update --mail-alerts off`) switches it off.
+Without `INSIDEOUT_MAIL_API_KEY` nothing is taken or sent.
+
 ## On the web
 
-`client/lib/session/alerts.dart` reads the alerts at sign-in, every minute and on coming back to the
-app: nothing is pushed. `client/lib/features/alerts/alerts_host.dart` wraps every page: the full
+`client/lib/session/alerts.dart` reads the alerts at sign-in, every ten seconds while the app is in view
+and on coming back to it. Nothing is pushed: a live connection in each tab would use up the six that
+a browser allows on plain HTTP ([BUG-031](../issues/2026-11-22-bug-031-node-window-loaded-forever.md)). `client/lib/features/alerts/alerts_host.dart` wraps every page: the full
 screen at login, at reopening and after half an hour away, else the bar. The bell's page is
 `alerts_page.dart`; asking for a closed page is `client/lib/features/access/ask_access.dart`.

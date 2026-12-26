@@ -167,6 +167,7 @@ func runServe(ctx context.Context, log *slog.Logger, st *store.Store, cfg *confi
 	})
 
 	go runReaper(ctx, log, st)
+	go srv.RunAlertMail(ctx)
 
 	go func() {
 		log.Info("listening", "addr", cfg.Addr)

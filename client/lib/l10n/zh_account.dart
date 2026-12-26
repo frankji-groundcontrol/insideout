@@ -150,6 +150,8 @@ const zhAccount = <String, String>{
   'profile.bioPlaceholder': '介绍一下你自己...',
   'profile.keywords': '关键词',
   'profile.keywordsPlaceholder': '用逗号分隔，如：产品,设计,开发',
+  'profile.mailAlerts': '有紧急事项等我处理时发邮件提醒',
+  'profile.mailAlertsHint': '仅提醒十分钟后仍未读的事项，每小时最多一封；服务器需已开通邮件。',
   'profile.save': '保存',
   'profile.saveSuccess': '保存成功',
 };

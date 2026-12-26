@@ -10,6 +10,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/cobalt.dart';
+import '../auth/remember_me_row.dart';
 import 'admin_section.dart';
 import 'delete_account_section.dart';
 
@@ -24,6 +25,7 @@ class _ProfilePageState extends State<ProfilePage> {
   late final TextEditingController username;
   late final TextEditingController bio;
   late final TextEditingController keywords;
+  late bool mailAlerts;
   Object? error;
   bool busy = false;
   bool saved = false;
@@ -35,6 +37,7 @@ class _ProfilePageState extends State<ProfilePage> {
     username = TextEditingController(text: user?.username ?? '');
     bio = TextEditingController(text: user?.bio ?? '');
     keywords = TextEditingController(text: user?.keywords.join(', ') ?? '');
+    mailAlerts = user?.mailAlerts ?? true;
   }
 
   @override
@@ -65,6 +68,7 @@ class _ProfilePageState extends State<ProfilePage> {
             .map((s) => s.trim())
             .where((s) => s.isNotEmpty)
             .toList(),
+        mailAlerts: mailAlerts,
       );
       await session.applyUser(updated);
       if (mounted) setState(() => saved = true);
@@ -117,6 +121,19 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: l10n.t('profile.keywords'),
                 hint: l10n.t('profile.keywordsPlaceholder'),
                 onChanged: (_) => _touched(),
+              ),
+              const SizedBox(height: Cobalt.space4),
+              RememberMeRow(
+                value: mailAlerts,
+                label: l10n.t('profile.mailAlerts'),
+                onChanged: (on) => setState(() {
+                  mailAlerts = on;
+                  saved = false;
+                }),
+              ),
+              Text(
+                l10n.t('profile.mailAlertsHint'),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               if (error != null) ...[
                 const SizedBox(height: Cobalt.space4),

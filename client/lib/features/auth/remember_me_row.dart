@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../theme/block_focus.dart';
 import '../../theme/cobalt.dart';
 
-/// Cobalt-Neo squared checkbox row used by the login form for "Remember me".
+/// Cobalt-Neo squared checkbox row used by the login form for "Remember me" and
+/// by the profile.
 class RememberMeRow extends StatelessWidget {
   const RememberMeRow({
     super.key,
@@ -52,11 +53,13 @@ class RememberMeRow extends StatelessWidget {
                           : null,
                     ),
                     const SizedBox(width: Cobalt.space2),
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: palette.fgPrimary,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: palette.fgPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
