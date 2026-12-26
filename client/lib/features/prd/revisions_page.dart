@@ -11,6 +11,7 @@ import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../access/ask_access.dart';
 import 'history_access.dart';
+import 'restore_flow.dart';
 import 'revisions_table.dart';
 import 'snapshot_flow.dart';
 
@@ -29,7 +30,7 @@ class RevisionsPage extends StatelessWidget {
     builder: (allowed, prd) => RevisionsContent(
       prdId: prdId,
       canSnapshot: allowed,
-      prdTitle: prd?.title,
+      prd: prd,
       revision: revision,
     ),
   );
@@ -40,13 +41,13 @@ class RevisionsContent extends StatefulWidget {
     super.key,
     required this.prdId,
     required this.canSnapshot,
-    this.prdTitle,
+    this.prd,
     this.revision,
   });
 
   final String prdId;
   final bool canSnapshot;
-  final String? prdTitle;
+  final Prd? prd;
   final int? revision;
 
   @override
@@ -56,6 +57,9 @@ class RevisionsContent extends StatefulWidget {
 class _RevisionsContentState extends State<RevisionsContent> {
   late Future<List<PrdRevision>> _future;
   late int? selected = widget.revision;
+
+  /// The PRD a restore answered, newer than the page's.
+  Prd? restored;
 
   @override
   void initState() {
@@ -76,6 +80,16 @@ class _RevisionsContentState extends State<RevisionsContent> {
     }),
   );
 
+  Future<void> _restore(Prd prd, PrdRevision revision) async {
+    final fresh = await restoreRevision(context, prd, revision);
+    if (fresh == null || !mounted) return;
+    setState(() {
+      restored = fresh;
+      selected = null;
+      _reload();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
@@ -94,6 +108,7 @@ class _RevisionsContentState extends State<RevisionsContent> {
             );
           }
           final revisions = snap.data!;
+          final prd = restored ?? widget.prd;
           if (revisions.isEmpty) {
             return BlockEmpty(
               icon: Icons.history,
@@ -120,7 +135,7 @@ class _RevisionsContentState extends State<RevisionsContent> {
             );
           }
           return RevisionsTable(
-            title: widget.prdTitle,
+            prd: prd,
             revisions: revisions,
             selected: revisions.firstWhere(
               (r) => r.revision == selected,
@@ -128,6 +143,10 @@ class _RevisionsContentState extends State<RevisionsContent> {
             ),
             onSelect: (revision) => setState(() => selected = revision),
             onSnapshot: widget.canSnapshot ? _snapshot : null,
+            readFirst: widget.revision != null,
+            onRestore: prd != null && prd.access != 'view'
+                ? (revision) => _restore(prd, revision)
+                : null,
           );
         },
       ),

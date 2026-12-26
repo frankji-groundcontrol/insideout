@@ -81,6 +81,12 @@ func addPrdHistoryTools(ts toolSet) {
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			return call(c.SnapshotPrd(reqStr(req, "prd_id"), optStr(req, "note")))
 		})
+	ts.add("restore", "Make the title and sections of an earlier revision the PRD's text again. Recorded as a new revision; the text it replaces is kept in the history. Refused for an approved PRD: propose the change instead",
+		[]mcp.ToolOption{strReq("prd_id", "PRD id"), mcp.WithNumber("revision", mcp.Required(), mcp.Description("revision number, from revisions"))},
+		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
+			revision, _ := req.GetArguments()["revision"].(float64)
+			return call(c.RestorePrd(reqStr(req, "prd_id"), int(revision)))
+		})
 	ts.add("versions", "List a PRD's committed versions, newest first, with diffs",
 		[]mcp.ToolOption{strReq("prd_id", "PRD id")},
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {

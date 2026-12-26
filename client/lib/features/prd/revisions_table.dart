@@ -8,25 +8,31 @@ import '../../session/appearance.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_focus.dart';
 import '../../theme/cobalt.dart';
-import '../../widgets/rich_markdown.dart';
 import '../../widgets/whole_scroll.dart';
+import 'revision_detail.dart';
 
 class RevisionsTable extends StatelessWidget {
   const RevisionsTable({
     super.key,
-    this.title,
+    this.prd,
     required this.revisions,
     required this.selected,
     required this.onSelect,
     required this.onSnapshot,
+    this.readFirst = false,
+    this.onRestore,
   });
 
-  /// The PRD's, once it is known.
-  final String? title;
+  /// The PRD as it is now, once it is known.
+  final Prd? prd;
   final List<PrdRevision> revisions;
   final PrdRevision selected;
   final ValueChanged<int> onSelect;
   final VoidCallback? onSnapshot;
+
+  /// See [RevisionDetail].
+  final bool readFirst;
+  final ValueChanged<PrdRevision>? onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +55,7 @@ class RevisionsTable extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      title ?? '',
+                      prd?.title ?? '',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -81,7 +87,13 @@ class RevisionsTable extends StatelessWidget {
                           onTap: () => onSelect(r.revision),
                         ),
                     ];
-                    final detail = _detailChildren(context, selected);
+                    final detail = RevisionDetail(
+                      revisions: revisions,
+                      selected: selected,
+                      prd: prd,
+                      readFirst: readFirst,
+                      onRestore: onRestore,
+                    );
                     // Below the narrow breakpoint a 320px sidebar would leave
                     // the detail column a sliver, so the table stacks.
                     if (box.maxWidth < Cobalt.bpNarrow) {
@@ -96,7 +108,7 @@ class RevisionsTable extends StatelessWidget {
                             color: palette.brand,
                           ),
                           const SizedBox(height: Cobalt.space4),
-                          ...detail,
+                          detail,
                         ],
                       );
                     }
@@ -117,7 +129,7 @@ class RevisionsTable extends StatelessWidget {
                               Cobalt.space6,
                               Cobalt.space6,
                             ),
-                            children: detail,
+                            children: [detail],
                           ),
                         ),
                       ],
@@ -230,39 +242,18 @@ class _RevisionRowState extends State<_RevisionRow> {
   }
 }
 
-/// The server notes a committed version as `commit: <name>` (prd_commits.go).
-String _noteText(Appearance l10n, String note) => note.startsWith('commit: ')
-    ? l10n.t('prd.revisionCommit', {'name': note.substring(8)})
-    : note;
-
-/// The selected revision's section bodies, shared by the wide split (its own
-/// scroll column) and the narrow stack (appended under the row list).
-List<Widget> _detailChildren(BuildContext context, PrdRevision revision) {
-  final l10n = context.watch<Appearance>();
-  final theme = Theme.of(context);
-  final palette = Cobalt.of(context);
-  return [
-    for (var i = 0; i < prdSectionKeys.length; i++) ...[
-      Text(
-        l10n.t('prd.sections.${prdSectionKeys[i]}'),
-        style: theme.textTheme.titleSmall,
-      ),
-      const SizedBox(height: Cobalt.space1),
-      RichMarkdown(
-        revision.sections[prdSectionKeys[i]]?.isNotEmpty == true
-            ? revision.sections[prdSectionKeys[i]]!
-            : '—',
-        style: theme.textTheme.bodyMedium!,
-      ),
-      if (i < prdSectionKeys.length - 1) ...[
-        const SizedBox(height: Cobalt.space4),
-        Divider(
-          height: Cobalt.borderDivider,
-          thickness: Cobalt.borderDivider,
-          color: palette.strokeSubtle,
-        ),
-        const SizedBox(height: Cobalt.space4),
-      ],
-    ],
-  ];
+/// The server notes a committed version as `commit: <name>` (prd_commits.go)
+/// and a restore in English (prd_restore.go).
+String _noteText(Appearance l10n, String note) {
+  if (note.startsWith('commit: ')) {
+    return l10n.t('prd.revisionCommit', {'name': note.substring(8)});
+  }
+  final restore = RegExp(
+    r'^(Restored|Before restoring) revision (\d+)$',
+  ).firstMatch(note);
+  if (restore == null) return note;
+  return l10n.t(
+    restore[1] == 'Restored' ? 'prd.restoredNote' : 'prd.beforeRestoreNote',
+    {'n': restore[2]!},
+  );
 }

@@ -42,11 +42,12 @@ func (s *Store) CreatePrdCommit(ctx context.Context, actorID, prdID uuid.UUID, n
 		var workspaceID uuid.UUID
 		var authorID uuid.UUID
 		var current int
+		var title string
 		var sections map[string]string
 		err := tx.QueryRow(ctx, `
-			SELECT workspace_id, author_id, current_revision, sections
+			SELECT workspace_id, author_id, current_revision, title, sections
 			FROM insideout.prds WHERE id = $1 FOR UPDATE`, prdID,
-		).Scan(&workspaceID, &authorID, &current, &sections)
+		).Scan(&workspaceID, &authorID, &current, &title, &sections)
 		if err == pgx.ErrNoRows {
 			// FOR UPDATE applies the write policy. A reader can see the PRD
 			// without being able to lock it. Keep hidden pages undisclosed.
@@ -89,8 +90,8 @@ func (s *Store) CreatePrdCommit(ctx context.Context, actorID, prdID uuid.UUID, n
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO insideout.prd_revisions (prd_id, revision, sections, created_by, note)
-			VALUES ($1, $2, $3, $4, $5)`, prdID, rev, sections, actorID, "commit: "+name); err != nil {
+			INSERT INTO insideout.prd_revisions (prd_id, revision, title, sections, created_by, note)
+			VALUES ($1, $2, $3, $4, $5, $6)`, prdID, rev, title, sections, actorID, "commit: "+name); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx,

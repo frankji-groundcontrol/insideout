@@ -59,6 +59,7 @@ var cliVerbs = []cliVerb{
 	{groupPRD, "versions", "list a PRD's committed versions"},
 	{groupPRD, "revisions", "list a PRD's revisions"},
 	{groupPRD, "snapshot", "snapshot a PRD's current revision (--note)"},
+	{groupPRD, "restore", "bring back the text of an earlier revision; the text it replaces stays in the history"},
 
 	{groupRoadmap, "roadmap", "list, show, add, update, move or delete nodes; glance; mine; delegate, handback; depend, undepend; deadline; urgent; validate; progress; check (what needs attention); propose, changes, decide, undo (lists of changes); steps"},
 	{groupRoadmap, "deadlines", "list the unfinished tasks you manage by due date (--due late, --person, --project)"},

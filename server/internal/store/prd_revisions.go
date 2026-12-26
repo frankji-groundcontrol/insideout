@@ -15,6 +15,7 @@ type PrdRevision struct {
 	ID        uuid.UUID
 	PrdID     uuid.UUID
 	Revision  int
+	Title     *string // nil before titles were kept
 	Sections  map[string]string
 	CreatedBy uuid.UUID
 	// CreatedByName is filled by ListRevisions.
@@ -50,12 +51,13 @@ func (s *Store) CreateRevision(ctx context.Context, actorID, prdID uuid.UUID, no
 		}
 
 		var authorID, workspaceID uuid.UUID
+		var title string
 		var sections map[string]string
 		var currentRevision int
 		err := tx.QueryRow(ctx, `
-			SELECT author_id, workspace_id, sections, current_revision
+			SELECT author_id, workspace_id, title, sections, current_revision
 			FROM insideout.prds WHERE id = $1`, prdID,
-		).Scan(&authorID, &workspaceID, &sections, &currentRevision)
+		).Scan(&authorID, &workspaceID, &title, &sections, &currentRevision)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -76,11 +78,11 @@ func (s *Store) CreateRevision(ctx context.Context, actorID, prdID uuid.UUID, no
 
 		nextRevision := currentRevision + 1
 		err = tx.QueryRow(ctx, `
-			INSERT INTO insideout.prd_revisions (prd_id, revision, sections, created_by, note)
-			VALUES ($1, $2, $3::jsonb, $4, $5)
-			RETURNING id, prd_id, revision, sections, created_by, note, created_at`,
-			prdID, nextRevision, string(sectionsJSON), actorID, note,
-		).Scan(&rev.ID, &rev.PrdID, &rev.Revision, &rev.Sections, &rev.CreatedBy, &rev.Note, &rev.CreatedAt)
+			INSERT INTO insideout.prd_revisions (prd_id, revision, title, sections, created_by, note)
+			VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+			RETURNING id, prd_id, revision, title, sections, created_by, note, created_at`,
+			prdID, nextRevision, title, string(sectionsJSON), actorID, note,
+		).Scan(&rev.ID, &rev.PrdID, &rev.Revision, &rev.Title, &rev.Sections, &rev.CreatedBy, &rev.Note, &rev.CreatedAt)
 		// The lock above queues revision writers, so they no longer collide here.
 		// It stays as a backstop for any writer that skips the lock: map the
 		// (prd_id, revision) unique violation (23505) to ErrConflict so the API
@@ -108,7 +110,7 @@ func (s *Store) ListRevisions(ctx context.Context, actorID, prdID uuid.UUID) ([]
 	var out []PrdRevision
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT r.id, r.prd_id, r.revision, r.sections, r.created_by, COALESCE(u.username, ''), r.note, r.created_at
+			SELECT r.id, r.prd_id, r.revision, r.title, r.sections, r.created_by, COALESCE(u.username, ''), r.note, r.created_at
 			FROM insideout.prd_revisions r
 			LEFT JOIN insideout.users u ON u.id = r.created_by
 			WHERE r.prd_id = $1
@@ -121,7 +123,7 @@ func (s *Store) ListRevisions(ctx context.Context, actorID, prdID uuid.UUID) ([]
 
 		for rows.Next() {
 			var rev PrdRevision
-			if err := rows.Scan(&rev.ID, &rev.PrdID, &rev.Revision, &rev.Sections, &rev.CreatedBy, &rev.CreatedByName, &rev.Note, &rev.CreatedAt); err != nil {
+			if err := rows.Scan(&rev.ID, &rev.PrdID, &rev.Revision, &rev.Title, &rev.Sections, &rev.CreatedBy, &rev.CreatedByName, &rev.Note, &rev.CreatedAt); err != nil {
 				return err
 			}
 			out = append(out, rev)

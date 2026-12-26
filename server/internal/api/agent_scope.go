@@ -118,6 +118,9 @@ var agentRoutePolicy = map[string]agentAccess{
 	"POST /api/v1/projects/{pid}/sync-github":         agentOK,
 	"GET /api/v1/projects/{pid}/presence":             agentOK,
 
+	// An edit like any other: handleRestoreRevision refuses an approved PRD.
+	"POST /api/v1/prds/{id}/revisions/{revision}/restore": agentOK,
+
 	// The instance: signup mode, invitations, the mail probe.
 	"GET /api/v1/admin/settings":                 humanOnly,
 	"PUT /api/v1/admin/settings":                 humanOnly,

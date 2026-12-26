@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -87,6 +88,16 @@ func (c *Client) SnapshotPrd(prdID, note string) (json.RawMessage, error) {
 	}
 	var out json.RawMessage
 	if err := c.do(http.MethodPost, apiPath("prds", prdID, "revisions"), body, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RestorePrd makes a revision's title and sections the PRD's text again
+// (POST /prds/{id}/revisions/{revision}/restore).
+func (c *Client) RestorePrd(prdID string, revision int) (json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(http.MethodPost, apiPath("prds", prdID, "revisions", strconv.Itoa(revision), "restore"), nil, &out); err != nil {
 		return nil, err
 	}
 	return out, nil

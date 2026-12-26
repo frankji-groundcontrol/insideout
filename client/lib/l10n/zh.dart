@@ -4,6 +4,7 @@ import 'zh_alerts.dart';
 import 'zh_deadlines.dart';
 import 'zh_plan.dart';
 import 'zh_prd.dart';
+import 'zh_prd_history.dart';
 import 'zh_roadmap.dart';
 import 'zh_shell.dart';
 import 'zh_workspace.dart';
@@ -18,6 +19,7 @@ const zhCN = <String, String>{
   ...zhRoadmap,
   ...zhPlan,
   ...zhPrd,
+  ...zhPrdHistory,
 };
 
 const zhCoachSuggest = <String, List<String>>{

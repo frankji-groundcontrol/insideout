@@ -202,7 +202,7 @@ class _ExportPreviewState extends State<ExportPreview> {
   void _save(String text) {
     if (widget.format == 'markdown') {
       _saveOrCopy(text, 'md', 'text/markdown');
-    } else if (!openTextInNewTab(text, mime: 'text/html')) {
+    } else if (!openPrintPage(text)) {
       _saveOrCopy(text, 'html', 'text/html');
     }
   }

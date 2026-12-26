@@ -8,6 +8,9 @@ ApiCall postPrdRevision(String id, {String? note}) {
   );
 }
 
+ApiCall postRestoreRevision(String id, int revision) =>
+    ApiCall('POST', '/prds/$id/revisions/$revision/restore');
+
 /// [readAt] is the updatedAt of the PRD a decision is about: the server answers
 /// 409 `prd_changed` when it changed since.
 ApiCall postPrdStatus(String id, String status, [String? readAt]) => ApiCall(

@@ -80,6 +80,7 @@ var agentAllowedRoutes = []string{
 	"GET /api/v1/roadmap/{nid}/prd",
 	"GET /api/v1/prds/{id}/revisions",
 	"POST /api/v1/prds/{id}/revisions",
+	"POST /api/v1/prds/{id}/revisions/{revision}/restore",
 	"POST /api/v1/prds/{id}/status", // only to draft or reviewing, see agent_scope_status_test.go
 	"GET /api/v1/projects/{pid}/roadmap",
 	"GET /api/v1/roadmap/{nid}",

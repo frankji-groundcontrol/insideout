@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -163,6 +164,15 @@ func (w *contractWorld) mcpTools(t *testing.T, r ids) {
 		snap := toolJSON[doc](t, s, "snapshot", kv{"prd_id": r.prd, "note": "from a tool"})
 		if revs := toolJSON[[]doc](t, s, "revisions", kv{"prd_id": r.prd}); len(revs) != 2 || revs[0].Revision != snap.Revision || snap.Revision <= revs[1].Revision {
 			t.Fatalf("snapshot %+v, revisions %+v, want it listed first, after the CLI's", snap, revs)
+		}
+
+		toolData(t, s, "prd_update", kv{"prd_id": r.prd, "sections_json": `{"goals":"A mistake"}`})
+		if back := toolJSON[doc](t, s, "restore", kv{"prd_id": r.prd, "revision": snap.Revision}); back.Sections["goals"] != "Ship it" {
+			t.Fatalf("restore = %+v, want the snapshot's goals", back)
+		}
+		revs := toolJSON[[]doc](t, s, "revisions", kv{"prd_id": r.prd})
+		if back := cliJSON[doc](t, "restore", r.prd, strconv.Itoa(revs[1].Revision)); back.Sections["goals"] != "A mistake" {
+			t.Fatalf("restore on the CLI = %+v, want the text the first restore replaced", back)
 		}
 	})
 

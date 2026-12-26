@@ -74,7 +74,7 @@ void main() {
     expect(res.headers.get('content-type'), 'text/markdown');
   });
 
-  test('openTextInNewTab says so when the browser blocks the popup', () {
+  test('openPrintPage says so when the browser blocks the popup', () {
     final opened = <(String, String)>[];
     JSAny? open(JSString url, JSString target) {
       opened.add((url.toDart, target.toDart));
@@ -83,17 +83,31 @@ void main() {
 
     _stub(globalContext, 'open', open.toJS);
 
-    expect(openTextInNewTab('<p>hello</p>', mime: 'text/html'), isFalse);
+    expect(openPrintPage('<p>hello</p>'), isFalse);
     expect(opened.single.$1, startsWith('blob:'));
     expect(opened.single.$2, '_blank');
   });
 
-  test('openTextInNewTab leaves the object URL alive for the new tab', () {
+  test('openPrintPage leaves the object URL alive for the new tab', () {
     JSAny? open(JSString url, JSString target) => web.document.body;
     _stub(globalContext, 'open', open.toJS);
 
-    expect(openTextInNewTab('hello'), isTrue);
+    expect(openPrintPage('hello'), isTrue);
     // Revoking now would cancel the tab's own load of the URL.
     expect(revoked, isEmpty);
+  });
+
+  test('openPrintPage asks to print once the tab has loaded', () {
+    final tab = web.document.createElement('div');
+    var asked = 0;
+    void print() => asked++;
+    (tab as JSObject)['print'] = print.toJS;
+    JSAny? open(JSString url, JSString target) => tab;
+    _stub(globalContext, 'open', open.toJS);
+
+    expect(openPrintPage('<p>hello</p>'), isTrue);
+    expect(asked, 0);
+    tab.dispatchEvent(web.Event('load'));
+    expect(asked, 1);
   });
 }
