@@ -25,6 +25,27 @@ void unwatchEdits(HasEdits hasEdits) {
   askOnClosingTab(null);
 }
 
+/// Whether something typed would be lost with what is on the screen below [root].
+/// A page that watches its edits knows. Anywhere else, and in a dialog, text in
+/// any field counts, saved or not: better to ask once too often.
+bool holdsText(BuildContext root) {
+  final watched = _open;
+  if (watched?.call() ?? false) return true;
+  var found = false;
+  void visit(Element e) {
+    if (e.widget case final EditableText field
+        when !field.readOnly &&
+            field.controller.text.isNotEmpty &&
+            (watched == null || ModalRoute.of(e) is PopupRoute)) {
+      found = true;
+    }
+    if (!found) e.visitChildren(visit);
+  }
+
+  root.visitChildElements(visit);
+  return found;
+}
+
 /// Whether the open page may go: nothing is unsaved, or the person said so.
 /// Signed out there is nothing left to save with.
 Future<bool> mayLeaveEdits(BuildContext context) async {

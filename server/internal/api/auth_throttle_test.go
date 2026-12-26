@@ -23,13 +23,14 @@ func (c *fakeThrottleClock) advance(d time.Duration) {
 // high enough to stay out of the way.
 func throttleTestConfig() throttleConfig {
 	return throttleConfig{
-		failLimit:  8,
-		failWindow: 15 * time.Minute,
-		lockout:    15 * time.Minute,
-		sendLimit:  3,
-		sendWindow: 10 * time.Minute,
-		ipLimit:    30,
-		ipWindow:   time.Minute,
+		failLimit:   8,
+		ipFailLimit: 40,
+		failWindow:  15 * time.Minute,
+		lockout:     15 * time.Minute,
+		sendLimit:   3,
+		sendWindow:  10 * time.Minute,
+		ipLimit:     30,
+		ipWindow:    time.Minute,
 	}
 }
 
@@ -142,8 +143,7 @@ func TestAuthThrottleLockoutIsPerEmailAndIP(t *testing.T) {
 		{"email match is case-insensitive", `{"email":"A@X.COM","password":"x"}`, "192.0.2.1", http.StatusTooManyRequests},
 		{"same email other IP still attempts", `{"email":"a@x.com","password":"x"}`, "192.0.2.2", http.StatusUnauthorized},
 		{"other email other IP still attempts", `{"email":"b@x.com","password":"x"}`, "192.0.2.3", http.StatusUnauthorized},
-		// "other email, same IP" 429s too — the IP key locked alongside the
-		// account key — which the malformed-body test below pins down.
+		{"other email same IP still attempts", `{"email":"c@example.test","password":"x"}`, "192.0.2.1", http.StatusUnauthorized},
 	}
 	for _, tc := range cases {
 		rec := doThrottledRequest(h, http.MethodPost, "/api/v1/auth/login", tc.body, tc.ip)
@@ -153,9 +153,32 @@ func TestAuthThrottleLockoutIsPerEmailAndIP(t *testing.T) {
 	}
 }
 
+// Decision 17 of 2026-12-26: 8 wrong passwords lock one account at an address,
+// and only 40 the whole address.
+func TestAuthThrottleAnOfficeSharesOneAddress(t *testing.T) {
+	_, h := newThrottleTestServer(defaultThrottleConfig(), &fakeThrottleClock{now: time.Now()}, http.StatusUnauthorized)
+	try := func(email string) int {
+		return doThrottledRequest(h, http.MethodPost, "/api/v1/auth/login", `{"email":"`+email+`","password":"x"}`, "192.0.2.1").Code
+	}
+	for person := range 5 {
+		email := "p" + strconv.Itoa(person) + "@example.test"
+		for i := range 8 {
+			if got := try(email); got != http.StatusUnauthorized {
+				t.Fatalf("person %d, try %d: got %d, want 401", person, i, got)
+			}
+		}
+		if got := try(email); got != http.StatusTooManyRequests {
+			t.Fatalf("person %d after 8 failures: got %d, want 429", person, got)
+		}
+	}
+	if got := try("colleague@example.test"); got != http.StatusTooManyRequests {
+		t.Fatalf("a colleague after 40 failures from the address: got %d, want 429", got)
+	}
+}
+
 func TestAuthThrottleFailedBodyStillCountsAgainstIP(t *testing.T) {
 	cfg := throttleTestConfig()
-	cfg.failLimit = 1
+	cfg.ipFailLimit = 1
 	clock := &fakeThrottleClock{now: time.Now()}
 	_, h := newThrottleTestServer(cfg, clock, http.StatusUnauthorized)
 

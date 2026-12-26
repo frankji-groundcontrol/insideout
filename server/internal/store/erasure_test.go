@@ -143,6 +143,12 @@ func TestErase_Account(t *testing.T) {
 	if err := st.CreateAuthToken(ctx, erased.ID, AuthTokenMagicLink, "erase-token-"+uuid.NewString(), time.Now().Add(time.Hour)); err != nil {
 		t.Fatalf("token: %v", err)
 	}
+	if _, err := st.ClaimKey(ctx, erased.ID, "erase", "hash"); err != nil {
+		t.Fatalf("claim a key: %v", err)
+	}
+	if err := st.KeepAnswer(ctx, erased.ID, "erase", 201, &address); err != nil {
+		t.Fatalf("keep an answer: %v", err)
+	}
 	sole, err := st.CreateWorkspace(ctx, erased.ID, "Sole "+uuid.NewString()[:8], "")
 	if err != nil {
 		t.Fatalf("sole workspace: %v", err)

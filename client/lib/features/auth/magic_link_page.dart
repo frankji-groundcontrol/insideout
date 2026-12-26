@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/errors.dart';
 import '../../session/appearance.dart';
+import '../../session/emailed_page.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
@@ -12,9 +13,9 @@ import 'auth_door.dart';
 import 'auth_form_errors.dart';
 
 /// `/magic-link?token=...`: the landing page for the emailed sign-in link.
-/// Consumes the one-time token on load — success lands on /dashboard, a
-/// refusal shows the dead-link state, and anything else, where the link may
-/// still be good, offers another try.
+/// Consumes the one-time token on load — success lands on the page this browser
+/// asked the link for ([takeEmailedPage]), a refusal shows the dead-link state,
+/// and anything else, where the link may still be good, offers another try.
 class MagicLinkPage extends StatefulWidget {
   const MagicLinkPage({super.key, required this.token});
 
@@ -40,7 +41,8 @@ class _MagicLinkPageState extends State<MagicLinkPage> {
     if (_failure != null) setState(() => _failure = null);
     try {
       await context.read<Session>().consumeMagicLink(_token);
-      if (mounted) context.go('/dashboard');
+      final page = await takeEmailedPage();
+      if (mounted) context.go(page);
     } catch (e) {
       if (mounted) setState(() => _failure = e);
     }

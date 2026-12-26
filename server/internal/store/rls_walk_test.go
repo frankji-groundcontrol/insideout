@@ -32,7 +32,8 @@ import (
 // read it. users (pre-auth login and registration, users.go), ai_runs (the
 // stale-run reaper, 20260721160000) and agent_conversations / agent_messages
 // (the idle-conversation purge, 20261020140000) are, and agent_images as far as
-// they were never sent (their purge, 20261225230000): each has a
+// they were never sent (their purge, 20261225230000), and kept_answers (their
+// purge, 20270106130000): each has a
 // `insideout.current_user_id() IS NULL` policy clause on purpose.
 var rlsTables = map[string]bool{
 	"agent_conversations":      true,
@@ -42,6 +43,7 @@ var rlsTables = map[string]bool{
 	"agent_prd_writes":         false,
 	"ai_runs":                  true,
 	"ideas":                    false,
+	"kept_answers":             true,
 	"notices":                  false,
 	"page_grants":              false,
 	"prd_commits":              false,
@@ -175,6 +177,8 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("agent message", err)
 	_, err = st.CreateAIRun(ctx, ws.ID, &conv.ID, member.ID, "walk prompt")
 	must("ai run", err)
+	_, err = st.ClaimKey(ctx, member.ID, "walk", "walk")
+	must("kept answer", err)
 	return member, outsider
 }
 

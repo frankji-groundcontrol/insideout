@@ -33,8 +33,11 @@ String? authRedirect({
 
 /// Where signing in at [at] leads: the page of this app that `from` names, else
 /// the dashboard. Anyone can write a link, so nothing but a path is taken.
-String afterSignIn(Uri? at) {
-  final from = at?.queryParameters['from'] ?? '';
+String afterSignIn(Uri? at) => pageOfApp(at?.queryParameters['from']);
+
+/// [from] when it is a page of this app behind the login, else the dashboard.
+String pageOfApp(String? from) {
+  from ??= '';
   final uri = Uri.tryParse(from);
   final inApp =
       uri != null &&

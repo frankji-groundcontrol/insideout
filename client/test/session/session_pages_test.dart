@@ -5,6 +5,7 @@ import 'package:insideout/chrome/loop_focus.dart';
 import 'package:insideout/features/auth/auth_door.dart';
 import 'package:insideout/router.dart';
 import 'package:insideout/session/appearance.dart';
+import 'package:insideout/session/emailed_page.dart';
 import 'package:insideout/session/session.dart';
 import 'package:insideout/session/token_store.dart';
 import 'package:insideout/theme/block_field.dart';
@@ -18,13 +19,14 @@ void main() {
   late SessionServer server;
   late Session session;
   late GoRouter router;
+  late MemoryTokenStore store;
 
   setUp(() {
     server = SessionServer()
       ..answers['/auth/login'] = (200, SessionServer.user('ada'))
       ..answers['/auth/config'] = (200, {'signupMode': 'open'})
       ..answers['/me'] = (200, SessionServer.user('ada'));
-    session = sessionOn(server, MemoryTokenStore())..ready = true;
+    session = sessionOn(server, store = MemoryTokenStore())..ready = true;
   });
 
   Future<void> pump(WidgetTester tester, String at) async {
@@ -109,6 +111,103 @@ void main() {
     expect(session.isSignedIn, isFalse);
     expect(find.byType(AuthDoor), findsOneWidget);
     expect(address(), '/login?from=%2Fprofile');
+  });
+
+  // Decision 8 of 2026-12-26.
+  testWidgets('a sign-out in another tab goes to the login', (tester) async {
+    await tester.runAsync(() => session.login('ada@x.test', 'pw'));
+    await pump(tester, '/profile');
+    await store.delete(); // the other tab
+    await tester.runAsync(session.noticeSignOut);
+    await tester.pumpAndSettle();
+    expect(find.text('Your session has ended'), findsNothing);
+    expect(address(), '/login?from=%2Fprofile');
+    expect(find.byType(AuthDoor), findsOneWidget);
+    expect(session.isSignedIn, isFalse);
+  });
+
+  testWidgets('unless text is unsaved: then the page hides and asks', (
+    tester,
+  ) async {
+    await tester.runAsync(() => session.login('ada@x.test', 'pw'));
+    await pump(tester, '/profile');
+    await tester.enterText(find.byType(TextField).at(1), 'Typed for an hour');
+    await store.delete();
+    await tester.runAsync(session.noticeSignOut);
+    await tester.pumpAndSettle();
+    expect(address(), '/profile');
+    expect(find.text('Your session has ended'), findsOneWidget);
+    expect(find.text('Typed for an hour'), findsNothing);
+
+    await tester.enterText(field('Password'), 'pw');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Typed for an hour'), findsOneWidget);
+  });
+
+  group('an emailed sign-in link', () {
+    late MemorySettingsStore browser;
+    setUp(() {
+      emailedPageStore = browser = MemorySettingsStore();
+      addTearDown(() => emailedPageStore = SecureSettingsStore());
+      server
+        ..answers['/auth/magic-link'] = (200, {'ok': true, 'mail': 'accepted'})
+        ..answers['/auth/magic-link/consume'] = (
+          200,
+          SessionServer.user('ada'),
+        );
+    });
+
+    Future<void> ask(WidgetTester tester, String at) async {
+      await pump(tester, at);
+      await tester.tap(find.text('Email link'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Email'), 'ada@x.test');
+      await tester.tap(find.text('Send sign-in link'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> open(WidgetTester tester) async {
+      router.go('/magic-link?token=T');
+      await tester.pumpAndSettle();
+    }
+
+    // Decision 9 of 2026-12-26.
+    testWidgets('opens the page it was asked for, once', (tester) async {
+      await ask(tester, '/profile?x=1');
+      await open(tester);
+      expect(address(), '/profile?x=1');
+      expect(await takeEmailedPage(), '/dashboard');
+    });
+
+    testWidgets('asked from the login page, it forgets an older one', (
+      tester,
+    ) async {
+      await ask(tester, '/profile');
+      router.go('/login');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use password instead'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Email link'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Email'), 'bob@x.test');
+      await tester.tap(find.text('Send sign-in link'));
+      await tester.pumpAndSettle();
+      expect(await takeEmailedPage(), '/dashboard');
+    });
+
+    test('forgets after a day, and opens nothing outside the app', () async {
+      Future<String> after(Duration age, String page) {
+        final at = DateTime.now().subtract(age).millisecondsSinceEpoch;
+        browser.values['insideout_after_email'] = '$at $page';
+        return takeEmailedPage();
+      }
+
+      expect(await after(const Duration(hours: 23), '/prd/1'), '/prd/1');
+      expect(await after(const Duration(hours: 25), '/prd/1'), '/dashboard');
+      expect(await after(Duration.zero, 'https://evil.test'), '/dashboard');
+      expect(await after(Duration.zero, '//evil.test'), '/dashboard');
+    });
   });
 
   // new3, age11

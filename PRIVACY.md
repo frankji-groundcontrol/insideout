@@ -66,7 +66,8 @@ alone, so opening the client sends nothing to a font or renderer host.
 The client and the server contain no analytics or advertising code. The
 server sets two HttpOnly cookies, `insideout_access` and `insideout_refresh`,
 only to keep you signed in. The client also keeps its sign-in tokens and your
-language and theme choice on your device: in the browser's local storage on
+language and theme choice on your device, and for up to a day the page you asked
+a sign-in link for: in the browser's local storage on
 the web, in the system's secure storage in a native build.
 
 ## Retention
@@ -95,6 +96,10 @@ Today, as built:
 - **Run records** (your prompt and the reply) and **usage telemetry** are
   deleted 30 days after they were created, by a routine in the server that
   runs every five minutes, and also when you delete your account.
+- **Answers to repeated requests**: when the web client creates something, the
+  server keeps its answer, which can hold the text you sent, for 24 hours, so
+  that a repeat after a lost connection makes nothing twice. It is also deleted
+  when you delete your account.
 - **Sign-in sessions, one-time tokens and invitations** are deleted 30 days
   after they expire. Your sessions and one-time tokens are also deleted when
   you delete your account.

@@ -103,6 +103,8 @@ const zhShell = <String, String>{
   'error.server': '服务器开小差了，请稍后重试',
   'error.network': '网络异常，请检查连接',
   'error.noAnswer': '还没有收到答复。操作可能已经成功，请先查看再重试',
+  'error.noAnswerOnce': '还没有收到答复。请重试，不会重复保存',
+  'error.requestRunning': '第一次提交还在保存，请稍后再试',
   'error.generic': '出错了，请重试',
   'write.failed': '保存失败：{error}',
   'write.notDeleted': '未删除：{error}',

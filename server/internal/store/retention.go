@@ -43,8 +43,9 @@ const unsentImageRetention = 24 * time.Hour
 // purgePastRetention deletes what the stale flip leaves behind: old
 // ai_runs (their ON DELETE CASCADE clears ai_run_events) and auth rows
 // that expired long ago — the live counterparts (recent runs, unexpired
-// sessions/tokens/invitations/reset watches) never match the predicates. It also deletes pictures that were never sent;
-// the others go with their conversation.
+// sessions/tokens/invitations/reset watches) never match the predicates. It also deletes
+// answers kept for a repeated request, and pictures that were never sent; the
+// others go with their conversation.
 func (s *Store) purgePastRetention(ctx context.Context) error {
 	purges := []string{
 		`DELETE FROM insideout.ai_runs WHERE created_at < now() - make_interval(secs => $1)`,
@@ -57,6 +58,11 @@ func (s *Store) purgePastRetention(ctx context.Context) error {
 		if _, err := s.Pool.Exec(ctx, q, retentionWindow.Seconds()); err != nil {
 			return err
 		}
+	}
+	if _, err := s.Pool.Exec(ctx, `
+		DELETE FROM insideout.kept_answers WHERE created_at < now() - make_interval(secs => $1)`,
+		keptAnswerRetention.Seconds()); err != nil {
+		return err
 	}
 	_, err := s.Pool.Exec(ctx, `
 		DELETE FROM insideout.agent_images

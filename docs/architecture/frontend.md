@@ -41,12 +41,21 @@ return top-level `accessToken` / `refreshToken`.
   back. What they typed stays in the page and is not stored.
 - A sign-out in another tab empties the shared store. `Session` notices it at the
   browser's storage event (`storage_watch.dart`) and before each request, which
-  the alerts make on coming back to the tab. It then ends this session too, and
-  `SessionGate` hides the page behind the dialog.
+  the alerts make on coming back to the tab. It then ends this session too. When
+  `holdsText` (`features/prd/unsaved_edits.dart`) finds text that would be lost,
+  `SessionGate` hides the page behind the dialog; else the login page opens. Only
+  a PRD and the profile know what is saved, so on any other page, and in a
+  dialog, text in any field counts.
 - When the stored login cannot be checked at start (offline, 5xx), the tokens
   and the address stay and the page offers Retry (`Session.unreachable`).
 - A signed-out visitor to an inner page goes to `/login?from=<path>` and lands
   there after signing in. `afterSignIn` takes paths of this app only.
+- An emailed sign-in link opens in a new tab. `session/emailed_page.dart` keeps the
+  page it was asked from in this browser's storage, for a day and one use; the
+  email names no page. In another browser the link opens the dashboard.
+- `ApiClient` gives each request that creates something an `Idempotency-Key`
+  (`api/client_once.dart`) and sends the same one when the same request is made
+  again after a lost answer ([server side](./backend.md#one-run-per-key)).
 - Secrets in emailed links (`?token=`, `?invite=`) are taken out by the router's
   redirect (`secret_query.dart`), so they never get into the address the router
   writes to the browser history.
