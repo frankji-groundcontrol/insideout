@@ -145,6 +145,6 @@ test("an answer is checked against the tasks as read and the changes suggested",
 
 test("a sentence is marked only when a second, careful look doubts it too", async () => {
   madeUp = ["Lee agreed."];
-  assert.equal(await harness.reply("Fine. Doubtful. Lee agreed.", []), "Fine. Doubtful. Lee agreed. *(I have nothing to back this up)*");
+  assert.equal(await harness.reply("Fine. Doubtful. Lee agreed.", []), "Fine. Doubtful. Lee agreed. *(I cannot back up all of this)*");
   assert.deepEqual(looks, [undefined, "low"]);
 });

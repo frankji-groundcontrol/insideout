@@ -1,7 +1,7 @@
 import { linksIn, pageOf } from "./checks.js";
 import { faults, localDay, resolver } from "./plan_checks.js";
 import { createPlanView, day } from "./plan_view.js";
-import { honest } from "./reply.js";
+import { honest, PICTURE, twice } from "./reply.js";
 
 const MAX_PAGE = 30_000; // characters of a page that a claim is checked against
 const MAX_LISTS = 40_000; // and of the lists suggested before
@@ -26,6 +26,7 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
   let view = createPlanView([]);
   let project, people = [], check = { findings: [] }, lists = [], prd = null;
   const said = [], talk = [];
+  let pictures = false;
   const read = []; // texts of other PRDs handed over
   const pages = new Map(); // what was found and read on the web, by address
   const seen = new Map(); // when each task had last changed as the coach read it
@@ -52,7 +53,8 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
   }
 
   /** `before` is what the coach had said last. */
-  function hear(text, _images, before = "") {
+  function hear(text, images, before = "") {
+    pictures ||= images?.length > 0;
     said.push(text);
     talk.push(`COACH: ${before.slice(-3_000)}\nPERSON: ${text}`);
   }
@@ -123,14 +125,8 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
   /** The coach's answer: what nobody can back is marked, and each task it names is a link. */
   async function reply(text, done) {
     const known = new Set([...pages.keys(), ...said.flatMap(linksIn).map(pageOf)]);
-    const facts = [material(text), "# What the coach did for this answer", ...(done.length ? done : ["nothing"])].join("\n");
-    const checked = await honest(text, async (sentences) => {
-      const first = await prove({ view: "plan", lines: sentences.map((line) => ({ line })), material: facts });
-      const doubted = first.filter((l) => l.why);
-      if (!doubted.length) return first;
-      // The first look is quick and doubts too much: only what a careful one doubts as well is marked.
-      return prove({ view: "plan", effort: "low", lines: doubted.map(({ line }) => ({ line })), material: facts }).catch(() => first);
-    }, known);
+    const facts = [...(pictures ? [PICTURE] : []), material(text), "# What the coach did for this answer", ...(done.length ? done : ["nothing"])].join("\n");
+    const checked = await honest(text, (sentences) => twice(prove)({ view: "plan", lines: sentences.map((line) => ({ line })), material: facts }), known);
     return view.linked(checked, projectId);
   }
 

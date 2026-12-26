@@ -116,6 +116,14 @@ asks, and shows what it reports.
   is under way the open chat can be neither left nor deleted. Deleting one opens
   the next most recent.
 - **A coach write can be undone** from the chat, unless the section changed since.
+  The panel then says why, above the composer.
+- **Every question ends in an answer or in "Send again".** The server's pings keep
+  a stuck model call alive for the silence timer, so the worker counts progress
+  itself (`QUIET` in `src/coach.js`): after three minutes without a step it gives
+  the turn up. `coach_unanswered.dart` offers the last message again after a stop,
+  a failure or a reload. A message that never left is back in the composer.
+- **The coach opens by itself** in a wide window beside a PRD that is still an idea
+  nobody has worked on.
 - **Long conversations are summarised, not forgotten**, by Pi's own compaction
   (`src/compact.js` imports it from the `pi-coding-agent` package). Its model
   calls go through `POST /conversations/{id}/summary/api/stream`. They are not
@@ -149,9 +157,17 @@ asks, and shows what it reports.
     person and one PRD; `GET /prds/{id}/coaching` reads it.
   - *Status.* Before every model call the worker adds what is known, unknown and
     still missing (`src/harness.js`).
+  - *Permission* (`src/permission.js`). A section changes only when the person asks
+    for it. A message that is only a question changes nothing. Before every draft
+    the second agent has to copy, from the newest message, the words that ask for
+    this change; without them the draft is refused and the coach offers it in its
+    answer instead. A "yes" counts for what the coach's message before it offered.
+    "Go ahead and write" (`note go:`) must be quoted from the newest message, too,
+    and lasts for that message only. The status text tells the coach the same, but
+    the worker enforces it.
   - *Gate.* `insideout draft` refuses a section while its topics are open, until
     they are answered, the person does not know, they say to write, or they have
-    sent five messages. What stays open must stand in the text, marked.
+    sent five messages. Five messages open the gate; they are no permission. What stays open must stand in the text, marked.
   - *Industries.* No draft before the coach picks the product's fields.
     `src/fields.js` holds what 13 of them must settle; those topics count like
     the general ones in `src/guide.js`.
@@ -176,7 +192,9 @@ asks, and shows what it reports.
   - *Replies* (`src/reply.js`). An answer is held back until it has been checked
     the same way, against the talk, the PRD, the cited pages and what the coach
     did. The worker marks a made-up fact, an unknown link or a claim of work not
-    done; advice, proposals and open questions pass. When the check fails, the
+    done; advice, proposals and open questions pass. A sentence is marked only when
+    a second, more careful look doubts it too, and a paragraph carries one mark, at
+    its end. What the coach sees in a picture the person sent is not doubted. When the check fails, the
     answer says so. A half answer that was stopped is not shown.
   - *Reviewer* (`src/reviewer.js`): a second Pi agent sees only the PRD and the
     facts and answers fixed questions. It starts by itself once, when every
@@ -226,8 +244,7 @@ chats about a project at `/projects/{pid}/conversations`. The routes that belong
   task needs a name of its own; a missing "done when" and a made-up reason are sent back once.
   Everything the server refuses goes back to the coach, change by change.
 - **Answers are checked** like the PRD coach's, against the plan, the tasks as read, the PRD, the
-  earlier lists and the chat. The quick check doubts too much here, so a sentence is marked only
-  when a second, more careful look doubts it too.
+  earlier lists and the chat.
 - **Page** (`client/lib/features/project/plan_coach.dart`): the bubble over the roadmap, with a mark
   when a list waits or PRD text has changed. `plan_card.dart` stands above the composer: the newest
   three undecided lists and how many are older, an undo for the one accepted last (for a week),

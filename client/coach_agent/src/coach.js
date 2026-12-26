@@ -34,6 +34,7 @@ const NOTE_WAIT = 90_000; // the longest a reply waits for notes
 const BUSY_TRIES = 4; // the server lets each wait for a place, too
 const SAVE_DELAYS = [1_000, 3_000, 9_000]; // before trying a save again
 const SILENCE = 40_000; // of a reply; the server sends something every 15 seconds
+const QUIET = 180_000; // the longest a message may go without a step: pings keep a stuck reply alive
 
 /**
  * The coach for one conversation, about a PRD (`prdId`) or a project's plan
@@ -41,12 +42,13 @@ const SILENCE = 40_000; // of a reply; the server sends something every 15 secon
  * agent and saves every step. `emit` tells the page what happens; `fetchStream` is the transport.
  */
 export async function createCoach({
-  api, apiBase, getToken, conversationId, prdId, projectId, rootId, mine, locale, emit,
-  retryDelay = 2_000, saveDelays = SAVE_DELAYS, silence = SILENCE,
+  api, apiBase, getToken, conversationId, prdId, projectId, rootId, mine, locale, emit: tell,
+  retryDelay = 2_000, saveDelays = SAVE_DELAYS, silence = SILENCE, quiet = QUIET,
 }) {
+  const emit = (e) => (progress(), tell(e));
   const stateUrl = `/conversations/${conversationId}/state`;
   const proxyUrl = `${apiBase}/conversations/${conversationId}`;
-  const about = { api, prdId, projectId, rootId, mine, conversationId, prove: (what) => prove(what) };
+  const about = { api, prdId, projectId, rootId, mine, conversationId, locale, prove: (what) => prove(what) };
   const harness = projectId ? createPlanHarness(about) : createHarness(about);
   const [state] = await Promise.all([api("GET", stateUrl), harness.load()]);
   const onRead = (texts) => {
@@ -69,6 +71,19 @@ export async function createCoach({
   let waited = false; // this message has waited for notes once
   let refusal = null; // why the server refused a model call or a save
   let halt = new AbortController(); // of the current message; Stop aborts it
+  let stalled = null; // the error of a message that was given up
+  let waiting = null; // the timer that gives it up
+
+  /** A step was made: the message under way gets its time anew. */
+  function progress() {
+    if (!waiting) return;
+    clearTimeout(waiting);
+    waiting = setTimeout(giveUp, quiet);
+  }
+  function giveUp() {
+    stalled = new ApiError(null, { error: "the coach stopped responding", code: "upstream_stall" });
+    stop();
+  }
 
   const agent = new Agent({
     initialState: {
@@ -157,6 +172,7 @@ export async function createCoach({
 
   // The text of an answer reaches the page only when it has been checked, so it is not shown as it comes.
   agent.subscribe(async (event) => {
+    progress();
     if (event.type !== "message_end" || event.message.role === "user") return;
     const { message } = event;
     if (message.role === "assistant") {
@@ -189,21 +205,29 @@ export async function createCoach({
     if (halt.signal.aborted) throw Object.assign(new ApiError(null, { error: "stopped", code: "stopped" }), { undone: true });
   }
 
+  /** Resolves to whether the person stopped it before the answer was whole. */
   async function prompt(text, images = []) {
     if (text.length > MAX_MESSAGE) throw Object.assign(new ApiError(400, { error: "message too long", code: "message_too_long" }), { undone: true });
     const before = agent.state.messages.length;
     const savedBefore = savedCount;
-    refusal = null;
+    refusal = stalled = null;
     halt = new AbortController();
     waited = false;
     done = [];
     await check();
     harness.hear(text, images, textOf(history().findLast((m) => m.role === "assistant" && textOf(m)) ?? { content: "" }));
     // Only the ids of the pictures travel and are saved; the server adds the pictures.
-    await agent.prompt({ role: "user", content: [{ type: "text", text }], ...(images.length && { images }), timestamp: Date.now() });
+    waiting = setTimeout(giveUp, quiet);
+    try {
+      await agent.prompt({ role: "user", content: [{ type: "text", text }], ...(images.length && { images }), timestamp: Date.now() });
+    } finally {
+      clearTimeout(waiting);
+      waiting = null;
+    }
     const problem = agent.state.errorMessage;
-    if (!problem || (halt.signal.aborted && !refusal)) return;
-    const error = refusal ?? streamError(problem);
+    if (!problem) return false;
+    if (halt.signal.aborted && !refusal && !stalled) return true;
+    const error = stalled ?? refusal ?? streamError(problem);
     if (savedCount === savedBefore) {
       agent.state.messages = agent.state.messages.slice(0, before);
       harness.unhear();

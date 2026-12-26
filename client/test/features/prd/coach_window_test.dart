@@ -29,6 +29,7 @@ void main() {
     int replies = 0,
     Widget child = const _Counter(),
     bool beside = false,
+    bool busy = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -43,7 +44,7 @@ void main() {
               children: [
                 if (beside)
                   TextButton(onPressed: () {}, child: const Text('page')),
-                CoachWindow(replies: replies, child: child),
+                CoachWindow(replies: replies, busy: busy, child: child),
               ],
             ),
           ),
@@ -103,6 +104,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('n=1'), findsOneWidget, reason: 'the coach went on');
     expect(window(tester), left);
+  });
+
+  testWidgets('the bubble has a name and says when the coach works', (
+    tester,
+  ) async {
+    await pump(tester, const Size(1400, 900));
+    expect(find.text('Coach'), findsOneWidget);
+    await pump(tester, const Size(1400, 900), busy: true);
+    expect(find.text('Working'), findsOneWidget);
+    expect(find.byTooltip('Open the coach: it is working'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a closed window takes no picture', (tester) async {

@@ -89,11 +89,10 @@ mixin CoachConversation<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// Throws when it fails: the dialog that asks for the name says why.
   Future<void> renameChat(String id, String title) async {
-    await guardWrite(context, () async {
-      final named = await _api.renameConversation(id, title);
-      if (_isOpen(id)) setState(() => conversation = named);
-    });
+    final named = await _api.renameConversation(id, title);
+    if (_isOpen(id)) setState(() => conversation = named);
   }
 
   Future<void> deleteChat(String id) async {
@@ -147,15 +146,16 @@ mixin CoachConversation<T extends StatefulWidget> on State<T> {
     } catch (_) {}
   }
 
-  /// Puts back the text one coach write replaced.
+  /// Puts back the text one coach write replaced. Throws when it cannot: the
+  /// transcript says so, clear of the reply box.
   Future<void> undoWrite(String writeId) async {
     final id = conversation?.id;
     if (id == null) return;
-    await guardWrite(
-      context,
-      () async => showPrd(await _api.undoPrdWrite(id, writeId)),
-    );
-    if (_isOpen(id)) await refreshConversation();
+    try {
+      showPrd(await _api.undoPrdWrite(id, writeId));
+    } finally {
+      if (_isOpen(id)) await refreshConversation();
+    }
   }
 
   /// The coach proposes a stage: the confirmed one moves only on confirm, so a

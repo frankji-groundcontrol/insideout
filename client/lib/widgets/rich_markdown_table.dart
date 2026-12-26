@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:markdown/markdown.dart' as md;
 
@@ -5,7 +7,8 @@ import '../theme/cobalt.dart';
 import 'rich_markdown_inline.dart';
 import 'rich_markdown_selection.dart';
 
-/// A table as wide as its text; past the window's edge it scrolls sideways.
+/// A table as wide as its text. In a narrow window its cells wrap, down to
+/// [_MarkdownTableState._minColumn]; past that it scrolls, with a bar that says so.
 class MarkdownTable extends StatefulWidget {
   const MarkdownTable({super.key, required this.node, required this.style});
 
@@ -35,10 +38,14 @@ class _MarkdownTableState extends State<MarkdownTable> {
   @override
   void dispose() {
     PaintingBinding.instance.systemFonts.removeListener(_fontsChanged);
+    _sideways.dispose();
     super.dispose();
   }
 
   static const _maxCellWidth = 280.0;
+  static const _minColumn = 120.0;
+
+  final _sideways = ScrollController();
 
   /// A few letters can ask for a quarter of a million cells; laying them out
   /// blocks the page, so such a table stays text.
@@ -88,27 +95,44 @@ class _MarkdownTableState extends State<MarkdownTable> {
         style: style,
       );
     }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SelectionLines(
-        child: Table(
-          key: ValueKey(_fonts),
-          defaultColumnWidth: const IntrinsicColumnWidth(),
-          border: TableBorder.all(
-            color: palette.strokeSubtle,
-            width: Cobalt.borderDivider,
+    final least = rows.first.length * _minColumn;
+    return LayoutBuilder(
+      builder: (context, box) => Scrollbar(
+        controller: _sideways,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _sideways,
+          scrollDirection: Axis.horizontal,
+          // Room for the bar, which would cover the last row.
+          padding: EdgeInsets.only(
+            bottom: least > box.maxWidth ? Cobalt.space3 : 0,
           ),
-          children: [
-            for (final row in rows)
-              TableRow(
-                decoration: row.first.tag == 'th'
-                    ? BoxDecoration(color: palette.surfaceSunken)
-                    : null,
-                children: [for (final cell in row) _cell(cell)],
-              ),
-          ],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: math.max(least, box.maxWidth),
+            ),
+            child: SelectionLines(child: _table(palette, rows)),
+          ),
         ),
       ),
     );
   }
+
+  Widget _table(Cobalt palette, List<List<md.Element>> rows) => Table(
+    key: ValueKey(_fonts),
+    defaultColumnWidth: const IntrinsicColumnWidth(),
+    border: TableBorder.all(
+      color: palette.strokeSubtle,
+      width: Cobalt.borderDivider,
+    ),
+    children: [
+      for (final row in rows)
+        TableRow(
+          decoration: row.first.tag == 'th'
+              ? BoxDecoration(color: palette.surfaceSunken)
+              : null,
+          children: [for (final cell in row) _cell(cell)],
+        ),
+    ],
+  );
 }

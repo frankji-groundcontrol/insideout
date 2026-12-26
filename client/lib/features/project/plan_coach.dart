@@ -16,6 +16,7 @@ import '../../widgets/rich_markdown_inline.dart';
 import '../prd/coach_plan_side.dart';
 import '../prd/coach_chat.dart';
 import '../prd/coach_conversation.dart';
+import '../prd/coach_draft.dart';
 import '../prd/coach_history.dart';
 import '../prd/coach_side.dart';
 import '../prd/coach_window.dart';
@@ -222,7 +223,9 @@ class _PlanCoachState extends State<PlanCoach>
       title: 'coach.planTitle',
       startOpen: widget.startOpen || widget.ask != null,
       nudge:
-          _openLists.isNotEmpty || findings.any((f) => f.kind == 'prd_changed'),
+          _openLists.isNotEmpty ||
+          findings.any((f) => f.kind == 'prd_changed') ||
+          CoachDraft.waits(context, _project, messages),
       replies: messages.where((m) => m.role != 'user').length,
       chatTitle: chat?.title,
       onNewChat: chat != null && messages.isNotEmpty ? newChat : null,

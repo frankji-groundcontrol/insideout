@@ -19,6 +19,7 @@ import 'coach_phase.dart';
 import 'coach_pictures.dart';
 import 'coach_review.dart';
 import 'coach_side.dart';
+import 'coach_unanswered.dart';
 
 /// The coach as an agent that runs in this browser
 /// (docs/plans/2026-12-24-coach-browser-agent.md). The worker thinks, reads and
@@ -52,9 +53,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
   );
   late final draft = CoachDraft(
     userId: context.read<Session>().user?.id,
-    about: widget.conversation.aboutPlan
-        ? widget.conversation.projectId
-        : widget.conversation.prdId,
+    about: widget.conversation.aboutId,
     messages: widget.side.messages,
     pictures: pictures..addListener(() => setState(() {})),
   );
@@ -73,6 +72,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
   bool stoppable = false; // the worker has it
   bool resent = false; // this tab was out of date and has started over
   bool replied = false;
+  String? cut; // why the last answer ended early, as a text key
   bool asked = false; // what the page opened the coach with
 
   @override
@@ -138,8 +138,9 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     await WidgetsBinding.instance.endOfFrame; // which brings the new messages
     if (!mounted) return;
     isLastQuestion(widget.side.messages, message.content, message.images)
-        ? draft.settle()
+        ? cut = 'coach.unanswered'
         : draft.giveBack();
+    draft.settle();
     _rest();
   }
 
@@ -168,6 +169,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
         review?.hear(m);
       case 'done':
         if (replied) announceReply(context);
+        if (m['stopped'] == true) cut = 'coach.stopped';
         unawaited(_finish(answered: replied));
       case 'failed':
         _onFailed(m);
@@ -186,7 +188,6 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     if (m['code'] != 'stopped') setState(() => error = failure);
     if (phase == CoachPhase.loading) {
       setState(() => phase = CoachPhase.broken);
-      if (message == null) return;
       _takeBack();
       _rest();
       return;
@@ -194,7 +195,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     if (failure is ApiException && isCoachBackoff(failure)) {
       startRetry(coachRetrySeconds(failure));
     }
-    if (undone) _takeBack();
+    undone ? _takeBack() : cut = 'coach.unanswered';
     if (reload) setState(_load);
     unawaited(_finish());
   }
@@ -268,7 +269,7 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
     );
     setState(() {
       phase = CoachPhase.working;
-      error = null;
+      error = cut = null;
       sent = message;
       stoppable = resent = replied = false;
     });
@@ -313,7 +314,8 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
         seesImages: widget.conversation.seesImages,
         onUndoWrite: widget.side.onUndoWrite,
         onPick: _canSend ? _send : null,
-        about: plan?.about ?? CoachAbout.prd,
+        about: widget.side.about,
+        intro: cut == null,
       ),
       below: (maxText) => [
         CoachNotices(error: error, retry: retry),
@@ -324,6 +326,13 @@ class _CoachAgentPanelState extends State<CoachAgentPanel>
             onFix: _canSend ? _send : null,
           ),
         if (plan != null) plan.card(maxText, _canSend ? _send : null),
+        if (phase == CoachPhase.idle && sent == null)
+          CoachUnanswered(
+            side: widget.side,
+            cut: cut,
+            unsent: draft.restored,
+            onSend: _canSend ? _send : null,
+          ),
         CoachPhaseLine(
           phase: phase,
           doing: reply.doing(t),

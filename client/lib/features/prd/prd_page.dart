@@ -12,9 +12,11 @@ import '../../theme/block_state.dart';
 import '../access/ask_access.dart';
 import '../access/page_access_dialog.dart';
 import 'coach_conversation.dart';
+import 'coach_draft.dart';
 import 'coach_history.dart';
 import 'coach_panel.dart';
 import 'coach_side.dart';
+import 'coach_unanswered.dart';
 import 'coach_window.dart';
 import 'prd_desk.dart';
 import 'prd_save_bar.dart';
@@ -205,6 +207,8 @@ class _PrdPageState extends State<PrdPage>
     final chat = conversation;
     return CoachWindow(
       replies: messages.where((m) => m.role != 'user').length + findings,
+      startOpen: coachStartsOpen(context, prd!, messages),
+      nudge: CoachDraft.waits(context, widget.id, messages),
       chatTitle: chat?.title,
       onNewChat: canEdit && chat != null && messages.isNotEmpty
           ? newChat

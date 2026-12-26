@@ -91,7 +91,7 @@ await Promise.all(Array.from({ length: PARALLEL }, async () => {
     const said = await makePlan(q.team).then((plan) => answer(plan, q.ask)).catch((e) => `FAILED: ${e.message}`);
     const words = said.replace(/\]\([^)]*\)/g, "").replace(/[[*_]/g, ""); // without links and bold
     const faults = [...q.must.filter((p) => !new RegExp(p, "i").test(words)).map((p) => `missing ${p}`), ...(q.never ?? []).filter((p) => new RegExp(p, "i").test(words)).map((p) => `says ${p}`)];
-    const doubts = said.match(/nothing to back this up|could not check this answer|没有依据|没能和你说过的话核对/g)?.length ?? 0;
+    const doubts = said.match(/nothing to back this up|cannot back up all|could not check this answer|没有依据|没能和你说过的话核对/g)?.length ?? 0;
     if (faults.length) wrong++;
     if (doubts) doubted++;
     if (faults.length || doubts) console.log(`\n${faults.length ? "WRONG" : "DOUBTED"} ${q.ask}\n  ${faults.join("; ")}\n  ${words.replace(/\n+/g, "\n  ")}`);

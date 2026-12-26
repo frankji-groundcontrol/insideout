@@ -126,7 +126,8 @@ const enPrd = <String, String>{
   'coach.openCoachUnread': 'Open the coach: new reply',
   'coach.closeCoach': 'Close the coach',
   'coach.suggestTitle': 'Try asking',
-  'coach.noConversation': 'No coach conversation is linked to this PRD yet.',
+  'coach.noConversation':
+      'Start your own chat about this PRD. Others do not see it.',
   'coach.start': 'Start coaching',
   'coach.factRecorded': 'Recorded fact: {fact}',
   'coach.sourceRead': 'Read: {title}',
@@ -136,6 +137,17 @@ const enPrd = <String, String>{
   'coach.stop': 'Stop',
   'coach.agentIntro':
       'I can read your PRDs, always showing which, and draft this one. What are you working on?',
+  'coach.ideaIntro': 'I can see your idea. Shall we start from it?',
+  'coach.ideaStart': 'Start from my idea',
+  'coach.bubble': 'Coach',
+  'coach.bubbleBusy': 'Working',
+  'coach.openCoachBusy': 'Open the coach: it is working',
+  'coach.unanswered': 'Your last message has no full answer.',
+  'coach.stopped': 'Stopped. Your last message has no full answer.',
+  'coach.sendAgain': 'Send again',
+  'coach.answerThat': 'Please answer my last message.',
+  'coach.unsent': 'This message was not sent. Press Send to try again.',
+  'coach.notUndone': 'Not undone. {error}',
   'coach.finding.label': 'Review finding',
   'coach.finding.severity.blocking': 'Blocking',
   'coach.finding.severity.major': 'Major',
@@ -227,7 +239,7 @@ const enPrd = <String, String>{
       'This chat is full. Start a new one with the + button.',
   'error.sectionTooLong':
       'That section is too long: 10,000 characters is the most.',
-  'error.sectionChanged': 'You changed this section since. Nothing was undone.',
+  'error.sectionChanged': 'You changed this section since.',
   'error.contentRefusal':
       'The coach could not answer that. Try saying it another way.',
   'error.upstreamStall': 'The coach stopped responding. Try again.',
