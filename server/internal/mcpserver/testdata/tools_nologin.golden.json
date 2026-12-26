@@ -39,6 +39,7 @@
     "description": "What waits for the user: urgent requests from colleagues (with the reason), late (their own late tasks), answers (dates that wait for their word), quiet (messages: work handed to them, answers to their suggestions, access asked for or given) and sent (their own open urgent requests). Marking one as read is the user's own act, so there is no tool for it",
     "inputSchema": {
       "properties": {},
+      "required": [],
       "type": "object"
     },
     "name": "alerts"
@@ -156,6 +157,7 @@
           "type": "boolean"
         }
       },
+      "required": [],
       "type": "object"
     },
     "name": "auth_logout"
@@ -382,6 +384,7 @@
           "type": "string"
         }
       },
+      "required": [],
       "type": "object"
     },
     "name": "deadlines"
@@ -1299,6 +1302,7 @@
           "type": "string"
         }
       },
+      "required": [],
       "type": "object"
     },
     "name": "roadmap_mine"
@@ -1637,6 +1641,7 @@
     "description": "Read the signup mode (public, no sign-in needed): invitation_only|open|closed",
     "inputSchema": {
       "properties": {},
+      "required": [],
       "type": "object"
     },
     "name": "signup_mode"
@@ -1806,6 +1811,7 @@
     "description": "GET /me — the authenticated user",
     "inputSchema": {
       "properties": {},
+      "required": [],
       "type": "object"
     },
     "name": "whoami"
@@ -1950,6 +1956,7 @@
     "description": "List workspaces visible to the user",
     "inputSchema": {
       "properties": {},
+      "required": [],
       "type": "object"
     },
     "name": "workspaces"

@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/mark3labs/mcp-go/server"
 )
 
 // End-to-end over the real stdio protocol: JSON-RPC lines in, responses
@@ -32,11 +30,10 @@ type rpcResult struct {
 
 func drive(t *testing.T, api string, lines []string) map[int]rpcResult {
 	t.Helper()
-	srv := server.NewStdioServer(Build(api))
 	pr, pw := io.Pipe()
 	outR, outW := io.Pipe()
 	done := make(chan error, 1)
-	go func() { done <- srv.Listen(context.Background(), pr, outW) }()
+	go func() { done <- Serve(context.Background(), Build(api), pr, outW) }()
 
 	go func() {
 		for _, l := range lines {

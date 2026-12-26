@@ -37,7 +37,7 @@ func Build(api string) *server.MCPServer {
 	} // else every tool call re-resolves and fails with the same error
 	s := server.NewMCPServer("insideout", "0.1.0",
 		server.WithToolCapabilities(true), // the registry narrows when a login arrives
-		server.WithToolFilter(withholdSessionSwapTools(api)),
+		server.WithHooks(withholdSessionSwapTools(api)),
 		server.WithInstructions("InsideOut: ideas → PRDs → roadmaps. `guide` scaffolds the "+
 			"repo-side insideout.yaml matching guide; roadmap_* manage branches; build/expand "+
 			"run the agent planner. Start from your human's work: roadmap_mine lists the nodes "+
