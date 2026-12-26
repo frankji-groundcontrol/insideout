@@ -22,7 +22,7 @@ class RevisionsTable extends StatelessWidget {
   final List<PrdRevision> revisions;
   final PrdRevision selected;
   final ValueChanged<String> onSelect;
-  final VoidCallback onSnapshot;
+  final VoidCallback? onSnapshot;
 
   @override
   Widget build(BuildContext context) {
@@ -49,13 +49,14 @@ class RevisionsTable extends StatelessWidget {
                       child: BlockTag(label: l10n.t('prd.snapshotLabel')),
                     ),
                   ),
-                  BlockButton(
-                    key: const Key('revisions-snapshot'),
-                    label: l10n.t('prd.snapshotRevision'),
-                    icon: Icons.add,
-                    size: BlockButtonSize.sm,
-                    onPressed: onSnapshot,
-                  ),
+                  if (onSnapshot != null)
+                    BlockButton(
+                      key: const Key('revisions-snapshot'),
+                      label: l10n.t('prd.snapshotRevision'),
+                      icon: Icons.add,
+                      size: BlockButtonSize.sm,
+                      onPressed: onSnapshot,
+                    ),
                 ],
               ),
               const SizedBox(height: Cobalt.space3),

@@ -26,8 +26,11 @@ class _FakeApi extends ApiClient {
   int getPrdCalls = 0;
 
   @override
-  Future<Map<String, dynamic>> prdView(String id, String audience) async =>
-      payload;
+  Future<Map<String, dynamic>> prdView(
+    String id,
+    String audience, {
+    String? locale,
+  }) async => payload;
 
   @override
   Future<Prd> getPrd(String id) async {
@@ -120,7 +123,18 @@ void main() {
     );
     // The view response carries only the whys; the section text is the PRD's,
     // and one fetch of it feeds every card, not one per card.
-    expect((session.api as _FakeApi).getPrdCalls, 1);
+    final api = session.api as _FakeApi;
+    expect(api.getPrdCalls, 1);
+    final appearance = tester
+        .element(find.byType(AudienceViewPage))
+        .read<Appearance>();
+    await appearance.toggleTheme();
+    await tester.pumpAndSettle();
+    expect(api.getPrdCalls, 1);
+    await appearance.toggleLocale();
+    await tester.pumpAndSettle();
+    expect(api.getPrdCalls, 2);
+    expect(find.text('背景与问题陈述'), findsOneWidget);
   });
 
   testWidgets(

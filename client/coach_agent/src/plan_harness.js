@@ -42,7 +42,10 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
 
   async function refresh() {
     const [nodes, found, changes, text] = await Promise.all([
-      api("GET", `/projects/${projectId}/roadmap`), api("GET", `/projects/${projectId}/check`), api("GET", `/projects/${projectId}/changes`),
+      // Dependencies can cross branches, so only the check follows the open task.
+      api("GET", `/projects/${projectId}/roadmap`),
+      api("GET", `/projects/${projectId}/check${rootId ? `?root=${encodeURIComponent(rootId)}` : ""}`),
+      api("GET", `/projects/${projectId}/changes`),
       project.prdId ? api("GET", `/prds/${project.prdId}`).catch(() => null) : null, // they may see the plan and not the PRD
     ]);
     [view, check, lists, prd] = [createPlanView(nodes), found, changes, text];
@@ -131,7 +134,7 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
     return view.linked(checked, projectId);
   }
 
-  /** What the server's check finds, the same for everyone. */
+  /** Findings for the open task and its descendants, or the whole project. */
   function findings() {
     const holder = (w) => (w.restricted ? `a task they may not open${w.ownerName ? ` (ask ${w.ownerName})` : ""}` : `${view.name(w.id)} ${w.title}`);
     const line = (f) => [`- ${view.name(f.id)} ${f.title}`, f.deadline && `due ${day(f.deadline)}`, f.inCharge && `in charge: ${f.inCharge}`,
@@ -169,8 +172,8 @@ export function createPlanHarness({ api, projectId, rootId, mine, conversationId
       `Today is ${now.toLocaleDateString("en-GB", { weekday: "long" })}, ${localDay(now)}.`,
       `Project: ${project.title}. This person can ${project.access} it.${project.access === "view" ? ` They can change only: ${tasks.filter((n) => n.canWrite).map((n) => `${view.name(n.id)} ${view.title(n)}`).join(", ") || "nothing"}. Suggest no change to the rest.` : ""}`,
       open ? `Open on their screen: ${view.name(open.id)} ${view.title(open)} and what is below it. "This" means that task.` : own ? `Open on their screen: their own work. "My tasks" means exactly these and their sub-tasks: ${own.join(", ") || "none"}. A task that waits on one of them is not its sub-task.` : "Open on their screen: the whole plan.",
-      `${tasks.length} tasks, ${tasks.filter(view.finished).length} finished.`,
-      `The app's check finds in the whole plan:\n${findings()}`,
+      `In the project, ${tasks.length} tasks, ${tasks.filter(view.finished).length} finished.`,
+      `The app's check finds in ${open ? `${view.name(open.id)} ${view.title(open)} and its sub-tasks` : "the whole plan"}:\n${findings()}`,
       `Your earlier suggestions:\n${decisions()}`,
       !project.prdId ? "The project was made without a PRD." : prd ? `Its PRD: "${prd.title}", ${prd.status}.` : "It has a PRD that this person may not open.",
     ].join("\n");

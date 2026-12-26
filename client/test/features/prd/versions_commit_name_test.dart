@@ -87,7 +87,9 @@ Future<_FakeApi> _openCommitDialog(
         ),
         ChangeNotifierProvider(create: (_) => LoopFocus()),
       ],
-      child: const MaterialApp(home: VersionsPage(prdId: 'p1')),
+      child: const MaterialApp(
+        home: VersionsContent(prdId: 'p1', canCommit: true),
+      ),
     ),
   );
   await tester.pumpAndSettle();

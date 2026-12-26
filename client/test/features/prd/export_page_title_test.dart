@@ -24,6 +24,7 @@ class _FakeApi extends ApiClient {
     String id,
     String format, {
     String? audience,
+    String? locale,
   }) async => '# Plan';
 }
 

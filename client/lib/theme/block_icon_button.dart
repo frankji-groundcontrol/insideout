@@ -52,7 +52,9 @@ class _BlockIconButtonState extends State<BlockIconButton> {
           child: Semantics(
             button: true,
             enabled: enabled,
-            label: widget.semanticLabel,
+            label: widget.semanticLabel ?? widget.label ?? widget.tooltip,
+            excludeSemantics: true,
+            value: (widget.badge ?? 0) > 0 ? '${widget.badge}' : null,
             child: AnimatedContainer(
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
@@ -113,6 +115,10 @@ class _BlockIconButtonState extends State<BlockIconButton> {
       ),
     );
     if (widget.tooltip == null) return body;
-    return Tooltip(message: widget.tooltip!, child: body);
+    return Tooltip(
+      message: widget.tooltip!,
+      excludeFromSemantics: true,
+      child: body,
+    );
   }
 }

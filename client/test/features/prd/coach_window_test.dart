@@ -66,6 +66,9 @@ void main() {
   ) async {
     await pump(tester, const Size(1400, 900));
     expect(find.text('PRD Coach'), findsNothing);
+    final bubble = tester.getSemantics(find.byIcon(Icons.chat_bubble));
+    expect(bubble.label, 'Open the coach');
+    expect(bubble.tooltip, isEmpty);
     await tester.tap(find.byTooltip('Open the coach'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Open the coach'), findsNothing);

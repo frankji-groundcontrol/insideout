@@ -48,24 +48,34 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
     due: s.uri.queryParameters['due'],
   ),
   '/profile': (c, s) => const ProfilePage(),
-  '/workspace/:id': (c, s) => WorkspacePage(id: s.pathParameters['id']!),
-  '/workspace/:id/ideas': (c, s) =>
-      IdeasPage(workspaceId: s.pathParameters['id']!),
-  '/workspace/:id/settings': (c, s) =>
-      SettingsPage(workspaceId: s.pathParameters['id']!),
-  '/projects/:id': (c, s) => ProjectPage(id: s.pathParameters['id']!),
+  '/workspace/:id': (c, s) => WorkspacePage(
+    key: ValueKey(s.pathParameters['id']),
+    id: s.pathParameters['id']!,
+  ),
+  '/workspace/:id/ideas': (c, s) => IdeasPage(
+    key: ValueKey(s.pathParameters['id']),
+    workspaceId: s.pathParameters['id']!,
+  ),
+  '/workspace/:id/settings': (c, s) => SettingsPage(
+    key: ValueKey(s.pathParameters['id']),
+    workspaceId: s.pathParameters['id']!,
+  ),
+  // Keep the page across filter changes but reset its controller when
+  // navigating to another project, subtree or document.
+  '/projects/:id': (c, s) =>
+      ProjectPage(key: ValueKey(s.uri.path), id: s.pathParameters['id']!),
   '/projects/:id/roadmap': (c, s) => RoadmapPage(
+    key: ValueKey(s.uri.path),
     projectId: s.pathParameters['id']!,
     view: s.uri.queryParameters['view'],
     ask: s.uri.queryParameters['ask'],
   ),
-  // go_router keys a page by route pattern; key by node id so moving
-  // between opened nodes builds a fresh page instead of keeping the old tree.
   '/projects/:id/roadmap/:nodeId': (c, s) => RoadmapPage(
-    key: ValueKey(s.pathParameters['nodeId']),
+    key: ValueKey(s.uri.path),
     projectId: s.pathParameters['id']!,
     rootId: s.pathParameters['nodeId']!,
     view: s.uri.queryParameters['view'],
+    ask: s.uri.queryParameters['ask'],
   ),
   // Keyed by PRD: the coach links one PRD to another, and an unkeyed page would
   // keep showing the first.
@@ -74,10 +84,16 @@ final productRouteBuilders = <String, GoRouterWidgetBuilder>{
     id: s.pathParameters['id']!,
     section: s.uri.queryParameters['section'],
   ),
-  '/prd/:id/revisions': (c, s) => RevisionsPage(prdId: s.pathParameters['id']!),
-  '/prd/:id/versions': (c, s) => VersionsPage(prdId: s.pathParameters['id']!),
-  '/prd/:id/view': (c, s) => AudienceViewPage(prdId: s.pathParameters['id']!),
-  '/prd/:id/export': (c, s) => ExportPage(prdId: s.pathParameters['id']!),
+  '/prd/:id/revisions': (c, s) =>
+      RevisionsPage(key: ValueKey(s.uri.path), prdId: s.pathParameters['id']!),
+  '/prd/:id/versions': (c, s) =>
+      VersionsPage(key: ValueKey(s.uri.path), prdId: s.pathParameters['id']!),
+  '/prd/:id/view': (c, s) => AudienceViewPage(
+    key: ValueKey(s.uri.path),
+    prdId: s.pathParameters['id']!,
+  ),
+  '/prd/:id/export': (c, s) =>
+      ExportPage(key: ValueKey(s.uri.path), prdId: s.pathParameters['id']!),
 };
 
 Iterable<String> get productRoutePaths => productRouteBuilders.keys;

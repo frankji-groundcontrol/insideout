@@ -16,7 +16,7 @@ checkpoint. Each linked plan owns its detailed checklist and decisions;
 | P1 | [The PRD harness](./2026-12-25-prd-harness.md) | **Merged** (#57) ([changelog](../changelogs/2026-12-25-prd-harness.md)). | The owner tries it. | None. |
 | P1 | [Ideas wall & Coach chat UX polish](./2026-12-25-ideas-and-coach-ux.md) | **Finished** — Coach intro/role separation and Ideas wall breadcrumb/status/copy polish verified 2026-12-25 ([changelog](../changelogs/2026-12-25-ideas-and-coach-ux.md)). | Owner tries it; then archive. | None. |
 | P1 | [Dashboard redesign](./2026-12-25-dashboard-redesign.md) | **Finished** — live summary strip, Start here guidance, Recent history timeline, and enriched workspace cards verified 2026-12-25 ([changelog](../changelogs/2026-12-25-dashboard-redesign.md)). | Owner tries it; then archive. | None. |
-| P1 | [Onboarding and home screen duplicate elements & responsive layout](./2026-12-24-onboarding-home-dedup.md) | **Finished** — duplicate landing elements removed, responsive hero and `ClientsBand` added, `HomeField` Commit numeral pinned to `03` and stretch removed; verified 2026-12-24 ([changelog](../changelogs/2026-12-24-onboarding-home-dedup.md)). | Commit when ready; follow-up items (4- vs 5-step copy alignment, `ProductDock` paired routes, `WorkspacePage` duplicate `New project`) await owner choice. | None. |
+| P1 | [Onboarding and home screen duplicate elements & responsive layout](./2026-12-24-onboarding-home-dedup.md) | **Finished** — duplicate landing elements removed, responsive hero and `ClientsBand` added, `HomeField` Commit numeral pinned to `03` and stretch removed; verified 2026-12-24 ([changelog](../changelogs/2026-12-24-onboarding-home-dedup.md)). | Commit when ready; follow-up items (4- vs 5-step copy alignment, `ProductDock` paired routes) await owner choice. | Duplicate New project action fixed in the [E2E pass](./2026-12-26-e2e-audit-and-fixes.md). |
 | P1 | [Product promise slices (nine PRODUCT.md promises the product does not yet keep)](../issues/2026-10-11-product-promise-gaps.md) | **Pending** — nine slices recorded 2026-10-11, none started; the enumeration carries the recommended order | Take slice 1, [Product Branch, Merge and the Decision Log](../issues/2026-10-11-product-branch-merge-decision-log.md) (the keystone); open a dated plan on this board before editing. | Product scope, not defects: the owner sets priority. Each slice record carries the verbatim promise, today's tree state and a bounded fix prompt. |
 
 **Status meanings:** In flight = active work; Pending = not started; Finished
@@ -35,6 +35,7 @@ The board holds only In flight, Pending and Blocked rows (and a row whose
 next action is still open). When a row reaches Finished, Completed, Fixed,
 Closed, Delivered or Superseded, move it verbatim to the month file for its
 plan's date under [`index/`](./index/README.md), adding one `../` to its
-relative links: [November 2026](./index/2026-11.md),
+relative links: [December 2026](./index/2026-12.md),
+[November 2026](./index/2026-11.md),
 [October 2026](./index/2026-10.md), [September 2026](./index/2026-09.md),
 [August 2026](./index/2026-08.md), [July 2026](./index/2026-07.md).

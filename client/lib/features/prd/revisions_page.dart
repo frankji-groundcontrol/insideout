@@ -9,19 +9,38 @@ import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
+import 'history_access.dart';
 import 'revisions_table.dart';
 import 'snapshot_flow.dart';
 
-class RevisionsPage extends StatefulWidget {
+class RevisionsPage extends StatelessWidget {
   const RevisionsPage({super.key, required this.prdId});
 
   final String prdId;
 
   @override
-  State<RevisionsPage> createState() => _RevisionsPageState();
+  Widget build(BuildContext context) => HistoryAccess(
+    action: HistoryAction.snapshot,
+    prdId: prdId,
+    builder: (allowed) => RevisionsContent(prdId: prdId, canSnapshot: allowed),
+  );
 }
 
-class _RevisionsPageState extends State<RevisionsPage> {
+class RevisionsContent extends StatefulWidget {
+  const RevisionsContent({
+    super.key,
+    required this.prdId,
+    required this.canSnapshot,
+  });
+
+  final String prdId;
+  final bool canSnapshot;
+
+  @override
+  State<RevisionsContent> createState() => _RevisionsContentState();
+}
+
+class _RevisionsContentState extends State<RevisionsContent> {
   late Future<List<PrdRevision>> _future;
   String? selectedId;
 
@@ -38,7 +57,10 @@ class _RevisionsPageState extends State<RevisionsPage> {
   Future<void> _snapshot() => showSnapshotRevision(
     context,
     prdId: widget.prdId,
-    onCreated: () => setState(_reload),
+    onCreated: () => setState(() {
+      selectedId = null;
+      _reload();
+    }),
   );
 
   @override
@@ -64,12 +86,13 @@ class _RevisionsPageState extends State<RevisionsPage> {
                 runSpacing: Cobalt.space2,
                 alignment: WrapAlignment.center,
                 children: [
-                  BlockButton(
-                    key: const Key('revisions-snapshot'),
-                    label: l10n.t('prd.snapshotRevision'),
-                    icon: Icons.add,
-                    onPressed: _snapshot,
-                  ),
+                  if (widget.canSnapshot)
+                    BlockButton(
+                      key: const Key('revisions-snapshot'),
+                      label: l10n.t('prd.snapshotRevision'),
+                      icon: Icons.add,
+                      onPressed: _snapshot,
+                    ),
                   BlockButton(
                     label: l10n.t('prd.backToPrd'),
                     variant: BlockButtonVariant.secondary,
@@ -87,7 +110,7 @@ class _RevisionsPageState extends State<RevisionsPage> {
             revisions: revisions,
             selected: selected,
             onSelect: (id) => setState(() => selectedId = id),
-            onSnapshot: _snapshot,
+            onSnapshot: widget.canSnapshot ? _snapshot : null,
           );
         },
       ),

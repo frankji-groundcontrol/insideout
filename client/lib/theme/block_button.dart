@@ -75,8 +75,8 @@ class _BlockButtonState extends State<BlockButton> {
         palette.strokeSubtle,
       ),
       BlockButtonVariant.danger => (
-        palette.brandHover,
-        palette.btnFg,
+        Cobalt.warnAmber,
+        Cobalt.lightInk,
         Cobalt.lightInk,
       ),
       BlockButtonVariant.ghost => (
@@ -116,7 +116,7 @@ class _BlockButtonState extends State<BlockButton> {
       transform: Matrix4.translationValues(travel, travel, 0),
       height: widget.size.height,
       padding: widget.size.padding,
-      alignment: Alignment.center,
+      alignment: widget.expand ? Alignment.center : null,
       decoration: BoxDecoration(
         color: bg,
         border: flat
@@ -135,16 +135,14 @@ class _BlockButtonState extends State<BlockButton> {
             Icon(widget.icon, size: 16, color: fg),
             const SizedBox(width: Cobalt.space2),
           ],
-          if (widget.expand)
-            Flexible(
-              child: Text(
-                widget.label,
-                overflow: TextOverflow.ellipsis,
-                style: labelStyle,
-              ),
-            )
-          else
-            Text(widget.label, style: labelStyle),
+          Flexible(
+            child: Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
+            ),
+          ),
           if (widget.trailingIcon != null) ...[
             const SizedBox(width: Cobalt.space2),
             Icon(widget.trailingIcon, size: 16, color: fg),

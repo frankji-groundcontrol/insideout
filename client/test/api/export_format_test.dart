@@ -11,6 +11,17 @@ void main() {
     expect(() => exportQueryParams('html'), throwsArgumentError);
   });
 
+  test('the language travels with a projection or a full print export', () {
+    expect(
+      exportQueryParams('markdown', audience: 'delivery', locale: 'zh-CN'),
+      {'format': 'markdown', 'audience': 'delivery', 'locale': 'zh-CN'},
+    );
+    expect(exportQueryParams('print', locale: 'en-US'), {
+      'format': 'print',
+      'locale': 'en-US',
+    });
+  });
+
   test(
     'ExportPage segments use the same query values the API helper allows',
     () {

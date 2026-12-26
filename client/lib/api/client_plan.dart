@@ -4,8 +4,15 @@ part of 'client.dart';
 /// suggests, and the person's chats with it.
 mixin _PlanVerbs on _ApiCore {
   /// What needs attention in the whole plan.
-  Future<List<PlanFinding>> planCheck(String projectId) async {
-    final res = await _exec(req.getPlanCheck(projectId));
+  Future<List<PlanFinding>> planCheck(String projectId) =>
+      _check(projectId, null);
+
+  /// What needs attention in the opened task and its children.
+  Future<List<PlanFinding>> planSubtreeCheck(String projectId, String rootId) =>
+      _check(projectId, rootId);
+
+  Future<List<PlanFinding>> _check(String projectId, String? rootId) async {
+    final res = await _exec(req.getPlanCheck(projectId, rootId: rootId));
     return _parse(
       res,
       (d) => [

@@ -146,6 +146,9 @@ const enAccount = <String, String>{
   'admin.stateOpen': 'open',
   'admin.stateUsed': 'used',
   'admin.stateRevoked': 'revoked',
+  'admin.stateExpired': 'expired',
+  'admin.expires': 'Expires {date}',
+  'admin.showMore': 'Show more',
   'admin.revoke': 'Revoke',
   'admin.revokeConfirm':
       'Revoke this invitation? The invitee will need a new one.',

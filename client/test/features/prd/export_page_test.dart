@@ -28,7 +28,12 @@ class _FakeApi extends ApiClient {
   final calls = <(String, String?)>[];
 
   @override
-  Future<String> exportPrd(String id, String format, {String? audience}) async {
+  Future<String> exportPrd(
+    String id,
+    String format, {
+    String? audience,
+    String? locale,
+  }) async {
     calls.add((format, audience));
     if (format != 'markdown' && audience != null) {
       throw ApiException(
@@ -122,7 +127,8 @@ void main() {
     // send the combination at all.
     expect(api.calls, [('print', null)]);
     expect(find.byType(BlockBanner), findsNothing);
-    expect(find.text('<h1>Plan</h1>'), findsOneWidget);
+    // Print preview strips HTML tags so readable document text shows.
+    expect(find.text('Plan'), findsOneWidget);
   });
 
   testWidgets('the audience select is off in Print and on again in Markdown', (

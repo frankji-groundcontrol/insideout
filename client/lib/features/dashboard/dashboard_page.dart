@@ -41,8 +41,9 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<List<Workspace>> _fetchWorkspaces() async {
     final api = context.read<Session>().api;
-    final list = await api.listWorkspaces();
     final seq = ++_summarySeq;
+    final list = await api.listWorkspaces();
+    if (!mounted || seq != _summarySeq) return list;
     loadDashboardSummary(api, list).then((summary) {
       if (mounted && seq == _summarySeq) {
         setState(() => _summary = summary.withPressedRoots(_pressedRoots));
@@ -53,6 +54,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _reload() async {
     setState(() {
+      _pressedRoots = 0;
       _summary = const DashboardSummary();
       _workspacesFuture = _fetchWorkspaces();
     });
@@ -152,6 +154,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Widget _buildBody(Appearance l10n, _DashboardBundle data) {
+    final generation = _summarySeq;
     return BlockRefresh(
       label: l10n.t('common.refresh'),
       onRefresh: _reload,
@@ -166,11 +169,15 @@ class _DashboardPageState extends State<DashboardPage> {
         onOpenProject: _openProject,
         onCapture: () => _capture(data.workspaces),
         myWork: MyWorkSection(
-          key: ValueKey(data.workspaces.map((w) => w.id).join(',')),
+          key: ValueKey(generation),
           onPressedCount: (count) {
-            if (!mounted || count == _pressedRoots) return;
+            if (!mounted ||
+                generation != _summarySeq ||
+                count == _pressedRoots) {
+              return;
+            }
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
+              if (!mounted || generation != _summarySeq) return;
               setState(() {
                 _pressedRoots = count;
                 _summary = _summary.withPressedRoots(count);

@@ -113,7 +113,7 @@ Future<T?> showBlockModal<T>({
 }
 
 /// Confirm dialog on the shared chrome — resolves to `true` only on confirm;
-/// `danger` weights the confirm button (cobalt-700, never a new hue).
+/// `danger` gives the confirm button the amber destructive action style.
 Future<bool> showBlockConfirm({
   required BuildContext context,
   required String title,

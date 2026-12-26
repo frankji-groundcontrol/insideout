@@ -25,8 +25,13 @@ class _FakeApi extends ApiClient {
       );
 
   @override
-  Future<Map<String, dynamic>> prdView(String id, String audience) async => {
+  Future<Map<String, dynamic>> prdView(
+    String id,
+    String audience, {
+    String? locale,
+  }) async => {
     'prdId': id,
+    'locale': 'zh-CN',
     'title': '读者视图中文走查',
     'projection': {
       'audience': 'decision',
@@ -107,6 +112,8 @@ void main() {
 
     // Distinctive zh strings; an English fallback would fail these.
     expect(find.text('读者视图'), findsOneWidget); // view.title
+    expect(find.text('为什么是它、为什么是现在'), findsOneWidget);
+    expect(find.textContaining('决策者需要的论证'), findsOneWidget);
     expect(find.text('背景与问题陈述'), findsOneWidget); // prd.sections.background
     expect(find.textContaining('为什么读这一节'), findsOneWidget); // view.whyYouRead
     expect(find.text('最新版本：v3 · 第一次决策稿'), findsOneWidget);
@@ -128,14 +135,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('该读者的未决缺口'), findsOneWidget); // view.gapsTitle
 
-    await tester.scrollUntilVisible(
-      find.widgetWithText(BlockButton, '版本'),
-      300,
-      scrollable: scrollable,
-    );
-    await tester.ensureVisible(find.widgetWithText(BlockButton, '版本'));
+    final versions = find.widgetWithText(BlockButton, '已提交版本');
+    await tester.scrollUntilVisible(versions, 300, scrollable: scrollable);
+    await tester.ensureVisible(versions);
     await tester.pumpAndSettle();
-    _expectOnScreen(tester.getRect(find.widgetWithText(BlockButton, '版本')));
+    _expectOnScreen(tester.getRect(versions));
     expect(tester.takeException(), isNull);
   });
 }

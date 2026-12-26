@@ -102,23 +102,22 @@ extension _NodeEdit on _NodeMenu {
                     size: BlockButtonSize.sm,
                     variant: BlockButtonVariant.secondary,
                     onPressed: () async {
+                      final now = DateTime.now();
+                      // Match the label's calendar day even when the stored
+                      // instant falls on a different day in this time zone.
+                      final initial =
+                          DateTime.tryParse(day(deadline)) ??
+                          now.add(const Duration(days: 7));
+                      final first = DateTime(now.year - 2);
+                      final last = DateTime(now.year + 3, 12, 31);
                       final picked = await showDatePicker(
                         context: ctx,
-                        initialDate: DateTime.now().add(
-                          const Duration(days: 7),
-                        ),
-                        firstDate: DateTime.now().subtract(
-                          const Duration(days: 1),
-                        ),
-                        lastDate: DateTime.now().add(
-                          const Duration(days: 365 * 3),
-                        ),
+                        initialDate: initial,
+                        firstDate: initial.isBefore(first) ? initial : first,
+                        lastDate: initial.isAfter(last) ? initial : last,
                       );
                       if (picked != null) {
-                        // A deadline is a calendar day. Noon UTC on that day
-                        // reads as the picked date wherever the instant is
-                        // formatted (isoDate shows the UTC date) and never
-                        // lands before the picked day's local midnight.
+                        // Encode the chosen day as noon UTC, as the API does.
                         setLocal(
                           () => deadline = DateTime.utc(
                             picked.year,
@@ -130,7 +129,7 @@ extension _NodeEdit on _NodeMenu {
                       }
                     },
                   ),
-                  if (deadline != null) ...[
+                  if (deadline != null && deadline!.isNotEmpty) ...[
                     const SizedBox(width: Cobalt.space2),
                     BlockIconButton(
                       icon: Icons.event_busy,

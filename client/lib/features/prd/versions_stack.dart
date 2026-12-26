@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
+import '../../app.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
-import '../../theme/block_button.dart';
-import '../../theme/block_chrome.dart';
+import '../../theme/block_field.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/pressable_block.dart';
 import 'audience_selector.dart';
-import 'versions_commit_details.dart';
 import 'versions_commit_dialog.dart' show versionAudiences;
-import 'versions_gap_text.dart';
+import 'versions_front_card.dart';
 
 /// Lock C — centered fanned commit stack, not a 300px list + detail row.
 class VersionsStack extends StatelessWidget {
@@ -36,7 +34,7 @@ class VersionsStack extends StatelessWidget {
   final String audience;
   final void Function(String id) onSelect;
   final void Function(String audience) onAudience;
-  final VoidCallback onCommit;
+  final VoidCallback? onCommit;
 
   @override
   Widget build(BuildContext context) {
@@ -49,14 +47,15 @@ class VersionsStack extends StatelessWidget {
     final position = rev == null
         ? 0
         : commits.where((c) => c.revision <= rev).length;
+    final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Cobalt.space6,
-            56,
-            Cobalt.space6,
+          padding: EdgeInsets.fromLTRB(
+            narrow ? Cobalt.space4 : Cobalt.space6,
+            AppScaffold.utilityHeight + Cobalt.space2,
+            narrow ? Cobalt.space4 : Cobalt.space6,
             ProductDock.clearance,
           ),
           children: [
@@ -80,36 +79,24 @@ class VersionsStack extends StatelessWidget {
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
-                child: SizedBox(
-                  height: 580,
-                  child: Stack(
-                    alignment: Alignment.topCenter,
-                    children: [
-                      for (var i = 0; i < behind.length; i++)
-                        Positioned(
-                          top: i * 36.0,
-                          left: Cobalt.space8 + i * Cobalt.space2,
-                          right: Cobalt.space8 + i * Cobalt.space2,
-                          child: _PeekCard(
-                            name: behind[i].name,
-                            onTap: () => onSelect(behind[i].id),
-                          ),
-                        ),
-                      Positioned(
-                        top: behind.length * Cobalt.controlHeight,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: _FrontCard(
-                          prdId: prdId,
-                          commit: selected,
-                          readiness: readiness,
-                          audience: audience,
-                          onCommit: onCommit,
-                        ),
+                child: Column(
+                  children: [
+                    if (commits.length > 3) ...[
+                      BlockSelect<String>(
+                        dense: true,
+                        value: selected?.id,
+                        options: [
+                          for (final c in commits)
+                            (value: c.id, label: '${c.revision} · ${c.name}'),
+                        ],
+                        onChanged: (id) {
+                          if (id != null) onSelect(id);
+                        },
                       ),
+                      const SizedBox(height: Cobalt.space3),
                     ],
-                  ),
+                    _cards(behind),
+                  ],
                 ),
               ),
             ),
@@ -118,6 +105,39 @@ class VersionsStack extends StatelessWidget {
       ),
     );
   }
+
+  Widget _cards(List<PrdCommit> behind) => SizedBox(
+    height: 580,
+    child: Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        for (var i = 0; i < behind.length; i++)
+          Positioned(
+            top: i * 36.0,
+            left: Cobalt.space8 + i * Cobalt.space2,
+            right: Cobalt.space8 + i * Cobalt.space2,
+            child: _PeekCard(
+              name: behind[i].name,
+              onTap: () => onSelect(behind[i].id),
+            ),
+          ),
+        Positioned(
+          top: behind.length * Cobalt.controlHeight,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: VersionFrontCard(
+            key: ValueKey(selected?.id),
+            prdId: prdId,
+            commit: selected,
+            readiness: readiness,
+            audience: audience,
+            onCommit: onCommit,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A commit peeking out from behind the front card — its cobalt tab is the
@@ -160,158 +180,6 @@ class _PeekCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _FrontCard extends StatelessWidget {
-  const _FrontCard({
-    required this.prdId,
-    required this.commit,
-    required this.readiness,
-    required this.audience,
-    required this.onCommit,
-  });
-
-  final String prdId;
-  final PrdCommit? commit;
-  final PrdReadiness? readiness;
-  final String audience;
-  final VoidCallback onCommit;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.watch<Appearance>();
-    final theme = Theme.of(context);
-    final palette = Cobalt.of(context);
-    final ar = readiness?.audiences[audience];
-    return FieldCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const BlockIconWell(icon: Icons.verified, size: 40, iconSize: 20),
-              const SizedBox(width: Cobalt.space3),
-              if (commit == null)
-                Expanded(
-                  child: Text(
-                    l10n.t('versions.empty'),
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                )
-              else ...[
-                Text(
-                  '${commit!.revision}',
-                  style: theme.textTheme.headlineLarge,
-                ),
-                const SizedBox(width: Cobalt.space3),
-                Expanded(
-                  child: Text(
-                    commit!.name,
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: Cobalt.space4),
-          // The readiness list and the commit details flex and scroll inside
-          // the card so a long gap list can never push the Commit action off
-          // the fanned stack.
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (ar != null) ...[
-                    Text(
-                      ar.ready
-                          ? l10n.t('versions.ready')
-                          : l10n.t('versions.notReady'),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: Cobalt.space2),
-                    for (final g in ar.gaps)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: Cobalt.space2),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: Cobalt.space2,
-                              ),
-                              child: _GapMark(
-                                blocking: g.priority == 'must_clarify_now',
-                              ),
-                            ),
-                            const SizedBox(width: Cobalt.space2),
-                            Expanded(
-                              child: Text(
-                                '${l10n.t('prd.sections.${g.section}')} — ${gapReason(l10n, audience, g)}',
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  if (commit != null) CommitDetails(commit: commit!),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: Cobalt.space4),
-          Divider(
-            height: Cobalt.borderDivider,
-            thickness: Cobalt.borderDivider,
-            color: palette.strokeSubtle,
-          ),
-          const SizedBox(height: Cobalt.space4),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  commit?.committedByName ?? '',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-              BlockButton(
-                label: l10n.t('prd.backToPrd'),
-                variant: BlockButtonVariant.secondary,
-                size: BlockButtonSize.sm,
-                onPressed: () => context.go('/prd/$prdId'),
-              ),
-              const SizedBox(width: Cobalt.space2),
-              BlockButton(
-                key: const Key('commit-now'),
-                label: l10n.t('versions.commitNow'),
-                icon: Icons.verified_outlined,
-                onPressed: onCommit,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Square status mark — the decree replaces the round check/uncheck glyphs.
-class _GapMark extends StatelessWidget {
-  const _GapMark({required this.blocking});
-
-  final bool blocking;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Cobalt.of(context);
-    return Container(
-      width: Cobalt.space2,
-      height: Cobalt.space2,
-      color: blocking ? palette.brand : palette.strokeStrong,
     );
   }
 }

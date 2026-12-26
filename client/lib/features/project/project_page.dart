@@ -37,7 +37,6 @@ class ProjectPage extends StatefulWidget {
 
 class _ProjectPageState extends State<ProjectPage> {
   late Future<ProjectDetail> _future;
-  late Future<LeafEvidence> _leafEvidence;
   final repo = TextEditingController();
   final _scroll = ScrollController();
   Timer? _flashTimer;
@@ -65,7 +64,6 @@ class _ProjectPageState extends State<ProjectPage> {
     _lastPulse = _focus.evidencePulse;
     _focus.addListener(_onEvidencePulse);
     _future = _load();
-    _leafEvidence = _loadLeafEvidence()..ignore();
   }
 
   @override
@@ -101,6 +99,7 @@ class _ProjectPageState extends State<ProjectPage> {
     if (!mounted) return data;
     final ws = data.project.workspaceId;
     _focus.rememberProject(widget.id, workspaceId: ws);
+    if (data.project.access == 'none') return data;
     repo.text = data.project.repoUrl;
     // The page still works without names; the owner line just stays empty.
     final members = await api.listMembers(ws).catchError((_) => _members);
@@ -108,40 +107,9 @@ class _ProjectPageState extends State<ProjectPage> {
     return data;
   }
 
-  /// The only per-node evidence route is one request per leaf, so the section
-  /// lists this many finished leaves and says how many it left out.
-  static const _leafEvidenceCap = 5;
-
-  /// Evidence rows for the finished leaves, so the Evidence screen shows what
-  /// finished work actually produced. A failure is left to reach the
-  /// section's FutureBuilder, which says so instead of showing nothing. Callers
-  /// `ignore()` the future: that builder only mounts once the project itself
-  /// has loaded, and an error landing earlier would escape as unhandled.
-  Future<LeafEvidence> _loadLeafEvidence() async {
-    final api = context.read<Session>().api;
-    final nodes = await api.listRoadmap(widget.id);
-    // A validated leaf is finished work plus its confirm — its evidence
-    // (the observation that justified validation) stays listed.
-    final done = nodes
-        .where(
-          (n) =>
-              n.parentId != null &&
-              (n.status == 'done' || n.status == 'validated'),
-        )
-        .toList();
-    final leaves = await Future.wait(
-      done.take(_leafEvidenceCap).map((n) async {
-        final rows = await api.listNodeEvidence(n.id);
-        return (title: n.title, rows: rows);
-      }),
-    );
-    return (leaves: leaves, more: done.length - leaves.length);
-  }
-
   Future<void> _reload() async {
     setState(() {
       _future = _load();
-      _leafEvidence = _loadLeafEvidence()..ignore();
     });
   }
 
@@ -180,7 +148,7 @@ class _ProjectPageState extends State<ProjectPage> {
                         ),
                         const SizedBox(height: 20),
                         if (project.access == 'none')
-                          _withheld(l10n)
+                          WithheldProject(projectId: widget.id)
                         else ...[
                           Wrap(
                             spacing: Cobalt.space2,
@@ -227,14 +195,18 @@ class _ProjectPageState extends State<ProjectPage> {
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 20),
-                          if (project.canWritePlan)
+                          if (project.canWritePlan) ...[
+                            const SizedBox(height: 20),
                             ProjectGithubCard(
                               projectId: widget.id,
                               repo: repo,
                               onChanged: _reload,
                             ),
-                          ProjectLeafEvidence(future: _leafEvidence),
+                          ],
+                          ProjectLeafEvidence(
+                            key: ObjectKey(project),
+                            projectId: widget.id,
+                          ),
                           const SizedBox(height: 20),
                           ProjectUpdatesFeed(
                             projectId: widget.id,
@@ -264,18 +236,6 @@ class _ProjectPageState extends State<ProjectPage> {
       },
     );
   }
-
-  /// Someone let into tasks here, but not into the project.
-  Widget _withheld(Appearance l10n) => BlockEmpty(
-    icon: Icons.lock_outline,
-    title: l10n.t('access.withheldTitle'),
-    body: l10n.t('access.withheldBody'),
-    action: BlockButton(
-      label: l10n.t('roadmap.title'),
-      icon: Icons.account_tree_outlined,
-      onPressed: () => context.go('/projects/${widget.id}/roadmap'),
-    ),
-  );
 
   Future<void> _edit(Project data) async {
     final saved = await showProjectEdit(
@@ -332,5 +292,36 @@ class _ProjectPageState extends State<ProjectPage> {
       ),
     );
     if (done && mounted) await _reload();
+  }
+}
+
+/// A member may still open shared tasks while waiting for project access.
+class WithheldProject extends StatelessWidget {
+  const WithheldProject({super.key, required this.projectId});
+
+  final String projectId;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.watch<Appearance>().t;
+    return BlockEmpty(
+      icon: Icons.lock_outline,
+      title: t('access.withheldTitle'),
+      body: t('access.withheldBody'),
+      action: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Cobalt.space3,
+        runSpacing: Cobalt.space3,
+        children: [
+          BlockButton(
+            label: t('roadmap.title'),
+            icon: Icons.account_tree_outlined,
+            onPressed: () => context.go('/projects/$projectId/roadmap'),
+          ),
+          AskAccessButton(kind: PageKind.project, id: projectId),
+        ],
+      ),
+    );
   }
 }

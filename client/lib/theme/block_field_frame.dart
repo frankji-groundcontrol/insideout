@@ -85,14 +85,17 @@ class _FieldFrameState extends State<_FieldFrame> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.label != null) ...[
-          Text(
-            widget.label!,
-            style: TextStyle(
-              fontFamily: Cobalt.sans,
-              fontFamilyFallback: Cobalt.sansFallback,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: palette.fgSecondary,
+          // The control below already carries this label for screen readers.
+          ExcludeSemantics(
+            child: Text(
+              widget.label!,
+              style: TextStyle(
+                fontFamily: Cobalt.sans,
+                fontFamilyFallback: Cobalt.sansFallback,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: palette.fgSecondary,
+              ),
             ),
           ),
           const SizedBox(height: Cobalt.space1),

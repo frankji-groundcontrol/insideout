@@ -54,6 +54,20 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
+  testWidgets('the dock announces its action once at both widths', (
+    tester,
+  ) async {
+    await _pump(tester, true);
+    final control = find.byType(PressableBlock).at(DockItem.roadmap.index);
+    for (final width in [1400.0, 390.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 844));
+      await tester.pumpAndSettle();
+      final node = tester.getSemantics(control);
+      expect(node.label, 'Roadmap');
+      expect(node.tooltip, isEmpty);
+    }
+  });
+
   for (final dark in [true, false]) {
     final theme = dark ? 'dark' : 'light';
 

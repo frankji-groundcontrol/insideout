@@ -100,8 +100,6 @@ class DeskActions extends StatelessWidget {
                 context.go('/prd/$prdId/revisions');
               case 'versions':
                 context.go('/prd/$prdId/versions');
-              case 'view':
-                context.go('/prd/$prdId/view');
               case 'export':
                 context.go('/prd/$prdId/export');
               case 'access':
@@ -115,8 +113,7 @@ class DeskActions extends StatelessWidget {
           itemBuilder: (_) => [
             _menuItem('revisions', l10n.t('prd.revisionHistory'), menuStyle),
             _menuItem('versions', l10n.t('versions.entry'), menuStyle),
-            _menuItem('view', l10n.t('view.entry'), menuStyle),
-            _menuItem('export', l10n.t('prd.exportMarkdown'), menuStyle),
+            _menuItem('export', l10n.t('prd.exportTitle'), menuStyle),
             if (isAuthor)
               _menuItem('snapshot', l10n.t('prd.snapshotRevision'), menuStyle),
             if (onAccess != null)

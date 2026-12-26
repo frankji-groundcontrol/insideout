@@ -9,20 +9,39 @@ import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_state.dart';
 import '../../widgets/guarded_action.dart';
+import 'history_access.dart';
 import 'versions_commit_dialog.dart';
 import 'versions_stack.dart';
 
 /// Versions page: the human Commit as a centered fanned stack.
-class VersionsPage extends StatefulWidget {
+class VersionsPage extends StatelessWidget {
   const VersionsPage({super.key, required this.prdId});
 
   final String prdId;
 
   @override
-  State<VersionsPage> createState() => _VersionsPageState();
+  Widget build(BuildContext context) => HistoryAccess(
+    action: HistoryAction.commit,
+    prdId: prdId,
+    builder: (allowed) => VersionsContent(prdId: prdId, canCommit: allowed),
+  );
 }
 
-class _VersionsPageState extends State<VersionsPage> {
+class VersionsContent extends StatefulWidget {
+  const VersionsContent({
+    super.key,
+    required this.prdId,
+    required this.canCommit,
+  });
+
+  final String prdId;
+  final bool canCommit;
+
+  @override
+  State<VersionsContent> createState() => _VersionsContentState();
+}
+
+class _VersionsContentState extends State<VersionsContent> {
   late Future<List<PrdCommit>> _commits;
   late Future<PrdReadiness> _readiness;
   late Future<List<Object>> _both;
@@ -82,7 +101,10 @@ class _VersionsPageState extends State<VersionsPage> {
       ),
     );
     if (!done || !mounted) return;
-    setState(_reload);
+    setState(() {
+      selectedId = made.id;
+      _reload();
+    });
     if (made.diffCounts.values.any((n) => n > 0)) await _offerPlan();
   }
 
@@ -134,7 +156,7 @@ class _VersionsPageState extends State<VersionsPage> {
             audience: audience,
             onSelect: (id) => setState(() => selectedId = id),
             onAudience: (a) => setState(() => audience = a),
-            onCommit: _commitDialog,
+            onCommit: widget.canCommit ? _commitDialog : null,
           );
         },
       ),

@@ -182,7 +182,7 @@ class _PrdPageState extends State<PrdPage> with CoachConversation<PrdPage> {
   /// Before a message goes out, so the coach reads what the person wrote.
   /// Sections in conflict stay out of it.
   Future<bool> _saveForCoach() async {
-    if (editors.edited.isEmpty) return true;
+    if (editors.edited.isEmpty && editors.editedTitle == null) return true;
     return guardWrite(context, _sendEdits);
   }
 

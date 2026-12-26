@@ -71,17 +71,34 @@ void main() {
       ),
     );
     expect(_fieldBoxSize(tester).height, Cobalt.controlHeight);
-    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).obscureText,
+      isTrue,
+    );
     expect(find.byTooltip('Show password'), findsOneWidget);
+    final show = tester.getSemantics(find.byIcon(Icons.visibility_outlined));
+    expect(show.label, 'Show password');
+    expect(show.tooltip, isEmpty);
 
     await tester.tap(find.byTooltip('Show password'));
     await tester.pump();
-    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isFalse);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).obscureText,
+      isFalse,
+    );
     expect(find.byTooltip('Hide password'), findsOneWidget);
+    final hide = tester.getSemantics(
+      find.byIcon(Icons.visibility_off_outlined),
+    );
+    expect(hide.label, 'Hide password');
+    expect(hide.tooltip, isEmpty);
 
     await tester.tap(find.byTooltip('Hide password'));
     await tester.pump();
-    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).obscureText,
+      isTrue,
+    );
   });
 
   testWidgets('BlockSelect: 44-tall raised box, picks an option', (
@@ -115,6 +132,12 @@ void main() {
         )
         .first;
     expect(tester.getSize(box).height, Cobalt.controlHeight);
+    final label = tester
+        .getSemantics(find.byType(DropdownButton<String>))
+        .label;
+    expect('Status'.allMatches(label), hasLength(1));
+    expect(label, contains('Alpha'));
+    expect(find.bySemanticsLabel(RegExp('Status')), findsOneWidget);
     await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Beta').last);

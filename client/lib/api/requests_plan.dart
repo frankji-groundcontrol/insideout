@@ -1,7 +1,10 @@
 import 'requests.dart';
 
-ApiCall getPlanCheck(String projectId) =>
-    ApiCall('GET', '/projects/$projectId/check');
+ApiCall getPlanCheck(String projectId, {String? rootId}) => ApiCall(
+  'GET',
+  '/projects/$projectId/check'
+      '${rootId == null ? '' : '?root=${Uri.encodeQueryComponent(rootId)}'}',
+);
 
 ApiCall getChangeLists(String projectId) =>
     ApiCall('GET', '/projects/$projectId/changes');

@@ -12,6 +12,7 @@ import '../../theme/block_modal.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
+import 'invitation_ledger.dart';
 
 /// Admin surface on the profile page: the signup-mode switch and the
 /// invitation ledger (create shows the one-time code once; the server
@@ -44,10 +45,12 @@ class _AdminSectionState extends State<AdminSection> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() => busy = true);
     try {
       final api = context.read<Session>().api;
       final mode = await api.authConfig();
+      if (!mounted) return;
       final list = await api.listInvitations();
       if (mounted) {
         setState(() {
@@ -76,10 +79,11 @@ class _AdminSectionState extends State<AdminSection> {
 
   Future<void> _createInvitation() async {
     final email = inviteEmail.text.trim();
-    if (email.isEmpty) return;
+    if (busy || email.isEmpty) return;
     setState(() => busy = true);
     try {
       final res = await context.read<Session>().api.createInvitation(email);
+      if (!mounted) return;
       inviteEmail.clear();
       await _load();
       if (!mounted) return;
@@ -108,14 +112,15 @@ class _AdminSectionState extends State<AdminSection> {
           ],
         ),
         footer: [
-          BlockButton(
-            label: l10n.t('admin.copyLink'),
-            icon: Icons.content_copy,
-            variant: BlockButtonVariant.secondary,
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: url));
-              Navigator.of(context).pop();
-            },
+          Flexible(
+            child: Builder(
+              builder: (dialog) => BlockButton(
+                label: l10n.t('admin.copyLink'),
+                icon: Icons.content_copy,
+                variant: BlockButtonVariant.secondary,
+                onPressed: () => _copyLink(dialog, url),
+              ),
+            ),
           ),
         ],
       );
@@ -123,6 +128,30 @@ class _AdminSectionState extends State<AdminSection> {
       if (mounted) setState(() => error = e);
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> _copyLink(BuildContext dialog, String url) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: url));
+    } catch (_) {
+      if (!dialog.mounted || !mounted) return;
+      // The one-time link is still selectable when copying is blocked.
+      await showBlockModal<void>(
+        context: dialog,
+        title: l10n.t('admin.copyLink'),
+        body: Text(l10n.t('common.copyFailed')),
+      );
+      return;
+    }
+    if (!dialog.mounted ||
+        !mounted ||
+        ModalRoute.of(dialog)?.isCurrent != true) {
+      return;
+    }
+    Navigator.of(dialog).pop();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.t('privacy.linkCopied'))));
   }
 
   Future<void> _revoke(Map<String, dynamic> inv) async {
@@ -198,6 +227,8 @@ class _AdminSectionState extends State<AdminSection> {
                 Expanded(
                   child: BlockField(
                     controller: inviteEmail,
+                    keyboardType: TextInputType.emailAddress,
+                    enabled: !busy,
                     label: lang.t('admin.inviteEmail'),
                     onSubmitted: (_) => _createInvitation(),
                   ),
@@ -221,64 +252,14 @@ class _AdminSectionState extends State<AdminSection> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: Cobalt.space2),
-              for (final inv in invitations.take(10))
-                _InvitationRow(
-                  invitation: inv,
-                  busy: busy,
-                  onRevoke: () => _revoke(inv),
-                ),
+              InvitationLedger(
+                invitations: invitations,
+                busy: busy,
+                onRevoke: _revoke,
+              ),
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _InvitationRow extends StatelessWidget {
-  const _InvitationRow({
-    required this.invitation,
-    required this.busy,
-    required this.onRevoke,
-  });
-
-  final Map<String, dynamic> invitation;
-  final bool busy;
-  final VoidCallback onRevoke;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = context.watch<Appearance>();
-    final open =
-        invitation['usedAt'] == null && invitation['revokedAt'] == null;
-    final (stateLabel, tone) = invitation['usedAt'] != null
-        ? (lang.t('admin.stateUsed'), BlockTone.neutral)
-        : invitation['revokedAt'] != null
-        ? (lang.t('admin.stateRevoked'), BlockTone.neutral)
-        : (lang.t('admin.stateOpen'), BlockTone.info);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Cobalt.space2),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              invitation['email']?.toString() ?? '',
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ),
-          const SizedBox(width: Cobalt.space2),
-          BlockBadge(label: stateLabel, tone: tone),
-          if (open) ...[
-            const SizedBox(width: Cobalt.space2),
-            BlockIconButton(
-              icon: Icons.block,
-              tooltip: lang.t('admin.revoke'),
-              semanticLabel: lang.t('admin.revoke'),
-              onPressed: busy ? null : onRevoke,
-            ),
-          ],
-        ],
       ),
     );
   }

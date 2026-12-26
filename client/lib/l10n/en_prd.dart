@@ -9,7 +9,7 @@ const enPrd = <String, String>{
   'prd.leave': 'Leave',
   'prd.stay': 'Stay',
   'prd.snapshotRevision': 'Save a version snapshot',
-  'prd.revisionHistory': 'Version history',
+  'prd.revisionHistory': 'Revision history',
   'prd.sections.background': 'Background & Problem Statement',
   'prd.sections.users': 'Target Users & Personas',
   'prd.sections.goals': 'Goals & Success Metrics',
@@ -50,10 +50,10 @@ const enPrd = <String, String>{
   'prd.revisionsTitle': 'Version history',
   'prd.revisionN': 'Version {n}',
   'prd.snapshotLabel': 'Snapshot',
-  'prd.emptyRevisions': 'No snapshots yet. Save one from the PRD editor.',
+  'prd.emptyRevisions': 'No snapshots yet.',
   'prd.backToPrd': 'Back to PRD',
   'prd.revisionNote': 'Optional note',
-  'versions.entry': 'Versions',
+  'versions.entry': 'Committed versions',
   'prd.exportAudience': 'Audience view (optional)',
   'prd.exportFull': 'Full document',
   'prd.exportRun': 'Generate preview',
@@ -74,7 +74,7 @@ const enPrd = <String, String>{
   'versions.ready': 'Ready for this audience',
   'versions.notReady':
       'Gaps for this audience — you can still form a version now',
-  'versions.empty': 'No committed versions yet — form the first one now.',
+  'versions.empty': 'No committed versions yet.',
   'versions.gap.validation.background':
       'the thesis and usable material early readers react to',
   'versions.gap.validation.users':
@@ -250,4 +250,29 @@ const enPrd = <String, String>{
       'Questions about this kind of product without an answer yet: {n}.',
   'versions.basisFindings': 'Open points from the last review: {n}.',
   'versions.basisGaps': 'Lines marked as an assumption or open question: {n}.',
+  'view.purpose.decision':
+      'For a boss or decision maker: why, why now, investment and return, risks, and the decisions required.',
+  'view.purpose.management':
+      'For a product manager and team: personas, paths, priorities, scope, dependencies, assumptions, and sequence.',
+  'view.purpose.delivery':
+      'For engineering and QA: behavior, states, rules, boundaries, acceptance, dependencies, and evidence.',
+  'view.purpose.validation':
+      'For early users, friends, and advisers: the thesis, usable material, uncertain assumptions, and requested feedback.',
+  'view.why.decision.background': 'the why-this, why-now argument',
+  'view.why.decision.goals': 'the investment and the return being decided on',
+  'view.why.decision.nonGoals': 'what this bet deliberately does not include',
+  'view.why.decision.risks': 'the decisions the answer requires now',
+  'view.why.management.users': 'concrete people and their paths',
+  'view.why.management.goals': 'priorities against stated goals',
+  'view.why.management.requirements': 'scope and sequence',
+  'view.why.management.nonGoals': 'the scope boundary',
+  'view.why.management.constraints': 'dependencies and assumptions',
+  'view.why.delivery.requirements': 'behavior, rules, and acceptance',
+  'view.why.delivery.constraints': 'boundaries and dependencies',
+  'view.why.delivery.stories': 'scenarios to build and test against',
+  'view.why.validation.background':
+      'the thesis and usable material to react to',
+  'view.why.validation.users': 'who this is for',
+  'view.why.validation.stories': 'what they can try',
+  'view.why.validation.risks': 'uncertain assumptions and requested feedback',
 };

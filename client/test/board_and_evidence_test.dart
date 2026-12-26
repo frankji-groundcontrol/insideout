@@ -4,6 +4,7 @@ import 'package:insideout/api/client.dart';
 import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/chrome/loop_focus.dart';
+import 'package:insideout/features/project/project_leaf_evidence.dart';
 import 'package:insideout/features/project/project_page.dart';
 import 'package:insideout/features/workspace/workspace_page.dart';
 import 'package:insideout/session/appearance.dart';
@@ -176,16 +177,16 @@ void main() {
     expect(find.textContaining('boom'), findsNothing);
   });
 
-  testWidgets('finished work past the cap is counted, not silently dropped', (
+  testWidgets('finished work loads in batches and keeps earlier evidence', (
     tester,
   ) async {
     RoadmapNode leaf(int i) => RoadmapNode(
       id: 'leaf$i',
       projectId: 'p1',
-      parentId: 'root',
+      parentId: i == 7 ? null : 'root',
       title: 'Finished step $i',
       description: '',
-      status: 'done',
+      status: i == 7 ? 'validated' : 'done',
       position: i,
     );
     await _pump(
@@ -209,8 +210,28 @@ void main() {
         ],
       ),
     );
-    // Each leaf costs a request, so five are listed; the other two are said.
     expect(find.textContaining('Finished step'), findsNWidgets(5));
-    expect(find.text('Finished work not shown here: 2 more'), findsOneWidget);
+    final cards = find.byType(LeafEvidenceCard);
+    final first = tester.getRect(cards.at(0));
+    final second = tester.getRect(cards.at(1));
+    expect(second.top, first.top);
+    expect(second.left, greaterThan(first.right));
+    expect(second.width, first.width);
+    expect(first.width, greaterThan(450));
+    final more = find.text('Show more evidence (2 left)');
+    expect(more, findsOneWidget);
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(more).label, 'Show more evidence (2 left)');
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Finished step'), findsNWidgets(7));
+    expect(find.text('Finished step 7'), findsOneWidget);
+    expect(find.textContaining('Show more evidence'), findsNothing);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await tester.pumpAndSettle();
+    final phone = tester.getRect(cards.first);
+    expect(phone.width, greaterThan(300));
+    expect(tester.getRect(cards.at(1)).top, greaterThan(phone.bottom));
   });
 }
