@@ -176,6 +176,7 @@ class BlockTextarea extends StatelessWidget {
     this.enabled = true,
     this.minLines = 2,
     this.maxLines = 6,
+    this.maxLength,
     this.onChanged,
   });
 
@@ -187,6 +188,7 @@ class BlockTextarea extends StatelessWidget {
   final bool enabled;
   final int minLines;
   final int maxLines;
+  final int? maxLength;
   final ValueChanged<String>? onChanged;
 
   @override
@@ -205,6 +207,7 @@ class BlockTextarea extends StatelessWidget {
           enabled: enabled,
           minLines: minLines,
           maxLines: maxLines,
+          maxLength: maxLength,
           onChanged: onChanged,
           style: _inputStyle(palette),
           decoration: InputDecoration(

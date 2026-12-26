@@ -12,13 +12,16 @@ import '../session/appearance.dart';
 /// it returns true so callers reload. Modeled on the updates feed's
 /// `_decide` (project_updates_feed.dart).
 ///
+/// [failedKey] replaces the "Save failed" line where nothing was being saved.
+///
 /// AI writes (roadmap build/expand) answered with a backoff code get the
 /// coach's own copy — service-down vs rate-limited, with the countdown —
 /// instead of a generic save-failed line (the throttled-roadmap-copy issue).
 Future<bool> guardWrite(
   BuildContext context,
-  Future<void> Function() write,
-) async {
+  Future<void> Function() write, {
+  String failedKey = 'write.failed',
+}) async {
   try {
     await write();
   } on ApiException catch (e) {
@@ -33,9 +36,7 @@ Future<bool> guardWrite(
         return false;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t('write.failed', {'error': localizedError(e, t)})),
-        ),
+        SnackBar(content: Text(t(failedKey, {'error': localizedError(e, t)}))),
       );
     }
     return false;
@@ -43,9 +44,7 @@ Future<bool> guardWrite(
     if (context.mounted) {
       final t = context.read<Appearance>().t;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t('write.failed', {'error': localizedError(e, t)})),
-        ),
+        SnackBar(content: Text(t(failedKey, {'error': localizedError(e, t)}))),
       );
     }
     return false;
