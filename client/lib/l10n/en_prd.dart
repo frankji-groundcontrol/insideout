@@ -5,7 +5,7 @@ const enPrd = <String, String>{
   'prd.status.approved': 'Approved',
   'prd.status.rejected': 'Rejected',
   'prd.leaveTitle': 'Leave without saving?',
-  'prd.leaveMessage': 'Your changes to this PRD are not saved.',
+  'prd.leaveMessage': 'Your changes are not saved.',
   'prd.leave': 'Leave',
   'prd.stay': 'Stay',
   'prd.snapshotRevision': 'Save a version snapshot',

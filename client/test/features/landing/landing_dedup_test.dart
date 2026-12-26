@@ -56,6 +56,18 @@ void main() {
     }
   });
 
+  // new19: a lazily built band could not say where it was, and threw.
+  testWidgets('scrolling on a phone throws nothing', (tester) async {
+    await _pumpLanding(tester, size: const Size(390, 844));
+    final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    for (final to in [1500.0, 3000.0, 500.0, page.position.maxScrollExtent]) {
+      page.position.jumpTo(to);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: '$to');
+    }
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('step peeks omit the repeated 1:1 micro-tag', (tester) async {
     await _pumpLanding(tester, size: const Size(1280, 5000));
 
@@ -67,13 +79,12 @@ void main() {
     await _pumpLanding(tester, size: const Size(1280, 5000));
 
     expect(find.byType(BrandMark), findsOneWidget);
-    final circles = tester
-        .widgetList<Container>(find.byType(Container))
-        .where((c) {
-          final d = c.decoration;
-          return d is BoxDecoration && d.shape == BoxShape.circle;
-        })
-        .toList();
+    final circles = tester.widgetList<Container>(find.byType(Container)).where((
+      c,
+    ) {
+      final d = c.decoration;
+      return d is BoxDecoration && d.shape == BoxShape.circle;
+    }).toList();
     expect(circles, isEmpty);
   });
 

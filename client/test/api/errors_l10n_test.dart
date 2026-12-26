@@ -25,6 +25,23 @@ void main() {
     expect(key(ApiException('weird', status: 418)), 'error.generic');
   });
 
+  test(
+    'reads awaited together tell the first failure, not a generic one',
+    () async {
+      Future<int> no() async => throw ApiException('nope', status: 403);
+      Future<int> yes() async => 1;
+      for (final both in <Future<Object?> Function()>[
+        () => (yes(), no()).wait,
+        () => (yes(), yes(), no()).wait,
+        () => [yes(), no()].wait,
+      ]) {
+        final failure = await both().then<Object>((_) => '', onError: (e) => e);
+        expect(failure, isA<ParallelWaitError>());
+        expect(key(failure), 'error.forbidden');
+      }
+    },
+  );
+
   test('backoff codes and 429 collapse to throttled', () {
     expect(
       key(ApiException('slow down', status: 429, code: 'app_throttle')),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +12,7 @@ import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/cobalt.dart';
 import '../auth/remember_me_row.dart';
+import '../prd/unsaved_edits.dart';
 import 'admin_section.dart';
 import 'delete_account_section.dart';
 
@@ -29,6 +31,17 @@ class _ProfilePageState extends State<ProfilePage> {
   Object? error;
   bool busy = false;
   bool saved = false;
+  bool nameMissing = false;
+  late List<Object> _clean;
+
+  List<Object> get _typed => [
+    username.text,
+    bio.text,
+    keywords.text,
+    mailAlerts,
+  ];
+
+  bool _hasEdits() => !listEquals(_typed, _clean);
 
   @override
   void initState() {
@@ -38,10 +51,13 @@ class _ProfilePageState extends State<ProfilePage> {
     bio = TextEditingController(text: user?.bio ?? '');
     keywords = TextEditingController(text: user?.keywords.join(', ') ?? '');
     mailAlerts = user?.mailAlerts ?? true;
+    _clean = _typed;
+    watchEdits(_hasEdits);
   }
 
   @override
   void dispose() {
+    unwatchEdits(_hasEdits);
     username.dispose();
     bio.dispose();
     keywords.dispose();
@@ -54,10 +70,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _save() async {
     setState(() {
-      busy = true;
+      nameMissing = username.text.trim().isEmpty;
+      busy = !nameMissing;
       error = null;
       saved = false;
     });
+    if (nameMissing) return;
+    final sent = _typed;
     try {
       final session = context.read<Session>();
       final updated = await session.api.updateMe(
@@ -71,6 +90,7 @@ class _ProfilePageState extends State<ProfilePage> {
         mailAlerts: mailAlerts,
       );
       await session.applyUser(updated);
+      _clean = sent;
       if (mounted) setState(() => saved = true);
     } catch (e) {
       if (mounted) setState(() => error = e);
@@ -104,8 +124,13 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: Cobalt.space4),
               BlockField(
                 controller: username,
-                label: l10n.t('profile.username'),
-                onChanged: (_) => _touched(),
+                label: l10n.t('register.username'),
+                maxLength: 60,
+                errorText: nameMissing ? l10n.t('common.fieldRequired') : null,
+                onChanged: (_) {
+                  if (nameMissing) setState(() => nameMissing = false);
+                  _touched();
+                },
               ),
               const SizedBox(height: Cobalt.space3),
               BlockTextarea(
