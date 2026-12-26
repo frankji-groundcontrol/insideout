@@ -43,10 +43,19 @@ func (s *Store) CreatePrdCommit(ctx context.Context, actorID, prdID uuid.UUID, n
 		var authorID uuid.UUID
 		var current int
 		var sections map[string]string
-		if err := tx.QueryRow(ctx, `
+		err := tx.QueryRow(ctx, `
 			SELECT workspace_id, author_id, current_revision, sections
 			FROM insideout.prds WHERE id = $1 FOR UPDATE`, prdID,
-		).Scan(&workspaceID, &authorID, &current, &sections); err != nil {
+		).Scan(&workspaceID, &authorID, &current, &sections)
+		if err == pgx.ErrNoRows {
+			// FOR UPDATE applies the write policy. A reader can see the PRD
+			// without being able to lock it. Keep hidden pages undisclosed.
+			if err := requirePage(ctx, tx, PagePrd, prdID, actorID, AccessView); err != nil {
+				return err
+			}
+			return ErrForbidden
+		}
+		if err != nil {
 			return err
 		}
 		// The Driver or an admin, and either way still a member (SEC-11).
@@ -58,32 +67,13 @@ func (s *Store) CreatePrdCommit(ctx context.Context, actorID, prdID uuid.UUID, n
 			return ErrForbidden
 		}
 
-		// The previous commit's frozen sections, for the diff.
-		var prevSections map[string]string
-		if err := tx.QueryRow(ctx, `
-			SELECT r.sections FROM insideout.prd_commits c
-			JOIN insideout.prd_revisions r ON r.prd_id = c.prd_id AND r.revision = c.revision
-			WHERE c.prd_id = $1
-			ORDER BY c.created_at DESC, c.revision DESC LIMIT 1`, prdID,
-		).Scan(&prevSections); err != nil && err != pgx.ErrNoRows {
-			return err
-		}
-		diffRaw, err := json.Marshal(prdcommit.Diff(prevSections, sections))
+		diff, err := commitDiff(ctx, tx, prdID, sections)
 		if err != nil {
 			return err
 		}
-		diff := json.RawMessage(diffRaw)
 
+		// The revision policy checks the admin's matching commit.
 		rev := current + 1
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO insideout.prd_revisions (prd_id, revision, sections, created_by, note)
-			VALUES ($1, $2, $3, $4, $5)`, prdID, rev, sections, actorID, "commit: "+name); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx,
-			`UPDATE insideout.prds SET current_revision = $2, updated_at = now() WHERE id = $1`, prdID, rev); err != nil {
-			return err
-		}
 		if unresolved == nil {
 			unresolved = json.RawMessage("[]")
 		}
@@ -98,6 +88,15 @@ func (s *Store) CreatePrdCommit(ctx context.Context, actorID, prdID uuid.UUID, n
 		).Scan(&id, &created); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO insideout.prd_revisions (prd_id, revision, sections, created_by, note)
+			VALUES ($1, $2, $3, $4, $5)`, prdID, rev, sections, actorID, "commit: "+name); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx,
+			`UPDATE insideout.prds SET current_revision = $2, updated_at = now() WHERE id = $1`, prdID, rev); err != nil {
+			return err
+		}
 		out = &PrdCommit{
 			ID: id, PrdID: prdID, Revision: rev, Name: name, PrimaryAudience: audience,
 			ChangeSummary: summary, Unresolved: unresolved, DecisionNote: decisionNote,
@@ -106,6 +105,21 @@ func (s *Store) CreatePrdCommit(ctx context.Context, actorID, prdID uuid.UUID, n
 		return nil
 	})
 	return out, err
+}
+
+// Compare the current draft with the previous commit's frozen sections.
+func commitDiff(ctx context.Context, tx pgx.Tx, prdID uuid.UUID, sections map[string]string) (json.RawMessage, error) {
+	var previous map[string]string
+	err := tx.QueryRow(ctx, `
+		SELECT r.sections FROM insideout.prd_commits c
+		JOIN insideout.prd_revisions r ON r.prd_id = c.prd_id AND r.revision = c.revision
+		WHERE c.prd_id = $1
+		ORDER BY c.created_at DESC, c.revision DESC LIMIT 1`, prdID,
+	).Scan(&previous)
+	if err != nil && err != pgx.ErrNoRows {
+		return nil, err
+	}
+	return json.Marshal(prdcommit.Diff(previous, sections))
 }
 
 // ListPrdCommits returns a PRD's version history, newest first, with

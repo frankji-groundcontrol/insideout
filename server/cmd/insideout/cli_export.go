@@ -14,12 +14,13 @@ func runExportCommand(args []string) (bool, int) {
 	api := apiFlag(fs)
 	format := fs.String("format", "markdown", "markdown|print (print is HTML)")
 	audience := fs.String("audience", "", "decision|management|delivery|validation (markdown only)")
+	locale := fs.String("locale", "", "language for headings and guidance (en|zh, default en)")
 	out := fs.String("out", "", "write the export to this file instead of stdout")
 	if err := fs.Parse(args); err != nil || len(fs.Args()) != 1 || (*format != "markdown" && *format != "print") {
-		fmt.Fprintln(os.Stderr, "usage: insideout export [--format markdown|print] [--audience A] [--out FILE] <prd-id>")
+		fmt.Fprintln(os.Stderr, "usage: insideout export [--format markdown|print] [--audience A] [--locale en|zh] [--out FILE] <prd-id>")
 		return true, 2
 	}
-	body, err := clientFromFlag(*api).PrdExport(fs.Args()[0], *format, *audience)
+	body, err := clientFromFlag(*api).PrdExport(fs.Args()[0], *format, *audience, *locale)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return true, 1

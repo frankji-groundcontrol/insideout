@@ -263,8 +263,17 @@ Full endpoint-by-endpoint detail (request/response shapes) lives in
 
 ## Export
 
-`internal/export/render.go` renders a PRD's sections to markdown or escaped,
-paragraph-wrapped HTML on demand — no object storage, no background jobs.
+`GET /api/v1/prds/{id}/export` renders Markdown or print HTML on demand.
+The Markdown format accepts an optional `audience` to select and order sections.
+For print, `internal/export` uses Goldmark to render each section separately,
+including lists, tables and code. It escapes raw HTML and shows image
+descriptions without fetching images.
+
+Both export and `GET /api/v1/prds/{id}/view` accept `locale=zh-CN` or
+`locale=zh` for Simplified Chinese and default to English. The view returns
+the selected `locale` (`en-US` or `zh-CN`). The language applies to headings,
+audience guidance and explanations of missing sections. Authors' text and
+saved versions keep their original wording.
 
 ## Configuration
 

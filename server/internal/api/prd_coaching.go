@@ -83,6 +83,17 @@ type addFactRequest struct {
 	Replaces *uuid.UUID `json:"replaces"`
 }
 
+// Project chats can read other PRDs, but only a PRD chat has a draft, facts
+// and a review of its own. Check ownership before disclosing the chat kind.
+func (s *Server) ownPrdConversation(w http.ResponseWriter, r *http.Request) *store.AgentConversation {
+	conv := s.ownConversation(w, r)
+	if conv != nil && conv.PrdID == uuid.Nil {
+		httpx.WriteError(w, http.StatusNotFound, "a PRD conversation is required", "", nil)
+		return nil
+	}
+	return conv
+}
+
 func (q addFactRequest) valid() bool {
 	fits := func(s string) bool { return utf8.RuneCountInString(s) <= maxFactText && !strings.Contains(s, "\x00") }
 	kinds := []string{store.FactSaid, store.FactUnknown, store.FactGo, store.FactField}
@@ -92,7 +103,7 @@ func (q addFactRequest) valid() bool {
 
 // handleAddFact records what the person said, after checking that they did.
 func (s *Server) handleAddFact(w http.ResponseWriter, r *http.Request) {
-	conv := s.ownConversation(w, r)
+	conv := s.ownPrdConversation(w, r)
 	if conv == nil {
 		return
 	}
@@ -119,14 +130,14 @@ func (s *Server) handleAddFact(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleReviewStream(w http.ResponseWriter, r *http.Request) {
-	if conv := s.coachable(w, r); conv != nil {
+	if conv := s.ownPrdConversation(w, r); conv != nil && s.coachAvailable(w) {
 		s.coach.HandleReviewStream(w, r, conv)
 	}
 }
 
 // handleSaveReview stores what the reviewer found, less what does not hold.
 func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
-	conv := s.ownConversation(w, r)
+	conv := s.ownPrdConversation(w, r)
 	if conv == nil {
 		return
 	}

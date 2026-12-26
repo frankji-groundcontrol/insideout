@@ -25,6 +25,21 @@ Replacing the plan, validating, deciding proposals and the repository stay with 
 project's owner and managers (`_is_plan_writer`). Submitting a PRD stays with its author,
 approving with managers.
 
+## PRD history
+
+Anyone with view access can read revisions and committed versions. The
+following actions also depend on authorship and workspace role. Granting
+`manage` on a page alone grants neither write.
+
+| Action | Who can do it |
+| --- | --- |
+| Save a standalone snapshot | The PRD author |
+| Commit a named version | The PRD author or a workspace admin, using a human session |
+
+Both require current workspace membership. The server checks each write.
+The [database policies](./database-and-rls.md#prd-history-writes)
+allow the revision that accompanies an admin's commit.
+
 ## Where it lives
 
 - **Database** (`server/db/migrations/20261228100000_page_access.sql`): `restricted` on

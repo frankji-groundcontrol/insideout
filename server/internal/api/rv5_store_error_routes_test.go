@@ -65,7 +65,8 @@ func TestStoreErrorAnswersOfTheConversationRoutes(t *testing.T) {
 		{"messages of an unknown one", w.member, "GET", noConv + "/messages", "", http.StatusNotFound, "not_found", "conversation not found"},
 		{"send to an unknown one", w.member, "POST", noConv + "/messages", `{"content":"hi"}`, http.StatusNotFound, "not_found", "conversation not found"},
 		{"start on an unknown PRD", w.member, "POST", "/api/v1/prds/" + uuid.NewString() + "/conversation", "", http.StatusNotFound, "not_found", "PRD not found"},
-		{"start on someone else's PRD", other, "POST", "/api/v1/prds/" + prd + "/conversation", "", http.StatusForbidden, "forbidden", "only the author or a workspace admin can coach this PRD"},
+		{"start on a read-only PRD", other, "POST", "/api/v1/prds/" + prd + "/conversation", "", http.StatusForbidden, "forbidden", "you need edit access to coach this PRD"},
+		{"edit a read-only PRD", other, "PATCH", "/api/v1/prds/" + prd, `{"title":"blocked"}`, http.StatusForbidden, "forbidden", "you need edit access to change this PRD"},
 		{"decline a stage not waiting", w.member, "POST", "/api/v1/conversations/" + conv + "/stage/decline", `{"stage":"draft"}`, http.StatusConflict, "conflict", "that stage is not waiting for confirmation"},
 	})
 }

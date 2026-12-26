@@ -145,6 +145,7 @@ func TestCLIAndMCPAgainstTheRealAPI(t *testing.T) {
 	if !t.Run("CLI verbs", func(t *testing.T) { rows = w.cliVerbs(t, claims.Subject) }) {
 		t.FailNow() // the later phases work on the rows this one made
 	}
+	t.Run("reader language", func(t *testing.T) { w.readerLanguage(t, rows.prd) })
 	t.Run("MCP tools", func(t *testing.T) { w.mcpTools(t, rows) })
 	t.Run("MCP process that signs itself in", w.mcpSignedOut)
 	t.Run("CLI admin verbs", w.cliAdmin)

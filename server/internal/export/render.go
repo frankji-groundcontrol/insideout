@@ -13,27 +13,22 @@ import (
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
 )
 
-// sectionLabels gives each fixed PRD section key a human-readable
-// heading, in the same order as store.PrdSectionKeys.
-var sectionLabels = map[string]string{
-	"background":   "Background & Problem Statement",
-	"users":        "Target Users & Personas",
-	"goals":        "Goals & Success Metrics",
-	"nonGoals":     "Non-Goals",
-	"stories":      "User Stories & Scenarios",
-	"requirements": "Functional Requirements",
-	"constraints":  "Constraints & Dependencies",
-	"risks":        "Risks & Open Questions",
+// Indentation and trailing spaces carry meaning in Markdown.
+func sectionText(text string) string {
+	if strings.TrimSpace(text) == "" {
+		return ""
+	}
+	return strings.Trim(text, "\r\n")
 }
 
-func Markdown(title string, sections map[string]string) string {
+func (r Renderer) Markdown(title string, sections map[string]string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n\n", title)
 	for _, key := range store.PrdSectionKeys {
-		content := strings.TrimSpace(sections[key])
-		fmt.Fprintf(&b, "## %s\n\n", sectionLabels[key])
+		content := sectionText(sections[key])
+		fmt.Fprintf(&b, "## %s\n\n", r.labels[key])
 		if content == "" {
-			b.WriteString("_(not yet written)_\n\n")
+			fmt.Fprintf(&b, "_%s_\n\n", r.empty)
 			continue
 		}
 		fmt.Fprintf(&b, "%s\n\n", content)
@@ -41,37 +36,32 @@ func Markdown(title string, sections map[string]string) string {
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }
 
-// PrintHTML renders real (escaped, paragraph-wrapped) HTML for
-// browser print-to-PDF — unlike the old export function, this is not
-// escaped-markdown dumped into a single <pre> block.
-func PrintHTML(title string, sections map[string]string) string {
+// PrintHTML renders each section independently so an unfinished Markdown
+// construct cannot swallow the next heading.
+func (r Renderer) PrintHTML(title string, sections map[string]string) string {
 	var body strings.Builder
 	fmt.Fprintf(&body, "<h1>%s</h1>\n", html.EscapeString(title))
 	for _, key := range store.PrdSectionKeys {
-		fmt.Fprintf(&body, "<h2>%s</h2>\n", html.EscapeString(sectionLabels[key]))
-		content := strings.TrimSpace(sections[key])
+		fmt.Fprintf(&body, "<h2>%s</h2>\n", html.EscapeString(r.labels[key]))
+		content := sectionText(sections[key])
 		if content == "" {
-			body.WriteString("<p><em>(not yet written)</em></p>\n")
+			fmt.Fprintf(&body, "<p><em>%s</em></p>\n", r.empty)
 			continue
 		}
-		for _, para := range strings.Split(content, "\n\n") {
-			para = strings.TrimSpace(para)
-			if para == "" {
-				continue
-			}
-			escaped := html.EscapeString(para)
-			escaped = strings.ReplaceAll(escaped, "\n", "<br>")
-			fmt.Fprintf(&body, "<p>%s</p>\n", escaped)
-		}
+		_ = printMarkdown.Convert([]byte(content), &body)
 	}
 
 	return fmt.Sprintf(`<!DOCTYPE html>
-<html lang="en">
+<html lang="%s">
 <head>
 <meta charset="utf-8">
 <title>%s</title>
 <style>
-  body { font-family: -apple-system, "Noto Sans SC", sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+  body { font-family: -apple-system, "Noto Sans SC", sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; overflow-wrap: anywhere; }
+  pre { white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%%; }
+  td, th { border: 1px solid #bbb; padding: 0.3rem; }
+  h1, h2, h3, h4 { break-after: avoid; }
   h1 { font-size: 1.75rem; }
   h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: 0.25rem; }
   @media print { body { margin: 0; max-width: none; } }
@@ -80,7 +70,7 @@ func PrintHTML(title string, sections map[string]string) string {
 <body>
 %s</body>
 </html>
-`, html.EscapeString(title), body.String())
+`, r.lang, html.EscapeString(title), body.String())
 }
 
 // MarkdownAudience renders an audience projection (PRODUCT.md "One
@@ -88,15 +78,15 @@ func PrintHTML(title string, sections map[string]string) string {
 // in its reading order, each heading annotated with why the audience
 // reads it. A projection of the working version — never a separately
 // maintained document.
-func MarkdownAudience(title string, sections map[string]string, proj audienceview.Projection) string {
+func (r Renderer) MarkdownAudience(title string, sections map[string]string, proj audienceview.Projection) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s — %s\n\n", title, proj.Title)
-	fmt.Fprintf(&b, "> %s\n>\n> _Projected from the working version; the PRD core stays the single source._\n\n", proj.Purpose)
+	fmt.Fprintf(&b, "> %s\n>\n> _%s_\n\n", proj.Purpose, r.projected)
 	for _, pick := range proj.Sections {
-		content := strings.TrimSpace(sections[pick.Key])
-		fmt.Fprintf(&b, "## %s\n\n> Why you read this: %s\n\n", sectionLabels[pick.Key], pick.Why)
+		content := sectionText(sections[pick.Key])
+		fmt.Fprintf(&b, "## %s\n\n> %s%s\n\n", r.labels[pick.Key], r.why, pick.Why)
 		if content == "" {
-			b.WriteString("_(not yet written — carried as an open question)_\n\n")
+			fmt.Fprintf(&b, "_%s_\n\n", r.carried)
 			continue
 		}
 		fmt.Fprintf(&b, "%s\n\n", content)

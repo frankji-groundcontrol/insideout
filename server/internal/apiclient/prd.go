@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 )
@@ -122,30 +121,54 @@ func (c *Client) PrdReadiness(prdID string) (json.RawMessage, error) {
 	return c.get(apiPath("prds", prdID, "readiness"))
 }
 
-// PrdView returns an audience's projection of the PRD core
-// (GET /prds/{id}/view?audience=…).
-func (c *Client) PrdView(prdID, audience string) (json.RawMessage, error) {
-	return c.get(withQuery(apiPath("prds", prdID, "view"), "audience", audience))
+// A reader's locale is optional. Leave it off existing URLs to preserve the
+// English default, independent of the language used to coach the PRD.
+func readerURL(path string, locale []string, params ...string) (string, error) {
+	if len(locale) > 0 && strings.TrimSpace(locale[0]) != "" {
+		language, err := ConvertLocale(locale[0])
+		if err != nil {
+			return "", err
+		}
+		params = append(params, "locale", language)
+	}
+	return withQuery(path, params...), nil
+}
+
+// PrdView returns an audience's projection of the PRD core.
+func (c *Client) PrdView(prdID, audience string, locale ...string) (json.RawMessage, error) {
+	path, err := readerURL(apiPath("prds", prdID, "view"), locale, "audience", audience)
+	if err != nil {
+		return nil, err
+	}
+	return c.get(path)
 }
 
 // PrdExport downloads a PRD export (GET /prds/{id}/export) as raw bytes.
 // format is "markdown" (default) or "print" (HTML); audience is optional
 // and only valid with markdown.
-func (c *Client) PrdExport(prdID, format, audience string) ([]byte, error) {
+func (c *Client) PrdExport(prdID, format, audience string, locale ...string) ([]byte, error) {
 	if format == "" {
 		format = "markdown"
 	}
-	q := url.Values{"format": {format}}
+	var params []string
 	if audience != "" {
-		q.Set("audience", audience)
+		params = append(params, "audience", audience)
 	}
-	return c.getBytes(apiPath("prds", prdID, "export") + "?" + q.Encode())
+	path, err := readerURL(apiPath("prds", prdID, "export"), locale, append(params, "format", format)...)
+	if err != nil {
+		return nil, err
+	}
+	return c.getBytes(path)
 }
 
 // PrdExportAudience returns an audience-projected markdown export
 // (GET /prds/{id}/export?format=markdown&audience=…) as raw bytes.
-func (c *Client) PrdExportAudience(prdID, audience string) ([]byte, error) {
-	return c.getBytes(withQuery(apiPath("prds", prdID, "export"), "format", "markdown", "audience", audience))
+func (c *Client) PrdExportAudience(prdID, audience string, locale ...string) ([]byte, error) {
+	path, err := readerURL(apiPath("prds", prdID, "export"), locale, "format", "markdown", "audience", audience)
+	if err != nil {
+		return nil, err
+	}
+	return c.getBytes(path)
 }
 
 // AgentContext returns the compact, focus-scoped agent context

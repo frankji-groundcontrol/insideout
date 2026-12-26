@@ -137,7 +137,7 @@ func (s *Server) handleNewPrdConversation(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		s.writeStoreError(w, "new prd conversation", err, errMsgs{
 			store.ErrNotFound:  "PRD not found",
-			store.ErrForbidden: "only the author or a workspace admin can coach this PRD",
+			store.ErrForbidden: prdCoachRequired,
 		})
 		return
 	}
@@ -199,7 +199,7 @@ func (s *Server) handleUndoPrdWrite(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.writePrdWriteError(w, "undo prd write", err, errMsgs{
 			store.ErrNotFound:  "no such change in this conversation",
-			store.ErrForbidden: "only the author or a workspace admin can edit this PRD",
+			store.ErrForbidden: prdEditRequired,
 		})
 		return
 	}

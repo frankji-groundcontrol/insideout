@@ -96,7 +96,7 @@ type startConversationRequest struct {
 // handleStartPrdConversation starts the caller's own coach conversation on a
 // PRD, or returns the one they already have. GET /prds/{id}/conversation only
 // ever finds the caller's (conversations are owner-only) and ConvertIdea makes
-// just the converter's, so this is how any other author or admin gets one.
+// just the converter's, so this is how any other editor gets one.
 func (s *Server) handleStartPrdConversation(w http.ResponseWriter, r *http.Request) {
 	userID, _ := UserID(r.Context())
 	pid, ok := pathUUID(w, r, "id")
@@ -112,7 +112,7 @@ func (s *Server) handleStartPrdConversation(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		s.writeStoreError(w, "start prd conversation", err, errMsgs{
 			store.ErrNotFound:  "PRD not found",
-			store.ErrForbidden: "only the author or a workspace admin can coach this PRD",
+			store.ErrForbidden: prdCoachRequired,
 		})
 		return
 	}
@@ -207,15 +207,9 @@ type sendMessageRequest struct {
 // the actual agent loop lives in internal/agent (P4), kept out of the api
 // package so api has no LLM-library dependency.
 func (s *Server) handleSendConversationMessage(w http.ResponseWriter, r *http.Request) {
-	userID, _ := UserID(r.Context())
-	cid, ok := pathUUID(w, r, "id")
-	if !ok {
-		return
-	}
-
-	conv, err := s.store.GetConversationForOwner(r.Context(), cid, userID)
-	if err != nil {
-		s.writeStoreError(w, "get conversation", err, errMsgs{store.ErrNotFound: "conversation not found"})
+	// This is the server's PRD coach. Project chats use the browser agent.
+	conv := s.ownPrdConversation(w, r)
+	if conv == nil {
 		return
 	}
 	if conv.Status != "active" {
@@ -238,11 +232,9 @@ func (s *Server) handleSendConversationMessage(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	if s.coach == nil {
-		httpx.WriteError(w, http.StatusServiceUnavailable, "coach is not configured", "", nil)
-		return
+	if s.coachAvailable(w) {
+		s.coach.HandleMessage(w, r, conv.ID.String(), conv.UserID.String(), conv.WorkspaceID.String(), req.Content)
 	}
-	s.coach.HandleMessage(w, r, cid.String(), userID.String(), conv.WorkspaceID.String(), req.Content)
 }
 
 type confirmStageRequest struct {

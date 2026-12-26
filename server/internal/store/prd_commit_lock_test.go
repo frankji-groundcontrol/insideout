@@ -6,6 +6,30 @@ import (
 	"testing"
 )
 
+// A workspace admin can commit a teammate's draft, but the revision has to
+// accompany a real commit. A note that merely looks like one is insufficient.
+func TestPrdAdminCommitRevisionPolicy(t *testing.T) {
+	st := writeWalkStore(t)
+	ctx := context.Background()
+	doc := mkCoachPrd(t, st)
+	admin := doc.joinAs(t, st, "admin")
+	_, err := asApp(t, st, admin.ID, "", `
+		INSERT INTO insideout.prd_revisions (prd_id, revision, sections, created_by, note)
+		VALUES ($1, $2, '{}'::jsonb, $3, 'commit: review')`, doc.prd.ID, doc.prd.CurrentRevision+1, admin.ID)
+	if !denied(err) {
+		t.Fatalf("admin's standalone snapshot should fail the database policy, got %v", err)
+	}
+
+	c, err := st.CreatePrdCommit(ctx, admin.ID, doc.prd.ID, "review", "decision", "", nil, "")
+	if err != nil {
+		t.Fatalf("admin commit: %v", err)
+	}
+	revs, err := st.ListRevisions(ctx, doc.converter.ID, doc.prd.ID)
+	if err != nil || len(revs) != 1 || revs[0].CreatedBy != admin.ID || revs[0].Revision != c.Revision {
+		t.Fatalf("author should see one revision attributed to the admin, got %d revisions and error %v", len(revs), err)
+	}
+}
+
 // CreatePrdCommit and CreateRevision both number the next revision from
 // prds.current_revision, but each used to take a different lock first (the PRD
 // row versus an advisory lock). A commit racing a snapshot could then collide

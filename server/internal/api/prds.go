@@ -27,6 +27,11 @@ func (s *Server) registerPrdRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/prds/{id}/conversation", s.requireAuth(s.handleGetPrdConversation))
 }
 
+const (
+	prdEditRequired  = "you need edit access to change this PRD"
+	prdCoachRequired = "you need edit access to coach this PRD"
+)
+
 type prdView struct {
 	ID              string            `json:"id"`
 	WorkspaceID     string            `json:"workspaceId"`
@@ -120,7 +125,7 @@ func (s *Server) handleUpdatePrd(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.writePrdWriteError(w, "update prd sections", err, errMsgs{
 			store.ErrNotFound:  "PRD not found",
-			store.ErrForbidden: "only the author or a workspace admin can edit this PRD",
+			store.ErrForbidden: prdEditRequired,
 		})
 		return
 	}
@@ -275,16 +280,18 @@ func (s *Server) handleExportPrd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	locale := r.URL.Query().Get("locale")
+	renderer := export.ForLocale(locale)
 	if format == "markdown" {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		if audience != "" {
-			proj, _ := audienceview.Get(audience)
+			proj, _ := audienceview.Localized(audience, locale)
 			w.Header().Set("Content-Disposition", "attachment; filename=\"prd-"+audience+"-view.md\"")
-			_, _ = w.Write([]byte(export.MarkdownAudience(prd.Title, prd.Sections, proj)))
+			_, _ = w.Write([]byte(renderer.MarkdownAudience(prd.Title, prd.Sections, proj)))
 			return
 		}
 		w.Header().Set("Content-Disposition", "attachment; filename=\"prd.md\"")
-		_, _ = w.Write([]byte(export.Markdown(prd.Title, prd.Sections)))
+		_, _ = w.Write([]byte(renderer.Markdown(prd.Title, prd.Sections)))
 		return
 	}
 	if audience != "" {
@@ -292,7 +299,7 @@ func (s *Server) handleExportPrd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(export.PrintHTML(prd.Title, prd.Sections)))
+	_, _ = w.Write([]byte(renderer.PrintHTML(prd.Title, prd.Sections)))
 }
 
 // handleGetPrdConversation lets the PRD workspace page resume its coach

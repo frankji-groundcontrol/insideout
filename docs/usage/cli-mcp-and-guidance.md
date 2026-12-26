@@ -94,7 +94,7 @@ call and none for a human-only route (see [Agent scope](#agent-scope)).
 | --- | --- |
 | Auth | `register [--invite <invitation-code>] <email> [display-name]`, `login [--code\|--magic] <email>`, `logout`, `forgot-password <email>`, `reset-password`, `account delete` (the current password from the hidden prompt; see [account deletion](./account-deletion.md)) |
 | Authoring | `prd update [--title] [--section k=v]… [--status] <id>`, `evidence <node-id>`, `evidence add --detail D [--source URL] [--observed YYYY-MM-DD] <node-id>` (a validation observation on a leaf; the day defaults to today), `workspaces create --title [--desc]`, `workspace update [--title] [--description D\|clear] [--cover URL\|clear] [--time-zone NAME] <ws>`, `join <code>`, `projects create --title [--desc] <ws-id>`, `project update [--title] [--description D\|clear] [--status planning\|active\|paused\|done\|archived] [--owner user-id\|me\|clear] <proj>`, `project delete --yes <proj>` (workspace admins), `workspace delete --yes <ws>` (its creator), `update add --kind progress\|blocker\|note --content C <proj>`, `update edit --content C <update>`, `update delete <update>` (author or admin), `member role --role admin\|member <ws> <user>`, `member remove <ws> <user>` (admins), `profile update [--username U] [--bio B\|clear] [--keywords a,b\|clear] [--avatar URL\|clear] [--mail-alerts on\|off]` |
-| Read surface | `whoami`, `workspaces`, `workspace <ws>`, `projects <ws>`, `project <proj>`, `updates [--before c] [--limit n] [--node node] [--pending] <proj>`, `prds <ws>`, `prd <id>`, `revisions <prd>`, `view [--audience] [--export F] <prd>`, `export [--format markdown\|print] [--audience A] [--out FILE] <prd>` (the whole PRD on stdout or in a file, as MCP `prd_export` gives it) |
+| Read surface | `whoami`, `workspaces`, `workspace <ws>`, `projects <ws>`, `project <proj>`, `updates [--before c] [--limit n] [--node node] [--pending] <proj>`, `prds <ws>`, `prd <id>`, `revisions <prd>`, `view [--audience A] [--locale en\|zh] [--export FILE] <prd>`, `export [--format markdown\|print] [--audience A] [--locale en\|zh] [--out FILE] <prd>` |
 | Versions | `commit --name --audience [--summary --unresolved… --note] <prd>`, `versions <prd>`, `readiness <prd>` |
 | Ideas | `ideas <ws>`, `idea create --title [--content] <ws>`, `idea update --title [--content C\|clear] <id>` (an absent or empty `--content` keeps the body), `idea delete <id>` (soft drop), `idea convert [--locale en\|zh] <id>` (the coach's language; default from `LC_ALL`, `LC_MESSAGES` or `LANG`, else `en`; the MCP tool `idea_convert` takes the same `locale`) |
 | Roadmap | `roadmap list [--root node] <proj>` (with `--root`, that node and the nodes below it), `roadmap add`, `roadmap update [--title] [--description D\|clear] [--status] [--deadline YYYY-MM-DD\|clear [--deadline-reason WHY]] [--acceptance A\|clear] [--owner user-id\|me\|clear] [--completion-reason S\|clear] [--prd-section KEY\|clear] [--prd <prd>] <node>` (`--prd-section` links the task to the PRD section it comes from; the same section again marks its changed text as checked), `roadmap move [--parent id \| --root] [--position n] <node>` (no `--parent` keeps the parent; the MCP `roadmap_move` takes `parent_id` `"root"` for a root), `roadmap delete [--force] <node>` (a branch holding evidence or done or validated nodes is refused with the counts it would erase; `--force` deletes it anyway), `roadmap validate --reason R <node>` (confirm a done node as validated), `roadmap progress [--root node] <proj>`, `roadmap presence <proj>` |
@@ -133,6 +133,15 @@ Where a CLI verb and its MCP tool are named differently:
 Flags precede positional ids (Go convention). Statuses are
 `locked|pending|in_progress|done`; audiences are
 `decision|management|delivery|validation`.
+
+The CLI commands `view` and `export` accept `--locale en` (the default) or
+`--locale zh`. The MCP tools `view` and `prd_export` take the same optional
+`locale` argument. The language changes headings and guidance while preserving
+the author's text. Use
+`insideout view --audience delivery --locale zh --export plan.md <prd>`
+to save the delivery sections as Markdown with Chinese guidance.
+`insideout export --format print --locale zh --out plan.html <prd>` saves
+HTML for printing. Print exports always include the full document.
 
 Every request has a deadline: 5 minutes for the two calls that wait on a model
 (`POST /prds/{id}/build` and `POST /roadmap/{id}/expand`), 20 seconds for the
