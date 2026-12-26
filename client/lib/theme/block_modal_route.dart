@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -51,8 +53,11 @@ class _HoldsFocusState extends State<_HoldsFocus> {
   @override
   void initState() {
     super.initState();
+    // Behind a field's own autofocus, which asks after the frame as well.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) FocusScope.of(context).autofocus(_node);
+      scheduleMicrotask(() {
+        if (mounted) FocusScope.of(context).autofocus(_node);
+      });
     });
   }
 

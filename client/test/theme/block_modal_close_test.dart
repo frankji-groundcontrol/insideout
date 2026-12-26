@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/theme/block_button.dart';
+import 'package:insideout/theme/block_field.dart';
 import 'package:insideout/theme/block_form.dart';
 import 'package:insideout/theme/block_modal.dart';
 
@@ -189,5 +190,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Open'), findsOneWidget);
+  });
+
+  testWidgets('a field that asks for the cursor gets it', (tester) async {
+    await open(
+      tester,
+      (c) => showBlockModal<void>(
+        context: c,
+        title: 'Password',
+        body: const BlockField(label: 'Password', autofocus: true),
+      ),
+    );
+    expect(tester.testTextInput.hasAnyClients, isTrue);
   });
 }
