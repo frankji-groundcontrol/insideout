@@ -29,6 +29,8 @@ const enAlerts = <String, String>{
   'alerts.access_asked': '{name} asks to open this',
   'alerts.access_refused': '{name} answered: not now.',
   'alerts.review_asked': '{name} asks for a review.',
+  'alerts.review_approved': '{name} approved this PRD.',
+  'alerts.review_rejected': '{name} rejected this PRD.',
   'alerts.closedPage.task': 'A task you asked to open',
   'alerts.closedPage.prd': 'A PRD you asked to open',
   'alerts.closedPage.project': 'A project you asked to open',

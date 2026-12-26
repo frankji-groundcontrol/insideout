@@ -5,7 +5,7 @@ What waits for one person, across their workspaces (2026-12-26). Two loudness le
 | | What | When it goes |
 | --- | --- | --- |
 | **Urgent** | An urgent request about a task they are in charge of; their own late tasks, as one alert | Greets them at every login and reopening until "Mark as read". Read is not done: the request stays in the bell until the task is finished. Late work is back the next day while any is late |
-| **Quiet** (the bell) | Dates that wait for their word; work handed to them or back; answers to dates they suggested; an urgent request of theirs that is finished; access asked for, given or refused; a PRD that asks for review | A date: once it is answered. The rest: once read |
+| **Quiet** (the bell) | Dates that wait for their word; work handed to them or back; answers to dates they suggested; an urgent request of theirs that is finished; access asked for, given or refused; a PRD that asks for review; what became of their own PRD | A date: once it is answered. The rest: once read |
 
 ## Urgent requests
 
@@ -33,12 +33,16 @@ the page what to do instead: ask for the workspace's code. The text is the same 
 A PRD that goes to `reviewing` tells each admin of its workspace who can open it, except whoever sent it.
 Once its status changes again, the message leaves everybody's bell.
 
+`approved` and `rejected` tell the author (`review_approved`, `review_rejected`), unless they decided
+themselves. That message closes at the next status change too. A rejection carries no reason.
+
 ## How it works
 
 - `insideout.notices` (`server/db/migrations/20270103100000_notices.sql`): one row per message to one
   person, about one page. Triggers on `roadmap_nodes` and `page_grants` write the quiet ones, so
   every way to finish, hand over or share counts. The history row of a handover puts its note on the
-  message and calls a hand-back that (`20270105150000_notice_answers.sql`). The app role inserts only urgent requests and
+  message and calls a hand-back that (`20270105150000_notice_answers.sql`). A trigger on `prds` writes those about reviews
+  (`20270105160000_notice_review_outcome.sql`). The app role inserts only urgent requests and
   updates only `read_at` and `closed_at`.
 - Late tasks and dates to answer are not stored: they are read from `ListDeadlines` and cannot go
   stale. `users.overdue_read_at` says when late work was last read; the day turns in each task's

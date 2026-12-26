@@ -28,9 +28,12 @@ Finder _field(String label) => find.descendant(
   matching: find.byType(TextField),
 );
 
-Future<_Api> _pump(WidgetTester tester) async {
+Future<_Api> _pump(
+  WidgetTester tester, {
+  Size size = const Size(390, 844),
+}) async {
   tester.view
-    ..physicalSize = const Size(390, 844)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final api = _Api();
@@ -55,6 +58,20 @@ Future<_Api> _pump(WidgetTester tester) async {
 }
 
 void main() {
+  // R1.7: the first letters typed were lost. On a phone the keyboard would
+  // cover the form.
+  testWidgets('the email has the cursor, but on a phone', (tester) async {
+    bool typing() => tester
+        .widget<EditableText>(find.byType(EditableText).first)
+        .focusNode
+        .hasFocus;
+    await _pump(tester, size: const Size(1200, 900));
+    expect(typing(), isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester);
+    expect(typing(), isFalse);
+  });
+
   // new1: Tab went to the page behind, and Enter there opened Register.
   testWidgets('Tab goes from the email to the password and never outside', (
     tester,

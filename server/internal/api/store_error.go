@@ -54,6 +54,7 @@ var storeErrors = []storeError{
 	{store.ErrDependencyCycle, http.StatusConflict, "dependency_cycle", "this dependency would close a cycle"},
 	{store.ErrChatFull, http.StatusBadRequest, "conversation_full", "this conversation is full; start a new one"},
 	{store.ErrSectionChanged, http.StatusConflict, "section_changed", "this section was changed since; nothing was undone"},
+	{store.ErrPrdChanged, http.StatusConflict, "prd_changed", "this PRD changed after you read it; read it again, then decide"},
 	{store.ErrPictureQuota, http.StatusConflict, "picture_quota", "your pictures take all the space they may; delete an old chat to free some"},
 	{store.ErrPictureGone, http.StatusBadRequest, "picture_gone", "a picture is no longer there; attach it again"},
 	{store.ErrNotFound, http.StatusNotFound, "", "not found"},

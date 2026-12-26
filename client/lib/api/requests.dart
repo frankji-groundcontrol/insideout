@@ -2,6 +2,7 @@ export 'requests_access.dart';
 export 'requests_alerts.dart';
 export 'requests_plan.dart';
 export 'requests_roadmap.dart';
+export 'requests_prd.dart';
 
 /// One HTTP call the Dio wrapper issues. Tests assert method/path/body.
 class ApiCall {
@@ -81,14 +82,6 @@ ApiCall deleteConversation(String id) =>
 ApiCall postUndoPrdWrite(String conversationId, String writeId) =>
     ApiCall('POST', '/conversations/$conversationId/writes/$writeId/undo');
 
-ApiCall postPrdRevision(String id, {String? note}) {
-  return ApiCall(
-    'POST',
-    '/prds/$id/revisions',
-    note == null ? null : {'note': note},
-  );
-}
-
 ApiCall postRoadmapNode(String projectId, String title, {String? parentId}) {
   return ApiCall('POST', '/projects/$projectId/roadmap', {
     'title': title,
@@ -120,10 +113,6 @@ ApiCall patchProjectUpdate(String updateId, String content) {
 
 ApiCall deleteProjectUpdate(String updateId) =>
     ApiCall('DELETE', '/updates/$updateId');
-
-ApiCall postPrdStatus(String id, String status) {
-  return ApiCall('POST', '/prds/$id/status', {'status': status});
-}
 
 /// Starts the caller's own coach conversation on the PRD, or returns the one
 /// they already have: 201 when new, 200 when resumed. Conversations are

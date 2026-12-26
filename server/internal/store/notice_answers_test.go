@@ -101,7 +101,7 @@ func TestAHandoverNoticeCarriesItsNoteAndHandingBackIsCalledThat(t *testing.T) {
 	}
 }
 
-func TestAReviewRequestTellsTheManagersWhoCanOpenIt(t *testing.T) {
+func TestAReviewTellsTheManagersAndItsOutcomeTheAuthor(t *testing.T) {
 	w := newDelegateWorld(t)
 	st, ctx := w.st, context.Background()
 	idea, err := st.CreateIdea(ctx, w.other.ID, w.project.WorkspaceID, "Checkout", "")
@@ -114,7 +114,7 @@ func TestAReviewRequestTellsTheManagersWhoCanOpenIt(t *testing.T) {
 	}
 	status := func(u *User, to string) {
 		t.Helper()
-		if _, err := st.UpdatePrdStatus(ctx, u.ID, prd.ID, to); err != nil {
+		if _, err := st.UpdatePrdStatus(ctx, u.ID, prd.ID, to, nil); err != nil {
 			t.Fatalf("%s: %v", to, err)
 		}
 	}
@@ -126,4 +126,10 @@ func TestAReviewRequestTellsTheManagersWhoCanOpenIt(t *testing.T) {
 	wantInbox(t, st, w.member, "a member", "assigned Payments read")
 	status(w.owner, "rejected")
 	wantInbox(t, st, w.owner, "decided")
+	wantInbox(t, st, w.other, "the author, rejected", "review_rejected Checkout")
+	status(w.other, "draft")
+	wantInbox(t, st, w.other, "the author went on")
+	status(w.other, "reviewing")
+	status(w.owner, "approved")
+	wantInbox(t, st, w.other, "the author, approved", "review_approved Checkout")
 }

@@ -58,6 +58,31 @@ void main() {
     expect(key(ApiException('plain 429', status: 429)), 'error.throttled');
   });
 
+  // R7.6: "retry shortly" stood for a lock of 15 minutes.
+  test('a lock says how long it lasts', () {
+    final wait = ApiException('locked', status: 429, retryAfterSeconds: 376);
+    expect(
+      localizedError(wait, (k, [a]) => lookup('en-US', k, a)),
+      'Too many attempts. Try again in 7 min',
+    );
+    expect(
+      localizedError(wait, (k, [a]) => lookup('zh-CN', k, a)),
+      contains('7 分钟'),
+    );
+  });
+
+  // R7.3: a slow save was called failed, and trying again made a second one.
+  test('a write with no answer in time has not failed', () {
+    DioException late(String method) => DioException(
+      requestOptions: RequestOptions(method: method),
+      type: DioExceptionType.connectionTimeout,
+    );
+    expect(key(late('POST')), 'error.noAnswer');
+    expect(writeError(late('POST'), (k, [a]) => k), 'error.noAnswer');
+    expect(key(late('GET')), 'error.network');
+    expect(writeError(late('GET'), (k, [a]) => k), 'write.failed');
+  });
+
   test('transport failures read as network, everything else as generic', () {
     expect(key(TimeoutException('t')), 'error.network');
     expect(

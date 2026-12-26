@@ -217,7 +217,7 @@ func TestAuthoredExMember_StoreRefuses(t *testing.T) {
 	}
 	_, err := st.UpdateSections(ctx, f.gone.ID, f.prd.ID, nil, map[string]string{"background": "hijacked"}, nil)
 	wantNotFound("UpdateSections", err)
-	_, err = st.UpdatePrdStatus(ctx, f.gone.ID, f.prd.ID, "reviewing")
+	_, err = st.UpdatePrdStatus(ctx, f.gone.ID, f.prd.ID, "reviewing", nil)
 	wantNotFound("UpdatePrdStatus", err)
 	_, err = st.CreateRevision(ctx, f.gone.ID, f.prd.ID, nil)
 	wantNotFound("CreateRevision", err)
@@ -251,7 +251,7 @@ func TestAuthoredExMember_StoreRefuses(t *testing.T) {
 	if _, err := st.CreateRevision(ctx, f.gone.ID, f.prd.ID, nil); err != nil {
 		t.Errorf("rejoined member CreateRevision: %v", err)
 	}
-	if _, err := st.UpdatePrdStatus(ctx, f.gone.ID, f.prd.ID, "reviewing"); err != nil {
+	if _, err := st.UpdatePrdStatus(ctx, f.gone.ID, f.prd.ID, "reviewing", nil); err != nil {
 		t.Errorf("rejoined member UpdatePrdStatus: %v", err)
 	}
 	if _, err := st.CreatePrdCommit(ctx, f.gone.ID, f.prd.ID, "v1", "decision", "", nil, ""); err != nil {

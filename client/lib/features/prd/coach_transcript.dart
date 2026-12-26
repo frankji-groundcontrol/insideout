@@ -112,7 +112,7 @@ class _CoachTranscriptState extends State<CoachTranscript> {
       child: Semantics(
         liveRegion: true,
         child: CoachNotice(
-          message: t('coach.notUndone', {'error': localizedError(error, t)}),
+          message: writeError(error, t, failedKey: 'coach.notUndone'),
           accent: Cobalt.warnAmber,
         ),
       ),

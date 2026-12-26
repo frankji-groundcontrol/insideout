@@ -13,7 +13,7 @@ import (
 )
 
 // prdStatusOrder is the way a PRD's status may go (prdTransitions in the store).
-const prdStatusOrder = "draft goes to reviewing, reviewing to approved or rejected, rejected back to draft"
+const prdStatusOrder = "draft goes to reviewing, reviewing to approved, rejected or back to draft, rejected back to draft, approved back to reviewing"
 
 // runPrdUpdate is `insideout prd update [--title T] [--section key=value]…
 // [--status S] <id>`: the section edits land first, then the status change.

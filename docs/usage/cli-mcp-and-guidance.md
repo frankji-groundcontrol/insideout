@@ -137,10 +137,13 @@ project's `planning|active|paused|done|archived`; audiences are
 `decision|management|delivery|validation`.
 
 A PRD's statuses are `draft|reviewing|approved|rejected`, one step at a time:
-`draft` goes to `reviewing`, `reviewing` to `approved` or `rejected`, and
-`rejected` back to `draft`; `approved` is final. The author submits
-(`prd update --status reviewing <id>`) and reopens; a workspace admin approves
-or rejects. `build` needs an approved PRD.
+`draft` goes to `reviewing`; `reviewing` to `approved`, `rejected` or back to
+`draft`; `rejected` back to `draft`; `approved` back to `reviewing`. The author
+submits (`prd update --status reviewing <id>`), takes back and asks for a new
+review; a workspace admin approves or rejects. `build` needs an approved PRD.
+
+An MCP tool refuses an argument it does not have or one of the wrong type, and an
+edit with nothing to change.
 
 `roadmap decide --accept` counts the changes from 1. A number the list does not
 have answers 400 `change_place` and decides nothing.

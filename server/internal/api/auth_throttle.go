@@ -257,14 +257,16 @@ func (s *Server) withAuthThrottle(next http.Handler) http.Handler {
 }
 
 // writeThrottled is the uniform 429 every throttled auth endpoint answers;
-// Retry-After carries the remaining lockout/window in whole seconds.
+// Retry-After and retryAfterSeconds carry the remaining lockout/window in whole
+// seconds: a page of another origin cannot read the header.
 func writeThrottled(w http.ResponseWriter, retryIn time.Duration) {
 	secs := int64((retryIn + time.Second - 1) / time.Second)
 	if secs < 1 {
 		secs = 1
 	}
 	w.Header().Set("Retry-After", strconv.FormatInt(secs, 10))
-	httpx.WriteError(w, http.StatusTooManyRequests, "too many attempts, try again later", "", nil)
+	httpx.WriteError(w, http.StatusTooManyRequests, "too many attempts, try again later", "",
+		map[string]interface{}{"retryAfterSeconds": secs})
 }
 
 // throttleEmail reads the JSON body's email field (the only per-account key

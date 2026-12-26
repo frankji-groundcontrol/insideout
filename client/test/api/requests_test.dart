@@ -138,6 +138,10 @@ void main() {
     expect(status.method, 'POST');
     expect(status.path, '/prds/prd1/status');
     expect(status.body, {'status': 'approved'});
+    expect(postPrdStatus('prd1', 'approved', 'T').body, {
+      'status': 'approved',
+      'updatedAt': 'T',
+    });
     final draft = postPrdBuild('prd1', 'en-US');
     expect(draft.method, 'POST');
     expect(draft.path, '/prds/prd1/build?locale=en-US');

@@ -20,6 +20,8 @@ var (
 	ErrChatFull = errors.New("chat full")
 	// ErrSectionChanged: a PRD section no longer holds the text an undo would replace.
 	ErrSectionChanged = errors.New("section changed")
+	// ErrPrdChanged: a PRD is no longer as the person who decides about it read it.
+	ErrPrdChanged = errors.New("prd changed")
 	// ErrPictureQuota: the person's pictures already take all the space they may.
 	ErrPictureQuota = errors.New("picture quota")
 	// ErrPictureGone: a message names a picture that is not there to be sent.

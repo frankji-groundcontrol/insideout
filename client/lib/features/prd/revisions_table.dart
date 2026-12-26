@@ -165,61 +165,62 @@ class _RevisionRowState extends State<_RevisionRow> {
         : hover
         ? palette.surfaceSunken
         : Colors.transparent;
-    return BlockFocus(
-      onActivate: widget.onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => hover = true),
-        onExit: (_) => setState(() => hover = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: Semantics(
-            button: true,
-            selected: widget.selected,
-            child: Container(
-              key: const Key('revision-row'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: Cobalt.space3,
-                vertical: Cobalt.space3,
-              ),
-              decoration: BoxDecoration(
-                color: bg,
-                // The 4px left edge is always laid out (transparent when not
-                // selected) so picking a row never shifts the table.
-                border: Border(
-                  left: BorderSide(
-                    color: widget.selected ? palette.brand : Colors.transparent,
-                    width: Cobalt.space1,
-                  ),
-                  bottom: BorderSide(
-                    color: palette.strokeSubtle,
-                    width: Cobalt.borderDivider,
-                  ),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => hover = true),
+      onExit: (_) => setState(() => hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Semantics(
+          button: true,
+          selected: widget.selected,
+          child: Container(
+            key: const Key('revision-row'),
+            // Room for the focus ring: outside the row the list cuts it off.
+            padding: const EdgeInsets.all(Cobalt.space1),
+            decoration: BoxDecoration(
+              color: bg,
+              // The 4px left edge is always laid out (transparent when not
+              // selected) so picking a row never shifts the table.
+              border: Border(
+                left: BorderSide(
+                  color: widget.selected ? palette.brand : Colors.transparent,
+                  width: Cobalt.space1,
+                ),
+                bottom: BorderSide(
+                  color: palette.strokeSubtle,
+                  width: Cobalt.borderDivider,
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.t('prd.revisionN', {'n': r.revision}),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: Cobalt.space1),
-                  if (r.note?.isNotEmpty == true)
+            ),
+            child: BlockFocus(
+              onActivate: widget.onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(Cobalt.space2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Text(
-                      _noteText(l10n, r.note!),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      l10n.t('prd.revisionN', {'n': r.revision}),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: Cobalt.space1),
+                    if (r.note?.isNotEmpty == true)
+                      Text(
+                        _noteText(l10n, r.note!),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    Text(
+                      [
+                        if (r.createdByName.isNotEmpty) r.createdByName,
+                        timeAgo(r.createdAt, l10n.t),
+                      ].join(' · '),
                       style: theme.textTheme.bodySmall,
                     ),
-                  Text(
-                    [
-                      if (r.createdByName.isNotEmpty) r.createdByName,
-                      timeAgo(r.createdAt, l10n.t),
-                    ].join(' · '),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

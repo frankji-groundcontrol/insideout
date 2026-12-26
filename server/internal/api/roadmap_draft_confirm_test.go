@@ -52,10 +52,10 @@ func TestBuildDraftWaitsForConfirm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("convert idea: %v", err)
 	}
-	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "reviewing"); err != nil {
+	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "reviewing", nil); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "approved"); err != nil {
+	if _, err := st.UpdatePrdStatus(ctx, admin.ID, prd.ID, "approved", nil); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	if _, err := st.CreatePrdCommit(ctx, admin.ID, prd.ID, "v1", "delivery", "signed", nil, ""); err != nil {

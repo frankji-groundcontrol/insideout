@@ -7,9 +7,9 @@ import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
-import '../../theme/block_field.dart';
 import '../../theme/cobalt.dart';
 import 'auth_door.dart';
+import 'auth_email_field.dart';
 import 'auth_form_errors.dart';
 import 'mail_off_notice.dart';
 
@@ -111,11 +111,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     const MailOffNotice(),
                     const SizedBox(height: Cobalt.space3),
                   ],
-                  BlockField(
+                  AuthEmailField(
                     controller: email,
                     label: l10n.t('forgot.email'),
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
                     errorText: emailError == null ? null : l10n.t(emailError!),
                     onChanged: (_) {
                       if (emailError != null) setState(() => emailError = null);

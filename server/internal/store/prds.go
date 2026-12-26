@@ -249,7 +249,10 @@ var prdTransitions = map[string][]string{
 // takes back and asks again; only a workspace admin approves or rejects
 // (never the author acting alone).
 // Either way the actor must still be a member (SEC-11).
-func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, newStatus string) (*Prd, error) {
+//
+// readAt, when non-nil, is the UpdatedAt of the PRD the actor decided about: a
+// PRD changed since answers ErrPrdChanged. The CLI and MCP send none.
+func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, newStatus string, readAt *time.Time) (*Prd, error) {
 	var updated *Prd
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		row := tx.QueryRow(ctx, `SELECT `+prdColumns+` FROM insideout.prds WHERE id = $1`, prdID)
@@ -287,11 +290,14 @@ func (s *Store) UpdatePrdStatus(ctx context.Context, actorID, prdID uuid.UUID, n
 		}
 
 		updatedRow := tx.QueryRow(ctx, `
-			UPDATE insideout.prds SET status = $2 WHERE id = $1 AND status = $3
-			RETURNING `+prdColumns, prdID, newStatus, prd.Status,
+			UPDATE insideout.prds SET status = $2
+			WHERE id = $1 AND status = $3 AND ($4::timestamptz IS NULL OR updated_at = $4)
+			RETURNING `+prdColumns, prdID, newStatus, prd.Status, readAt,
 		)
 		var scanErr error
-		if updated, scanErr = scanPrd(updatedRow); errors.Is(scanErr, ErrNotFound) {
+		if updated, scanErr = scanPrd(updatedRow); errors.Is(scanErr, ErrNotFound) && readAt != nil {
+			return ErrPrdChanged
+		} else if errors.Is(scanErr, ErrNotFound) {
 			return ErrConflict // moved since the read: an approval of a PRD just taken back
 		} else if scanErr != nil {
 			return scanErr

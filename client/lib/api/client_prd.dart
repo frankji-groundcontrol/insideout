@@ -225,8 +225,12 @@ mixin _PrdVerbs on _ApiCore {
     return _parse(res, (d) => d as Uint8List);
   }
 
-  Future<Prd> updatePrdStatus(String id, String status) async {
-    final res = await _exec(req.postPrdStatus(id, status));
+  Future<Prd> updatePrdStatus(
+    String id,
+    String status, [
+    String? readAt,
+  ]) async {
+    final res = await _exec(req.postPrdStatus(id, status, readAt));
     return _parse(res, (d) => Prd.fromJson(d as Map<String, dynamic>));
   }
 

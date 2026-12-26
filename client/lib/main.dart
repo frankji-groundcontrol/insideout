@@ -11,6 +11,7 @@ import 'session/appearance.dart';
 import 'session/boot.dart';
 import 'session/dock_start.dart';
 import 'session/session.dart';
+import 'session/storage_watch.dart';
 import 'theme/native_fonts.dart';
 import 'theme/web_fonts_stub.dart'
     if (dart.library.ui_web) 'theme/web_fonts_web.dart';
@@ -25,6 +26,7 @@ Future<void> main() async {
   final boot = BootController();
   final focus = LoopFocus();
   DockStart(session, focus);
+  onStorageChange(session.noticeSignOut);
   // Hydration keeps running in the background: the app renders
   // immediately behind the boot loading page instead of a blank screen,
   // and the gate lifts (success or error) when everything has settled.

@@ -151,9 +151,7 @@ mixin PrdWrites<T extends StatefulWidget> on State<T> {
   /// Says why the edit of [key] is not saved, and goes there.
   void _pointAt(String key) {
     final t = context.read<Appearance>().t;
-    final section = key == PrdEditors.titleKey
-        ? t('prd.titleName')
-        : t('prd.sections.$key');
+    final section = _name(key);
     final why = editors.conflicts.containsKey(key)
         ? t('prd.held.changed', {'section': section})
         : editors.length(key) == 0
@@ -163,6 +161,29 @@ mixin PrdWrites<T extends StatefulWidget> on State<T> {
             'n': editors.length(key),
             'max': PrdEditors.limit(key),
           });
+    _tell(why, key);
+  }
+
+  String _name(String key) => context.read<Appearance>().t(
+    key == PrdEditors.titleKey ? 'prd.titleName' : 'prd.sections.$key',
+  );
+
+  /// Whether the text is no longer the one they [read]: says where, and goes
+  /// there.
+  bool _changedSince(Map<String, String> read) {
+    final now = editors.texts;
+    final keys = [
+      for (final key in read.keys)
+        if (now[key] != read[key]) key,
+    ];
+    if (keys.isEmpty) return false;
+    final t = context.read<Appearance>().t;
+    final names = keys.map((key) => '“${_name(key)}”').join(', ');
+    _tell(t('prd.changedSince', {'sections': names}), keys.first);
+    return true;
+  }
+
+  void _tell(String why, String key) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(why)));
@@ -198,17 +219,35 @@ mixin PrdWrites<T extends StatefulWidget> on State<T> {
   Future<void> setStatus(String status) async {
     if (_asking || moving != null) return;
     _asking = true;
-    final go = await saveEdits() && mounted && await _sure(status);
+    // An admin decides about the text in front of them. Saving their own edits
+    // first brings in what others wrote meanwhile.
+    final read = const {'approved', 'rejected'}.contains(status)
+        ? editors.texts
+        : const <String, String>{};
+    final go =
+        await saveEdits() &&
+        mounted &&
+        !_changedSince(read) &&
+        await _sure(status);
     _asking = false;
     if (!go || !mounted) return;
     setState(() => moving = status);
     final done = await guardWrite(
       context,
-      () async => showPrd(await _api.updatePrdStatus(prdId, status)),
+      () async => showPrd(
+        await _api.updatePrdStatus(
+          prdId,
+          status,
+          read.isEmpty ? null : prd?.updatedAt,
+        ),
+      ),
+      failedKey: 'prd.moveFailed',
     );
     if (!mounted) return;
     setState(() => moving = null);
-    if (!done) await refreshPrd(); // someone may have moved it meanwhile
+    if (done) return;
+    await refreshPrd(); // someone may have changed or moved it meanwhile
+    if (mounted) _changedSince(read);
   }
 
   /// Asks before a PRD with empty sections goes to review, and before a new

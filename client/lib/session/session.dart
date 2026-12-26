@@ -91,7 +91,7 @@ class Session extends ChangeNotifier {
   bool endedElsewhere = false;
 
   bool _persistSession = true;
-  bool _stored = true; // false while the store refuses to keep the pair
+  bool _stored = true; // false while the store does not hold the pair
   String? _memAccess;
   String? _memRefresh;
 
@@ -105,10 +105,15 @@ class Session extends ChangeNotifier {
 
   /// The pair to use now. Another tab may have renewed it in the shared store,
   /// and offering a spent refresh token again ends the session in every tab,
-  /// so the store wins unless it is empty or holds someone else's.
+  /// so the store wins unless it holds someone else's. Emptied by another tab,
+  /// it ends this session too.
   Future<TokenPair?> _tokens() async {
     if (ended) return null;
     final stored = _stored ? await _read(_current) : null;
+    if (stored == null) {
+      await noticeSignOut();
+      if (ended) return null;
+    }
     final (access, refresh) = (_memAccess, _memRefresh);
     if (stored != null &&
         (access == null || tokenUser(access) == tokenUser(stored.access))) {
@@ -126,6 +131,24 @@ class Session extends ChangeNotifier {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Whether another tab emptied the shared store. A store that cannot be read
+  /// says nothing, and the one of this tab alone is never emptied elsewhere.
+  Future<bool> _signedOutElsewhere() async {
+    if (user == null || _memAccess == null || !_persistSession || !_stored) {
+      return false;
+    }
+    try {
+      return (await _store.readAccess() ?? '').isEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Ends the session here too once it was signed out in another tab.
+  Future<void> noticeSignOut() async {
+    if (!ended && await _signedOutElsewhere()) await _end();
   }
 
   Future<UserProfile> _me() => (_fetchMe ?? api.me)();
@@ -171,13 +194,13 @@ class Session extends ChangeNotifier {
   Future<void> saveTokens(String access, String refresh) async {
     _memAccess = access;
     _memRefresh = refresh;
+    _stored = false; // until it is
     try {
       await _current.write(access, refresh);
       _stored = true;
     } catch (_) {
       // On plain-HTTP non-localhost web origins, crypto.subtle is unavailable;
       // keep the tokens in memory for this tab rather than failing login.
-      _stored = false;
     }
   }
 
@@ -266,7 +289,7 @@ class Session extends ChangeNotifier {
   Future<void> _end() async {
     if (user == null) return clear();
     if (!ended) {
-      endedElsewhere = _stored && await _read(_current) == null;
+      endedElsewhere = await _signedOutElsewhere();
       ended = true;
     }
     notifyListeners();

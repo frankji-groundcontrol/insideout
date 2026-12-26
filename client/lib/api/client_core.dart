@@ -21,7 +21,9 @@ abstract class _ApiCore {
     _dio = Dio(
       BaseOptions(
         baseUrl: baseUrl,
-        connectTimeout: Duration(seconds: 10),
+        // On the web this covers the wait for the answer. The server gives up
+        // on a request after 25 s, so it answers first.
+        connectTimeout: Duration(seconds: 30),
         receiveTimeout: Duration(seconds: 30),
         headers: {'Content-Type': 'application/json'},
         validateStatus: (s) => s != null && s < 500,

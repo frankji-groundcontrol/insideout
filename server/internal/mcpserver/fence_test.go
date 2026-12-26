@@ -84,11 +84,15 @@ func listTools(t *testing.T, s *server.MCPServer) []listedTool {
 }
 
 // argsFor fills a tool's required arguments with values the fake API accepts,
-// and a title for an edit tool, which refuses a call with nothing to change.
+// and a title or a position for an edit tool, which refuses a call with nothing
+// to change.
 func argsFor(tool listedTool) string {
 	args := map[string]any{}
 	if _, ok := tool.InputSchema.Properties["title"]; ok {
 		args["title"] = "x"
+	}
+	if _, ok := tool.InputSchema.Properties["position"]; ok {
+		args["position"] = 0
 	}
 	for _, name := range tool.InputSchema.Required {
 		switch typ := tool.InputSchema.Properties[name].Type; {

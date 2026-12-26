@@ -11,6 +11,7 @@ import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/cobalt.dart';
 import 'auth_door.dart';
+import 'auth_email_field.dart';
 import 'auth_form_errors.dart';
 import 'auth_login_ways.dart';
 import 'auth_sent_panels.dart';
@@ -268,11 +269,9 @@ class _AuthFormState extends State<AuthForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BlockField(
+          AuthEmailField(
             controller: email,
             label: l10n.t(_register ? 'register.email' : 'login.username'),
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
             errorText: _wrong(email),
             onChanged: (_) => _typed(email),
             onSubmitted: _magic || _code ? (_) => _submit() : null,

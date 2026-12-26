@@ -73,7 +73,7 @@ func newGateFixture(t *testing.T) gateFixture {
 	}
 	// Only an approved PRD is built (rv5-PARB-01).
 	for _, s := range []string{"reviewing", "approved"} {
-		if _, err := st.UpdatePrdStatus(ctx, user.ID, prd.ID, s); err != nil {
+		if _, err := st.UpdatePrdStatus(ctx, user.ID, prd.ID, s, nil); err != nil {
 			t.Fatalf("status %s: %v", s, err)
 		}
 	}

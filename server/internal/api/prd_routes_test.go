@@ -175,6 +175,27 @@ func TestPrdStatusLifecycleSplitsAuthorAndAdmin(t *testing.T) {
 	}
 }
 
+// An admin decides about the text on their page: once it has changed they are
+// told so. A caller that does not say what it read, as the CLI, still decides.
+func TestAPrdChangedSinceItWasReadIsNotApproved(t *testing.T) {
+	w := newCoverageWorld(t)
+	id, _ := w.convertedPrd(t, w.member, "Receipts")
+	prd := "/api/v1/prds/" + id
+	w.must(t, w.member, "POST", prd+"/status", `{"status":"reviewing"}`, http.StatusOK)
+	approve := func() string {
+		return `{"status":"approved","updatedAt":"` + decodeAs[prdView](t, w.must(t, w.owner, "GET", prd, "", http.StatusOK)).UpdatedAt + `"}`
+	}
+	read := approve()
+	w.must(t, w.member, "PATCH", prd, `{"sections":{"goals":"share card data"}}`, http.StatusOK)
+	if body := w.must(t, w.owner, "POST", prd+"/status", read, http.StatusConflict); !strings.Contains(body, `"prd_changed"`) {
+		t.Errorf("approval of changed text answers %s, want prd_changed", body)
+	}
+	w.must(t, w.owner, "POST", prd+"/status", approve(), http.StatusOK)
+
+	w.must(t, w.member, "POST", prd+"/status", `{"status":"reviewing"}`, http.StatusOK)
+	w.must(t, w.owner, "POST", prd+"/status", `{"status":"approved"}`, http.StatusOK)
+}
+
 // A coach conversation belongs to the one who started it; conversion starts the
 // converter's, and an admin starts their own on someone else's PRD.
 func TestPrdConversationIsStartedAndFoundPerPerson(t *testing.T) {

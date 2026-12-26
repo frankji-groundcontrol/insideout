@@ -118,8 +118,16 @@ class ChatsApi extends ApiClient {
   }
 
   @override
-  Future<Prd> updatePrdStatus(String id, String status) async {
+  Future<Prd> updatePrdStatus(
+    String id,
+    String status, [
+    String? readAt,
+  ]) async {
     await _call('status $status');
+    // As the server: a decision about older text is refused.
+    if (readAt != null && readAt != _prd().updatedAt) {
+      throw ApiException('changed', status: 409, code: 'prd_changed');
+    }
     this.status = status;
     write(const {});
     return _prd();

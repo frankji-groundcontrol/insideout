@@ -169,7 +169,7 @@ class _GreetingState extends State<_Greeting> {
                     if (_error case final error?) ...[
                       const SizedBox(height: Cobalt.space3),
                       Text(
-                        t('write.failed', {'error': localizedError(error, t)}),
+                        writeError(error, t),
                         style: text.bodyMedium?.copyWith(
                           color: Theme.of(context).colorScheme.error,
                         ),
