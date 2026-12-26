@@ -4,8 +4,13 @@ export 'requests_plan.dart';
 
 /// One HTTP call the Dio wrapper issues. Tests assert method/path/body.
 class ApiCall {
-  const ApiCall(this.method, this.path, [this.body]);
+  const ApiCall(this.method, this.path, [this.body]) : timeout = null;
 
+  /// Waits for a model; on the web the connect timeout covers that wait too.
+  const ApiCall.slow(this.method, this.path, [this.body])
+    : timeout = const Duration(minutes: 5);
+
+  final Duration? timeout;
   final String method;
   final String path;
   final Map<String, dynamic>? body;
@@ -200,11 +205,10 @@ ApiCall delegateRoadmapNode(String nodeId, String toUserId, String note) =>
 ApiCall handBackRoadmapNode(String nodeId, String note) =>
     ApiCall('POST', '/roadmap/$nodeId/handback', {'note': note});
 
-/// Drafts sub-tasks for a node with the AI. Nothing is written: the response
-/// is `{children: [{title, description?}]}`, to be sent on through
-/// [confirmExpandRoadmapNode].
-ApiCall expandRoadmapNode(String nodeId) =>
-    ApiCall('POST', '/roadmap/$nodeId/expand');
+/// Drafts sub-tasks with the AI, in [locale]. Nothing is written: the answer
+/// `{children: [{title, description?}]}` goes to [confirmExpandRoadmapNode].
+ApiCall expandRoadmapNode(String nodeId, [String? locale]) =>
+    ApiCall.slow('POST', '/roadmap/$nodeId/expand', {'locale': ?locale});
 
 /// Writes the [children] a person confirmed from the draft under the node
 /// (`/expand` only drafts); the server answers 201 with the created nodes.
@@ -237,7 +241,7 @@ ApiCall postConversationStage(String id, String stage) =>
 /// is `{tree}` (plus `projectId` only when the PRD is already linked), to be
 /// sent on through [postPrdBuildConfirm]. An unapproved PRD answers 409
 /// `prd_not_approved`.
-ApiCall postPrdBuild(String id) => ApiCall('POST', '/prds/$id/build');
+ApiCall postPrdBuild(String id) => ApiCall.slow('POST', '/prds/$id/build');
 
 /// Writes a drafted [tree] (`/build` only drafts). When the project already
 /// has roadmap nodes the server answers 409 `replace_conflict` with

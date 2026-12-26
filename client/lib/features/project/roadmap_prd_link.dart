@@ -12,6 +12,7 @@ import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
 import '../../widgets/rich_markdown.dart';
+import '../../widgets/write_dialog.dart';
 
 /// The mark of a task that comes from a PRD section, on every place a task
 /// shows; it stands out once a commit has changed that section.
@@ -208,7 +209,6 @@ Future<void> editPrdLink(
 }) async {
   final api = context.read<Session>().api;
   final t = context.read<Appearance>().t;
-  final navigator = Navigator.of(context);
   var prds = const <WorkspacePrd>[];
   final read = await guardWrite(context, () async {
     final project = await api.getProject(node.projectId);
@@ -221,9 +221,23 @@ Future<void> editPrdLink(
       prds.where((p) => p.projectId == node.projectId).firstOrNull?.id ??
       prds.firstOrNull?.id;
   var section = node.prd?.section ?? 'requirements';
-  final pick = await showBlockModal<String>(
+  Future<bool> link(String section) async {
+    await api.linkNodePrd(
+      node.id,
+      section: section,
+      prdId: section.isEmpty ? null : prdId,
+    );
+    return true;
+  }
+
+  final done = await showWriteDialog(
     context: context,
     title: t('roadmap.prdLink'),
+    confirmLabel: t('roadmap.save'),
+    write: prds.isEmpty ? null : () => link(section),
+    other: node.prd == null
+        ? null
+        : (label: t('roadmap.prdUnlink'), write: () => link('')),
     body: prds.isEmpty
         ? Text(t('roadmap.prdNone'))
         : StatefulBuilder(
@@ -253,33 +267,6 @@ Future<void> editPrdLink(
               ],
             ),
           ),
-    footer: [
-      if (node.prd != null)
-        BlockButton(
-          label: t('roadmap.prdUnlink'),
-          variant: BlockButtonVariant.secondary,
-          onPressed: () => navigator.pop(''),
-        ),
-      BlockButton(
-        label: t('common.cancel'),
-        variant: BlockButtonVariant.secondary,
-        onPressed: () => navigator.pop(),
-      ),
-      if (prds.isNotEmpty)
-        BlockButton(
-          label: t('roadmap.save'),
-          onPressed: () => navigator.pop(section),
-        ),
-    ],
-  );
-  if (pick == null || !context.mounted) return;
-  final done = await guardWrite(
-    context,
-    () => api.linkNodePrd(
-      node.id,
-      section: pick,
-      prdId: pick.isEmpty ? null : prdId,
-    ),
   );
   if (done && context.mounted) await onReload();
 }

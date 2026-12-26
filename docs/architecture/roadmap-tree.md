@@ -29,7 +29,7 @@ later migrations:
 | `acceptance` | The sentence that says what done means | `20261005120000_roadmap_acceptance_owner.sql:7` |
 | `owner_user_id` | The one human owner, nullable, `ON DELETE SET NULL` | `20261005120000_roadmap_acceptance_owner.sql:8` |
 | `validation_reason`, `validated_by`, `validated_at` | The human validation milestone | `20261011140000_roadmap_validation.sql:24-29` |
-| `completion_reason` | The override sentence for done without evidence | `20261020150000_roadmap_completion_reason.sql:6-7` |
+| `completion_reason` | The person's reason for done without evidence, in any words | `20261020150000_roadmap_completion_reason.sql:6-7` |
 
 The store selects every column except `meta`
 (`server/internal/store/roadmap.go`). Evidence rows hang off a node in
@@ -156,7 +156,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `GET`, `POST /api/v1/roadmap/{nid}/evidence` | Read evidence, add an observation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/roadmap/{nid}/validate` | Human validation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
-| `POST /api/v1/roadmap/{nid}/expand` and `/confirm` | Break a node down | `server/internal/api/roadmap_ai.go` |
+| `POST /api/v1/roadmap/{nid}/expand` and `/confirm` | Break a node down; `locale` in the draft request sets its language, else the PRD chat's, else the task's own text | `server/internal/api/roadmap_ai.go` |
 | `GET /api/v1/agent/context` | Agent briefing; with no focus it opens on what the caller is in charge of (see Agent context focus below) | `server/internal/api/agent_routes.go`, `server/internal/api/agent_context_charge.go` |
 
 Every node view carries `dependsOn` (see Dependencies below), `canWrite`, the
@@ -563,7 +563,8 @@ root node, and the history guard on a subtree delete; on the Go client, the
 CLI and MCP, owner and acceptance edits, the subtree root, the node and `mine`
 reads, delegation, its history and the member list. On the web: the
 `/projects/:id/roadmap/:nodeId` route with its breadcrumb, a card tap that
-opens a branch as its tree (a leaf opens its read-only detail), the "Open as
+opens a node window (a task without sub-tasks shows its details there, with
+Edit and Add sub-task; `roadmap_page_task.dart`), the "Open as
 tree", "Details", "Delegate to…" and "Hand back" menu items, and write items
 shown only where `canWrite` (and, for move, delete, delegate and validate, the
 plan-writer or parent rule) says they succeed

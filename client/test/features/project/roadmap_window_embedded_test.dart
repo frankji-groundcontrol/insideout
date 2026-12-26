@@ -247,12 +247,12 @@ void main() {
       ..physicalSize = const Size(400, 800);
     addTearDown(tester.view.reset);
     await tester.binding.setSurfaceSize(const Size(400, 800));
-    router.go('/projects/p1/roadmap');
+    router.go('/projects/p1/roadmap?view=canvas');
     await tester.pumpAndSettle();
-    await tapNode(tester, find.text('Refunds'));
+    await tapNode(tester, stepBox('a'));
     expect(find.byType(Dialog), findsOneWidget);
 
-    await tapNode(tester, _refunds('a1'));
+    await tapNode(tester, _refunds('a'));
     expect(find.byType(Dialog), findsNWidgets(2));
   });
 }

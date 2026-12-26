@@ -16,13 +16,15 @@ import 'roadmap_prd_link.dart';
 /// The node detail: what the node is, the PRD text it comes from, who holds
 /// it, how far its leaves are, its evidence and who handed it to whom. Its
 /// writes are marking a changed PRD text as checked and answering its date.
-/// [onFocus] adds a button that opens the node as its own tree.
+/// [onFocus] adds a button that opens the node as its own tree, [onEdit] one
+/// that opens its edit form.
 Future<void> showRoadmapNodeDetail(
   BuildContext context,
   RoadmapNode node, {
   ({String name, String via})? inheritedOwner,
   Future<void> Function()? onReload,
   VoidCallback? onFocus,
+  VoidCallback? onEdit,
 }) => showBlockModal<void>(
   context: context,
   title: node.title,
@@ -31,17 +33,27 @@ Future<void> showRoadmapNodeDetail(
     inheritedOwner: inheritedOwner,
     onReload: onReload,
   ),
-  footer: onFocus == null
+  footer: onFocus == null && onEdit == null
       ? null
       : [
-          BlockButton(
-            label: context.read<Appearance>().t('myWork.focus'),
-            icon: Icons.account_tree_outlined,
-            onPressed: () {
-              Navigator.of(context).pop();
-              onFocus();
-            },
-          ),
+          if (onFocus != null)
+            BlockButton(
+              label: context.read<Appearance>().t('myWork.focus'),
+              icon: Icons.account_tree_outlined,
+              onPressed: () {
+                Navigator.of(context, rootNavigator: true).pop();
+                onFocus();
+              },
+            ),
+          if (onEdit != null)
+            BlockButton(
+              label: context.read<Appearance>().t('roadmap.edit'),
+              icon: Icons.edit_outlined,
+              onPressed: () {
+                Navigator.of(context, rootNavigator: true).pop();
+                onEdit();
+              },
+            ),
         ],
 );
 
@@ -59,6 +71,17 @@ String? roadmapOwnerLabel(
     'via': inherited.via,
   });
 }
+
+/// The words that marked [node] done without evidence, where the evidence
+/// would be; null when there are none.
+String? roadmapDoneBecause(
+  String Function(String key, [Map<String, Object?>? args]) t,
+  RoadmapNode node,
+) =>
+    node.completionReason.isEmpty ||
+        (node.status != 'done' && node.status != 'validated')
+    ? null
+    : '${t('roadmap.completionReason')}: ${node.completionReason}';
 
 /// The detail's content, which the detail modal shows.
 class RoadmapNodeDetailBody extends StatefulWidget {
@@ -81,16 +104,31 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
   late Future<List<NodeEvidence>> _evidence;
   late Future<List<NodeAssignment>> _history;
 
+  /// Who is in charge although nobody owns the task or a branch above it.
+  Future<String>? _inCharge;
+
   @override
   void initState() {
     super.initState();
     _load();
   }
 
+  @override
+  void didUpdateWidget(RoadmapNodeDetailBody old) {
+    super.didUpdateWidget(old);
+    // Read again after a write: a new owner or status adds to both lists.
+    if (!identical(old.node, widget.node)) _load();
+  }
+
   void _load() {
     final api = context.read<Session>().api;
     _evidence = api.listNodeEvidence(widget.node.id);
     _history = api.listNodeAssignments(widget.node.id);
+    _inCharge = widget.node.ownerId == null && widget.inheritedOwner == null
+        ? api
+              .roadmapGlance(widget.node.id)
+              .then((g) => g.inCharge?.name ?? '', onError: (_) => '')
+        : null;
   }
 
   void _retry() => setState(_load);
@@ -102,7 +140,13 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
     final theme = Theme.of(context);
     Widget heading(String key) => Padding(
       padding: const EdgeInsets.only(top: Cobalt.space4, bottom: 4),
-      child: Text(t(key), style: theme.textTheme.labelLarge),
+      child: Text(
+        t(key),
+        // labelLarge carries the button text colour, white on a light page.
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: Cobalt.of(context).fgPrimary,
+        ),
+      ),
     );
     Widget line(String text) => Text(text, style: theme.textTheme.bodyMedium);
     final rollup = node.rollup;
@@ -124,9 +168,14 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
           PrdLinkDetail(node: node, link: link, onReload: widget.onReload),
         ],
         heading('roadmap.owner'),
-        line(
-          roadmapOwnerLabel(t, node, widget.inheritedOwner) ??
-              t('roadmap.ownerNone'),
+        FutureBuilder(
+          future: _inCharge,
+          builder: (context, snap) => line(
+            roadmapOwnerLabel(t, node, widget.inheritedOwner) ??
+                ((snap.data ?? '').isEmpty
+                    ? t('roadmap.ownerNone')
+                    : t('roadmap.ownerInCharge', {'name': snap.data})),
+          ),
         ),
         UrgentAsk(node: node),
         if (node.deadline != null || node.agreement != null) ...[
@@ -148,7 +197,11 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
           future: _evidence,
           builder: (context, snap) {
             if (!snap.hasData) return readGate(snap, _retry);
-            if (snap.data!.isEmpty) return line(t('roadmap.evidenceNone'));
+            if (snap.data!.isEmpty) {
+              return line(
+                roadmapDoneBecause(t, node) ?? t('roadmap.evidenceNone'),
+              );
+            }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [for (final e in snap.data!) line(e.detail)],
@@ -168,7 +221,7 @@ class _RoadmapNodeDetailBodyState extends State<RoadmapNodeDetailBody> {
                 for (final a in snap.data!)
                   line(
                     '${isoDate(a.createdAt)} · '
-                    '${t('roadmap.history.${a.kind}', {'by': a.assignedByName ?? someone, 'from': a.fromName ?? someone, 'to': a.toName ?? someone})}'
+                    '${t('roadmap.history.${a.kind == 'delegate' && a.assignedBy != null && a.assignedBy == a.toUserId ? 'took' : a.kind}', {'by': a.assignedByName ?? someone, 'from': a.fromName ?? someone, 'to': a.toName ?? someone})}'
                     '${a.note.isEmpty ? '' : ' — ${a.note}'}',
                   ),
               ],

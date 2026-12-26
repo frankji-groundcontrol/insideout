@@ -38,7 +38,7 @@ var treeUsage = map[string]string{
 	"deadline":    "insideout roadmap deadline --answer agree|suggest|accept|decline --date YYYY-MM-DD [--note WHY] <node-id>",
 	"urgent":      "insideout roadmap urgent --reason WHY|--withdraw <node-id>",
 	"update": "insideout roadmap update [--title T] [--description D|clear] [--status S] [--deadline YYYY-MM-DD|clear [--deadline-reason WHY]] " +
-		"[--acceptance A|clear] [--owner user-id|me|clear] [--completion-reason SENTENCE|clear] [--prd-section KEY|clear [--prd prd-id]] <node-id>",
+		"[--acceptance A|clear] [--owner user-id|me|clear] [--completion-reason TEXT|clear] [--prd-section KEY|clear [--prd prd-id]] <node-id>",
 }
 
 // runRoadmapTreeCommand runs `roadmap <sub>` when sub is a tree verb; handled
@@ -129,7 +129,7 @@ func runRoadmapUpdate(fs *flag.FlagSet, api *string, args []string) (bool, int) 
 	why := fs.String("deadline-reason", "", "why an agreed date moves")
 	acceptance := fs.String("acceptance", "", "what done means, or clear")
 	owner := fs.String("owner", "", "owner: a member's user id, me, or clear")
-	reason := fs.String("completion-reason", "", "one sentence when marking done with no evidence, or clear")
+	reason := fs.String("completion-reason", "", "why the task is done, in your words, when it has no evidence; or clear")
 	section := fs.String("prd-section", "", "the PRD section this task comes from, or clear; the same one again marks its text as checked")
 	prd := fs.String("prd", "", "the PRD of --prd-section (default: the linked one, else the one the project was built from)")
 	err := fs.Parse(args)

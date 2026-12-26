@@ -3,41 +3,72 @@ import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../session/appearance.dart';
-import '../../theme/block_button.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/cobalt.dart';
+import '../../widgets/write_dialog.dart';
 
-/// The edit-project modal. Resolves to the fields to save, or null when the
-/// user cancelled; the page owns the write. [members] adds the owner picker
-/// (admins only: only they may hand a project over); ownerId '' is no owner.
-Future<({String title, String description, String status, String ownerId})?>
-showProjectEdit(
+/// What the edit-project dialog sends; ownerId '' is no owner.
+typedef ProjectEdits = ({
+  String title,
+  String description,
+  String status,
+  String ownerId,
+});
+
+/// The edit-project modal; the page owns the write ([save]). True once it
+/// succeeded: until then the dialog stays with everything typed. [members]
+/// adds the owner picker (admins only: only they may hand a project over).
+Future<bool> showProjectEdit(
   BuildContext context,
   Project data, {
   List<WorkspaceMember>? members,
-}) async {
+  required Future<void> Function(ProjectEdits edits) save,
+}) {
   final t = context.read<Appearance>().t;
-  final navigator = Navigator.of(context);
+  // Not disposed: the closing animation still shows the fields.
   final titleCtrl = TextEditingController(text: data.title);
   final descCtrl = TextEditingController(text: data.description);
+  final missing = ValueNotifier(false);
   var status = data.status;
   var ownerId = data.ownerId ?? '';
-  final ok = await showBlockModal<bool>(
+  return showWriteDialog(
     context: context,
     title: t('project.edit'),
+    confirmLabel: t('common.save'),
+    write: () async {
+      final title = titleCtrl.text.trim();
+      missing.value = title.isEmpty;
+      if (title.isEmpty) return false;
+      await save((
+        title: title,
+        description: descCtrl.text,
+        status: status,
+        ownerId: ownerId,
+      ));
+      return true;
+    },
     body: StatefulBuilder(
       builder: (ctx, setLocal) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Cobalt.space4,
         children: [
-          BlockField(
-            controller: titleCtrl,
-            label: t('project.namePlaceholder'),
+          ValueListenableBuilder(
+            valueListenable: missing,
+            builder: (_, blank, _) => BlockField(
+              controller: titleCtrl,
+              label: t('project.namePlaceholder'),
+              maxLength: 200,
+              errorText: blank ? t('common.fieldRequired') : null,
+              onChanged: (_) => missing.value = false,
+            ),
           ),
-          const SizedBox(height: Cobalt.space4),
-          BlockField(controller: descCtrl, label: t('project.descPlaceholder')),
-          const SizedBox(height: Cobalt.space4),
+          BlockTextarea(
+            controller: descCtrl,
+            label: t('project.descPlaceholder'),
+            maxLength: 2000,
+          ),
           BlockSelect<String>(
             label: t('project.statusLabel'),
             value: status,
@@ -53,8 +84,7 @@ showProjectEdit(
             ],
             onChanged: (v) => setLocal(() => status = v ?? status),
           ),
-          if (members != null) ...[
-            const SizedBox(height: Cobalt.space4),
+          if (members != null)
             BlockSelect<String>(
               key: const Key('project-owner-picker'),
               label: t('project.ownerLabel'),
@@ -66,31 +96,9 @@ showProjectEdit(
               ],
               onChanged: (v) => setLocal(() => ownerId = v ?? ownerId),
             ),
-          ],
         ],
       ),
     ),
-    footer: [
-      BlockButton(
-        label: t('common.cancel'),
-        variant: BlockButtonVariant.secondary,
-        onPressed: () => navigator.pop(false),
-      ),
-      BlockButton(
-        label: t('common.save'),
-        onPressed: () => navigator.pop(true),
-      ),
-    ],
-  );
-  // Not disposed: the pop animation keeps the dialog's TextFields mounted
-  // past this await, and the guard's SnackBar rebuilds the overlay — a
-  // disposed controller would throw. GC'd once the dialog unmounts.
-  if (ok != true) return null;
-  return (
-    title: titleCtrl.text.trim(),
-    description: descCtrl.text,
-    status: status,
-    ownerId: ownerId,
   );
 }
 
@@ -106,22 +114,33 @@ Future<bool> showProjectDelete(BuildContext context) {
   );
 }
 
-/// The post-an-update modal. Resolves to the kind and trimmed text, or null
-/// when the user cancelled or left the text empty.
-Future<({String kind, String content})?> showProjectAddUpdate(
-  BuildContext context,
-) async {
+/// The post-an-update modal; the page owns the write ([post]) of the kind and
+/// the trimmed text. True once it succeeded.
+Future<bool> showProjectAddUpdate(
+  BuildContext context, {
+  required Future<void> Function(String kind, String content) post,
+}) {
   final t = context.read<Appearance>().t;
-  final navigator = Navigator.of(context);
+  // Not disposed: the closing animation still shows the field.
   final content = TextEditingController();
+  final missing = ValueNotifier(false);
   var kind = 'note';
-  final ok = await showBlockModal<bool>(
+  return showWriteDialog(
     context: context,
     title: t('project.addUpdate'),
+    confirmLabel: t('project.post'),
+    write: () async {
+      final text = content.text.trim();
+      missing.value = text.isEmpty;
+      if (text.isEmpty) return false;
+      await post(kind, text);
+      return true;
+    },
     body: StatefulBuilder(
       builder: (ctx, setLocal) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Cobalt.space4,
         children: [
           BlockSelect<String>(
             value: kind,
@@ -131,29 +150,18 @@ Future<({String kind, String content})?> showProjectAddUpdate(
             ],
             onChanged: (v) => setLocal(() => kind = v ?? kind),
           ),
-          const SizedBox(height: Cobalt.space4),
-          BlockField(
-            controller: content,
-            label: t('project.updatePlaceholder'),
+          ValueListenableBuilder(
+            valueListenable: missing,
+            builder: (_, blank, _) => BlockTextarea(
+              controller: content,
+              label: t('project.updatePlaceholder'),
+              maxLength: 5000,
+              errorText: blank ? t('common.fieldRequired') : null,
+              onChanged: (_) => missing.value = false,
+            ),
           ),
         ],
       ),
     ),
-    footer: [
-      BlockButton(
-        label: t('common.cancel'),
-        variant: BlockButtonVariant.secondary,
-        onPressed: () => navigator.pop(false),
-      ),
-      BlockButton(
-        label: t('project.post'),
-        onPressed: () => navigator.pop(true),
-      ),
-    ],
   );
-  // Not disposed: the pop animation keeps the dialog's TextField mounted
-  // past this await, and the guard's SnackBar rebuilds the overlay — a
-  // disposed controller would throw. GC'd once the dialog unmounts.
-  if (ok != true || content.text.trim().isEmpty) return null;
-  return (kind: kind, content: content.text.trim());
 }

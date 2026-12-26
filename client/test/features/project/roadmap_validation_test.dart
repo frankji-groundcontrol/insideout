@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/chrome/loop_focus.dart';
+import 'package:insideout/chrome/time_ago.dart';
 import 'package:insideout/features/project/project_page.dart';
 import 'package:insideout/features/project/roadmap_node_card.dart';
 import 'package:insideout/session/appearance.dart';
@@ -174,14 +175,23 @@ void main() {
       '4 of 5 pilot users finished the tour',
     );
     await tester.enterText(fields.at(1), 'pilot check-in thread');
-    await tester.enterText(fields.at(2), '2026-10-02');
+    final now = DateTime.now();
+    await tester.tap(find.text(isoDate(now.toIso8601String())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1').first);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Record'));
     await tester.pumpAndSettle();
 
     expect(api.observedNode, 'n1');
     expect(api.observedDetail, '4 of 5 pilot users finished the tour');
     expect(api.observedSource, 'pilot check-in thread');
-    expect(api.observedAt, DateTime(2026, 10, 2));
+    // Picked in a calendar, so a date nobody can read is never sent.
+    expect(
+      DateUtils.isSameDay(api.observedAt, DateTime(now.year, now.month)),
+      isTrue,
+    );
   });
 
   testWidgets('a done leaf confirms validation with a reason', (tester) async {

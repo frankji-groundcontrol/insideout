@@ -50,6 +50,11 @@ func (s *Server) handleAddObservation(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "observedAt must be a date (YYYY-MM-DD)", "", nil)
 		return
 	}
+	// "Today" is up to 14 hours ahead of UTC, depending on where the person is.
+	if observedAt.After(s.now().UTC().Add(14 * time.Hour)) {
+		httpx.WriteError(w, http.StatusBadRequest, "observedAt cannot be in the future", "", nil)
+		return
+	}
 	err = s.store.AddValidationObservation(r.Context(), userID, nid, req.Detail, req.SourceURL, observedAt)
 	if err != nil {
 		s.writeStoreError(w, "add observation", err, errMsgs{

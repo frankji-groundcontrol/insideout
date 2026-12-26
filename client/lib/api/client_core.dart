@@ -108,7 +108,11 @@ abstract class _ApiCore {
     return _dio.request<dynamic>(
       call.path,
       data: call.body,
-      options: Options(method: call.method),
+      options: Options(
+        method: call.method,
+        connectTimeout: call.timeout,
+        receiveTimeout: call.timeout,
+      ),
     );
   }
 

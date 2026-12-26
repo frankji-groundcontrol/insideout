@@ -80,15 +80,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Owner: dana (via Payments)'), findsOneWidget);
 
-    // The leaf's window, on its Canvas, says the same.
+    // The leaf's window shows its details, which say the same.
     await tapNode(tester, find.text('Refunds'));
     Finder inside(Finder f) => find.descendant(
       of: find.byKey(const Key('roadmap-window-a1')),
       matching: f,
     );
-    await tester.tap(inside(find.text('Canvas')));
-    await tester.pumpAndSettle();
-    expect(inside(find.text('Owner: dana (via Payments)')), findsOneWidget);
+    expect(inside(find.text('dana (via Payments)')), findsOneWidget);
   });
 
   testWidgets('an opened tree inherits from an ancestor above it', (

@@ -24,24 +24,30 @@ Future<void> addRoadmapStep(
 }) async {
   final t = context.read<Appearance>().t;
   final api = context.read<Session>().api;
+  RoadmapNode? made;
   final values = await showBlockForm(
     context: context,
     title: heading,
     confirmLabel: t('roadmap.add'),
     fields: [
-      BlockFormField(label: t('roadmap.stepPlaceholder'), required: true),
+      BlockFormField(
+        label: t('roadmap.stepPlaceholder'),
+        required: true,
+        maxLength: 200,
+      ),
     ],
+    onSubmit: (values) async => made = await api.createRoadmapNode(
+      projectId,
+      values.first.trim(),
+      parentId: parentId,
+    ),
   );
   if (values == null || !context.mounted) return;
-  final title = values.first.trim();
-  if (title.isEmpty) return;
   final skipped = [
     for (final b in before)
       if (!b.canWrite) b.title,
   ];
-  RoadmapNode? made;
   await guardWrite(context, () async {
-    made = await api.createRoadmapNode(projectId, title, parentId: parentId);
     for (final a in after) {
       await api.addRoadmapDependency(made!.id, a.id);
     }
@@ -50,7 +56,7 @@ Future<void> addRoadmapStep(
     }
   });
   // A link that failed after the create leaves the step: show it anyway.
-  if (made != null && context.mounted) await onReload();
+  if (context.mounted) await onReload();
   if (skipped.isNotEmpty && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

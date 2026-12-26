@@ -22,6 +22,7 @@ import 'roadmap_glance_lines.dart';
 import 'roadmap_header.dart';
 import 'roadmap_lens_banner.dart';
 import 'roadmap_node_card.dart';
+import 'roadmap_node_detail.dart';
 import 'roadmap_progress_view.dart';
 import 'roadmap_step_add.dart';
 import 'roadmap_step_flow.dart';
@@ -29,6 +30,7 @@ import 'roadmap_tree.dart';
 import 'roadmap_window_layer.dart';
 import 'roadmap_prd_link.dart';
 
+part 'roadmap_page_task.dart';
 part 'roadmap_page_views.dart';
 
 class RoadmapPage extends StatefulWidget {
@@ -40,6 +42,8 @@ class RoadmapPage extends StatefulWidget {
     this.ask,
     this.embedded = false,
     this.onReroot,
+    this.onNode,
+    this.onDeleted,
   });
 
   final String projectId;
@@ -62,6 +66,12 @@ class RoadmapPage extends StatefulWidget {
 
   /// A breadcrumb ancestor inside a window: the window re-roots there.
   final void Function(String nodeId)? onReroot;
+
+  /// The opened node as last read, for the window's title bar.
+  final void Function(RoadmapNode node)? onNode;
+
+  /// The opened node was deleted in its window.
+  final VoidCallback? onDeleted;
 
   @override
   State<RoadmapPage> createState() => _RoadmapPageState();
@@ -115,7 +125,10 @@ class _RoadmapPageState extends State<RoadmapPage> {
 
   void _reloadFromPage() => _c.reload();
 
-  void _changed() => setState(() {});
+  void _changed() {
+    setState(() {});
+    if (_c.opened?.node case final node?) widget.onNode?.call(node);
+  }
 
   @override
   void dispose() {
@@ -128,27 +141,26 @@ class _RoadmapPageState extends State<RoadmapPage> {
   /// "New item": a top-level goal for a plan writer, or in an opened node a
   /// child of that node for whoever may write it.
   Future<void> _addRoot() async {
+    final api = context.read<Session>().api;
     final t = context.read<Appearance>().t;
     final values = await showBlockForm(
       context: context,
-      title: t(widget.rootId == null ? 'roadmap.addRoot' : 'roadmap.addChild'),
+      title: t(widget.rootId == null ? 'roadmap.newItem' : 'roadmap.addChild'),
       confirmLabel: t('roadmap.add'),
       fields: [
-        BlockFormField(label: t('roadmap.rootPlaceholder'), required: true),
+        BlockFormField(
+          label: t('roadmap.titleLabel'),
+          required: true,
+          maxLength: 200,
+        ),
       ],
-    );
-    if (values == null || !mounted) return;
-    final title = values.first.trim();
-    if (title.isEmpty) return;
-    final done = await guardWrite(
-      context,
-      () => context.read<Session>().api.createRoadmapNode(
+      onSubmit: (values) => api.createRoadmapNode(
         widget.projectId,
-        title,
+        values.first.trim(),
         parentId: widget.rootId,
       ),
     );
-    if (done && mounted) await _c.reload();
+    if (values != null && mounted) await _written();
   }
 
   @override
@@ -185,13 +197,14 @@ class _RoadmapPageState extends State<RoadmapPage> {
               ],
             ),
           );
-    if (widget.embedded) return page;
+    if (widget.embedded) return _windowBody(page);
     return AppScaffold(
       actions: narrow ? null : choices,
       body: RoadmapWindowLayer(
         projectId: widget.projectId,
         resolve: _resolve,
         changes: _c.changes,
+        onWrite: _c.reload,
         child: Stack(
           children: [
             Positioned.fill(child: page),

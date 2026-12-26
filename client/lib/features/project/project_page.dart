@@ -238,21 +238,18 @@ class _ProjectPageState extends State<ProjectPage> {
   }
 
   Future<void> _edit(Project data) async {
-    final saved = await showProjectEdit(
+    final api = context.read<Session>().api;
+    final done = await showProjectEdit(
       context,
       data,
       members: _isAdmin ? _members : null,
-    );
-    if (saved == null || !mounted) return;
-    final done = await guardWrite(
-      context,
-      () => context.read<Session>().api.updateProject(
+      save: (edits) => api.updateProject(
         widget.id,
-        title: saved.title,
-        description: saved.description,
-        status: saved.status,
+        title: edits.title,
+        description: edits.description,
+        status: edits.status,
         // Sent only when changed (PARB-08); '' hands the project to no one.
-        ownerId: saved.ownerId == (data.ownerId ?? '') ? null : saved.ownerId,
+        ownerId: edits.ownerId == (data.ownerId ?? '') ? null : edits.ownerId,
       ),
     );
     if (done && mounted) await _reload();
@@ -281,15 +278,10 @@ class _ProjectPageState extends State<ProjectPage> {
   }
 
   Future<void> _addUpdate() async {
-    final posted = await showProjectAddUpdate(context);
-    if (posted == null || !mounted) return;
-    final done = await guardWrite(
+    final api = context.read<Session>().api;
+    final done = await showProjectAddUpdate(
       context,
-      () => context.read<Session>().api.addUpdate(
-        widget.id,
-        posted.kind,
-        posted.content,
-      ),
+      post: (kind, content) => api.addUpdate(widget.id, kind, content),
     );
     if (done && mounted) await _reload();
   }

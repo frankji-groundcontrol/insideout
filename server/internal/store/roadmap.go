@@ -44,8 +44,8 @@ type RoadmapNode struct {
 	ValidationReason string
 	ValidatedBy      *uuid.UUID
 	ValidatedAt      *time.Time
-	// CompletionReason is the one-sentence override for an in_progress →
-	// done move that had no linked evidence ('' when unset).
+	// CompletionReason is the person's word for a move to done that had no
+	// linked evidence ('' when unset).
 	CompletionReason string
 	// Display names resolved by ListRoadmap's LEFT JOIN (never stored on the
 	// row). Single-node reads leave them nil; the canvas re-lists after every
@@ -109,8 +109,7 @@ type RoadmapNodeFields struct {
 	// assigned owner must be a member of the node's workspace.
 	OwnerID    *uuid.UUID
 	ClearOwner bool
-	// CompletionReason records the one-sentence override on in_progress →
-	// done. Nil leaves the column untouched.
+	// CompletionReason records why a node is done without evidence. Nil leaves the column untouched.
 	CompletionReason *string
 	// PrdSection links the task to a section of PrdID (linkPrdTx); "" unlinks.
 	PrdSection *string
@@ -217,13 +216,14 @@ func createRoadmapNodeTx(ctx context.Context, tx pgx.Tx, actorID, projectID uuid
 }
 
 // legalStatusTransitions is the node status machine: the documented flow a
-// leaf may walk. Unchanged status is always allowed; anything else must be
+// leaf may walk, with a short cut for work that was finished without anyone
+// marking its start. Unchanged status is always allowed; anything else must be
 // listed here or the update is refused. 'validated' is deliberately absent
 // as a target: entering it takes the human confirm in ValidateRoadmapNode
 // (with a reason); leaving it reopens the node like done.
 var legalStatusTransitions = map[string][]string{
 	"locked":      {"pending"},
-	"pending":     {"in_progress", "locked"},
+	"pending":     {"in_progress", "done", "locked"},
 	"in_progress": {"done", "pending"},
 	"done":        {"in_progress"},
 	"validated":   {"in_progress"},

@@ -26,6 +26,13 @@ extension _RoadmapViews on _RoadmapPageState {
           builder: (context, nodes) => RoadmapProgressView(
             docked: !widget.embedded,
             progress: progress,
+            ownerOf: (id) {
+              final all = nodes.data ?? const <RoadmapNode>[];
+              final node = all.where((n) => n.id == id).firstOrNull;
+              return node == null
+                  ? null
+                  : roadmapOwnerLabel(l10n.t, node, _inherited(node, all));
+            },
             // Blank until the goals are known, so the wrong
             // sentence never flashes.
             emptyLabel: nodes.hasData

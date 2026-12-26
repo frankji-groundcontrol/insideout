@@ -40,6 +40,7 @@ const _codeKeys = <String, String>{
   'picture_quota': 'error.pictureQuota',
   'picture_gone': 'error.pictureGone',
   'picture_too_many': 'error.pictureTooMany',
+  'invalid_transition': 'error.invalidTransition',
   // A refused dependency link: the reason, since a refresh fixes nothing.
   'dependency_self': 'error.dependencySelf',
   'dependency_cycle': 'error.dependencyCycle',
