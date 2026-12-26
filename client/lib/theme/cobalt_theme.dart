@@ -84,6 +84,8 @@ ThemeData cobaltTheme(Cobalt c, {required Brightness brightness}) {
     splashFactory: NoSplash.splashFactory,
     splashColor: Colors.transparent,
     highlightColor: Colors.transparent,
+    // Rows that are links show the keyboard's place with this tint alone.
+    focusColor: c.brand.withValues(alpha: 0.35),
     fontFamily: Cobalt.sans,
     textTheme: text,
     primaryTextTheme: text,
@@ -141,7 +143,13 @@ ThemeData cobaltTheme(Cobalt c, {required Brightness brightness}) {
     // A PopupMenuButton without a child triggers through a stock IconButton,
     // whose M3 hover/press highlight is a stadium — squared like every corner.
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(shape: shapeControl),
+      style: IconButton.styleFrom(shape: shapeControl).copyWith(
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused)
+              ? BorderSide(color: c.brand, width: Cobalt.borderContainer)
+              : null,
+        ),
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

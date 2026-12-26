@@ -33,16 +33,20 @@ class ProductDock extends StatelessWidget {
   /// the floating dock. Pages pad with this instead of guessing the sum.
   static const clearance = height + Cobalt.space10 + Cobalt.space4;
 
-  /// The labeled dock needs about this much width under worst-case label
-  /// metrics (the en "Unfinished: Commit" swap); below it items show icons
+  /// The labeled dock needs about this much width; below it items show icons
   /// only so the body can never blow out a narrow surface (W3-N1).
-  static const _labeledMinWidth = 840.0;
+  static const _labeledMinWidth = 560.0;
+
+  /// Room for the longer "Unfinished: Commit" too; below it the amber square
+  /// alone says so.
+  static const _wideMinWidth = 840.0;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     final current = _current(GoRouterState.of(context).uri.path);
     final focus = context.watch<LoopFocus>();
+    if (focus.nothingYet) return const SizedBox.shrink();
     final unfinished = _firstUnfinished(focus);
     final palette = Cobalt.of(context);
     final brightness = Theme.of(context).brightness;
@@ -61,7 +65,7 @@ class ProductDock extends StatelessWidget {
           builder: (context, constraints) {
             final narrow = constraints.maxWidth < _labeledMinWidth;
             // Narrow cap: a long unfinished label cannot stretch the pill
-            // to the viewport edge. Below 840px the items are icons only.
+            // to the viewport edge. Phones get icons only.
             return ConstrainedBox(
               constraints: BoxConstraints(
                 maxWidth: narrow ? 360 : double.infinity,
@@ -105,6 +109,8 @@ class ProductDock extends StatelessWidget {
                                   enabled: enabled,
                                   iconOnly: narrow,
                                   label: l10n.t(_labelKey(item)),
+                                  spellUnfinished:
+                                      constraints.maxWidth >= _wideMinWidth,
                                   unfinishedLabel: l10n.t('dock.unfinished', {
                                     'step': l10n.t(_labelKey(item)),
                                   }),

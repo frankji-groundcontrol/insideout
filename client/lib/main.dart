@@ -9,6 +9,7 @@ import 'router.dart';
 import 'session/alerts.dart';
 import 'session/appearance.dart';
 import 'session/boot.dart';
+import 'session/dock_start.dart';
 import 'session/session.dart';
 import 'theme/native_fonts.dart';
 import 'theme/web_fonts_stub.dart'
@@ -22,6 +23,8 @@ Future<void> main() async {
   final session = Session();
   final appearance = Appearance(store: SecureSettingsStore());
   final boot = BootController();
+  final focus = LoopFocus();
+  DockStart(session, focus);
   // Hydration keeps running in the background: the app renders
   // immediately behind the boot loading page instead of a blank screen,
   // and the gate lifts (success or error) when everything has settled.
@@ -40,7 +43,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: appearance),
         ChangeNotifierProvider.value(value: boot),
         ChangeNotifierProvider(create: (_) => AlertsController(session)),
-        ChangeNotifierProvider(create: (_) => LoopFocus()),
+        ChangeNotifierProvider.value(value: focus),
       ],
       child: InsideOutApp(router: buildRouter(session)),
     ),

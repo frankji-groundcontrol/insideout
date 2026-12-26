@@ -92,3 +92,24 @@ class CobaltFocusRing extends CustomPainter {
   @override
   bool shouldRepaint(CobaltFocusRing oldDelegate) => oldDelegate.color != color;
 }
+
+/// The same ring for the child of a `PopupMenuButton`, whose own focus tint is
+/// painted under the child and never seen.
+class MenuFocusRing extends StatelessWidget {
+  const MenuFocusRing({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final focused =
+        Focus.of(context).hasPrimaryFocus &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    return CustomPaint(
+      foregroundPainter: focused
+          ? CobaltFocusRing(Cobalt.of(context).brand)
+          : null,
+      child: child,
+    );
+  }
+}
