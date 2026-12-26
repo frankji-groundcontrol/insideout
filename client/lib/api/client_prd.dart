@@ -234,6 +234,26 @@ mixin _PrdVerbs on _ApiCore {
     return _parse(res, (d) => Prd.fromJson(d as Map<String, dynamic>));
   }
 
+  /// Rejects it and tells the author why.
+  Future<Prd> rejectPrd(String id, String reason, [String? readAt]) async {
+    final res = await _exec(req.postPrdRejection(id, reason, readAt));
+    return _parse(res, (d) => Prd.fromJson(d as Map<String, dynamic>));
+  }
+
+  Future<PrdContents> prdContents(String id) async {
+    final res = await _exec(req.getPrdContents(id));
+    return _parse(res, (d) => PrdContents.fromJson(d as Map<String, dynamic>));
+  }
+
+  Future<void> deletePrd(String id) async {
+    await _parse(await _exec(req.deletePrd(id)), (d) => d);
+  }
+
+  Future<Prd> movePrd(String id, String? projectId) async {
+    final res = await _exec(req.postPrdMove(id, projectId));
+    return _parse(res, (d) => Prd.fromJson(d as Map<String, dynamic>));
+  }
+
   /// Drafts the roadmap: `{tree}`, plus `projectId` only for a linked PRD.
   /// Nothing is written until [confirmBuildFromPrd].
   Future<Map<String, dynamic>> buildFromPrd(String id, String locale) async {

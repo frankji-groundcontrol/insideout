@@ -96,6 +96,8 @@ var apiVerbs = []apiVerb{
 	{head: words("projects", "create"), tail: words("--title", "T", "ws1")},
 	{head: words("prd"), tail: words("p1")},
 	{head: words("prd", "update"), tail: words("--title", "T", "p1")},
+	{head: words("prd", "move"), tail: words("--project", "none", "p1")},
+	{head: words("prd", "delete"), tail: words("--yes", "p1")},
 	{head: words("ideas"), tail: words("ws1")},
 	{head: words("evidence"), tail: words("n1")},
 	{head: words("join"), tail: words("code1")},

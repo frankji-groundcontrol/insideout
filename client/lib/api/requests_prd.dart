@@ -15,3 +15,17 @@ ApiCall postPrdStatus(String id, String status, [String? readAt]) => ApiCall(
   '/prds/$id/status',
   {'status': status, 'updatedAt': ?readAt},
 );
+
+ApiCall postPrdRejection(String id, String reason, [String? readAt]) => ApiCall(
+  'POST',
+  '/prds/$id/status',
+  {'status': 'rejected', 'reason': reason, 'updatedAt': ?readAt},
+);
+
+ApiCall getPrdContents(String id) => ApiCall('GET', '/prds/$id/contents');
+
+ApiCall deletePrd(String id) => ApiCall('DELETE', '/prds/$id');
+
+/// [projectId] null takes the PRD out of its project.
+ApiCall postPrdMove(String id, String? projectId) =>
+    ApiCall('POST', '/prds/$id/move', {'projectId': projectId});

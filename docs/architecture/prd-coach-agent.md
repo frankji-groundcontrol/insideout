@@ -163,6 +163,9 @@ asks, and shows what it reports.
     person and one PRD; `GET /prds/{id}/coaching` reads it.
   - *Status.* Before every model call the worker adds what is known, unknown and
     still missing (`src/harness.js`).
+  - *An approval* ends with the first change of the text. The coach says so and asks; code
+    refuses the draft until its last message warned of that, and the server refuses one
+    without `endApproval`. The server's own coach leaves an approved PRD alone.
   - *Permission* (`src/permission.js`). A section changes only when the person asks
     for it. A message that is only a question changes nothing. Before every draft
     the second agent has to copy, from the newest message, the words that ask for

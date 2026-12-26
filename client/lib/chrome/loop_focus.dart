@@ -114,6 +114,13 @@ class LoopFocus extends ChangeNotifier {
     _changed();
   }
 
+  /// [id] is deleted: no step may lead to it.
+  void forgetPrd(String id) {
+    if (prdId != id) return;
+    prdId = prdCommitted = null;
+    _changed();
+  }
+
   void clear() {
     workspaceId = null;
     projectId = null;

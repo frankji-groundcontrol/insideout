@@ -9,7 +9,8 @@ import '../../theme/block_modal.dart';
 import '../../widgets/guarded_action.dart';
 import 'prd_build_preview.dart';
 
-/// Drafts a roadmap from the PRD in the app's language; null when that failed.
+/// Drafts a roadmap from the PRD in the language of its text, or in the app's
+/// when it has none; null when that failed.
 /// The server writes nothing on /build, so the person reviews the drafted tree
 /// first (rv5-FEAT-09). Anything it refuses (say `prd_not_approved`) surfaces
 /// through the guard.

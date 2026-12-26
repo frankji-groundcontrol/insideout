@@ -95,21 +95,28 @@ func (s *Store) ReadPageAccess(ctx context.Context, actorID uuid.UUID, kind Page
 // only "everyone in the workspace" falls away.
 func (s *Store) SetPageRestricted(ctx context.Context, actorID uuid.UUID, kind PageKind, id uuid.UUID, restricted bool) error {
 	return s.changePageAccess(ctx, actorID, kind, id, func(tx pgx.Tx, workspaceID uuid.UUID) error {
-		table, column := pageTables[kind][0], pageTables[kind][1]
+		table := pageTables[kind][0]
 		if restricted {
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO insideout.page_grants (workspace_id, `+column+`, user_id, level, created_by)
-				SELECT $1, $2, user_id, max(level), $3 FROM insideout._page_people($4, $2)
-				WHERE reason = 'grant' AND source_id <> $2 GROUP BY user_id
-				ON CONFLICT (`+column+`, user_id) DO UPDATE
-				SET level = GREATEST(page_grants.level, EXCLUDED.level), below = page_grants.below OR EXCLUDED.level > page_grants.level`,
-				workspaceID, id, actorID, kind); err != nil {
+			if err := nameFollowers(ctx, tx, actorID, workspaceID, kind, id); err != nil {
 				return err
 			}
 		}
 		_, err := tx.Exec(ctx, `UPDATE insideout.`+table+` SET restricted = $2 WHERE id = $1`, id, restricted)
 		return err
 	})
+}
+
+// nameFollowers names on the page itself the people its parent lets in by name.
+func nameFollowers(ctx context.Context, tx pgx.Tx, actorID, workspaceID uuid.UUID, kind PageKind, id uuid.UUID) error {
+	column := pageTables[kind][1]
+	_, err := tx.Exec(ctx, `
+		INSERT INTO insideout.page_grants (workspace_id, `+column+`, user_id, level, created_by)
+		SELECT $1, $2, user_id, max(level), $3 FROM insideout._page_people($4, $2)
+		WHERE reason = 'grant' AND source_id <> $2 GROUP BY user_id
+		ON CONFLICT (`+column+`, user_id) DO UPDATE
+		SET level = GREATEST(page_grants.level, EXCLUDED.level), below = page_grants.below OR EXCLUDED.level > page_grants.level`,
+		workspaceID, id, actorID, kind)
+	return err
 }
 
 // SharePage gives userID a level on the page, in place of the one they had

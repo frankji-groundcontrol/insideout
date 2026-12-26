@@ -79,6 +79,16 @@ Project, PRD and task views carry `access` (`none`, `view`, `edit`, `manage`) an
 - **A restricted PRD builds a restricted project** for the same people.
 - **A project someone may not open** but holds a task or PRD in appears by name, with
   `access: none` and nothing else.
+- **Moving a PRD** (`POST /prds/{id}/move {projectId}`, null for none) takes its author or a
+  workspace admin, and edit on the project it goes to that reaches the pages below. It never
+  opens what was hidden: a PRD that a restricted project kept from the workspace becomes
+  restricted itself, for the people who could open it by name. A PRD everyone could open
+  follows its new project. A task keeps its link to the PRD in whichever project the task is:
+  a task may come from any PRD of the workspace, and who may not open the PRD sees no link.
+- **Deleting a PRD** (`DELETE /prds/{id}`) takes its author or a workspace admin. Its chats,
+  revisions and commits go; tasks stay without the link; the idea it came from can be
+  converted again. `GET /prds/{id}/contents` counts all of it, hidden tasks and other
+  people's chats too, for the question before.
 - **Hidden tasks** still count in totals and still block. A blocker appears without its
   title, with who is in charge and its date (`restrictedWaits`). A branch that holds one
   cannot be deleted by someone who cannot see it (409 `restricted_tasks`). A task's path

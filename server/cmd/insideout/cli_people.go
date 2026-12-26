@@ -17,6 +17,7 @@ import (
 
 var peopleUsage = map[string]string{
 	"project delete":   "insideout project delete --yes <project-id>  (deletes its roadmap, updates and evidence too)",
+	"prd delete":       "insideout prd delete --yes <prd-id>  (deletes its chats, revisions and commits too; tasks stay)",
 	"workspace delete": "insideout workspace delete --yes <workspace-id>  (deletes its projects, ideas and PRDs too)",
 	"member role":      "insideout member role --role admin|member <workspace-id> <user-id>",
 	"member remove":    "insideout member remove <workspace-id> <user-id>",
@@ -41,7 +42,7 @@ func runPeopleCommand(verb string, args []string) (bool, int) {
 	var role, content, username, bio, keywords, avatar, mailAlerts *string
 	wantIDs := 1
 	switch verb {
-	case "project delete", "workspace delete":
+	case "project delete", "prd delete", "workspace delete":
 		yes = fs.Bool("yes", false, "confirm the delete")
 	case "member role":
 		role = fs.String("role", "", "admin|member")
@@ -89,6 +90,8 @@ func runPeopleCommand(verb string, args []string) (bool, int) {
 	switch verb {
 	case "project delete":
 		err = c.DeleteProject(ids[0])
+	case "prd delete":
+		err = c.DeletePrd(ids[0])
 	case "workspace delete":
 		err = c.DeleteWorkspace(ids[0])
 	case "member remove":

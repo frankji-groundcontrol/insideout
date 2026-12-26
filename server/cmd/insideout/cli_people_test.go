@@ -26,6 +26,9 @@ func TestPeopleVerbsSendTheirRequests(t *testing.T) {
 		want []sent
 	}{
 		{words("project", "delete", "--yes", "p1"), []sent{{"DELETE /projects/p1", nil}}},
+		{words("prd", "delete", "--yes", "p1"), []sent{{"DELETE /prds/p1", nil}}},
+		{words("prd", "move", "--project", "pr1", "p1"), []sent{{"POST /prds/p1/move", map[string]any{"projectId": "pr1"}}}},
+		{words("prd", "move", "--project", "none", "p1"), []sent{{"POST /prds/p1/move", map[string]any{"projectId": ""}}}},
 		{words("workspace", "delete", "--yes", "ws1"), []sent{{"DELETE /workspaces/ws1", nil}}},
 		{words("member", "role", "--role", "admin", "ws1", "u2"),
 			[]sent{{"PATCH /workspaces/ws1/members/u2", map[string]any{"role": "admin"}}}},
@@ -62,6 +65,9 @@ func TestPeopleVerbsRefuseMissingArguments(t *testing.T) {
 	requests := treeAPI(t)
 	for _, args := range [][]string{
 		words("project", "delete", "p1"),
+		words("prd", "delete", "p1"),
+		words("prd", "move", "p1"),
+		words("prd", "update", "--reason", "too vague", "p1"),
 		words("workspace", "delete", "ws1"),
 		words("member", "role", "ws1", "u2"),
 		words("member", "remove", "ws1"),

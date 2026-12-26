@@ -21,7 +21,7 @@ func addPrdTools(ts toolSet) {
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			return call(c.Prds(reqStr(req, "workspace_id")))
 		})
-	ts.add("prd_update", "Edit PRD sections/title directly (section keys: background, users, goals, nonGoals, stories, requirements, constraints, risks); optional status transition applies after edits",
+	ts.add("prd_update", "Edit PRD sections/title directly (section keys: background, users, goals, nonGoals, stories, requirements, constraints, risks), unless it is approved: then use propose. Optional status transition applies after edits; approving and rejecting are a person's",
 		[]mcp.ToolOption{strReq("prd_id", "PRD id"), strOpt("title", "new title"),
 			strOpt("status", "new status, applied after the edits: draft goes to reviewing, reviewing to approved, rejected or back to draft, rejected back to draft, approved back to reviewing"), strOpt("sections_json", "JSON object of section key → text")},
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
@@ -43,6 +43,11 @@ func addPrdTools(ts toolSet) {
 				return call(c.SetPrdStatus(reqStr(req, "prd_id"), status))
 			}
 			return string(out), nil
+		})
+	ts.add("prd_move", "Move a PRD to another project of its workspace, or out of its project. Its author or a workspace admin may, with edit access to the target. Tasks keep their link to it",
+		[]mcp.ToolOption{strReq("prd_id", "PRD id"), strReq("project_id", "the project it goes to, or none")},
+		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
+			return call(c.MovePrd(reqStr(req, "prd_id"), apiclient.NoProject(reqStr(req, "project_id"))))
 		})
 	locale := strOpt("locale", "Language for headings and guidance (en|zh, default en). The PRD text stays in its original language.")
 	ts.add("view", "Audience projection of a PRD (decision|management|delivery|validation): ordered sections with whys, readiness gaps, latest commit",

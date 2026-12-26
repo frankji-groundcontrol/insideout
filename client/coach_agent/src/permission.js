@@ -31,6 +31,9 @@ export function opened(prd, before, titles) {
   return named.length ? named : empty;
 }
 
+/** Whether the coach has said that a change takes the PRD from approved back to draft. A PRD may be about approvals, so one word is not enough. */
+export const warnsOfDraft = (text) => /\bapprov|批准|审批|审核|评审|已通过/i.test(text) && /\bdraft|草稿/i.test(text);
+
 /** A plain question: it asks for no change, whatever a model makes of it. */
 export const onlyAsks = (text) => QUESTION.test(text) && !WRITING.test(text);
 

@@ -446,6 +446,34 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
+    "description": "Move a PRD to another project of its workspace, or out of its project. Its author or a workspace admin may, with edit access to the target. Tasks keep their link to it",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "prd_id": {
+          "description": "PRD id",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "the project it goes to, or none",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prd_id",
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "name": "prd_move"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "The tasks linked to a PRD's sections: section, status, owner, deadline, and changed when a commit has changed the section since the task was linked. A section with no task here has no work planned for it",
     "inputSchema": {
       "additionalProperties": false,
@@ -469,7 +497,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Edit PRD sections/title directly (section keys: background, users, goals, nonGoals, stories, requirements, constraints, risks); optional status transition applies after edits",
+    "description": "Edit PRD sections/title directly (section keys: background, users, goals, nonGoals, stories, requirements, constraints, risks), unless it is approved: then use propose. Optional status transition applies after edits; approving and rejecting are a person's",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

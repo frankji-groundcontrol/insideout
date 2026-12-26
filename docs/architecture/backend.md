@@ -159,7 +159,7 @@ concern inside a family:
   `erasure.go` (the account tombstone behind `DELETE /me`)
 - teams: `workspaces.go`, `memberships.go`
 - work: `ideas.go`, `project*.go` (projects, updates, the linked repo), `prd*.go`
-  (PRDs, revisions, Commit)
+  (PRDs, revisions, Commit; `prd_life.go` deletes and moves one)
 - the coach: `agent_*.go` (conversations, messages, the context queries),
   `ai_runs.go` (the run lifecycle, the stale-run reaper, run events),
   `ai_ops.go` (the rate limiter and circuit breaker), `retention.go` (the
@@ -209,7 +209,9 @@ Domain handlers live in `internal/api`, grouped by resource:
   `GET /projects/{pid}/updates?before=&limit=&node=&pending=`), `ideas.go`, `guide.go`
 - PRDs: `prd*.go` (PRDs, audience views, readiness, Commit; `prd_list.go`
   the workspace's PRD list, `GET /workspaces/{id}/prds`, member-visible and
-  agent-allowed; a project view's `prdId` names the PRD it was built from),
+  agent-allowed; a project view's `prdId` names the PRD it was built from;
+  `prd_status.go` the review steps and what an agent token may not touch;
+  `prd_life.go` delete, the count before it, and move),
   `conversation_agent.go` (the browser coach's model route, saved state and summaries),
   `conversation_prds.go` (its PRD search, recorded reads and section drafts),
   `conversation_history.go` (a person's chats on a PRD: list and search, start,
