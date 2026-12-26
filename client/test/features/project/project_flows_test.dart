@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:insideout/api/client.dart';
+import 'package:insideout/api/errors.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/chrome/loop_focus.dart';
 import 'package:insideout/features/project/project_page.dart';
@@ -25,6 +26,7 @@ class _Api extends ApiClient {
 
   final calls = <String>[];
   var loads = 0;
+  var offline = false;
 
   // The signed-in u1 is a workspace admin: every project control shows.
   @override
@@ -51,6 +53,7 @@ class _Api extends ApiClient {
           'content': 'shipped the flow',
           'createdAt': '2026-10-01T00:00:00Z',
           'authorId': 'u1',
+          'authorName': 'Olive',
         },
       ],
     });
@@ -84,8 +87,10 @@ class _Api extends ApiClient {
   Future<void> deleteProject(String id) async => calls.add('deleteProject:$id');
 
   @override
-  Future<void> addUpdate(String projectId, String kind, String content) async =>
-      calls.add('addUpdate:$projectId:$kind:$content');
+  Future<void> addUpdate(String projectId, String kind, String content) async {
+    if (offline) throw ApiException('down', status: 500);
+    calls.add('addUpdate:$projectId:$kind:$content');
+  }
 
   @override
   Future<void> editUpdate(String updateId, String content) async =>
@@ -117,13 +122,13 @@ class _Api extends ApiClient {
   }
 }
 
-Future<_Api> _pump(WidgetTester tester) async {
+Future<_Api> _pump(WidgetTester tester, {String me = 'u1'}) async {
   final api = _Api();
   final session = Session()
     ..ready = true
     ..api = api
     ..user = UserProfile(
-      id: 'u1',
+      id: me,
       email: '',
       username: 'u1',
       bio: '',
@@ -234,6 +239,46 @@ void main() {
     expect(api.loads, 2);
   });
 
+  testWidgets('a post that fails keeps the dialog, the text and says why', (
+    tester,
+  ) async {
+    final api = await _pump(tester)
+      ..offline = true;
+    await tester.tap(find.text('Post an update'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_inDialog(find.byType(TextField)), 'long text');
+    await tester.tap(_inDialog(find.text('Post')));
+    await tester.pumpAndSettle();
+    expect(_inDialog(find.text('long text')), findsOneWidget);
+    expect(_inDialog(find.text('Server hiccup — try again')), findsOneWidget);
+
+    api.offline = false;
+    await tester.tap(_inDialog(find.text('Post')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(api.calls, ['addUpdate:p1:note:long text']);
+  });
+
+  testWidgets('a member has no menu on what someone else wrote', (
+    tester,
+  ) async {
+    await _pump(tester, me: 'mia');
+    expect(find.text('shipped the flow'), findsOneWidget);
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+  });
+
+  testWidgets('an update says who wrote it, below the button to post one', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(find.textContaining('Olive · '), findsOneWidget);
+    expect(find.text('old desc'), findsOneWidget, reason: 'the description');
+    expect(
+      tester.getCenter(find.text('Post an update')).dy,
+      lessThan(tester.getTopLeft(find.text('shipped the flow')).dy),
+    );
+  });
+
   testWidgets('an empty update is not posted', (tester) async {
     final api = await _pump(tester);
     await tester.tap(find.text('Post an update'));
@@ -261,6 +306,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete').last);
     await tester.pumpAndSettle();
+    // There is no undo, so it asks first (pro23).
+    expect(api.calls, ['editUpdate:up1:shipped it']);
+    await tester.tap(_inDialog(find.text('Delete')));
+    await tester.pumpAndSettle();
     expect(api.calls, ['editUpdate:up1:shipped it', 'removeUpdate:up1']);
     expect(api.loads, 3);
   });
@@ -273,6 +322,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls, ['setRepo:p1:owner/repo']);
     expect(api.loads, 2);
+    expect(find.text('Repository saved'), findsOneWidget);
 
     await tester.tap(find.text('Sync now'));
     await tester.pumpAndSettle();

@@ -85,7 +85,9 @@ const zhShell = <String, String>{
   'error.conflict': '内容已被修改，请刷新后重试',
   'error.githubRepoNotVisible':
       'GitHub 看不到这个仓库，请先在该仓库上安装 InsideOut GitHub 应用，再重新关联',
-  'error.githubRepoUrlInvalid': '这不是有效的 GitHub 仓库地址，请检查后重新关联',
+  'error.githubRepoUrlInvalid': '只支持 GitHub 仓库：owner/repo 或 github.com 地址',
+  'error.githubRepoNotFound': 'GitHub 上没有这个仓库，或者它是私有的',
+  'error.githubNoRepo': '请先保存一个仓库',
   'error.githubRepoAlreadyLinked': '这个仓库已关联到另一个项目',
   'error.prdNotApproved': '这份 PRD 需先获批准，才能生成路线图',
   'error.invalidTransition': '状态已被改动，无法这样更改，请重新打开任务',

@@ -93,7 +93,10 @@ const enShell = <String, String>{
   'error.githubRepoNotVisible':
       'GitHub cannot see that repository — install the InsideOut GitHub App on the repository, then link it again',
   'error.githubRepoUrlInvalid':
-      'That is not a GitHub repository address — check it, then link the repository again',
+      'Only GitHub repositories work: owner/repo or a github.com address',
+  'error.githubRepoNotFound':
+      'GitHub has no repository with this name, or it is private',
+  'error.githubNoRepo': 'Save a repository first',
   'error.githubRepoAlreadyLinked':
       'That repository is already linked to another project',
   'error.prdNotApproved':

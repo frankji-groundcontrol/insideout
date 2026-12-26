@@ -14,6 +14,7 @@ class DashboardHistoryItem {
     required this.detail,
     required this.status,
     required this.timestamp,
+    this.author = '',
   });
 
   final HistoryKind kind;
@@ -24,6 +25,9 @@ class DashboardHistoryItem {
   final String detail;
   final String status;
   final String timestamp;
+
+  /// Who wrote the update in [detail]; '' when it is not one.
+  final String author;
 }
 
 class WorkspaceStats {
@@ -156,6 +160,7 @@ class DashboardSummary {
             detail: p.latestUpdateContent ?? p.description,
             status: p.flagged ? 'quiet' : p.status,
             timestamp: at,
+            author: p.latestUpdateAuthor,
           ),
         );
       }

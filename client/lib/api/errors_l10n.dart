@@ -21,6 +21,8 @@ typedef TFn = String Function(String key, [Map<String, Object?>? args]);
 const _codeKeys = <String, String>{
   'github_repo_not_visible': 'error.githubRepoNotVisible',
   'github_repo_url_invalid': 'error.githubRepoUrlInvalid',
+  'github_not_found': 'error.githubRepoNotFound',
+  'github_no_repo': 'error.githubNoRepo',
   'github_repo_already_linked': 'error.githubRepoAlreadyLinked',
   // A 409 that a refresh cannot fix: the PRD needs an admin's approval.
   'prd_not_approved': 'error.prdNotApproved',

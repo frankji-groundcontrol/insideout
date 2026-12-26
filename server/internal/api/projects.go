@@ -37,6 +37,7 @@ type projectView struct {
 	LatestUpdateKind    *string `json:"latestUpdateKind,omitempty"`
 	LatestUpdateContent *string `json:"latestUpdateContent,omitempty"`
 	LatestUpdateAt      *string `json:"latestUpdateAt,omitempty"`
+	LatestUpdateAuthor  *string `json:"latestUpdateAuthor,omitempty"`
 	// CanWritePlan: the caller may change the plan itself (add a root node,
 	// rebuild), so the web offers root-level "New item" only then.
 	CanWritePlan bool `json:"canWritePlan"`
@@ -99,6 +100,7 @@ func projectResponse(p store.ProjectWithLatest, now time.Time) projectView {
 		Flagged:             projectQuietFlagged(p, now),
 		LatestUpdateKind:    p.LatestUpdateKind,
 		LatestUpdateContent: previewRunes(p.LatestUpdateContent),
+		LatestUpdateAuthor:  p.LatestUpdateAuthor,
 		CanWritePlan:        p.CanWritePlan,
 		PrdID:               uuidString(p.PrdID),
 		Access:              p.Access.String(),

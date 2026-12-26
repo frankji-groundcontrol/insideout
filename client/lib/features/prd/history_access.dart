@@ -26,9 +26,9 @@ enum HistoryAction {
 /// Tells the dock where [prd] belongs, so its steps work on a page that was
 /// opened by its address.
 void rememberPrdPlace(LoopFocus focus, Prd prd) {
-  focus.rememberWorkspace(prd.workspaceId, notify: true);
+  focus.rememberWorkspace(prd.workspaceId);
   if (prd.projectId case final project?) {
-    focus.rememberProject(project, workspaceId: prd.workspaceId, notify: true);
+    focus.rememberProject(project, workspaceId: prd.workspaceId);
   }
 }
 

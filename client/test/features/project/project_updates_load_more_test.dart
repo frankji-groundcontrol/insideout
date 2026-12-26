@@ -129,6 +129,8 @@ Widget _feed(_Api api, List<ProjectUpdate> updates) {
       home: Scaffold(
         body: SingleChildScrollView(
           child: ProjectUpdatesFeed(
+            onAdd: () {},
+            mayChange: (_) => true,
             canDecide: true,
             projectId: 'p1',
             nextCursor: 'u1',

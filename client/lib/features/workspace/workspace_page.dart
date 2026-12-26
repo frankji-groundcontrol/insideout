@@ -15,6 +15,7 @@ import '../../theme/block_form.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_theme.dart';
+import '../access/ask_access.dart';
 import 'block_refresh.dart';
 import '../project/project_header.dart';
 import 'board_project_card.dart';
@@ -169,7 +170,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
                 )
               : null,
           body: !snap.hasData
-              ? readGate(snap, _reload)
+              ? workspaceGate(snap, _reload)
               : BlockRefresh(
                   label: l10n.t('common.refresh'),
                   onRefresh: _reload,
@@ -195,7 +196,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         child: ListView(
           padding: EdgeInsets.fromLTRB(
             hPad,
-            Cobalt.space2,
+            Cobalt.space4,
             hPad,
             narrow ? _phoneBottomInset : ProductDock.clearance,
           ),

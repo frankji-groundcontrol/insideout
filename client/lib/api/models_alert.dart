@@ -21,8 +21,8 @@ class Notice {
 
   final String id;
 
-  /// urgent, finished, assigned, returned, accepted, declined, access_asked
-  /// or shared.
+  /// urgent, finished, assigned, returned, accepted, declined, access_asked,
+  /// access_refused, shared or review_asked.
   final String kind;
   final String fromId;
   final String from;
@@ -32,6 +32,8 @@ class Notice {
   final String note;
   final PageKind page;
   final String pageId;
+
+  /// '' for a page that stays closed to the reader (access_refused).
   final String title;
 
   /// A task's project; else ''.
@@ -40,9 +42,9 @@ class Notice {
   final String createdAt;
   final bool read;
 
-  /// Where the page opens.
+  /// Where the page opens; a task's details stand over the alerts.
   String get path => switch (page) {
-    PageKind.task => '/projects/$projectId/roadmap/$pageId?view=canvas',
+    PageKind.task => '/alerts?task=$pageId',
     PageKind.prd => '/prd/$pageId',
     PageKind.project => '/projects/$pageId',
   };
@@ -76,6 +78,7 @@ class Alerts {
     this.answers = const [],
     this.quiet = const [],
     this.sent = const [],
+    this.asked = const {},
   });
 
   /// Urgent requests to the reader, open until the task is finished.
@@ -92,6 +95,9 @@ class Alerts {
   /// Their own open urgent requests.
   final List<Notice> sent;
 
+  /// Ids of the closed pages they asked for, not answered yet.
+  final Set<String> asked;
+
   /// What greets them until it is marked as read.
   List<Notice> get loud => [
     for (final n in urgent)
@@ -100,9 +106,27 @@ class Alerts {
   bool get lateLoud => late.isNotEmpty && !lateRead;
   int get loudCount => loud.length + (lateLoud ? 1 : 0);
 
-  /// The number on the bell.
-  int get count =>
-      loudCount + answers.length + quiet.where((n) => !n.read).length;
+  /// The number on the bell. A task handed over with a date to agree to
+  /// counts once.
+  int get count {
+    final dates = {for (final i in answers) i.id};
+    return loudCount +
+        answers.length +
+        quiet
+            .where(
+              (n) =>
+                  !n.read &&
+                  !(n.kind == 'assigned' && dates.contains(n.pageId)),
+            )
+            .length;
+  }
+
+  /// Changes when something comes, goes or moves; not when it is read.
+  String get mark => [
+    for (final n in [...urgent, ...quiet, ...sent]) n.id,
+    for (final i in [...late, ...answers])
+      '${i.id} ${i.deadline} ${i.agreement?.suggested} ${i.answer}',
+  ].join(',');
 
   factory Alerts.fromJson(Map<String, dynamic> j) {
     List<T> list<T>(String key, T Function(Map<String, dynamic>) read) => [
@@ -116,6 +140,7 @@ class Alerts {
       answers: list('answers', DeadlineItem.fromJson),
       quiet: list('quiet', Notice.fromJson),
       sent: list('sent', Notice.fromJson),
+      asked: {...?(j['asked'] as List?)?.cast<String>()},
     );
   }
 }

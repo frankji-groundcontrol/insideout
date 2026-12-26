@@ -22,7 +22,8 @@ func TestProjectUpdatesAreFiledByMembersWithValidContent(t *testing.T) {
 	}
 	card := decodeAs[[]projectView](t, w.must(t, w.owner, "GET", w.ws()+"/projects", "", http.StatusOK))[0]
 	if card.LatestUpdateKind == nil || *card.LatestUpdateKind != "progress" ||
-		card.LatestUpdateContent == nil || *card.LatestUpdateContent != "shipped the parser" || card.LatestUpdateAt == nil {
+		card.LatestUpdateContent == nil || *card.LatestUpdateContent != "shipped the parser" || card.LatestUpdateAt == nil ||
+		card.LatestUpdateAuthor == nil || *card.LatestUpdateAuthor != u.AuthorName || u.AuthorName == "" {
 		t.Fatalf("board card = %+v, want the note as its latest update", card)
 	}
 

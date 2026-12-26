@@ -197,12 +197,14 @@ void main() {
     await tester.pumpAndSettle();
     final (id, action, _, note) = api.answers.single;
     expect((id, action, note), ('a', 'suggest', 'Away'));
+    expect(find.textContaining('Waiting for leo.'), findsOneWidget);
 
     await tester.tap(_button('Focus'));
     await tester.pumpAndSettle();
     expect(
       router.routeInformationProvider.value.uri.toString(),
-      '/projects/Shop/roadmap/Refunds?view=canvas',
+      // The project the task was read from (the fixture's node is in p1).
+      '/projects/p1/roadmap/Refunds?view=canvas',
     );
   });
 

@@ -14,33 +14,65 @@ import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
-import '../deadlines/deadlines_page.dart' show DeadlineRow;
+import '../deadlines/deadline_answers.dart';
+import '../deadlines/show_task.dart';
 
 /// The bell: urgent requests, dates that wait for an answer, and the quiet
 /// messages.
 class AlertsPage extends StatefulWidget {
-  const AlertsPage({super.key});
+  const AlertsPage({super.key, this.taskId});
+
+  /// The task whose details stand over the page (`?task=`), so that a link
+  /// from anywhere opens them.
+  final String? taskId;
 
   @override
   State<AlertsPage> createState() => _AlertsPageState();
 }
 
 class _AlertsPageState extends State<AlertsPage> {
+  /// A write is on its way: a second click would answer twice.
+  var _busy = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _alerts.refresh();
+      if (!mounted) return;
+      _alerts.refresh();
+      _showTask();
     });
+  }
+
+  @override
+  void didUpdateWidget(AlertsPage old) {
+    super.didUpdateWidget(old);
+    if (widget.taskId == old.taskId) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showTask();
+    });
+  }
+
+  Future<void> _showTask() async {
+    final id = widget.taskId;
+    if (id == null) return;
+    final left = await showTask(context, id);
+    // The address names the task only while it is open.
+    if (!left && mounted && widget.taskId == id) {
+      Router.neglect(context, () => context.go('/alerts'));
+    }
   }
 
   AlertsController get _alerts => context.read<AlertsController>();
 
   Future<void> _write(Future<void> Function(Session s) write) async {
+    if (_busy) return;
     final session = context.read<Session>();
+    setState(() => _busy = true);
     if (await guardWrite(context, () => write(session)) && mounted) {
       await _alerts.refresh();
     }
+    if (mounted) setState(() => _busy = false);
   }
 
   /// Opens what a message is about. A quiet one is read by that; an urgent
@@ -49,13 +81,15 @@ class _AlertsPageState extends State<AlertsPage> {
     if (!n.read && n.kind != 'urgent') {
       await _write((s) => s.api.readAlert(n.id));
     }
-    if (mounted) context.go(n.path);
+    // The page behind "not now" stays closed.
+    if (mounted && n.kind != 'access_refused') context.go(n.path);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.watch<Appearance>().t;
-    final now = context.watch<AlertsController>().now;
+    final alerts = context.watch<AlertsController>();
+    final now = alerts.now;
     final rows = _rows(now, t);
     return AppScaffold(
       body: SafeArea(
@@ -78,7 +112,11 @@ class _AlertsPageState extends State<AlertsPage> {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
-                if (rows.isEmpty)
+                if (!alerts.known)
+                  alerts.error == null
+                      ? const BlockLoading()
+                      : BlockError(error: alerts.error, onRetry: alerts.refresh)
+                else if (rows.isEmpty)
                   BlockEmpty(
                     icon: Icons.notifications_none,
                     title: t('alerts.emptyTitle'),
@@ -118,15 +156,12 @@ class _AlertsPageState extends State<AlertsPage> {
     ],
     if (now.answers.isNotEmpty) ...[
       _heading(t('deadline.yourAnswer', {'n': now.answers.length})),
-      for (final i in now.answers)
-        DeadlineRow(
-          key: ValueKey(i.id),
-          item: i,
-          onOpen: () => context.go(
-            '/projects/${i.projectId}/roadmap/${i.id}?view=canvas',
-          ),
-          onAnswered: (_) => _alerts.refresh(),
-        ),
+      DeadlineAnswers(
+        key: const ValueKey('answers'),
+        items: now.answers,
+        onOpen: (i) => context.go('/alerts?task=${i.id}'),
+        onAnswered: () async {}, // an answer reads the alerts again itself
+      ),
     ],
     if (now.quiet.isNotEmpty) ...[
       _heading(t('alerts.messages')),
@@ -140,17 +175,34 @@ class _AlertsPageState extends State<AlertsPage> {
           n,
           [
             t('alerts.${n.kind}', {'name': n.from, 'date': n.note}),
-            if (n.kind == 'access_asked' && n.note.isNotEmpty) n.note,
+            // For a date the note is the day, which the sentence has.
+            if (const {
+                  'access_asked',
+                  'assigned',
+                  'returned',
+                }.contains(n.kind) &&
+                n.note.isNotEmpty)
+              n.note,
           ].join(' — '),
           action: n.kind == 'access_asked'
-              ? _button(
-                  t('alerts.letView'),
-                  () => _write(
-                    (s) => s.api.sharePage(n.page, n.pageId, n.fromId, (
-                      level: 'view',
-                      below: true,
-                    )),
-                  ),
+              ? Wrap(
+                  spacing: Cobalt.space2,
+                  runSpacing: Cobalt.space2,
+                  children: [
+                    _button(
+                      t('alerts.letView'),
+                      () => _write(
+                        (s) => s.api.sharePage(n.page, n.pageId, n.fromId, (
+                          level: 'view',
+                          below: true,
+                        )),
+                      ),
+                    ),
+                    _button(
+                      t('alerts.notNow'),
+                      () => _write((s) => s.api.refuseAccess(n.id)),
+                    ),
+                  ],
                 )
               : null,
         ),
@@ -180,18 +232,20 @@ class _AlertsPageState extends State<AlertsPage> {
 
   Widget _button(String label, VoidCallback onPressed) => Align(
     alignment: AlignmentDirectional.centerStart,
+    widthFactor: 1,
     child: IntrinsicWidth(
       child: BlockButton(
         label: label,
         expand: true,
         size: BlockButtonSize.sm,
         variant: BlockButtonVariant.secondary,
-        onPressed: onPressed,
+        onPressed: _busy ? null : onPressed,
       ),
     ),
   );
 
-  /// One message; an unread one has a filled mark and says so.
+  /// One message; an unread one has a filled dot and says so. The squares on
+  /// this page are the state of a task.
   Widget _row(Notice n, String says, {Widget? action, bool quiet = false}) {
     final t = context.read<Appearance>().t;
     final text = Theme.of(context).textTheme;
@@ -215,7 +269,10 @@ class _AlertsPageState extends State<AlertsPage> {
                     child: Container(
                       width: 10,
                       height: 10,
-                      color: unread ? palette.brand : palette.strokeSubtle,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: unread ? palette.brand : null,
+                      ),
                       child: unread
                           ? Semantics(label: t('alerts.unread'))
                           : null,
@@ -225,7 +282,12 @@ class _AlertsPageState extends State<AlertsPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(n.title, style: text.titleSmall),
+                        Text(
+                          n.title.isEmpty
+                              ? t('alerts.closedPage.${n.page.name}')
+                              : n.title,
+                          style: text.titleSmall,
+                        ),
                         Text(says, style: text.bodyMedium),
                         Text(
                           [

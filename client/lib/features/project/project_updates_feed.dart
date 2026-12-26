@@ -3,15 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
-import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
-import '../../theme/block_form.dart';
 import '../../theme/cobalt.dart';
-import '../../theme/cobalt_chip.dart';
-import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
+import 'project_update_card.dart';
 
 /// The Evidence page's updates timeline: the agent-proposal decision loop
 /// (Accept/Reject) and the note edit/delete menu. The page supplies the
@@ -24,6 +21,8 @@ class ProjectUpdatesFeed extends StatefulWidget {
     required this.onChanged,
     required this.onEdit,
     required this.onRemove,
+    required this.onAdd,
+    required this.mayChange,
     required this.canDecide,
     this.nextCursor,
   });
@@ -34,6 +33,12 @@ class ProjectUpdatesFeed extends StatefulWidget {
   final Future<void> Function() onChanged;
   final Future<void> Function(ProjectUpdate update, String content) onEdit;
   final Future<void> Function(ProjectUpdate update) onRemove;
+
+  /// Posts an update; the button stands beside the heading.
+  final VoidCallback onAdd;
+
+  /// Whether the reader may edit and delete this update.
+  final bool Function(ProjectUpdate update) mayChange;
 
   /// The project owner or an admin (the view's canWritePlan): only they
   /// decide a proposal, so only they see Accept and Reject (FE-05).
@@ -166,97 +171,43 @@ class _ProjectUpdatesFeedState extends State<ProjectUpdatesFeed> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.t('project.updates'), style: theme.textTheme.titleLarge),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Cobalt.space3,
+          runSpacing: Cobalt.space2,
+          children: [
+            Text(l10n.t('project.updates'), style: theme.textTheme.titleLarge),
+            BlockButton(
+              label: l10n.t('project.addUpdate'),
+              icon: Icons.add,
+              onPressed: widget.onAdd,
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         if (widget.updates.isEmpty)
           Text(l10n.t('github.empty'), style: theme.textTheme.bodyLarge),
         for (final u in [...widget.updates, ..._older]) ...[
-          FieldCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ShadeChip(
-                  label: l10n.t('project.updateKind.${u.kind}'),
-                  tone: ShadeTone.neutral,
-                ),
-                const SizedBox(height: 8),
-                Text(u.content, style: theme.textTheme.titleMedium),
-                Text(
-                  timeAgo(u.createdAt, l10n.t),
-                  style: theme.textTheme.bodySmall,
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  // FEAT-03: an agent proposal is decided, not edited; system
-                  // events are read-only history lines.
-                  child: u.kind == 'agent_proposal' && u.decision.isEmpty
-                      ? (widget.canDecide
-                            ? _decision(u, l10n)
-                            : Text(
-                                l10n.t('proposal.pending'),
-                                style: theme.textTheme.bodySmall,
-                              ))
-                      : (u.kind == 'agent_proposal' ||
-                            const {
-                              'node_delegated',
-                              'node_done',
-                              'node_handed_back',
-                              'node_deadline',
-                            }.contains(u.kind))
-                      ? const SizedBox.shrink()
-                      : PopupMenuButton<String>(
-                          onSelected: (value) async {
-                            if (value == 'edit') {
-                              // The form state owns its controller
-                              // and disposes it on unmount — no
-                              // controller outlives the pop.
-                              final values = await showBlockForm(
-                                context: context,
-                                title: l10n.t('common.edit'),
-                                confirmLabel: l10n.t('common.save'),
-                                fields: [
-                                  BlockFormField(
-                                    label: l10n.t('project.updatePlaceholder'),
-                                    initial: u.content,
-                                    required: true,
-                                  ),
-                                ],
-                              );
-                              if (values != null && context.mounted) {
-                                final done = await guardWrite(
-                                  context,
-                                  () => widget.onEdit(u, values.first.trim()),
-                                );
-                                if (done && context.mounted) {
-                                  _wrote(u);
-                                  await widget.onChanged();
-                                }
-                              }
-                            } else if (value == 'delete') {
-                              final done = await guardWrite(
-                                context,
-                                () => widget.onRemove(u),
-                              );
-                              if (done && context.mounted) {
-                                _wrote(u);
-                                await widget.onChanged();
-                              }
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Text(l10n.t('common.edit')),
-                            ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text(l10n.t('common.delete')),
-                            ),
-                          ],
-                        ),
-                ),
-              ],
-            ),
+          ProjectUpdateCard(
+            key: ValueKey(u.id),
+            update: u,
+            onEdit: widget.onEdit,
+            onRemove: widget.onRemove,
+            mayChange: widget.mayChange(u),
+            onWrote: () async {
+              if (!mounted) return;
+              _wrote(u);
+              await widget.onChanged();
+            },
+            decision: u.kind == 'agent_proposal' && u.decision.isEmpty
+                ? (widget.canDecide
+                      ? _decision(u, l10n)
+                      : Text(
+                          l10n.t('proposal.pending'),
+                          style: theme.textTheme.bodySmall,
+                        ))
+                : null,
           ),
           const SizedBox(height: 12),
         ],

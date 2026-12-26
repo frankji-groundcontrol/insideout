@@ -11,6 +11,7 @@ class Project {
     this.latestUpdateKind,
     this.latestUpdateContent,
     this.latestUpdateAt,
+    this.latestUpdateAuthor = '',
     this.ownerId,
     this.prdId,
     this.canWritePlan = false,
@@ -29,6 +30,7 @@ class Project {
   final String? latestUpdateKind;
   final String? latestUpdateContent;
   final String? latestUpdateAt;
+  final String latestUpdateAuthor;
 
   /// The project owner: with workspace admins, the one who writes its plan.
   final String? ownerId;
@@ -62,6 +64,7 @@ class Project {
     latestUpdateKind: j['latestUpdateKind'] as String?,
     latestUpdateContent: j['latestUpdateContent'] as String?,
     latestUpdateAt: j['latestUpdateAt'] as String?,
+    latestUpdateAuthor: (j['latestUpdateAuthor'] as String?) ?? '',
     ownerId: j['ownerId'] as String?,
     prdId: j['prdId'] as String?,
     canWritePlan: (j['canWritePlan'] as bool?) ?? false,
@@ -124,6 +127,8 @@ class ProjectUpdate {
     required this.content,
     required this.createdAt,
     required this.authorId,
+    this.authorName = '',
+    this.toName = '',
     this.items = const [],
     this.decision = '',
   });
@@ -133,6 +138,10 @@ class ProjectUpdate {
   final String content;
   final String createdAt;
   final String authorId;
+  final String authorName;
+
+  /// Who got the task, on a line about a handover.
+  final String toName;
   final List<ProposalItem> items;
 
   /// "accepted" or "rejected" once a human has decided a proposal.
@@ -144,6 +153,8 @@ class ProjectUpdate {
     content: j['content'] as String,
     createdAt: j['createdAt'] as String,
     authorId: j['authorId'] as String,
+    authorName: (j['authorName'] as String?) ?? '',
+    toName: (j['toName'] as String?) ?? '',
     items: ((j['items'] as List?) ?? const [])
         .map((e) => ProposalItem.fromJson(e as Map<String, dynamic>))
         .toList(),

@@ -13,9 +13,12 @@ type ProjectUpdate struct {
 	ID        uuid.UUID
 	ProjectID uuid.UUID
 	AuthorID  uuid.UUID
-	Kind      string
-	Content   string
-	CreatedAt time.Time
+	// Names as they are now. ToName is who got the task, on a node_delegated or
+	// node_handed_back row of the timeline.
+	AuthorName, ToName string
+	Kind               string
+	Content            string
+	CreatedAt          time.Time
 	// NodeID names the roadmap node a node_* row is about (nil otherwise,
 	// or once the node is deleted).
 	NodeID *uuid.UUID
@@ -23,6 +26,9 @@ type ProjectUpdate struct {
 	// accepted or rejected. Empty means still open.
 	Decision string
 }
+
+// authorName reads the author's name of the project_updates row being written.
+const authorName = `COALESCE((SELECT username FROM insideout.users WHERE id = author_id), '')`
 
 // AddProjectUpdate takes View on the project. A proposal about no node changes the plan, so only the
 // project owner or a workspace admin may file one; notes, progress,
@@ -63,9 +69,9 @@ func addProjectUpdateTx(ctx context.Context, tx pgx.Tx, actorID, projectID uuid.
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO insideout.project_updates (project_id, author_id, kind, content, node_id)
 		VALUES ($1, $2, $3, $4, $5)
-		RETURNING id, project_id, author_id, kind, content, created_at, node_id`,
+		RETURNING id, project_id, author_id, kind, content, created_at, node_id, `+authorName,
 		projectID, actorID, kind, content, nodeID,
-	).Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt, &u.NodeID); err != nil {
+	).Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt, &u.NodeID, &u.AuthorName); err != nil {
 		return nil, err
 	}
 	return &u, nil
@@ -156,9 +162,13 @@ func (s *Store) listProjectUpdates(ctx context.Context, actorID, projectID uuid.
 	err := s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 				SELECT pu.id, pu.project_id, pu.author_id, pu.kind, pu.content, pu.created_at,
-				       COALESCE(pd.decision, ''), pu.node_id
+				       COALESCE(pd.decision, ''), pu.node_id, COALESCE(au.username, ''), COALESCE((
+				         -- An owner change writes both rows at the same moment.
+				         SELECT t.username FROM insideout.roadmap_node_assignments a JOIN insideout.users t ON t.id = a.to_user_id
+				         WHERE pu.kind IN ('node_delegated', 'node_handed_back') AND a.node_id = pu.node_id AND a.created_at = pu.created_at LIMIT 1), '')
 				FROM insideout.project_updates pu
 				LEFT JOIN insideout.proposal_decisions pd ON pd.update_id = pu.id
+				LEFT JOIN insideout.users au ON au.id = pu.author_id
 				WHERE pu.project_id = $1
 				  AND ($2::timestamptz IS NULL OR (pu.created_at, pu.id) < ($2::timestamptz, $3::uuid))
 				  AND ($5::uuid IS NULL OR pu.node_id IN (WITH RECURSIVE `+descendantsOf("$5")+` SELECT id FROM descendants))
@@ -174,7 +184,7 @@ func (s *Store) listProjectUpdates(ctx context.Context, actorID, projectID uuid.
 
 		for rows.Next() {
 			var u ProjectUpdate
-			if err := rows.Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt, &u.Decision, &u.NodeID); err != nil {
+			if err := rows.Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt, &u.Decision, &u.NodeID, &u.AuthorName, &u.ToName); err != nil {
 				return err
 			}
 			out = append(out, u)
@@ -217,9 +227,9 @@ func (s *Store) UpdateProjectUpdate(ctx context.Context, actorID, updateID uuid.
 		err = tx.QueryRow(ctx, `
 			UPDATE insideout.project_updates SET content = $2
 			WHERE id = $1
-			RETURNING id, project_id, author_id, kind, content, created_at`,
+			RETURNING id, project_id, author_id, kind, content, created_at, `+authorName,
 			updateID, content,
-		).Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt)
+		).Scan(&u.ID, &u.ProjectID, &u.AuthorID, &u.Kind, &u.Content, &u.CreatedAt, &u.AuthorName)
 		// A concurrent delete between the SELECT above and this UPDATE removes
 		// the row, so RETURNING yields nothing and Scan returns ErrNoRows — map
 		// it to ErrNotFound (404) instead of leaking an opaque error as a 500,

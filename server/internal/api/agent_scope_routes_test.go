@@ -116,6 +116,7 @@ var agentAllowedRoutes = []string{
 // delete, and anything no agent tool calls.
 var humanOnlyRoutes = []string{
 	"POST /api/v1/alerts/{id}/read",
+	"POST /api/v1/alerts/{id}/refuse",
 	"DELETE /api/v1/roadmap/{nid}/urgent",
 	"POST /api/v1/projects/{pid}/access/ask",
 	"POST /api/v1/prds/{pid}/access/ask",

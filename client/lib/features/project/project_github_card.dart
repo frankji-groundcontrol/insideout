@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/download_stub.dart'
     if (dart.library.ui_web) '../../api/download_web.dart';
-
+import '../../api/errors_l10n.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
@@ -16,7 +16,7 @@ import '../../widgets/guarded_action.dart';
 /// The GitHub sync card on the Evidence page: link a repo, then pull its
 /// commits onto the timeline. The page owns the [repo] controller (it seeds
 /// it from the loaded project) and reloads itself through [onChanged].
-class ProjectGithubCard extends StatelessWidget {
+class ProjectGithubCard extends StatefulWidget {
   const ProjectGithubCard({
     super.key,
     required this.projectId,
@@ -28,12 +28,62 @@ class ProjectGithubCard extends StatelessWidget {
   final TextEditingController repo;
   final Future<void> Function() onChanged;
 
+  @override
+  State<ProjectGithubCard> createState() => _ProjectGithubCardState();
+}
+
+class _ProjectGithubCardState extends State<ProjectGithubCard> {
+  /// Why the address was not saved, under the field that holds it.
+  String? _error;
+  var _saving = false;
+  var _syncing = false;
+
+  Future<void> _save() async {
+    final api = context.read<Session>().api;
+    final t = context.read<Appearance>().t;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final repo = widget.repo.text.trim();
+      await api.setRepo(widget.projectId, repo);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(t(repo.isEmpty ? 'github.removed' : 'github.saved')),
+        ),
+      );
+      if (mounted) await widget.onChanged();
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = localizedError(e, t));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _sync() async {
+    final api = context.read<Session>().api;
+    final t = context.read<Appearance>().t;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _syncing = true);
+    await guardWrite(context, () async {
+      final result = await api.syncGithub(widget.projectId);
+      final count = result['added'] ?? result['count'] ?? 0;
+      messenger.hideCurrentSnackBar(); // "Repository saved" has been read
+      messenger.showSnackBar(
+        SnackBar(content: Text(t('github.synced', {'count': count}))),
+      );
+    }, failedKey: 'github.syncFailed');
+    if (mounted) setState(() => _syncing = false);
+  }
+
   /// Saves the guide as a file on the web, copies it elsewhere (PARB-11).
   Future<void> _guide(BuildContext context, Appearance l10n) async {
     final api = context.read<Session>().api;
     final messenger = ScaffoldMessenger.of(context);
     await guardWrite(context, () async {
-      final text = await api.getGuide(projectId);
+      final text = await api.getGuide(widget.projectId);
       if (downloadTextFile('insideout.yaml', text, mime: 'text/yaml')) return;
       await Clipboard.setData(ClipboardData(text: text));
       messenger.showSnackBar(
@@ -54,7 +104,11 @@ class ProjectGithubCard extends StatelessWidget {
           const SizedBox(height: Cobalt.space2),
           Text(l10n.t('github.guideHint'), style: theme.textTheme.bodySmall),
           const SizedBox(height: Cobalt.space3),
-          BlockField(controller: repo, label: l10n.t('github.placeholder')),
+          BlockField(
+            controller: widget.repo,
+            label: l10n.t('github.placeholder'),
+            errorText: _error,
+          ),
           const SizedBox(height: Cobalt.space3),
           Wrap(
             spacing: Cobalt.space2,
@@ -63,38 +117,15 @@ class ProjectGithubCard extends StatelessWidget {
               BlockButton(
                 label: l10n.t('github.save'),
                 variant: BlockButtonVariant.secondary,
-                onPressed: () async {
-                  final done = await guardWrite(
-                    context,
-                    () => context.read<Session>().api.setRepo(
-                      projectId,
-                      repo.text.trim(),
-                    ),
-                  );
-                  if (done && context.mounted) await onChanged();
-                },
+                busy: _saving,
+                onPressed: _saving ? null : _save,
               ),
               BlockButton(
                 label: l10n.t('github.sync'),
                 icon: Icons.sync,
                 variant: BlockButtonVariant.secondary,
-                onPressed: () async {
-                  await guardWrite(context, () async {
-                    final result = await context.read<Session>().api.syncGithub(
-                      projectId,
-                    );
-                    if (context.mounted) {
-                      final count = result['added'] ?? result['count'] ?? 0;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            l10n.t('github.synced', {'count': count}),
-                          ),
-                        ),
-                      );
-                    }
-                  });
-                },
+                busy: _syncing,
+                onPressed: _syncing ? null : _sync,
               ),
               BlockButton(
                 label: l10n.t('github.guide'),

@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../session/appearance.dart';
+import '../../theme/block_button.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../access/page_access_person.dart';
 import '../deadlines/deadline_answer.dart';
 import '../deadlines/due.dart';
+import '../deadlines/show_task.dart';
 import '../project/roadmap_prd_link.dart';
 import 'my_work_data.dart';
 
@@ -44,6 +46,9 @@ class MyWorkRow extends StatelessWidget {
 
   /// Deeper levels stop moving right, so a phone keeps room for the title.
   static const _maxIndent = 6;
+
+  /// Where the title starts in a flat list: the gap, the mark and its gap.
+  static const textInset = Cobalt.space2 + 10 + Cobalt.space3;
 
   @override
   Widget build(BuildContext context) {
@@ -161,5 +166,36 @@ class MyWorkRow extends StatelessWidget {
       if (work.daysLeft(node) case final days?)
         DueChip(daysLeft: days, date: node.deadline!),
     ];
+  }
+}
+
+/// What a task waits on, opened from here: its details have "Ask urgently".
+/// One the reader cannot open has its own button, to ask for access.
+class MyWorkBlockers extends StatelessWidget {
+  const MyWorkBlockers(this.on, {super.key, required this.onReload});
+
+  final List<RoadmapLink> on;
+  final Future<void> Function() onReload;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.watch<Appearance>().t;
+    return Wrap(
+      spacing: Cobalt.space2,
+      runSpacing: Cobalt.space2,
+      children: [
+        for (final l in on)
+          if (!l.restricted)
+            IntrinsicWidth(
+              child: BlockButton(
+                label: t('myWork.openBlocker', {'title': l.title}),
+                expand: true, // its own width, cut short on a phone
+                size: BlockButtonSize.sm,
+                variant: BlockButtonVariant.secondary,
+                onPressed: () => showTask(context, l.id, onReload: onReload),
+              ),
+            ),
+      ],
+    );
   }
 }

@@ -9,6 +9,7 @@ import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/cobalt_theme.dart';
 import '../../theme/field_card.dart';
+import '../project/project_update_text.dart';
 import 'dashboard_data.dart';
 
 /// Unified ledger card merging project updates, PRDs, and ideas newest-first,
@@ -162,7 +163,11 @@ class _HistoryRow extends StatelessWidget {
                   child: Text(
                     [
                       if (showWorkspace) item.workspaceTitle,
-                      if (item.detail.isNotEmpty) item.detail,
+                      if (item.author.isNotEmpty) item.author,
+                      if (item.detail.isNotEmpty)
+                        item.kind == HistoryKind.update
+                            ? updateText(item.detail, l10n.t)
+                            : item.detail,
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
