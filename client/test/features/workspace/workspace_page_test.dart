@@ -170,7 +170,7 @@ void main() {
       ..api = _ClosedApi();
     await _pumpDesktop(tester, session);
     expect(find.text('You cannot open this workspace'), findsOneWidget);
-    expect(find.textContaining('ask someone in it for its code'), findsOne);
+    expect(find.textContaining('ask one of its managers'), findsOne);
   });
 
   // 4.1: a failing create must surface the localized error and leave the

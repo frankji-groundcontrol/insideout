@@ -139,8 +139,9 @@ func (s *Store) UpdateMemberRole(ctx context.Context, actorID, workspaceID, targ
 
 // RemoveMember allows a workspace admin to remove anyone, or a member to
 // remove themselves (self-leave), but not the workspace's owner
-// (ErrWorkspaceOwner). Being removed changes the workspace's join code, which
-// the person knows; leaving does not.
+// (ErrWorkspaceOwner). Either way the workspace's join code, which the person
+// knows, changes: the trigger on workspace_memberships does it and tells
+// whoever was removed (20270106120000_membership_notices.sql).
 func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUserID uuid.UUID) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
 		if err := lockWorkspaceAdmins(ctx, tx, workspaceID); err != nil {
@@ -183,11 +184,7 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUs
 		if tag.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		if actorID == targetUserID {
-			return nil
-		}
-		_, err = renewInviteCodeTx(ctx, tx, workspaceID)
-		return err
+		return nil
 	})
 }
 

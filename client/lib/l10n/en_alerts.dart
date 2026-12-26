@@ -31,6 +31,15 @@ const enAlerts = <String, String>{
   'alerts.review_asked': '{name} asks for a review.',
   'alerts.review_approved': '{name} approved this PRD.',
   'alerts.review_rejected': '{name} rejected this PRD.',
+  'alerts.made_admin': '{name} made you a manager of this workspace.',
+  'alerts.made_member':
+      '{name} made you a member of this workspace. You no longer manage it.',
+  'alerts.workspace_given': '{name} made you the owner of this workspace.',
+  'alerts.removed':
+      '{name} removed you from this workspace. You can no longer open it.',
+  'alerts.workspace_deleted':
+      '{name} deleted this workspace, with all that was in it.',
+  'alerts.goneName': 'Someone who deleted their account',
   'alerts.closedPage.task': 'A task you asked to open',
   'alerts.closedPage.prd': 'A PRD you asked to open',
   'alerts.closedPage.project': 'A project you asked to open',
@@ -50,12 +59,12 @@ const enAlerts = <String, String>{
   'access.askWhy': 'What do you need it for? (optional)',
   'access.asked': 'Asked. You will get a message with the answer.',
   'access.askedMaybe':
-      'If you are in its workspace, the person in charge has been asked. Not in it yet? Ask them for the workspace code.',
+      'If you are in its workspace, the person in charge has been asked. Not in it yet? Ask one of its managers for the workspace code.',
   'access.closedTitle': 'You cannot open this page',
   'access.closedBody': 'It is closed to you, or it is no longer there.',
   'access.closedWorkspaceTitle': 'You cannot open this workspace',
   'access.closedWorkspaceBody':
-      'It is closed to you, or it is no longer there. To join a workspace, ask someone in it for its code and enter that on the home page.',
+      'It is closed to you, or it is no longer there. To join a workspace, ask one of its managers for its code and enter that on the home page.',
   'error.urgentOwn': 'You are in charge of this task yourself.',
   'error.urgentOpen': 'Your urgent request for this task is still open.',
   'error.urgentFinished': 'This task is finished.',

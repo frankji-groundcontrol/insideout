@@ -20,7 +20,9 @@ not verify.
 
 What stays: other members' PRDs, revisions, commits and projects, and the same
 kinds of shared rows this person wrote. A workspace this person created that
-still has another member stays, and one remaining member becomes its creator.
+still has another member stays, and one remaining member becomes its creator
+and gets a message, without the old name. The code of every workspace the
+person was in changes.
 A workspace with no other member is deleted with everything in it.
 
 The notice and the contact placeholder are in [PRIVACY.md](../../PRIVACY.md).

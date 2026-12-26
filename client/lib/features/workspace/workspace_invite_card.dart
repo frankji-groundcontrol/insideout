@@ -11,16 +11,19 @@ import '../../theme/cobalt_theme.dart';
 import '../../theme/field_card.dart';
 
 /// Shared invite-code card used on both the Workspace board and Settings,
-/// with a SnackBar confirmation when copied.
+/// with a SnackBar confirmation when copied. Only managers get the code; a
+/// member reads whom to ask for it.
 class WorkspaceInviteCard extends StatelessWidget {
   const WorkspaceInviteCard({
     super.key,
     required this.workspace,
+    required this.members,
     this.showAccountHint = true,
     this.onNewCode,
   });
 
   final Workspace workspace;
+  final List<WorkspaceMember> members;
   final bool showAccountHint;
 
   /// Replaces the code, for whoever may.
@@ -30,6 +33,22 @@ class WorkspaceInviteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
+    if (!workspace.canEdit) {
+      final managers = [
+        for (final m in members)
+          if (m.isOwner) m.username,
+        for (final m in members)
+          if (m.role == 'admin' && !m.isOwner) m.username,
+      ];
+      if (managers.isEmpty) return const SizedBox.shrink();
+      return FieldCard(
+        padding: const EdgeInsets.all(Cobalt.space4),
+        child: Text(
+          l10n.t('workspace.askCode', {'names': managers.take(3).join(', ')}),
+          style: theme.textTheme.bodyMedium,
+        ),
+      );
+    }
     return FieldCard(
       padding: const EdgeInsets.all(Cobalt.space4),
       child: Row(

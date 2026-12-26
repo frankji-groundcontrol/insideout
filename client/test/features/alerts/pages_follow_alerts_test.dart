@@ -229,7 +229,10 @@ void main() {
     await tester.tap(_button('Send'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
-    expect(find.textContaining('Ask them for the workspace code'), findsOne);
+    expect(
+      find.textContaining('Ask one of its managers for the workspace code'),
+      findsOne,
+    );
   });
 
   testWidgets('an open request is still asked after a reload', (tester) async {

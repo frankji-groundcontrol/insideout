@@ -1,7 +1,7 @@
 import 'models_access.dart';
 import 'models_deadline.dart';
 
-/// A message to one person about one page.
+/// A message to one person about one page, or their place in a workspace.
 class Notice {
   const Notice({
     required this.id,
@@ -22,15 +22,22 @@ class Notice {
   final String id;
 
   /// urgent, finished, assigned, returned, accepted, declined, access_asked,
-  /// access_refused, shared, review_asked, review_approved or review_rejected.
+  /// access_refused, shared, review_asked, review_approved or review_rejected;
+  /// about a workspace: made_admin, made_member, workspace_given, removed or
+  /// workspace_deleted.
   final String kind;
   final String fromId;
+
+  /// '' for an account that was deleted.
   final String from;
   final String to;
 
   /// The reason; for accepted and declined, the suggested day.
   final String note;
-  final PageKind page;
+
+  /// null for a workspace; its [pageId] is '' when the reader is outside it
+  /// now or it is gone.
+  final PageKind? page;
   final String pageId;
 
   /// '' for a page that stays closed to the reader (access_refused).
@@ -42,11 +49,13 @@ class Notice {
   final String createdAt;
   final bool read;
 
-  /// Where the page opens; a task's details stand over the alerts.
+  /// Where the page opens, '' for nowhere; a task's details stand over the
+  /// alerts.
   String get path => switch (page) {
     PageKind.task => '/alerts?task=$pageId',
     PageKind.prd => '/prd/$pageId',
     PageKind.project => '/projects/$pageId',
+    null => pageId.isEmpty ? '' : '/workspace/$pageId',
   };
 
   factory Notice.fromJson(Map<String, dynamic> j) {
@@ -58,7 +67,7 @@ class Notice {
       from: j['from'] as String,
       to: j['to'] as String,
       note: (j['note'] as String?) ?? '',
-      page: PageKind.values.byName(page['kind'] as String),
+      page: PageKind.values.asNameMap()[page['kind']],
       pageId: page['id'] as String,
       title: page['title'] as String,
       projectId: (j['projectId'] as String?) ?? '',

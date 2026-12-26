@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
 	"github.com/frankji-groundcontrol/insideout/server/internal/roadmaptime"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
@@ -27,12 +29,16 @@ type noticeView struct {
 	ID string `json:"id"`
 	// Kind: urgent, finished, assigned, returned, accepted, declined,
 	// access_asked, access_refused (its page has no title), shared,
-	// review_asked, review_approved or review_rejected.
-	Kind        string      `json:"kind"`
-	FromID      string      `json:"fromId"`
-	From        string      `json:"from"`
-	To          string      `json:"to"`
-	Note        string      `json:"note,omitempty"`
+	// review_asked, review_approved or review_rejected; about a workspace:
+	// made_admin, made_member, workspace_given, removed or workspace_deleted.
+	Kind   string `json:"kind"`
+	FromID string `json:"fromId"`
+	// From is "" when the account was deleted.
+	From string `json:"from"`
+	To   string `json:"to"`
+	Note string `json:"note,omitempty"`
+	// Page: of kind "workspace" for those, with the id "" when it is closed
+	// to the reader or gone.
 	Page        pageRefView `json:"page"`
 	ProjectID   *string     `json:"projectId,omitempty"`
 	ProjectName string      `json:"projectName,omitempty"`
@@ -41,8 +47,12 @@ type noticeView struct {
 }
 
 func noticeResponse(n store.Notice) noticeView {
+	page := pageRefView{Kind: string(n.Page), ID: n.PageID.String(), Title: n.Title}
+	if n.PageID == uuid.Nil {
+		page.ID = ""
+	}
 	return noticeView{ID: n.ID.String(), Kind: n.Kind, FromID: n.SenderID.String(), From: n.SenderName, To: n.ToName, Note: n.Note,
-		Page: pageRefView{Kind: string(n.Page), ID: n.PageID.String(), Title: n.Title}, ProjectID: idString(n.ProjectID), ProjectName: n.ProjectName,
+		Page: page, ProjectID: idString(n.ProjectID), ProjectName: n.ProjectName,
 		CreatedAt: n.CreatedAt, Read: n.ReadAt != nil}
 }
 

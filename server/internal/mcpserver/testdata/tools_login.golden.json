@@ -37,7 +37,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "What waits for the user: urgent requests from colleagues (with the reason), late (their own late tasks), answers (dates that wait for their word), quiet (messages: work handed to them, answers to their suggestions, access asked for or given) and sent (their own open urgent requests). Marking one as read is the user's own act, so there is no tool for it",
+    "description": "What waits for the user: urgent requests from colleagues (with the reason), late (their own late tasks), answers (dates that wait for their word), quiet (messages: work handed to them, answers to their suggestions, access asked for or given, a workspace where they got another role, were removed, or that was deleted) and sent (their own open urgent requests). Marking one as read is the user's own act, so there is no tool for it",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},

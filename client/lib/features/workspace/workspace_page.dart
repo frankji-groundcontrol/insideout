@@ -208,9 +208,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
             if (narrow) ...[
               ..._projects(l10n, data, null),
               const SizedBox(height: Cobalt.space6),
-              ..._controls(l10n, data.ws),
+              ..._controls(l10n, data),
             ] else ...[
-              ..._controls(l10n, data.ws),
+              ..._controls(l10n, data),
               const SizedBox(height: Cobalt.space8),
               ..._projects(l10n, data, _createButton(l10n, data)),
             ],
@@ -229,40 +229,43 @@ class _WorkspacePageState extends State<WorkspacePage> {
     onPressed: _createProject,
   );
 
-  List<Widget> _controls(Appearance l10n, Workspace ws) => [
-    WorkspaceInviteCard(workspace: ws),
-    const SizedBox(height: Cobalt.space3),
-    BlockActionCard(
-      icon: Icons.lightbulb_outline,
-      label: l10n.t('workspace.ideas'),
-      onTap: () => context.go('/workspace/${widget.id}/ideas'),
-    ),
-    const SizedBox(height: Cobalt.space3),
-    BlockActionCard(
-      icon: Icons.settings_outlined,
-      label: l10n.t('workspace.settings'),
-      onTap: () => context.go('/workspace/${widget.id}/settings'),
-    ),
-    if (ws.canEdit &&
-        ws.timeZone == 'UTC' &&
-        (deviceTimeZone() ?? 'UTC') != 'UTC') ...[
+  List<Widget> _controls(Appearance l10n, _Board data) {
+    final ws = data.ws;
+    return [
+      WorkspaceInviteCard(workspace: ws, members: data.members),
       const SizedBox(height: Cobalt.space3),
-      TimeZoneCard(workspace: ws, onChanged: _reload),
-    ],
-    // Only what the server would let this viewer do (rv5-FE-05).
-    if (ws.canEdit) ...[
-      const SizedBox(height: Cobalt.space4),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: BlockButton(
-          label: l10n.t('common.edit'),
-          icon: Icons.edit_outlined,
-          variant: BlockButtonVariant.secondary,
-          onPressed: () => _edit(ws),
-        ),
+      BlockActionCard(
+        icon: Icons.lightbulb_outline,
+        label: l10n.t('workspace.ideas'),
+        onTap: () => context.go('/workspace/${widget.id}/ideas'),
       ),
-    ],
-  ];
+      const SizedBox(height: Cobalt.space3),
+      BlockActionCard(
+        icon: Icons.settings_outlined,
+        label: l10n.t('workspace.settings'),
+        onTap: () => context.go('/workspace/${widget.id}/settings'),
+      ),
+      if (ws.canEdit &&
+          ws.timeZone == 'UTC' &&
+          (deviceTimeZone() ?? 'UTC') != 'UTC') ...[
+        const SizedBox(height: Cobalt.space3),
+        TimeZoneCard(workspace: ws, onChanged: _reload),
+      ],
+      // Only what the server would let this viewer do (rv5-FE-05).
+      if (ws.canEdit) ...[
+        const SizedBox(height: Cobalt.space4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: BlockButton(
+            label: l10n.t('common.edit'),
+            icon: Icons.edit_outlined,
+            variant: BlockButtonVariant.secondary,
+            onPressed: () => _edit(ws),
+          ),
+        ),
+      ],
+    ];
+  }
 
   /// [create] is the New project button; a phone has it floating.
   List<Widget> _projects(Appearance l10n, _Board data, Widget? create) => [
