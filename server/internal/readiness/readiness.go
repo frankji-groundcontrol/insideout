@@ -41,7 +41,7 @@ var audienceRules = map[string][]struct {
 	"decision": {
 		{"background", "the why-this, why-now argument a decision maker needs"},
 		{"goals", "the investment and return being decided on"},
-		{"risks", "the decisions the answer requires now"},
+		{"risks", "the decisions you need from the reader"},
 	},
 	"management": {
 		{"users", "persona paths set priorities"},

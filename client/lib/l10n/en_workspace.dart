@@ -140,7 +140,7 @@ const enWorkspace = <String, String>{
   'view.whyYouRead': 'Why you read this',
   'view.gapsTitle': 'Open gaps for this audience',
   'view.carriedOpen': '(not yet written — carried as an open question)',
-  'view.latestCommit': 'Latest Commit: v{n} · {name}',
+  'view.latestCommit': 'Latest committed version: {name} (revision {n})',
   'roadmap.setDeadline': 'Set deadline',
   'roadmap.clearDeadline': 'Clear deadline',
   'roadmap.pressure.normal': 'normal',

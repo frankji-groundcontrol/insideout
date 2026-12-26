@@ -12,11 +12,19 @@ import (
 	"strings"
 )
 
+// prdStatusOrder is the way a PRD's status may go (prdTransitions in the store).
+const prdStatusOrder = "draft goes to reviewing, reviewing to approved or rejected, rejected back to draft"
+
 // runPrdUpdate is `insideout prd update [--title T] [--section key=value]…
 // [--status S] <id>`: the section edits land first, then the status change.
 func runPrdUpdate(args []string) (bool, int) {
-	f, ok := parseWriteFlags("prd update", args)
-	if !ok || !f.need(1, "insideout prd update [--title T] [--section key=value]… [--status S] <id>") {
+	f, ok := parseWriteFlags("prd update", "insideout prd update [--title T] [--section key=value]… [--status S] <id>", args, "title", "section", "status")
+	if !ok || !f.need(1) {
+		return true, 2
+	}
+	if *f.title == "" && len(f.sections) == 0 && *f.status == "" {
+		fmt.Fprintln(os.Stderr, "prd update: nothing to change")
+		f.printUsage()
 		return true, 2
 	}
 	var sec map[string]string

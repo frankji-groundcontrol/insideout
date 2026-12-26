@@ -56,7 +56,9 @@ func runInterruptible(args []string) (handled bool, exitCode int) {
 		case <-finished:
 		}
 	}()
-	handled, exitCode = runClientCommand(args)
+	if handled = runVerbHelp(args); !handled {
+		handled, exitCode = runClientCommand(args)
+	}
 	interrupted := ctx.Err() != nil
 	close(finished)
 	signal.Stop(sigs)

@@ -15,6 +15,12 @@ func runAdminCommand(cmd string, args []string) (bool, int) {
 	api := apiFlag(fs)
 	ttl := fs.Int("ttl", 0, "invitation lifetime in hours (default 168 = 7 days)")
 	if err := fs.Parse(args); err != nil {
+		usage := map[string]string{
+			"invite":      "insideout invite [--ttl hours] <email> | insideout invite revoke <invitation-id>",
+			"invites":     "insideout invites",
+			"signup-mode": "insideout signup-mode [invitation_only|open|closed]",
+		}
+		fmt.Fprintln(os.Stderr, "usage: "+usage[cmd])
 		return true, 2
 	}
 	c := clientFromFlag(*api)

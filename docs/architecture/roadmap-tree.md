@@ -349,7 +349,8 @@ the one the project was built from), `{kind: "task", taskId}` or `{kind: "said",
   looked up when the list comes with the `conversationId` of a chat of its person: words they did
   not write there are refused, and the source is stored as `checked`. Without a chat it cannot be
   checked, and the web says "your agent quotes you".
-- **Decided once**, all accepted changes or none of them. `change_stale`: a task was changed since
+- **Decided once**, all accepted changes or none of them. A place the list does not have answers
+  400 `change_place` and leaves the list open. `change_stale`: a task was changed since
   the list was made. `change_ref`: the change needs an added task that was not accepted.
 - **Undone** last change first, while no touched task has changed and no work has gathered on an
   added one (`change_stale`). An edit's undo brings back where the date stood, agreement included.

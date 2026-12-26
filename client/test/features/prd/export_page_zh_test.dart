@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
+import 'package:insideout/api/models.dart';
+import 'package:insideout/chrome/loop_focus.dart';
 import 'package:insideout/features/prd/export_page.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
@@ -21,6 +23,17 @@ class _FakeApi extends ApiClient {
         writeTokens: (a, r) async {},
         clearTokens: () async {},
       );
+
+  @override
+  Future<Prd> getPrd(String id) async => Prd(
+    id: id,
+    workspaceId: 'ws1',
+    title: 'Parser',
+    sections: const {},
+    status: 'draft',
+    currentRevision: 1,
+    updatedAt: '2026-10-01T00:00:00Z',
+  );
 
   @override
   Future<String> exportPrd(
@@ -51,6 +64,7 @@ Future<void> _pump(WidgetTester tester) async {
           create: (_) =>
               Appearance(store: MemorySettingsStore(), locale: 'zh-CN'),
         ),
+        ChangeNotifierProvider(create: (_) => LoopFocus()),
       ],
       child: const MaterialApp(home: ExportPage(prdId: 'prd-1')),
     ),
@@ -78,16 +92,14 @@ void main() {
 
     // Distinctive zh strings; an English fallback would fail these.
     expect(find.text('导出'), findsOneWidget); // prd.exportTitle
-    expect(find.text('下载 Markdown'), findsOneWidget); // format option
-    expect(find.text('打印 / 另存为 PDF'), findsOneWidget); // prd.exportPrint
+    expect(find.text('Markdown'), findsOneWidget); // format option
+    expect(find.text('打印或 PDF'), findsOneWidget); // prd.exportPrint
     expect(find.text('读者视图（可选）'), findsOneWidget); // prd.exportAudience
-    expect(find.text('完整文档'), findsOneWidget); // prd.exportFull
+    // prd.exportFull: in the picker, and over the document it shows.
+    expect(find.text('完整文档'), findsNWidgets(2));
 
-    // The run button is the page's primary action.
-    _expectOnScreen(tester.getRect(find.widgetWithText(BlockButton, '生成预览')));
-
-    await tester.tap(find.widgetWithText(BlockButton, '生成预览'));
-    await tester.pumpAndSettle();
+    // Downloading is the page's primary action.
+    _expectOnScreen(tester.getRect(find.widgetWithText(BlockButton, '下载')));
     expect(find.textContaining('# 中文 PRD'), findsOneWidget);
     expect(find.text('下载'), findsOneWidget); // common.download
     expect(tester.takeException(), isNull);

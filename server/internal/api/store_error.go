@@ -38,6 +38,7 @@ var storeErrors = []storeError{
 	{store.ErrChangeStale, http.StatusConflict, "change_stale", store.ErrChangeStale.Error()},
 	{store.ErrChangeNothing, http.StatusConflict, "change_nothing", store.ErrChangeNothing.Error()},
 	{store.ErrChangeHolds, http.StatusConflict, "change_holds", store.ErrChangeHolds.Error()},
+	{store.ErrChangePlace, http.StatusBadRequest, "change_place", ""},
 	{store.ErrChangesDecided, http.StatusConflict, "changes_decided", store.ErrChangesDecided.Error()},
 	{store.ErrChangesNotUndoable, http.StatusConflict, "changes_not_undoable", store.ErrChangesNotUndoable.Error()},
 	{store.ErrUrgentOwn, http.StatusBadRequest, "urgent_own", store.ErrUrgentOwn.Error()},

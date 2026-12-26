@@ -23,7 +23,7 @@ func addPrdTools(ts toolSet) {
 		})
 	ts.add("prd_update", "Edit PRD sections/title directly (section keys: background, users, goals, nonGoals, stories, requirements, constraints, risks); optional status transition applies after edits",
 		[]mcp.ToolOption{strReq("prd_id", "PRD id"), strOpt("title", "new title"),
-			strOpt("status", "status transition after edits"), strOpt("sections_json", "JSON object of section key → text")},
+			strOpt("status", "new status, applied after the edits: draft goes to reviewing, reviewing to approved or rejected, rejected back to draft"), strOpt("sections_json", "JSON object of section key → text")},
 		func(c *apiclient.Client, req mcp.CallToolRequest) (string, error) {
 			sections := map[string]string{}
 			if raw := optStr(req, "sections_json"); raw != "" {

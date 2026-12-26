@@ -116,7 +116,7 @@ void main() {
     expect(find.textContaining('决策者需要的论证'), findsOneWidget);
     expect(find.text('背景与问题陈述'), findsOneWidget); // prd.sections.background
     expect(find.textContaining('为什么读这一节'), findsOneWidget); // view.whyYouRead
-    expect(find.text('最新版本：v3 · 第一次决策稿'), findsOneWidget);
+    expect(find.text('最新提交的版本：第一次决策稿（修订 3）'), findsOneWidget);
 
     // The first section card rides the top of the reading order.
     _expectOnScreen(tester.getRect(find.text('背景与问题陈述')));

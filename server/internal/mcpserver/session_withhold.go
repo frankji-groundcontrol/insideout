@@ -15,16 +15,17 @@ import (
 // be offered a way to replace the identity: restart the process to change
 // it. The handlers stay registered, so a call still hits refuseSessionSwap.
 var sessionSwapTools = []string{
+	"auth_login_code_request",
 	"auth_login_code_verify",
+	"auth_magic_link_request",
 	"auth_magic_link_consume",
 	"auth_logout",
 }
 
 // withholdSessionSwapTools drops sessionSwapTools from tools/list while this
 // process holds a JWT (saved login, INSIDEOUT_TOKEN, or an in-process
-// sign-in). auth_login_code_request and auth_magic_link_request stay. It is a
-// hook on the list, not a tool filter: a filter also blocks the call, with
-// "not found" in place of the refusal that says what to do.
+// sign-in). It is a hook on the list, not a tool filter: a filter also blocks
+// the call, with "not found" in place of the refusal that says what to do.
 func withholdSessionSwapTools(api string) *server.Hooks {
 	hooks := &server.Hooks{}
 	hooks.AddAfterListTools(func(_ context.Context, _ any, _ *mcp.ListToolsRequest, list *mcp.ListToolsResult) {

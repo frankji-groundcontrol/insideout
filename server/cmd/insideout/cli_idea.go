@@ -14,7 +14,7 @@ import (
 )
 
 func runIdeaCommand(args []string) (bool, int) {
-	if len(args) == 0 {
+	if len(args) == 0 || isHelp(args[0]) {
 		fmt.Fprintln(os.Stderr, "usage: insideout idea <create|update|delete|convert|proposal-decide> …")
 		return true, 2
 	}
@@ -58,8 +58,8 @@ func runIdeaCommand(args []string) (bool, int) {
 
 // runIdeas is `insideout ideas <workspace-id>`.
 func runIdeas(args []string) (bool, int) {
-	f, ok := parseWriteFlags("ideas", args)
-	if !ok || !f.need(1, "insideout ideas <workspace-id>") {
+	f, ok := parseWriteFlags("ideas", "insideout ideas <workspace-id>", args)
+	if !ok || !f.need(1) {
 		return true, 2
 	}
 	return printJSON(clientFromFlag(*f.api).Ideas(f.positional[0]))
@@ -68,8 +68,8 @@ func runIdeas(args []string) (bool, int) {
 // runIdeaUpdate is `insideout idea update`. An absent or empty --content
 // keeps the body (PARA-02); the word clear clears it.
 func runIdeaUpdate(args []string) (bool, int) {
-	f, ok := parseWriteFlags("idea update", args)
-	if !ok || !f.need(1, "insideout idea update --title T [--content C|clear] <id>") {
+	f, ok := parseWriteFlags("idea update", "insideout idea update --title T [--content C|clear] <id>", args, "title", "content")
+	if !ok || !f.need(1) {
 		return true, 2
 	}
 	return printJSON(clientFromFlag(*f.api).UpdateIdea(f.positional[0], *f.title, apiclient.PatchText(*f.content)))
@@ -77,8 +77,8 @@ func runIdeaUpdate(args []string) (bool, int) {
 
 // runIdeaDelete is `insideout idea delete <id>`, a soft delete.
 func runIdeaDelete(args []string) (bool, int) {
-	f, ok := parseWriteFlags("idea delete", args)
-	if !ok || !f.need(1, "insideout idea delete <id>") {
+	f, ok := parseWriteFlags("idea delete", "insideout idea delete <id>", args)
+	if !ok || !f.need(1) {
 		return true, 2
 	}
 	if err := clientFromFlag(*f.api).DeleteIdea(f.positional[0]); err != nil {

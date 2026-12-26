@@ -689,7 +689,7 @@
           "type": "string"
         },
         "status": {
-          "description": "status transition after edits",
+          "description": "new status, applied after the edits: draft goes to reviewing, reviewing to approved or rejected, rejected back to draft",
           "type": "string"
         },
         "title": {

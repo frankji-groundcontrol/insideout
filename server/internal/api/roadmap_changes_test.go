@@ -90,6 +90,11 @@ func TestAListOfChangesLandsWholeAndComesBack(t *testing.T) {
 	}
 
 	path := "/api/v1/changes/" + list.ID
+	for accept, want := range map[string]string{"[0,6]": "there is no change 7; this list has 6", "[-1]": "there is no change 0; this list has 6"} {
+		if body := w.must(t, w.owner, "POST", path+"/decision", `{"accept":`+accept+`}`, http.StatusBadRequest); !strings.Contains(body, want) {
+			t.Errorf("accept %s = %s, want %q and the list still open", accept, body, want)
+		}
+	}
 	w.must(t, agent, "POST", path+"/decision", `{"accept":[0]}`, http.StatusForbidden)
 	w.must(t, w.member, "POST", path+"/decision", `{"accept":[0]}`, http.StatusNotFound)
 	if got := problemsOf(t, w.must(t, w.owner, "POST", path+"/decision", `{"accept":[1,2]}`, http.StatusConflict)); !slices.Equal(got, []string{"1 change_ref"}) {

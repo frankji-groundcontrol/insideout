@@ -243,7 +243,7 @@ void main() {
   });
 
   testWidgets(
-    'a failed version commit shows the localized error and does not count as success',
+    'a failed version commit says why, keeps the form and does not count as success',
     (tester) async {
       final session = Session();
       session.ready = true;
@@ -276,11 +276,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Save failed — Server hiccup — try again'),
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Server hiccup — try again'),
+        ),
         findsOneWidget,
       );
       expect(fake.committedNames, isEmpty);
-      expect(find.text('Broken version'), findsNothing);
+      // The form is still there with what was typed.
+      expect(find.text('Broken version'), findsOneWidget);
       expect(find.textContaining('No committed versions yet'), findsOneWidget);
     },
   );

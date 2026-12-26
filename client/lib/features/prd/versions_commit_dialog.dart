@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/errors_l10n.dart';
 import '../../session/appearance.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_modal.dart';
 import '../../theme/cobalt.dart';
+import 'audience_selector.dart';
 import 'commit_basis.dart';
-
-const versionAudiences = ['validation', 'decision', 'management', 'delivery'];
 
 class CommitFormResult {
   CommitFormResult(this.name, this.audience, this.summary, this.note);
@@ -20,10 +20,9 @@ class CommitFormResult {
   final String note;
 }
 
-/// The Commit form as a modal **body** on the shared block chrome — it no
-/// longer builds its own dialog shell. [showVersionsCommit] hands it to
-/// `showBlockModal` and reads [VersionsCommitFormState.result] out of the
-/// footer, so the `CommitFormResult` contract is unchanged.
+/// The Commit form as a modal **body** on the shared block chrome:
+/// [showVersionsCommit] hands it to `showBlockModal` and sends it from the
+/// footer.
 class VersionsCommitForm extends StatefulWidget {
   const VersionsCommitForm({
     super.key,
@@ -49,6 +48,7 @@ class VersionsCommitFormState extends State<VersionsCommitForm> {
   late final TextEditingController _note;
   late String _audience;
   bool _nameMissing = false;
+  String? _error;
 
   @override
   void initState() {
@@ -75,7 +75,26 @@ class VersionsCommitFormState extends State<VersionsCommitForm> {
     return !missing;
   }
 
-  CommitFormResult result() => CommitFormResult(
+  /// Whether the dialog is still the one on top.
+  bool get open => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+
+  /// Runs [write] on what is typed; false, with the reason shown, when it
+  /// fails.
+  Future<bool> send(Future<void> Function(CommitFormResult form) write) async {
+    setState(() => _error = null);
+    try {
+      await write(_result());
+      return true;
+    } on Object catch (e) {
+      if (mounted) {
+        final t = context.read<Appearance>().t;
+        setState(() => _error = localizedError(e, t));
+      }
+      return false;
+    }
+  }
+
+  CommitFormResult _result() => CommitFormResult(
     _name.text.trim(),
     _audience,
     _summary.text.trim(),
@@ -93,6 +112,7 @@ class VersionsCommitFormState extends State<VersionsCommitForm> {
         BlockField(
           label: l10n.t('versions.nameLabel'),
           controller: _name,
+          maxLength: 200,
           textInputAction: TextInputAction.next,
           errorText: _nameMissing ? l10n.t('versions.nameRequired') : null,
           onChanged: (_) {
@@ -113,6 +133,7 @@ class VersionsCommitFormState extends State<VersionsCommitForm> {
         BlockTextarea(
           label: l10n.t('versions.summaryLabel'),
           controller: _summary,
+          maxLength: 2000,
           minLines: 2,
           maxLines: 5,
         ),
@@ -121,6 +142,7 @@ class VersionsCommitFormState extends State<VersionsCommitForm> {
           key: const Key('commit-note'),
           label: l10n.t('versions.noteLabel'),
           controller: _note,
+          maxLength: 2000,
           minLines: 2,
           maxLines: 5,
         ),
@@ -133,23 +155,42 @@ class VersionsCommitFormState extends State<VersionsCommitForm> {
             }),
           ),
         ],
+        if (_error != null) ...[
+          const SizedBox(height: Cobalt.space4),
+          Semantics(liveRegion: true, child: BlockBanner(message: _error!)),
+        ],
       ],
     );
   }
 }
 
-/// Opens the Commit modal on the one chrome and resolves to the form result,
-/// or null when dismissed.
-Future<CommitFormResult?> showVersionsCommit({
+/// Opens the Commit modal and closes it once [write] has succeeded; a refused
+/// commit keeps it open with everything typed and the reason. Whether a
+/// version was committed.
+Future<bool> showVersionsCommit({
   required BuildContext context,
   required String prdId,
   required String initialAudience,
   required Map<String, int> carryCounts,
-}) {
+  required Future<void> Function(CommitFormResult form) write,
+}) async {
   final formKey = GlobalKey<VersionsCommitFormState>();
   final t = context.read<Appearance>().t;
-  final navigator = Navigator.of(context);
-  return showBlockModal<CommitFormResult>(
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final busy = ValueNotifier(false);
+  // Closing the dialog does not stop a commit under way: it still counts.
+  Future<bool>? sending;
+  Future<void> confirm() async {
+    final form = formKey.currentState;
+    if (form == null || busy.value || !form.validate()) return;
+    busy.value = true;
+    sending = form.send(write);
+    final sent = await sending!;
+    busy.value = false;
+    if (sent && form.open) navigator.pop(true);
+  }
+
+  final done = await showBlockModal<bool>(
     context: context,
     title: t('versions.commitTitle'),
     body: VersionsCommitForm(
@@ -164,15 +205,17 @@ Future<CommitFormResult?> showVersionsCommit({
         variant: BlockButtonVariant.secondary,
         onPressed: navigator.pop,
       ),
-      BlockButton(
-        key: const Key('commit-confirm'),
-        label: t('versions.commitNow'),
-        icon: Icons.verified_outlined,
-        onPressed: () {
-          final form = formKey.currentState;
-          if (form != null && form.validate()) navigator.pop(form.result());
-        },
+      ValueListenableBuilder(
+        valueListenable: busy,
+        builder: (_, sending, _) => BlockButton(
+          key: const Key('commit-confirm'),
+          label: t('versions.commitNow'),
+          icon: Icons.verified_outlined,
+          busy: sending,
+          onPressed: sending ? null : confirm,
+        ),
       ),
     ],
   );
+  return done ?? await sending ?? false;
 }

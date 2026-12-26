@@ -33,6 +33,16 @@ func TestDiffDeterministic(t *testing.T) {
 	}
 }
 
+// A section with no text counts as missing on both sides: a first commit adds
+// only what was written, and emptying a section removes it.
+func TestDiffCountsABlankSectionAsMissing(t *testing.T) {
+	d := Diff(map[string]string{"goals": "Ship", "risks": ""}, map[string]string{"goals": " \n", "risks": "", "users": "Mia"})
+	secs := d["sections"].(map[string]any)
+	if len(secs) != 2 || secs["goals"].(map[string]any)["change"] != "removed" || secs["users"].(map[string]any)["change"] != "added" {
+		t.Errorf("sections = %v, want goals removed and users added", secs)
+	}
+}
+
 func TestDiffEmpty(t *testing.T) {
 	d := Diff(nil, nil)
 	if c := d["counts"].(map[string]int); c["added"]+c["removed"]+c["changed"] != 0 {

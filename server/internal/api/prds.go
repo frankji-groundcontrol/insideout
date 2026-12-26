@@ -86,6 +86,10 @@ var validSectionKey = func() map[string]bool {
 	return m
 }()
 
+func unknownSectionKey(key string) string {
+	return "unknown section key: " + key + "; use " + strings.Join(store.PrdSectionKeys, ", ")
+}
+
 type updatePrdRequest struct {
 	// Title is optional: a section-only save omits it (JSON null / absent) and
 	// leaves the stored title untouched. Only a payload that deliberately
@@ -116,7 +120,7 @@ func (s *Server) handleUpdatePrd(w http.ResponseWriter, r *http.Request) {
 	}
 	for key := range req.Sections {
 		if !validSectionKey[key] {
-			httpx.WriteError(w, http.StatusBadRequest, "unknown section key: "+key, "", nil)
+			httpx.WriteError(w, http.StatusBadRequest, unknownSectionKey(key), "", nil)
 			return
 		}
 	}
@@ -148,14 +152,16 @@ type revisionView struct {
 	Revision  int               `json:"revision"`
 	Sections  map[string]string `json:"sections"`
 	CreatedBy string            `json:"createdBy"`
-	Note      *string           `json:"note,omitempty"`
-	CreatedAt string            `json:"createdAt"`
+	// CreatedByName is in the list only; the answer to a new snapshot leaves it out.
+	CreatedByName string  `json:"createdByName,omitempty"`
+	Note          *string `json:"note,omitempty"`
+	CreatedAt     string  `json:"createdAt"`
 }
 
 func revisionResponse(rev store.PrdRevision) revisionView {
 	return revisionView{
 		ID: rev.ID.String(), Revision: rev.Revision, Sections: rev.Sections,
-		CreatedBy: rev.CreatedBy.String(), Note: rev.Note, CreatedAt: rev.CreatedAt.Format(timeLayout),
+		CreatedBy: rev.CreatedBy.String(), CreatedByName: rev.CreatedByName, Note: rev.Note, CreatedAt: rev.CreatedAt.Format(timeLayout),
 	}
 }
 
@@ -240,16 +246,15 @@ func (s *Server) handleUpdatePrdStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validPrdStatuses[req.Status] {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid status", "", nil)
+		httpx.WriteError(w, http.StatusBadRequest, "status must be draft, reviewing, approved or rejected", "", nil)
 		return
 	}
 
 	prd, err := s.store.UpdatePrdStatus(r.Context(), userID, pid, req.Status)
 	if err != nil {
 		s.writeStoreError(w, "update prd status", err, errMsgs{
-			store.ErrNotFound:   "PRD not found",
-			store.ErrForbidden:  "you don't have permission for this transition",
-			store.ErrValidation: "invalid status transition",
+			store.ErrNotFound:  "PRD not found",
+			store.ErrForbidden: "you don't have permission for this transition",
 		})
 		return
 	}

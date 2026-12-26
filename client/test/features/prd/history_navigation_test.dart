@@ -82,7 +82,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Release 1').last);
     await tester.pumpAndSettle();
-    expect(find.text('Commit 1 of 5'), findsOneWidget);
+    expect(find.text('Version 1 of 5'), findsOneWidget);
     expect(find.text('Changes in release 1'), findsOneWidget);
     expect(find.text('Changes in release 5'), findsNothing);
   });

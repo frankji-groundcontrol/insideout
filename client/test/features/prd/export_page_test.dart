@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/errors.dart';
+import 'package:insideout/api/models.dart';
 import 'package:insideout/chrome/loop_focus.dart';
 import 'package:insideout/features/prd/export_page.dart';
 import 'package:insideout/session/appearance.dart';
@@ -26,6 +27,21 @@ class _FakeApi extends ApiClient {
 
   /// (format, audience) of every export request, in order.
   final calls = <(String, String?)>[];
+  bool closed = false;
+
+  @override
+  Future<Prd> getPrd(String id) async {
+    if (closed) throw ApiException('PRD not found', status: 404);
+    return Prd(
+      id: id,
+      workspaceId: 'ws1',
+      title: 'Parser',
+      sections: const {},
+      status: 'draft',
+      currentRevision: 1,
+      updatedAt: '2026-10-01T00:00:00Z',
+    );
+  }
 
   @override
   Future<String> exportPrd(
@@ -45,13 +61,10 @@ class _FakeApi extends ApiClient {
   }
 }
 
-Future<_FakeApi> _pumpExport(
-  WidgetTester tester, {
-  String locale = 'en-US',
-}) async {
+Future<_FakeApi> _pumpExport(WidgetTester tester, {bool closed = false}) async {
   final session = Session();
   session.ready = true;
-  final api = _FakeApi();
+  final api = _FakeApi()..closed = closed;
   session.api = api;
   await tester.binding.setSurfaceSize(const Size(1400, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -62,7 +75,7 @@ Future<_FakeApi> _pumpExport(
         ChangeNotifierProvider.value(value: session),
         ChangeNotifierProvider(
           create: (_) =>
-              Appearance(store: MemorySettingsStore(), locale: locale),
+              Appearance(store: MemorySettingsStore(), locale: 'en-US'),
         ),
         ChangeNotifierProvider(create: (_) => LoopFocus()),
       ],
@@ -73,11 +86,6 @@ Future<_FakeApi> _pumpExport(
   return api;
 }
 
-/// The page's primary action, found by its icon so these tests do not depend
-/// on what the button is called.
-Finder _runButton() =>
-    find.byWidgetPredicate((w) => w is BlockButton && w.icon == Icons.bolt);
-
 Future<void> _chooseAudience(WidgetTester tester, String label) async {
   await tester.tap(find.byType(DropdownButton<String>));
   await tester.pumpAndSettle();
@@ -86,7 +94,7 @@ Future<void> _chooseAudience(WidgetTester tester, String label) async {
 }
 
 Future<void> _chooseFormat(WidgetTester tester, String label) async {
-  await tester.tap(find.widgetWithText(BlockButton, label));
+  await tester.tap(find.widgetWithText(BlockChoice, label));
   await tester.pumpAndSettle();
 }
 
@@ -119,13 +127,15 @@ void main() {
     final api = await _pumpExport(tester);
 
     await _chooseAudience(tester, 'Delivery');
-    await _chooseFormat(tester, 'Print / Save as PDF');
-    await tester.tap(_runButton());
-    await tester.pumpAndSettle();
+    await _chooseFormat(tester, 'Print or PDF');
 
     // The server answers print plus an audience with a 400; the page must not
     // send the combination at all.
-    expect(api.calls, [('print', null)]);
+    expect(api.calls, [
+      ('markdown', null),
+      ('markdown', 'delivery'),
+      ('print', null),
+    ]);
     expect(find.byType(BlockBanner), findsNothing);
     // Print preview strips HTML tags so readable document text shows.
     expect(find.text('Plan'), findsOneWidget);
@@ -139,10 +149,10 @@ void main() {
         tester.widget(find.byType(BlockSelect<String>));
     expect(select().enabled, isTrue);
 
-    await _chooseFormat(tester, 'Print / Save as PDF');
+    await _chooseFormat(tester, 'Print or PDF');
     expect(select().enabled, isFalse);
 
-    await _chooseFormat(tester, 'Download Markdown');
+    await _chooseFormat(tester, 'Markdown');
     expect(select().enabled, isTrue);
   });
 
@@ -158,9 +168,9 @@ void main() {
     expect(shown(), 'delivery');
 
     // Print is always the whole document, and the select says so.
-    await _chooseFormat(tester, 'Print / Save as PDF');
+    await _chooseFormat(tester, 'Print or PDF');
     expect(shown(), '');
-    await _chooseFormat(tester, 'Download Markdown');
+    await _chooseFormat(tester, 'Markdown');
     expect(shown(), '');
   });
 
@@ -170,32 +180,38 @@ void main() {
     final api = await _pumpExport(tester);
 
     await _chooseAudience(tester, 'Delivery');
-    await tester.tap(_runButton());
-    await tester.pumpAndSettle();
 
-    expect(api.calls, [('markdown', 'delivery')]);
+    expect(api.calls, [('markdown', null), ('markdown', 'delivery')]);
     expect(find.byType(BlockBanner), findsNothing);
   });
 
-  for (final (locale, label, retired) in [
-    ('en-US', 'Generate preview', 'Submit'),
-    ('zh-CN', '生成预览', '提交'),
-  ]) {
-    testWidgets('the primary action is named for what it does ($locale)', (
-      tester,
-    ) async {
-      final api = await _pumpExport(tester, locale: locale);
+  testWidgets('the document is there without asking for it, and again after a '
+      'change', (tester) async {
+    final api = await _pumpExport(tester);
+    expect(find.text('# Plan'), findsOneWidget);
+    expect(find.text('Parser'), findsOneWidget); // which PRD this is
 
-      // The button only fetches the export and previews it. "Submit" is the
-      // generic form verb, and 提交 is this product's word for Commit.
-      expect(find.text(retired), findsNothing);
-      await tester.tap(find.widgetWithText(BlockButton, label));
-      await tester.pumpAndSettle();
+    await _chooseFormat(tester, 'Print or PDF');
+    expect(find.text('Plan'), findsOneWidget);
+    expect(api.calls, [('markdown', null), ('print', null)]);
+  });
 
-      expect(api.calls, [('markdown', null)]);
-      expect(find.text('# Plan'), findsOneWidget);
-    });
-  }
+  testWidgets('a PRD someone cannot open shows no export at all', (
+    tester,
+  ) async {
+    final api = await _pumpExport(tester, closed: true);
+
+    expect(find.text('You cannot open this page'), findsOneWidget);
+    expect(find.text('Markdown'), findsNothing);
+    expect(api.calls, isEmpty);
+  });
+
+  test('the file is named after the PRD', () {
+    expect(exportFileName('Offline receipts', 'md'), 'Offline receipts.md');
+    expect(exportFileName('离线小票 / v2: "beta"', 'html'), '离线小票 v2 beta.html');
+    expect(exportFileName('../ ', 'md'), 'prd.md');
+    expect(exportFileName('🧾' * 90, 'md'), '${'🧾' * 80}.md');
+  });
 
   // flutter test runs off the web, so download_stub.dart is the helper in play:
   // downloadTextFile and openTextInNewTab both report false, as on iOS/Android.
@@ -204,8 +220,6 @@ void main() {
   ) async {
     final copied = _captureClipboard(tester);
     await _pumpExport(tester);
-    await tester.tap(_runButton());
-    await tester.pumpAndSettle();
 
     await tester.tap(_cardAction());
     await tester.pumpAndSettle();
@@ -222,9 +236,7 @@ void main() {
   ) async {
     final copied = _captureClipboard(tester);
     await _pumpExport(tester);
-    await _chooseFormat(tester, 'Print / Save as PDF');
-    await tester.tap(_runButton());
-    await tester.pumpAndSettle();
+    await _chooseFormat(tester, 'Print or PDF');
 
     await tester.tap(_cardAction());
     await tester.pumpAndSettle();

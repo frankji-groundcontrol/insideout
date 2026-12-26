@@ -4,11 +4,15 @@
 // against the previous commit.
 package prdcommit
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // Diff summarizes what changed between two section maps: per section,
-// "added", "removed", or "changed" with the byte delta. Keys are sorted
-// so the recorded diff is deterministic.
+// "added", "removed", or "changed" with the byte delta. A blank section counts
+// as missing, as in readiness. Keys are sorted so the recorded diff is
+// deterministic.
 func Diff(prev, curr map[string]string) map[string]any {
 	keys := map[string]bool{}
 	for k := range prev {
@@ -27,9 +31,10 @@ func Diff(prev, curr map[string]string) map[string]any {
 	added, removed, changed := 0, 0, 0
 	sections := out["sections"].(map[string]any)
 	for _, k := range names {
-		p, hasP := prev[k]
-		c, hasC := curr[k]
+		p, c := prev[k], curr[k]
+		hasP, hasC := strings.TrimSpace(p) != "", strings.TrimSpace(c) != ""
 		switch {
+		case !hasP && !hasC:
 		case !hasP:
 			sections[k] = map[string]any{"change": "added", "bytes": len(c)}
 			added++

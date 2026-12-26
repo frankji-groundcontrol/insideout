@@ -3,17 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/client.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/chrome/loop_focus.dart';
+import 'package:insideout/chrome/product_dock.dart';
+import 'package:insideout/features/prd/versions_front_card.dart';
 import 'package:insideout/features/prd/versions_page.dart';
+import 'package:insideout/features/prd/versions_stack.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
 import 'package:provider/provider.dart';
 
-/// Pins the in-card scroll of the fanned commit stack. The front card sits in
-/// a pinned 580px Stack, so a long readiness gap list must scroll inside the
-/// card instead of overflowing it or pushing the Commit action out of reach —
-/// a later split of versions_stack.dart that drops the scroll must fail here,
-/// not in a web walk (docs/learning/2026-10-10-test-the-width-you-ship-for.md:
-/// assert the offset or the position, not just "no exception").
+/// The cards are as tall as what they say and the page is the one thing that
+/// scrolls: a fixed 580px card with its own scroll cut the decision note and
+/// the carried items off above an empty half page (pho10).
 class _FakeApi extends ApiClient {
   _FakeApi()
     : super(
@@ -29,7 +29,7 @@ class _FakeApi extends ApiClient {
     'audiences': {
       'decision': {
         'ready': false,
-        // Far more gaps than the fixed-height card can show at once. The
+        // Far more gaps than a screen can show at once. The
         // section is unknown to the l10n tables on purpose: gapReason then
         // keeps the server's text, so every row carries its own marker.
         'gaps': [
@@ -56,6 +56,10 @@ class _FakeApi extends ApiClient {
       'name': 'Board review',
       'primaryAudience': 'decision',
       'createdAt': '2026-10-05T00:00:00Z',
+      'unresolved': [
+        for (var i = 1; i <= 20; i++)
+          'ask legal about the retention clause · $i',
+      ],
       'diff': {
         'counts': {'added': 1, 'changed': 1, 'removed': 0},
         'sections': {},
@@ -65,7 +69,7 @@ class _FakeApi extends ApiClient {
 }
 
 void main() {
-  testWidgets('a long gap list scrolls inside the 580px front card', (
+  testWidgets('long lists are read by scrolling the page, none is cut off', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1440, 900);
@@ -91,26 +95,34 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The card holds the gaps without overflowing its 580px box.
     expect(tester.takeException(), isNull);
-    final scrollable = find.descendant(
-      of: find.byType(SingleChildScrollView),
-      matching: find.byType(Scrollable),
-    );
-    final position = tester.state<ScrollableState>(scrollable).position;
-    expect(position.maxScrollExtent, greaterThan(0));
-
-    // The last gap starts below the card's fold; dragging reaches it.
-    final lastGap = find.textContaining('decision gap 12 of 12');
-    await tester.drag(scrollable, const Offset(0, -4000));
-    await tester.pumpAndSettle();
-    expect(position.pixels, position.maxScrollExtent);
     expect(
-      tester.getBottomLeft(lastGap).dy,
-      lessThanOrEqualTo(tester.getBottomLeft(scrollable).dy),
+      find.descendant(
+        of: find.byType(VersionsStack),
+        matching: find.byType(Scrollable),
+      ),
+      findsOneWidget,
+    );
+    final card = find.byType(VersionFrontCard);
+    await tester.scrollUntilVisible(card, 300);
+    await tester.drag(find.byType(ListView), const Offset(0, -4000));
+    await tester.pumpAndSettle();
+    final text = find.text('· ask legal about the retention clause · 20');
+    expect(
+      tester.getBottomLeft(text).dy,
+      lessThan(tester.getBottomLeft(card).dy),
+    );
+    expect(
+      tester.getBottomLeft(card).dy,
+      lessThan(900 - ProductDock.height),
+      reason: 'the end of the card clears the dock',
     );
 
-    // Commit stays reachable whatever the gap list did to the card.
+    // Commit stays reachable whatever the lists did to the page.
+    await tester.drag(find.byType(ListView), const Offset(0, 4000));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('commit-now')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('commit-now')));
     await tester.pumpAndSettle();
     expect(find.text('Commit this version'), findsOneWidget);

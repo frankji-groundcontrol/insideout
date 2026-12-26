@@ -240,7 +240,7 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validProjectStatuses[req.Status] {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid status", "", nil)
+		httpx.WriteError(w, http.StatusBadRequest, "status must be planning, active, paused, done or archived", "", nil)
 		return
 	}
 	ownerID, clearOwner, ok := projectOwnerFromJSON(w, req.OwnerID)

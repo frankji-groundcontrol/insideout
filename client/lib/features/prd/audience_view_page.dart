@@ -4,19 +4,19 @@ import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../app.dart';
+import '../../chrome/loop_focus.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
-import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/rich_markdown.dart';
+import '../access/ask_access.dart';
 import 'audience_selector.dart';
 import 'audience_view_l10n.dart';
-import 'versions_gap_text.dart';
-
-const _audiences = ['decision', 'management', 'delivery', 'validation'];
+import 'gap_line.dart';
+import 'history_access.dart';
 
 /// Audience view page: one PRD core projected per reader (PRODUCT.md
 /// "One PRD core, multiple audience views"). Rendered from
@@ -41,6 +41,7 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
   late Future<(Map<String, dynamic>, Prd)> _future;
   late String audience = widget.initialAudience;
   String? _locale;
+  bool _opened = false;
 
   @override
   void didChangeDependencies() {
@@ -63,10 +64,19 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
   // own, fetched once here for every card instead of once per card.
   void _load() {
     final api = context.read<Session>().api;
-    _future = (
-      api.prdView(widget.prdId, audience, locale: _locale),
-      api.getPrd(widget.prdId),
-    ).wait;
+    final focus = context.read<LoopFocus>();
+    // Future.wait fails with the first read's own error, which the page knows
+    // how to word.
+    _future =
+        Future.wait<Object>([
+          api.prdView(widget.prdId, audience, locale: _locale),
+          api.getPrd(widget.prdId),
+        ]).then((read) {
+          final prd = read[1] as Prd;
+          _opened = true;
+          if (mounted) rememberPrdPlace(focus, prd);
+          return (read[0] as Map<String, dynamic>, prd);
+        });
   }
 
   @override
@@ -91,18 +101,25 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
                 ProductDock.clearance,
               ),
               children: [
-                AudienceSelector(
-                  audiences: _audiences,
-                  selected: audience,
-                  onSelected: _select,
-                  labels: (a) => l10n.t('versions.audience.$a'),
-                  alignment: WrapAlignment.start,
-                ),
+                // Nobody chooses a reader of a page they cannot open.
+                if (_opened || !snap.hasError)
+                  AudienceSelector(
+                    audiences: versionAudiences,
+                    selected: audience,
+                    onSelected: _select,
+                    labels: (a) => l10n.t('versions.audience.$a'),
+                    alignment: WrapAlignment.start,
+                  ),
                 const SizedBox(height: Cobalt.space6),
                 if (snap.data case (final data, final prd))
                   ..._projection(context, data, prd)
                 else
-                  readGate(snap, () => setState(_load)),
+                  pageGate(
+                    snap,
+                    () => setState(_load),
+                    kind: PageKind.prd,
+                    id: widget.prdId,
+                  ),
               ],
             ),
           ),
@@ -124,8 +141,10 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
     final serverLocale = data['locale'] as String?;
     // The server sends the reading order as a list of {section, why}.
     final picks = (proj['sections'] as List).cast<Map<String, dynamic>>();
-    final readiness = data['readiness'] as Map<String, dynamic>;
-    final gaps = (readiness['gaps'] as List? ?? const []);
+    final gaps = AudienceReadiness.fromJson(
+      audience,
+      data['readiness'] as Map<String, dynamic>,
+    ).gaps;
     final latest = data['latestCommit'] as Map<String, dynamic>?;
     return [
       Text(title, style: theme.textTheme.headlineSmall),
@@ -222,17 +241,17 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
     );
   }
 
-  List<Widget> _gaps(BuildContext context, List<dynamic> gaps) {
+  List<Widget> _gaps(BuildContext context, List<ReadinessGap> gaps) {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
     final palette = Cobalt.of(context);
     final blocking = [
       for (final g in gaps)
-        if (g is Map && g['priority']?.toString() == 'must_clarify_now') g,
+        if (g.priority == 'must_clarify_now') g,
     ];
     final later = [
       for (final g in gaps)
-        if (g is! Map || g['priority']?.toString() != 'must_clarify_now') g,
+        if (g.priority != 'must_clarify_now') g,
     ];
     return [
       const SizedBox(height: Cobalt.space4),
@@ -252,8 +271,7 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
         ),
       ),
       const SizedBox(height: Cobalt.space3),
-      for (final g in blocking)
-        _GapRow(gap: g, blocking: true, audience: audience),
+      for (final g in blocking) GapLine(gap: g, audience: audience),
       if (later.isNotEmpty) ...[
         const SizedBox(height: Cobalt.space4),
         Text(
@@ -261,63 +279,9 @@ class _AudienceViewPageState extends State<AudienceViewPage> {
           style: theme.textTheme.titleSmall?.copyWith(letterSpacing: 0.6),
         ),
         const SizedBox(height: Cobalt.space2),
-        for (final g in later)
-          _GapRow(gap: g, blocking: false, audience: audience),
+        for (final g in later) GapLine(gap: g, audience: audience),
       ],
     ];
-  }
-}
-
-/// One readiness gap: a square mark (never a dot) plus the localized section
-/// name and the reason. The raw priority enum never reaches the page.
-class _GapRow extends StatelessWidget {
-  const _GapRow({
-    required this.gap,
-    required this.blocking,
-    required this.audience,
-  });
-
-  final Map<dynamic, dynamic> gap;
-  final bool blocking;
-  final String audience;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.watch<Appearance>();
-    final theme = Theme.of(context);
-    final palette = Cobalt.of(context);
-    // Translate known audience and section pairs; keep the server's wording
-    // for any new pairs the client does not yet recognize.
-    final reason = gapReason(
-      l10n,
-      audience,
-      ReadinessGap(
-        section: gap['section']?.toString() ?? '',
-        priority: gap['priority']?.toString() ?? '',
-        reason: gap['reason']?.toString() ?? '',
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Cobalt.space2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: Cobalt.space2,
-            height: Cobalt.space2,
-            margin: const EdgeInsets.only(top: Cobalt.space2),
-            color: blocking ? palette.brand : palette.strokeStrong,
-          ),
-          const SizedBox(width: Cobalt.space2),
-          Expanded(
-            child: Text(
-              '${l10n.t('prd.sections.${gap['section']}')} — $reason',
-              style: theme.textTheme.bodyMedium,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

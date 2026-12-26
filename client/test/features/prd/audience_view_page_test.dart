@@ -71,7 +71,7 @@ void main() {
             {
               'section': 'risks',
               'priority': 'should_clarify_this_version',
-              'reason': 'the decisions the answer requires now',
+              'reason': 'the decisions you need from the reader',
             },
           ],
           'carryIntoCommit': [],
@@ -116,9 +116,12 @@ void main() {
     expect(find.text('The problem is real.'), findsOneWidget);
     expect(find.text('Goals & Success Metrics'), findsOneWidget);
     expect(find.textContaining('(not yet written'), findsOneWidget);
-    expect(find.textContaining('Latest Commit: v3'), findsOneWidget);
     expect(
-      find.textContaining('the decisions the answer requires now'),
+      find.textContaining('First decision cut (revision 3)'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('the decisions you need from the reader'),
       findsOneWidget,
     );
     // The view response carries only the whys; the section text is the PRD's,

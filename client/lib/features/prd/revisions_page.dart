@@ -9,20 +9,29 @@ import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
+import '../access/ask_access.dart';
 import 'history_access.dart';
 import 'revisions_table.dart';
 import 'snapshot_flow.dart';
 
 class RevisionsPage extends StatelessWidget {
-  const RevisionsPage({super.key, required this.prdId});
+  const RevisionsPage({super.key, required this.prdId, this.revision});
 
   final String prdId;
+
+  /// The revision to open at; the newest when it is not in the list.
+  final int? revision;
 
   @override
   Widget build(BuildContext context) => HistoryAccess(
     action: HistoryAction.snapshot,
     prdId: prdId,
-    builder: (allowed) => RevisionsContent(prdId: prdId, canSnapshot: allowed),
+    builder: (allowed, prd) => RevisionsContent(
+      prdId: prdId,
+      canSnapshot: allowed,
+      prdTitle: prd?.title,
+      revision: revision,
+    ),
   );
 }
 
@@ -31,10 +40,14 @@ class RevisionsContent extends StatefulWidget {
     super.key,
     required this.prdId,
     required this.canSnapshot,
+    this.prdTitle,
+    this.revision,
   });
 
   final String prdId;
   final bool canSnapshot;
+  final String? prdTitle;
+  final int? revision;
 
   @override
   State<RevisionsContent> createState() => _RevisionsContentState();
@@ -42,7 +55,7 @@ class RevisionsContent extends StatefulWidget {
 
 class _RevisionsContentState extends State<RevisionsContent> {
   late Future<List<PrdRevision>> _future;
-  String? selectedId;
+  late int? selected = widget.revision;
 
   @override
   void initState() {
@@ -58,7 +71,7 @@ class _RevisionsContentState extends State<RevisionsContent> {
     context,
     prdId: widget.prdId,
     onCreated: () => setState(() {
-      selectedId = null;
+      selected = null;
       _reload();
     }),
   );
@@ -67,20 +80,24 @@ class _RevisionsContentState extends State<RevisionsContent> {
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     return AppScaffold(
-      title: l10n.t('prd.revisionsTitle'),
+      title: l10n.t('prd.revisionHistory'),
       paintTitle: true,
       body: FutureBuilder<List<PrdRevision>>(
         future: _future,
         builder: (context, snap) {
           if (!snap.hasData) {
-            return readGate(snap, () => setState(_reload));
+            return pageGate(
+              snap,
+              () => setState(_reload),
+              kind: PageKind.prd,
+              id: widget.prdId,
+            );
           }
           final revisions = snap.data!;
           if (revisions.isEmpty) {
             return BlockEmpty(
               icon: Icons.history,
-              title: l10n.t('prd.snapshotLabel'),
-              body: l10n.t('prd.emptyRevisions'),
+              title: l10n.t('prd.emptyRevisions'),
               action: Wrap(
                 spacing: Cobalt.space2,
                 runSpacing: Cobalt.space2,
@@ -102,14 +119,14 @@ class _RevisionsContentState extends State<RevisionsContent> {
               ),
             );
           }
-          final selected = revisions.cast<PrdRevision?>().firstWhere(
-            (r) => r!.id == selectedId,
-            orElse: () => revisions.first,
-          )!;
           return RevisionsTable(
+            title: widget.prdTitle,
             revisions: revisions,
-            selected: selected,
-            onSelect: (id) => setState(() => selectedId = id),
+            selected: revisions.firstWhere(
+              (r) => r.revision == selected,
+              orElse: () => revisions.first,
+            ),
+            onSelect: (revision) => setState(() => selected = revision),
             onSnapshot: widget.canSnapshot ? _snapshot : null,
           );
         },
