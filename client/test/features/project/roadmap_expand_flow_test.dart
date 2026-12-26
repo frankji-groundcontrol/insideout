@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insideout/api/models.dart';
@@ -122,6 +124,53 @@ void main() {
     );
     expect(find.text('Cancel'), findsNothing);
     expect(server.calls, [_draftCall]);
+  });
+
+  testWidgets('it says that it is drafting, in the reader\'s language', (
+    tester,
+  ) async {
+    final server = ServerFixtures.captured('n1')..hold = Completer<void>();
+    await _pumpCard(tester, server, onReload: () {});
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Break down with AI'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining('The AI is writing a draft'), findsOneWidget);
+    expect(server.requests.single.data, {'locale': 'en-US'});
+
+    // Closed meanwhile: the late draft opens nothing.
+    await tester.tap(find.byTooltip('Close'));
+    server.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('a failed draft and a failed confirm can be tried again', (
+    tester,
+  ) async {
+    final good = ServerFixtures.captured('n1').routes;
+    final server = ServerFixtures({
+      _draftCall: (500, '{"error":"x"}'),
+      _confirmCall: (500, '{"error":"x"}'),
+    });
+    await _pumpCard(tester, server, onReload: () {});
+    await _breakDown(tester, 'Break down with AI');
+    expect(find.text('The AI could not write a draft'), findsOneWidget);
+
+    server.routes[_draftCall] = good[_draftCall]!;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    final add = find.text('Add ${capturedDraftChildren().length} sub-tasks');
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(add, findsOneWidget, reason: 'the draft is not thrown away');
+
+    server.routes[_confirmCall] = good[_confirmCall]!;
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
   });
 
   testWidgets('the review speaks zh-CN', (tester) async {

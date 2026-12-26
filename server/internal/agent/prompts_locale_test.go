@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/llm"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
@@ -60,7 +61,7 @@ func TestSystemPrompt_SelectsTheConversationsLanguage(t *testing.T) {
 func TestSystemPromptEN_MirrorsTheDisciplinesAndFence(t *testing.T) {
 	for _, stage := range stageOrder {
 		p := systemPrompt(localeEN, stage, "T", map[string]string{}, "", "")
-		for _, want := range []string{toolCallDisciplineEN, factDisciplineEN, recommendationDisciplineEN, dataFenceClause} {
+		for _, want := range []string{toolCallDisciplineEN, factDisciplineEN, recommendationDisciplineEN, dataFenceClauseEN} {
 			if !strings.Contains(p, want) {
 				t.Errorf("%s: en prompt misses the mirrored discipline/fence clause starting %q", stage, want[:30])
 			}
@@ -68,6 +69,9 @@ func TestSystemPromptEN_MirrorsTheDisciplinesAndFence(t *testing.T) {
 		// PRODUCT.md principle 2 rides on every stage, in the chosen language.
 		if strings.Contains(p, recommendationDiscipline) {
 			t.Errorf("%s: en prompt carries the Chinese recommendation clause", stage)
+		}
+		if strings.Contains(p, dataFenceClause) {
+			t.Errorf("%s: en prompt carries the Chinese fence clause", stage)
 		}
 	}
 }
@@ -236,9 +240,7 @@ func TestPlannerPrompts_SelectTheConversationsLanguage(t *testing.T) {
 	if !strings.Contains(stub.sawSystem, enMarker) || strings.Contains(stub.sawSystem, zhMarker) {
 		t.Fatalf("en PlanMVP system prompt is not the English one:\n%s", firstChars(stub.sawSystem, 200))
 	}
-	if !strings.Contains(stub.sawSystem, dataFenceClause) {
-		t.Error("en PlanMVP prompt lost the language-independent fence clause")
-	}
+	wantEnglishOnly(t, "PlanMVP", stub.sawSystem)
 
 	stub = &forcingStub{}
 	_, _ = NewAnthropicRoadmapPlanner(stub).PlanMVP(context.Background(), localeZH, "T", sectionsFixture())
@@ -251,10 +253,23 @@ func TestPlannerPrompts_SelectTheConversationsLanguage(t *testing.T) {
 	if !strings.Contains(stub.sawSystem, enMarker) || strings.Contains(stub.sawSystem, zhMarker) {
 		t.Fatalf("en ExpandNode system prompt is not the English one:\n%s", firstChars(stub.sawSystem, 200))
 	}
+	wantEnglishOnly(t, "ExpandNode", stub.sawSystem)
 
 	stub = &forcingStub{}
 	_, _ = NewAnthropicRoadmapPlanner(stub).ExpandNode(context.Background(), localeZH, "P", "N", "D")
 	if !strings.Contains(stub.sawSystem, zhMarker) {
 		t.Fatal("zh ExpandNode system prompt lost the Chinese body")
+	}
+}
+
+// One Chinese paragraph in the English prompt was enough for Chinese drafts
+// (age5): the fence rule is there, in English, and so is the language.
+func wantEnglishOnly(t *testing.T, name, system string) {
+	t.Helper()
+	if !strings.Contains(system, dataFenceClauseEN) || !strings.Contains(system, "in English.") {
+		t.Errorf("en %s prompt lost its fence clause or its language", name)
+	}
+	if i := strings.IndexFunc(system, func(r rune) bool { return unicode.Is(unicode.Han, r) }); i >= 0 {
+		t.Errorf("en %s prompt has Chinese in it: %s", name, firstChars(system[i:], 20))
 	}
 }

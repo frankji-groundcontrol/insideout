@@ -15,7 +15,12 @@ class RoadmapNodeMenu extends _NodeMenu {
     required super.openedRoot,
     super.onAddAfter,
     super.onAddParallel,
+    super.onDeleted,
   });
+
+  /// The menu's Edit, for a page that shows it as a button.
+  Future<void> edit(BuildContext context) =>
+      _edit(context, context.read<Appearance>());
 }
 
 class _NodeMenu extends StatelessWidget {
@@ -32,6 +37,7 @@ class _NodeMenu extends StatelessWidget {
     required this.openedRoot,
     this.onAddAfter,
     this.onAddParallel,
+    this.onDeleted,
   });
 
   final String projectId;
@@ -48,6 +54,9 @@ class _NodeMenu extends StatelessWidget {
   /// that waits on this one, and one beside it.
   final VoidCallback? onAddAfter;
   final VoidCallback? onAddParallel;
+
+  /// In the node's own window, which then closes instead of leaving the page.
+  final VoidCallback? onDeleted;
 
   /// Move, delete and change the owner: a plan writer, or the owner of a
   /// branch above this node — a delegate keeps the root they were handed.
@@ -111,6 +120,7 @@ class _NodeMenu extends StatelessWidget {
         node,
         inheritedOwner: inheritedOwner,
         onReload: onReload,
+        onEdit: node.canWrite ? () => _edit(context, l10n) : null,
       );
     } else if (value == 'access') {
       await _access(context);
@@ -127,17 +137,19 @@ class _NodeMenu extends StatelessWidget {
         title: t('roadmap.addChild'),
         confirmLabel: t('roadmap.add'),
         fields: [
-          BlockFormField(label: t('roadmap.childPlaceholder'), required: true),
+          BlockFormField(
+            label: t('roadmap.titleLabel'),
+            required: true,
+            maxLength: 200,
+          ),
         ],
+        onSubmit: (values) => api.createRoadmapNode(
+          projectId,
+          values.first.trim(),
+          parentId: node.id,
+        ),
       );
-      if (values == null || !context.mounted) return;
-      final title = values.first.trim();
-      if (title.isEmpty) return;
-      final done = await guardWrite(
-        context,
-        () => api.createRoadmapNode(projectId, title, parentId: node.id),
-      );
-      if (done && context.mounted) await onReload();
+      if (values != null && context.mounted) await onReload();
     } else if (value == 'up' || value == 'down') {
       final done = await guardWrite(
         context,
@@ -177,9 +189,14 @@ class _NodeMenu extends StatelessWidget {
     final ok = await showBlockConfirm(
       context: context,
       title: t('roadmap.delete'),
-      message: descendants == 0
-          ? t('roadmap.deleteConfirm')
-          : t('roadmap.deleteConfirmMany', {'n': descendants + 1}),
+      message: t(
+        switch (descendants) {
+          0 => 'roadmap.deleteConfirm',
+          1 => 'roadmap.deleteConfirmOne',
+          _ => 'roadmap.deleteConfirmMany',
+        },
+        {'title': node.title, 'n': descendants},
+      ),
       confirmText: t('common.delete'),
       danger: true,
     );
@@ -220,60 +237,15 @@ class _NodeMenu extends StatelessWidget {
       deleted = true;
     });
     if (!done || !deleted || !context.mounted) return;
-    if (openedRoot) {
+    if (onDeleted != null) {
+      onDeleted!();
+    } else if (openedRoot) {
       // This route's node is gone: open the parent's tree, or the whole one.
       final parent = node.parentId == null ? '' : '/${node.parentId}';
       GoRouter.maybeOf(context)?.go('/projects/$projectId/roadmap$parent');
     } else {
       await onReload();
     }
-  }
-
-  /// The validation observation form: what was observed, its source, and
-  /// the date it was seen. Typed by a human — nothing invites users or
-  /// collects metrics.
-  Future<void> _observe(BuildContext context, Appearance l10n) async {
-    final api = context.read<Session>().api;
-    final t = l10n.t;
-    final today = DateTime.now();
-    final values = await showBlockForm(
-      context: context,
-      title: t('roadmap.observe'),
-      confirmLabel: t('roadmap.observeSave'),
-      fields: [
-        BlockFormField(
-          label: t('roadmap.observeHint'),
-          multiline: true,
-          required: true,
-        ),
-        BlockFormField(label: t('roadmap.observeSourceHint')),
-        // The field carries the date, not a picker: one fewer surface, and
-        // the server states the format it wants.
-        BlockFormField(
-          label: t('roadmap.observeDate'),
-          initial:
-              '${today.year.toString().padLeft(4, '0')}-'
-              '${today.month.toString().padLeft(2, '0')}-'
-              '${today.day.toString().padLeft(2, '0')}',
-        ),
-      ],
-    );
-    if (values == null || !context.mounted) return;
-    final detail = values[0].trim();
-    if (detail.isEmpty) return;
-    // An unparsable date falls back to today: the field was prefilled
-    // with it, so clearing it reads as "seen today".
-    final observedAt = DateTime.tryParse(values[2].trim()) ?? today;
-    final done = await guardWrite(
-      context,
-      () => api.addValidationObservation(
-        node.id,
-        detail: detail,
-        source: values[1].trim(),
-        observedAt: observedAt,
-      ),
-    );
-    if (done && context.mounted) await onReload();
   }
 
   /// The human confirm into validated: the reason is the form's one
@@ -290,16 +262,12 @@ class _NodeMenu extends StatelessWidget {
           label: t('roadmap.validateHint'),
           multiline: true,
           required: true,
+          maxLength: 2000,
         ),
       ],
+      onSubmit: (values) =>
+          api.validateRoadmapNode(node.id, values.first.trim()),
     );
-    if (values == null || !context.mounted) return;
-    final reason = values.first.trim();
-    if (reason.isEmpty) return;
-    final done = await guardWrite(
-      context,
-      () => api.validateRoadmapNode(node.id, reason),
-    );
-    if (done && context.mounted) await onReload();
+    if (values != null && context.mounted) await onReload();
   }
 }

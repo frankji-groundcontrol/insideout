@@ -96,6 +96,8 @@ const enShell = <String, String>{
       'That repository is already linked to another project',
   'error.prdNotApproved':
       'This PRD must be approved before its roadmap is built',
+  'error.invalidTransition':
+      'The status changed meanwhile, so this step is not possible. Open the task again',
   'error.dependencySelf': 'An item cannot wait on itself',
   'error.dependencyCycle':
       'That link would close a loop — an item would end up waiting on itself',

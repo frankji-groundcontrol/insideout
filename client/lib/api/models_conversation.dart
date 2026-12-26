@@ -16,6 +16,7 @@ class Conversation {
   });
 
   final String id;
+
   /// What the chat is about: a PRD, or a project's plan. The other is empty.
   final String prdId;
   final String projectId;

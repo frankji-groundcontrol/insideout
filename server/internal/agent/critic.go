@@ -133,12 +133,12 @@ func (c *Coach) captureRankedCritique(ctx context.Context, actorID, conversation
 // returns ok=false so the caller can degrade to single-context critique
 // rather than fail the turn.
 func runCritic(ctx context.Context, streamer llm.ChatStreamer, locale, prdTitle string, sections map[string]string, lm ledgerMeta, focusSections []string) (findings []CriticFinding, usage llm.Usage, ok bool) {
-	tmpl, focusPrefix, userDirective, retryFormat := criticSystemPromptTemplate,
+	tmpl, fenceClause, focusPrefix, userDirective, retryFormat := criticSystemPromptTemplate, dataFenceClause,
 		"本轮只需重新评审以下此前被标记过的章节：",
 		"请按系统提示中的标准独立评审这份 PRD，并通过 report_findings 工具报告全部发现。",
 		"上一次调用失败：%s。请重新输出，严格符合 report_findings 的参数格式。"
 	if locale == localeEN {
-		tmpl, focusPrefix, userDirective, retryFormat = criticSystemPromptTemplateEN,
+		tmpl, fenceClause, focusPrefix, userDirective, retryFormat = criticSystemPromptTemplateEN, dataFenceClauseEN,
 			criticFocusPrefixEN, criticUserDirectiveEN, criticRetryPrefixFormat
 	}
 	focus := ""
@@ -147,7 +147,7 @@ func runCritic(ctx context.Context, streamer llm.ChatStreamer, locale, prdTitle 
 		// they ride in a fence like the rest of the PRD-derived text.
 		focus = "\n\n" + focusPrefix + fenceData(strings.Join(focusSections, ", "))
 	}
-	system := fmt.Sprintf(tmpl, focus, dataFenceClause,
+	system := fmt.Sprintf(tmpl, focus, fenceClause,
 		fenceData(prdTitle), fenceData(formatSectionsForPrompt(sections)), fenceData(formatLedgerForPrompt(lm)))
 	tool := reportFindingsTool()
 

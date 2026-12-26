@@ -63,7 +63,7 @@ func systemPromptEN(stage string, prdTitle string, sections map[string]string, l
 		findings = "(none)"
 	}
 	return fmt.Sprintf("%s\n\n%s\n\n%s\n\n%s\n\n%s\n\n%s\n\nCurrent PRD title: %s\nCurrent section contents:\n%s\nCurrent reader gaps (grouped by reader, with priority and reason; 'validate later' gaps do not block forming a version):\n%s\nRecorded facts:\n%s\nIndependent reviewer findings:\n%s",
-		coachBodyEN(stage), toolCallDisciplineEN, factDisciplineEN, recommendationDisciplineEN, pictureDisciplineEN, dataFenceClause, fenceData(prdTitle), fenceData(formatSectionsForPrompt(sections)), formatGapsForPrompt(sections), fenceData(ledgerText), fenceData(findings))
+		coachBodyEN(stage), toolCallDisciplineEN, factDisciplineEN, recommendationDisciplineEN, pictureDisciplineEN, dataFenceClauseEN, fenceData(prdTitle), fenceData(formatSectionsForPrompt(sections)), formatGapsForPrompt(sections), fenceData(ledgerText), fenceData(findings))
 }
 
 // criticSystemPromptTemplateEN mirrors criticSystemPromptTemplate in

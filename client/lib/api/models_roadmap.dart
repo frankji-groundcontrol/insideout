@@ -55,8 +55,7 @@ class RoadmapNode {
   /// human confirm's own words.
   final String validationReason;
 
-  /// The one-sentence override that marked this node done with no
-  /// evidence ('' when unset).
+  /// The person's word that marked this node done with no evidence ('' when unset).
   final String completionReason;
 
   /// The caller may write this node (the server's authority rule): write
@@ -187,6 +186,8 @@ class NodeAssignment {
     this.fromName,
     this.toName,
     this.assignedByName,
+    this.toUserId,
+    this.assignedBy,
     this.note = '',
   });
 
@@ -194,6 +195,8 @@ class NodeAssignment {
   final String? fromName;
   final String? toName;
   final String? assignedByName;
+  final String? toUserId;
+  final String? assignedBy;
   final String note;
   final String createdAt;
 
@@ -202,6 +205,8 @@ class NodeAssignment {
     fromName: j['fromName'] as String?,
     toName: j['toName'] as String?,
     assignedByName: j['assignedByName'] as String?,
+    toUserId: j['toUserId'] as String?,
+    assignedBy: j['assignedBy'] as String?,
     note: (j['note'] as String?) ?? '',
     createdAt: j['createdAt'] as String,
   );

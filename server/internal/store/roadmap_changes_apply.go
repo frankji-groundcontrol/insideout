@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -270,9 +269,8 @@ func (r changeRun) parent(ctx context.Context, name string) (*uuid.UUID, error) 
 func (c RoadmapChange) fields() (RoadmapNodeFields, error) {
 	f := RoadmapNodeFields{Title: c.Title, Description: c.Description, Acceptance: c.Acceptance, PrdSection: c.PrdSection, Status: c.Status, DeadlineReason: c.Reason}
 	if c.Status != nil && *c.Status == "done" {
-		// The reason is its record of completion, which is one sentence.
-		reason := strings.Join(strings.FieldsFunc(c.Reason, sentenceTerminator), ",") + "."
-		f.CompletionReason = &reason
+		// The reason is its record of completion.
+		f.CompletionReason = &c.Reason
 	}
 	if c.Deadline != nil {
 		if f.ClearDeadline = *c.Deadline == ""; !f.ClearDeadline {

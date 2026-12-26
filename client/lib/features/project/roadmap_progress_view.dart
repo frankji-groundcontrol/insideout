@@ -28,11 +28,15 @@ class RoadmapProgressView extends StatelessWidget {
     this.docked = true,
     this.more = 0,
     this.onMore,
+    this.ownerOf,
   });
 
   /// How many tasks no list here shows, and the way to all of them.
   final int more;
   final VoidCallback? onMore;
+
+  /// The owner line of an item with no owner of its own (the one above it).
+  final String? Function(String nodeId)? ownerOf;
 
   final RoadmapProgress progress;
   final String emptyLabel;
@@ -100,18 +104,21 @@ class RoadmapProgressView extends StatelessWidget {
             label: l10n.t('roadmap.bandNow'),
             now: true,
             items: progress.now,
+            ownerOf: ownerOf,
           ),
           if (progress.needsDeadline.isNotEmpty) ...[
             const SizedBox(height: 16),
             _ProgressBand(
               label: l10n.t('roadmap.needsDeadline'),
               items: progress.needsDeadline,
+              ownerOf: ownerOf,
             ),
           ],
           const SizedBox(height: 16),
           _ProgressBand(
             label: l10n.t('roadmap.bandNext'),
             items: progress.next,
+            ownerOf: ownerOf,
           ),
           if (more > 0) ...[
             const SizedBox(height: Cobalt.space2),
@@ -132,6 +139,7 @@ class RoadmapProgressView extends StatelessWidget {
             _ProgressBand(
               label: l10n.t('roadmap.bandDone'),
               items: progress.doneItems,
+              ownerOf: ownerOf,
             ),
           ],
         ],
@@ -144,33 +152,39 @@ class _ProgressBand extends StatelessWidget {
   const _ProgressBand({
     required this.label,
     required this.items,
+    required this.ownerOf,
     this.now = false,
   });
 
   final String label;
   final bool now;
   final List<ProgressItem> items;
+  final String? Function(String nodeId)? ownerOf;
 
   @override
   Widget build(BuildContext context) {
     return RoadmapBandScaffold(
       label: label,
       now: now,
-      itemCards: [for (final item in items) _ProgressCard(item)],
+      itemCards: [for (final item in items) _ProgressCard(item, ownerOf)],
     );
   }
 }
 
 class _ProgressCard extends StatelessWidget {
-  const _ProgressCard(this.item);
+  const _ProgressCard(this.item, this.ownerOf);
 
   final ProgressItem item;
+  final String? Function(String nodeId)? ownerOf;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
     final theme = Theme.of(context);
     final pressure = item.pressure;
+    final owner = item.ownerName.isEmpty
+        ? ownerOf?.call(item.id)
+        : item.ownerName;
     return FieldCard(
       onTap: () => RoadmapWindowScope.maybeOf(context)?.tap(item.id),
       padding: const EdgeInsets.all(12),
@@ -183,11 +197,11 @@ class _ProgressCard extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          if (item.ownerName.isNotEmpty)
+          if (owner != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                '${l10n.t('roadmap.owner')}: ${item.ownerName}',
+                '${l10n.t('roadmap.owner')}: $owner',
                 style: theme.textTheme.bodySmall,
               ),
             ),

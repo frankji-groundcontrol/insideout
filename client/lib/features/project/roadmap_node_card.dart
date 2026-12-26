@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/errors.dart';
+import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
@@ -12,10 +13,12 @@ import '../../theme/block_chrome.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_modal.dart';
+import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../../theme/field_card.dart';
 import '../../widgets/guarded_action.dart';
+import '../../widgets/write_dialog.dart';
 import '../access/page_access_dialog.dart';
 import '../deadlines/deadline_answer.dart';
 import '../access/page_access_person.dart';
@@ -29,6 +32,7 @@ part 'roadmap_expand_draft.dart';
 part 'roadmap_node_delegate.dart';
 part 'roadmap_node_edit.dart';
 part 'roadmap_node_menu.dart';
+part 'roadmap_observe.dart';
 
 class RoadmapNodeCard extends StatelessWidget {
   const RoadmapNodeCard({
@@ -158,6 +162,12 @@ class RoadmapNodeCard extends StatelessWidget {
                 '${l10n.t('roadmap.validatedBecause')}: ${node.validationReason}',
                 style: theme.textTheme.bodySmall,
               ),
+            ),
+          if (roadmapDoneBecause(l10n.t, node) case final because?
+              when node.status == 'done')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(because, style: theme.textTheme.bodySmall),
             ),
           if (showRollup) ...[
             const SizedBox(height: 12),

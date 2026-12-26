@@ -28,6 +28,13 @@ extension _RoadmapViews on _RoadmapPageState {
             progress: progress,
             more: _unlisted(nodes.data ?? const [], progress),
             onMore: () => _pick(_RoadmapView.bands),
+            ownerOf: (id) {
+              final all = nodes.data ?? const <RoadmapNode>[];
+              final node = all.where((n) => n.id == id).firstOrNull;
+              return node == null
+                  ? null
+                  : roadmapOwnerLabel(l10n.t, node, _inherited(node, all));
+            },
             // Blank until the goals are known, so the wrong
             // sentence never flashes.
             emptyLabel: nodes.hasData

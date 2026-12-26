@@ -78,7 +78,13 @@ void main() {
     expect(deleteRoadmapNode('n1', force: true).path, '/roadmap/n1?force=true');
     expect(expandRoadmapNode('n1').method, 'POST');
     expect(expandRoadmapNode('n1').path, '/roadmap/n1/expand');
-    expect(expandRoadmapNode('n1').body, isNull);
+    expect(expandRoadmapNode('n1').body, isEmpty);
+    expect(expandRoadmapNode('n1', 'en-US').body, {'locale': 'en-US'});
+    // A model may need minutes; the usual limit cut it off after 15 seconds.
+    for (final call in [expandRoadmapNode('n1'), postPrdBuild('prd1')]) {
+      expect(call.timeout, const Duration(minutes: 5));
+    }
+    expect(getIdea('i1').timeout, isNull);
     final confirm = confirmExpandRoadmapNode('n1', [
       {'title': 'T', 'description': ''},
     ]);

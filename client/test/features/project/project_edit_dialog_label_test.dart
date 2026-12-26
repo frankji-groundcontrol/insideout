@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insideout/api/errors.dart';
 import 'package:insideout/features/project/project_dialogs.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:provider/provider.dart';
@@ -53,6 +54,7 @@ void main() {
             'description': 'old desc',
             'status': 'active',
           }).project,
+          save: (_) async {},
         ),
       );
 
@@ -67,10 +69,64 @@ void main() {
     testWidgets('Post an update keeps its own prompt ($locale)', (
       tester,
     ) async {
-      await _open(tester, locale, showProjectAddUpdate);
+      await _open(
+        tester,
+        locale,
+        (context) => showProjectAddUpdate(context, post: (_, _) async {}),
+      );
 
       expect(find.text(_prompt[locale]!), findsOneWidget);
       expect(find.text(_description[locale]!), findsNothing);
     });
   }
+
+  testWidgets('a refused save keeps the dialog and what was typed', (
+    tester,
+  ) async {
+    final posted = <String>[];
+    await _open(
+      tester,
+      'en-US',
+      (context) => showProjectAddUpdate(
+        context,
+        post: (_, text) async {
+          posted.add(text);
+          if (posted.length == 1) throw ApiException('no', status: 500);
+        },
+      ),
+    );
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+    expect(find.text('This field is required'), findsOneWidget);
+    expect(posted, isEmpty);
+
+    await tester.enterText(find.byType(TextField), 'Two shops signed');
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+    expect(find.text('Two shops signed'), findsOneWidget);
+    expect(find.textContaining('Server hiccup'), findsOneWidget);
+
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(posted, ['Two shops signed', 'Two shops signed']);
+  });
+
+  testWidgets('a project needs a name', (tester) async {
+    var saves = 0;
+    await _open(
+      tester,
+      'en-US',
+      (context) => showProjectEdit(
+        context,
+        projectDetail({'id': 'p1', 'title': 'Flows'}).project,
+        save: (_) async => saves++,
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, ' ');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('This field is required'), findsOneWidget);
+    expect(saves, 0);
+  });
 }

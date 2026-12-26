@@ -60,10 +60,12 @@ views (PRODUCT.md principle 3).
 ## Time-first roadmap
 
 - `roadmap_nodes.deadline` (nullable — deadlines are commitments).
-- Moving a node from `in_progress` to `done` needs a linked
-  `roadmap_evidence` row or a one-sentence `completion_reason` on that
-  update. The store enforces it for the API, CLI and MCP. The web status
-  control asks for the sentence when the node has no evidence. A reason
+- Moving a node to `done`, from `pending` or `in_progress`, needs a linked
+  `roadmap_evidence` row or a `completion_reason` on that update: any words,
+  at most 2000 characters. The store enforces it for the API, CLI and MCP. The
+  web edit form offers only the statuses the store allows from the present
+  one, asks for the reason when the node has no evidence, and shows it where
+  the evidence would be. A reason
   stored on an earlier completion does not cover the next close.
 - A date is agreed between two sides and is late once its day is over in
   the workspace's time zone ([Deadlines](./roadmap-tree.md#deadlines)).

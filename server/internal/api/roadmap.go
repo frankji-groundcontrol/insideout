@@ -61,8 +61,8 @@ type roadmapNodeView struct {
 	// The reason a validated node counts as validated ('' when unset) —
 	// the human confirm's own words (FEAT-04).
 	ValidationReason string `json:"validationReason"`
-	// The one-sentence override used to mark the node done with no
-	// linked evidence ('' when unset).
+	// The person's word for why the node is done with no linked
+	// evidence ('' when unset).
 	CompletionReason string `json:"completionReason"`
 	// B3 attribution (D10): display names, not ids — the card shows the last
 	// editor's initial plus a "created by X · edited by Y" tooltip. Omitted when
@@ -213,8 +213,8 @@ type updateRoadmapNodeRequest struct {
 	// OwnerID: a workspace member's user id. "" clears the owner; absent
 	// leaves it.
 	OwnerID *string `json:"ownerId"`
-	// CompletionReason: one sentence, required when status moves
-	// in_progress → done and the node has no evidence. Absent leaves it.
+	// CompletionReason: why it is done (max 2000 characters), required when
+	// status moves to done and the node has no evidence. Absent leaves it.
 	CompletionReason *string `json:"completionReason"`
 	// PrdSection links the node to a section of prdId, by default the PRD it is
 	// linked to or its project was built from; "" unlinks. Sending the section
@@ -260,7 +260,7 @@ func (s *Server) handleUpdateRoadmapNode(w http.ResponseWriter, r *http.Request)
 		s.writeStoreError(w, "update roadmap node", err, errMsgs{
 			store.ErrNotFound:   "node not found",
 			store.ErrForbidden:  nodeWriteDenied + ", and an assigned owner must be a member",
-			store.ErrValidation: "moving in_progress to done needs linked evidence or a one-sentence completion reason",
+			store.ErrValidation: "moving to done needs linked evidence or a completion reason (max 2000 characters)",
 		})
 		return
 	}

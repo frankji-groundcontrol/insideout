@@ -9,6 +9,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
+import 'roadmap_node_detail.dart';
 
 const _kinds = {
   'activity',
@@ -47,7 +48,7 @@ class ProjectLeafEvidence extends StatefulWidget {
 class _ProjectLeafEvidenceState extends State<ProjectLeafEvidence>
     with AutomaticKeepAliveClientMixin {
   List<RoadmapNode>? _finished;
-  final _loaded = <({String title, List<NodeEvidence> rows})>[];
+  final _loaded = <({RoadmapNode node, List<NodeEvidence> rows})>[];
   Object? _error;
   bool _busy = false;
 
@@ -76,7 +77,7 @@ class _ProjectLeafEvidenceState extends State<ProjectLeafEvidence>
       final batch = await Future.wait(
         all.skip(_loaded.length).take(5).map((node) async {
           final rows = await api.listNodeEvidence(node.id);
-          return (title: node.title, rows: rows);
+          return (node: node, rows: rows);
         }),
       );
       _loaded.addAll(batch);
@@ -143,7 +144,7 @@ class _ProjectLeafEvidenceState extends State<ProjectLeafEvidence>
             container: true,
             child: SizedBox(
               width: width,
-              child: LeafEvidenceCard(title: leaf.title, rows: leaf.rows),
+              child: LeafEvidenceCard(node: leaf.node, rows: leaf.rows),
             ),
           ),
       ],
@@ -152,9 +153,9 @@ class _ProjectLeafEvidenceState extends State<ProjectLeafEvidence>
 }
 
 class LeafEvidenceCard extends StatelessWidget {
-  const LeafEvidenceCard({super.key, required this.title, required this.rows});
+  const LeafEvidenceCard({super.key, required this.node, required this.rows});
 
-  final String title;
+  final RoadmapNode node;
   final List<NodeEvidence> rows;
 
   @override
@@ -166,9 +167,12 @@ class LeafEvidenceCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Cobalt.space1,
         children: [
-          Text(title, style: theme.textTheme.titleMedium),
+          Text(node.title, style: theme.textTheme.titleMedium),
           if (rows.isEmpty)
-            Text(t('evidence.noRows'), style: theme.textTheme.bodySmall),
+            Text(
+              roadmapDoneBecause(t, node) ?? t('evidence.noRows'),
+              style: theme.textTheme.bodySmall,
+            ),
           for (final row in rows)
             Text(
               '${_kind(t, row.kind)}: ${row.detail}',

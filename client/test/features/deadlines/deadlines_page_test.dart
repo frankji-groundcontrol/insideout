@@ -232,6 +232,7 @@ void main() {
       'maySet': true,
     });
     expect(find.byKey(const Key('deadline-why')), findsNothing);
+    await tester.ensureVisible(find.byTooltip('Clear deadline'));
     await tester.tap(find.byTooltip('Clear deadline'));
     await tester.pumpAndSettle();
     await tester.tap(_button('Save'));

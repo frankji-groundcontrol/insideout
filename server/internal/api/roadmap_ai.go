@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"github.com/frankji-groundcontrol/insideout/server/internal/httpx"
 	"github.com/frankji-groundcontrol/insideout/server/internal/store"
@@ -180,6 +182,12 @@ func (s *Server) handleConfirmBuildFromPrd(w http.ResponseWriter, r *http.Reques
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"projectId": project.ID.String(), "nodeCount": count})
 }
 
+type expandRequest struct {
+	// Locale is the language to draft in ('en-US', 'zh-CN', ...); a caller that
+	// leaves it out gets the language of the PRD's chat, else the task's own.
+	Locale string `json:"locale"`
+}
+
 type expandDraftView struct {
 	Title       string `json:"title"`
 	Description string `json:"description,omitempty"`
@@ -195,6 +203,12 @@ func (s *Server) handleExpandNode(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.planner == nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "roadmap planner is not configured", "", nil)
+		return
+	}
+
+	var req expandRequest
+	if err := httpx.DecodeJSON(r, &req); err != nil && !errors.Is(err, io.EOF) {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
 		return
 	}
 
@@ -224,14 +238,7 @@ func (s *Server) handleExpandNode(w http.ResponseWriter, r *http.Request) {
 	// still releases the permit and fails the run.
 	expandErr := errPlannerUnwound
 	defer func() { done(expandErr) }()
-	// A node's language follows the PRD its project was built from: the
-	// conversation that coached that PRD chose it. A project with no PRD
-	// behind it (never built) has no conversation, so zh — the planner's
-	// long-standing only language.
-	locale := store.LocaleZH
-	if prdID, err := s.store.PrdIDForProject(r.Context(), userID, project.ID); err == nil {
-		locale = s.conversationLocale(r.Context(), userID, prdID)
-	}
+	locale := s.expandLocale(r.Context(), userID, req.Locale, node)
 	children, err := s.planner.ExpandNode(r.Context(), locale, project.Title, node.Title, node.Description)
 	expandErr = err
 	// A fallback-served expand answers with the planner's built-in template
@@ -252,6 +259,22 @@ func (s *Server) handleExpandNode(w http.ResponseWriter, r *http.Request) {
 		views[i] = expandDraftView{Title: c.Title, Description: c.Description}
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"children": views})
+}
+
+// expandLocale is the language to break the node down in: the one asked for,
+// else the language the PRD behind its project was coached in, else the
+// language the task itself is written in.
+func (s *Server) expandLocale(ctx context.Context, userID uuid.UUID, asked string, node *store.RoadmapNode) string {
+	if asked != "" {
+		return store.NormalizeLocale(asked)
+	}
+	if prdID, err := s.store.PrdIDForProject(ctx, userID, node.ProjectID); err == nil {
+		return s.conversationLocale(ctx, userID, prdID)
+	}
+	if strings.ContainsFunc(node.Title+node.Description, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		return store.LocaleZH
+	}
+	return store.LocaleEN
 }
 
 type confirmExpandRequest struct {

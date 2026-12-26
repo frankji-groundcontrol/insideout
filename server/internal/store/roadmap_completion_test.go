@@ -3,13 +3,14 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
 // Completion links to verifiable evidence and may be overridden by a human
-// only with a reason (PRODUCT.md). in_progress → done with neither linked
-// evidence nor a one-sentence reason is refused. Evidence, or one sentence
-// on the write, still reaches done. Other transitions are unchanged.
+// only with a reason (PRODUCT.md). A move to done with neither linked
+// evidence nor a reason is refused. Evidence, or any reason on the write,
+// reaches done: people were refused over a missing full stop (pro4). Other transitions are unchanged.
 func TestRoadmapCompletion_RefusesDoneWithoutEvidenceOrReason(t *testing.T) {
 	st := newTestStore(t)
 	ctx := context.Background()
@@ -43,17 +44,26 @@ func TestRoadmapCompletion_RefusesDoneWithoutEvidenceOrReason(t *testing.T) {
 		t.Fatalf("refused node status = %q, want in_progress", stayed[0].Status)
 	}
 
-	for _, bad := range []string{"Done.", "It shipped. Then we waited."} {
+	for _, bad := range []string{"", "  \n", strings.Repeat("长", 2001)} {
 		_, err = st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: sptr("done"), CompletionReason: sptr(bad)})
 		if !errors.Is(err, ErrValidation) {
 			t.Fatalf("reason %q: err = %v, want ErrValidation", bad, err)
 		}
 	}
 
-	reason := "The pilot shipped."
+	for _, words := range []string{"Done.", "Shown to the team", "It shipped. Then we waited."} {
+		if _, err = st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: sptr("done"), CompletionReason: &words}); err != nil {
+			t.Fatalf("reason %q: %v", words, err)
+		}
+		if _, err = st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: sptr("in_progress")}); err != nil {
+			t.Fatalf("reopen: %v", err)
+		}
+	}
+
+	reason := "The pilot shipped"
 	done, err := st.UpdateRoadmapNode(ctx, admin.ID, leaf.ID, RoadmapNodeFields{Status: sptr("done"), CompletionReason: &reason})
 	if err != nil {
-		t.Fatalf("one-sentence reason: %v", err)
+		t.Fatalf("a reason: %v", err)
 	}
 	if done.Status != "done" || done.CompletionReason != reason {
 		t.Fatalf("done node = status %q reason %q", done.Status, done.CompletionReason)

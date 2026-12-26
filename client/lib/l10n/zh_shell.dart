@@ -86,6 +86,7 @@ const zhShell = <String, String>{
   'error.githubRepoUrlInvalid': '这不是有效的 GitHub 仓库地址，请检查后重新关联',
   'error.githubRepoAlreadyLinked': '这个仓库已关联到另一个项目',
   'error.prdNotApproved': '这份 PRD 需先获批准，才能生成路线图',
+  'error.invalidTransition': '状态已被改动，无法这样更改，请重新打开任务',
   'error.dependencySelf': '一项不能等待它自己',
   'error.dependencyCycle': '这条依赖会形成闭环，某一项最终会等待它自己',
   'error.dependencyInTree': '两者在树中已是上下级关系，树已表达这一点，无需依赖',

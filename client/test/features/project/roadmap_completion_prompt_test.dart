@@ -51,7 +51,8 @@ class _DoneApi extends ApiClient {
     projectId: 'p1',
     title: 'Ship the pilot',
     description: '',
-    status: 'in_progress',
+    // A task never started may be done too.
+    status: 'pending',
     position: 0,
   );
 }
@@ -93,21 +94,21 @@ Future<void> _openStatus(WidgetTester tester, _DoneApi api) async {
 }
 
 void main() {
-  testWidgets('marking done with no evidence asks for one sentence', (
+  testWidgets('marking done with no evidence asks why, in any words', (
     tester,
   ) async {
     final api = _DoneApi(const []);
     await _openStatus(tester, api);
 
     expect(find.text('Why this is done'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'The pilot shipped.');
+    await tester.enterText(find.byType(TextField).last, 'shown to the team');
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(api.saved?['status'], 'done');
-    expect(api.saved?['completionReason'], 'The pilot shipped.');
+    expect(api.saved?['completionReason'], 'shown to the team');
   });
 
   testWidgets('marking done with evidence does not ask for a reason', (

@@ -33,7 +33,11 @@ Future<void> addRoadmapStep(
     title: heading,
     confirmLabel: t('roadmap.add'),
     fields: [
-      BlockFormField(label: t('roadmap.stepPlaceholder'), required: true),
+      BlockFormField(
+        label: t('roadmap.stepPlaceholder'),
+        required: true,
+        maxLength: 200,
+      ),
     ],
     onSubmit: (values) async {
       // Sent again after a refused link, it links the step it made.

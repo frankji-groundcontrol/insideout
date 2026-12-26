@@ -222,7 +222,7 @@ void main() {
       find.descendant(of: sheet, matching: find.byType(RoadmapWindowFrame)),
       findsOneWidget,
     );
-    // The node's own roadmap, its view toggles in the sheet.
+    // A task without sub-tasks: its details with Edit, no view toggles.
     expect(
       tester
           .widget<Text>(find.byKey(const Key('roadmap-window-title-a1')))
@@ -230,8 +230,12 @@ void main() {
       'Refunds',
     );
     expect(
-      find.descendant(of: sheet, matching: find.text('Canvas')),
+      find.descendant(of: sheet, matching: find.text('Edit')),
       findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('Canvas')),
+      findsNothing,
     );
     expect(find.byKey(const Key('roadmap-window-resize-corner')), findsNothing);
 

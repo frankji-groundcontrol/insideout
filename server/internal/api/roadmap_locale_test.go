@@ -19,8 +19,9 @@ import (
 // FEAT-01 (review 3): the planner drafts in the language the coaching
 // conversation chose. Build resolves it from the caller's own conversation
 // on the PRD; expand walks node → project → PRD back to that conversation.
-// A caller with no conversation (and a project no PRD stands behind) plans
-// in zh, the planner's long-standing only language.
+// A caller with no conversation builds in zh, the planner's long-standing only
+// language; expand takes the language it is asked for first, and with no PRD
+// behind the project the task's own (age5).
 
 type roadmapLocaleFixture struct {
 	st      *store.Store
@@ -166,5 +167,38 @@ func TestBuild_NoConversationPlansInChinese(t *testing.T) {
 	}
 	if planner.plannedLocale != store.LocaleZH {
 		t.Fatalf("a builder with no conversation planned in %q, want zh", planner.plannedLocale)
+	}
+}
+
+func TestExpand_LanguageAskedForThenTheTasksOwn(t *testing.T) {
+	f := newRoadmapLocaleFixture(t, store.LocaleZH)
+	planner := &localePlanner{}
+	ts := f.serve(t, planner)
+	expand := func(token string, node uuid.UUID, body, want string) {
+		t.Helper()
+		resp := doJSON(t, ts, token, http.MethodPost, "/api/v1/roadmap/"+node.String()+"/expand", body)
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || planner.expandedLocale != want {
+			t.Fatalf("expand %s: status %d in %q, want %q", body, resp.StatusCode, planner.expandedLocale, want)
+		}
+	}
+	expand(f.token, f.nodeID, `{"locale":"en-US"}`, store.LocaleEN)
+	expand(f.token, f.nodeID, `{}`, store.LocaleZH)
+
+	ctx := context.Background()
+	prd, err := f.st.GetPrdForMember(ctx, f.prdID, f.member.ID)
+	if err != nil {
+		t.Fatalf("read prd: %v", err)
+	}
+	byHand, err := f.st.CreateProject(ctx, f.member.ID, prd.WorkspaceID, "Made by hand", "")
+	if err != nil {
+		t.Fatalf("create project: %v", err)
+	}
+	for title, want := range map[string]string{"Launch payments": store.LocaleEN, "上线支付": store.LocaleZH} {
+		n, err := f.st.CreateRoadmapNode(ctx, f.member.ID, byHand.ID, nil, title, "")
+		if err != nil {
+			t.Fatalf("create node: %v", err)
+		}
+		expand(f.memberT, n.ID, `{}`, want)
 	}
 }
