@@ -89,7 +89,7 @@ class _ProjectGithubCardState extends State<ProjectGithubCard> {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.t('github.guideCopied'))),
       );
-    });
+    }, failedKey: 'github.guideFailed');
   }
 
   @override

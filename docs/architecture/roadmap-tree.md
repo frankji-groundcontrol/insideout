@@ -136,9 +136,9 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `GET /api/v1/projects/{pid}/roadmap/steps` | One level in dependency order (see Steps below); `?root={nid}` opens that node | `server/internal/api/roadmap_steps.go`, `server/internal/roadmaptime/steps.go` |
 | `GET /api/v1/roadmap/{nid}` | One node: `{node, ancestors: [{id, title, ownerId}] root first, projectId, projectName}` (`ownerId` is a user id or null, so a client sees that the caller owns the opened tree through an ancestor; `mine` ancestors carry it too); 404 when not visible | `server/internal/api/roadmap_read.go` |
 | `POST /api/v1/projects/{pid}/roadmap` | Create a node | `server/internal/api/roadmap.go` |
-| `PATCH /api/v1/roadmap/{nid}` | Edit fields, status and owner | `server/internal/api/roadmap.go` |
+| `PATCH /api/v1/roadmap/{nid}` | Edit fields, status and owner. `base: {title, description, acceptance}`, optional, says what a written text was based on: when somebody else changed that text since, nothing is written (409 `node_changed`). The web sends it for each text it writes; the CLI and MCP do not | `server/internal/api/roadmap.go` |
 | `POST /api/v1/roadmap/{nid}/move` | Re-parent or reorder; a `position` past the last sibling is the place right after it | `server/internal/api/roadmap_move.go` |
-| `DELETE /api/v1/roadmap/{nid}` | Delete with subtree; 409 `roadmap_delete_has_history` with the counts unless `?force=true` (the CLI: `roadmap delete --force`) | `server/internal/api/roadmap.go`, `server/internal/store/roadmap_delete.go` |
+| `DELETE /api/v1/roadmap/{nid}` | Delete with subtree; 409 `roadmap_delete_has_history` with the counts unless `?force=true` (the CLI: `roadmap delete --force`) | `server/internal/api/roadmap_delete.go`, `server/internal/store/roadmap_delete.go` |
 | `POST /api/v1/roadmap/{nid}/delegate`, `/handback` | Hand a node to a member (400 for a non-member), hand it back | `server/internal/api/roadmap_delegation.go` |
 | `GET /api/v1/roadmap/{nid}/assignments` | The node's owner history, newest first | `server/internal/api/roadmap_delegation.go` |
 | `POST /api/v1/roadmap/{nid}/dependencies`, `DELETE .../dependencies/{did}` | Make a node wait on another, or stop it (see Dependencies below) | `server/internal/api/roadmap_dependencies.go` |
@@ -374,7 +374,7 @@ Each person sees what they are in charge of at the first glance (owner,
   gets Matching and Chat, Sam his three branches and leaves
   (`server/internal/store/roadmap_mine.go`).
 - **First glance.** Each `mine` root carries `workspaceId`, `now` (the
-  in-progress dated leaves at or below it, as Progress picks its Now, earliest
+  in-progress dated nodes at or below it, as Progress picks its Now, earliest
   deadline first, each a Progress item with `pressure`, `ownerName` and
   `waitsOn`), `waitsOn` (unfinished nodes outside the root that unfinished
   work inside waits on) and `blocking` (unfinished nodes outside that wait on

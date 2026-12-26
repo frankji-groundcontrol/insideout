@@ -8,6 +8,8 @@ import '../../api/models.dart';
 import 'roadmap_canvas.dart';
 import 'roadmap_tree.dart';
 
+part 'roadmap_controller_live.dart';
+
 /// The roadmap page's data between its State and the API client (STRC-05):
 /// the nodes, the progress reading, the opened node's read, the project
 /// view, and the live half — the progress and presence streams with their
@@ -72,6 +74,12 @@ class RoadmapController extends ChangeNotifier {
 
   /// The opened node's canWrite: "New item" adds under it.
   bool rootWritable = false;
+
+  /// The opened node when nothing hangs below it: there is no roadmap to show.
+  RoadmapNode? single;
+
+  /// The roadmap was refused or is gone: there is nothing here to work on.
+  bool closed = false;
 
   /// The opened node's read once it landed: its ancestors carry the owners
   /// its tree inherits, for Mine and the inherited owner label.
@@ -150,7 +158,14 @@ class RoadmapController extends ChangeNotifier {
         ? _api.roadmapProgress(projectId)
         : _api.roadmapSubtreeProgress(projectId, root);
     read = root == null ? null : _api.readRoadmapNode(root);
-    nodes.then(_nameOutside, onError: (_) {});
+    nodes.then(
+      _landed,
+      onError: (Object e) {
+        if (!_isClosed(e)) return;
+        closed = true;
+        _changed();
+      },
+    );
     if (root != null) {
       _api
           .roadmapGlance(root)
@@ -172,6 +187,13 @@ class RoadmapController extends ChangeNotifier {
           }
         })
         .catchError((_) {});
+  }
+
+  void _landed(List<RoadmapNode> loaded) {
+    closed = false;
+    single = rootId != null && loaded.length == 1 ? loaded.single : null;
+    _changed();
+    _nameOutside(loaded);
   }
 
   void _nameOutside(List<RoadmapNode> loaded) {
@@ -290,47 +312,6 @@ class RoadmapController extends ChangeNotifier {
           : backoff * 2;
     }
   }
-
-  Future<void> _progressLoop() => _retrying(
-    () => _api.progressStream(projectId, (p) {
-      if (!_live) return;
-      // The reading is project-wide: an opened tree reads its own.
-      if (rootId == null) liveProgress = p;
-      changes.value++;
-      _changed();
-      if (_heard) {
-        // Several changes in a row are one reading.
-        _soon ??= Timer(const Duration(milliseconds: 300), () {
-          _soon = null;
-          refresh();
-        });
-      }
-      _heard = true;
-    }, stop: _sessionStop),
-  );
-
-  Future<void> _presenceLoop() => _retrying(
-    () => _api.presenceStream(
-      projectId,
-      _clientId,
-      (entries) {
-        final live = entries.map((e) => e.sessionId).toSet();
-        cursors.removeWhere((id, _) => !live.contains(id));
-        presence = entries;
-        _changed();
-      },
-      onCursor: (sessionId, name, x, y) {
-        cursors[sessionId] = CursorDot(
-          sessionId: sessionId,
-          name: name,
-          x: x,
-          y: y,
-        );
-        _changed();
-      },
-      stop: _sessionStop,
-    ),
-  );
 
   @override
   void dispose() {

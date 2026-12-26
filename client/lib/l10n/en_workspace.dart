@@ -82,7 +82,12 @@ const enWorkspace = <String, String>{
   'project.updatePlaceholder': "What's new?",
   'project.post': 'Post',
   'project.delete': 'Delete',
-  'project.deleteConfirm': 'Delete this project?',
+  'project.deleteConfirm':
+      'Delete “{title}” and all its updates? You cannot undo this.',
+  'project.deleteConfirmOne':
+      'Delete “{title}” with its task and all evidence and updates? You cannot undo this.',
+  'project.deleteConfirmMany':
+      'Delete “{title}” with its {n} tasks and all evidence and updates? You cannot undo this.',
   'project.edit': 'Edit project',
   'project.statusLabel': 'Status',
   'workspace.nowDone': 'Now {now} · Done {done}',
@@ -135,6 +140,8 @@ const enWorkspace = <String, String>{
   'github.saved': 'Repository saved',
   'github.removed': 'Repository removed',
   'github.syncFailed': 'Sync failed — {error}',
+  'github.syncedBy': 'Synced by {name}',
+  'github.guideFailed': 'Could not get insideout.yaml — {error}',
   'idea.titlePlaceholder': 'Idea title',
   'idea.contentPlaceholder': 'Describe the idea in a sentence or two...',
   'idea.capture': 'Capture',
@@ -176,7 +183,7 @@ const enWorkspace = <String, String>{
   'myWork.open': 'Open My Work',
   'myWork.openBlocker': 'Open {title}',
   'myWork.openFailed': 'Could not open it — {error}',
-  'myWork.focus': 'Focus',
+  'myWork.focus': 'Open in roadmap',
   'myWork.unfold': 'Show sub-tasks of {title}',
   'myWork.fold': 'Hide sub-tasks of {title}',
   'myWork.late': '{n} days late',

@@ -94,22 +94,23 @@ void main() {
     expect(_uri(router).queryParameters['task'], isNull);
   });
 
-  testWidgets('a title opens details beside the tree; Focus the full tree', (
-    tester,
-  ) async {
-    final (router, _) = await _open(tester);
-    await tester.tap(find.text('Refunds'));
-    await tester.pumpAndSettle();
-    expect(_uri(router).queryParameters['task'], 'a1');
-    expect(find.text('Loop project › Ship › Payments'), findsOneWidget);
-    expect(find.text('dana (via Payments)'), findsOneWidget);
-    expect(find.text('retry the charge once'), findsOneWidget);
-    expect(find.text('Payments'), findsOneWidget, reason: 'the tree stays');
+  testWidgets(
+    'a title opens details beside the tree; its button the full tree',
+    (tester) async {
+      final (router, _) = await _open(tester);
+      await tester.tap(find.text('Refunds'));
+      await tester.pumpAndSettle();
+      expect(_uri(router).queryParameters['task'], 'a1');
+      expect(find.text('Loop project › Ship › Payments'), findsOneWidget);
+      expect(find.text('dana (via Payments)'), findsOneWidget);
+      expect(find.text('retry the charge once'), findsOneWidget);
+      expect(find.text('Payments'), findsOneWidget, reason: 'the tree stays');
 
-    await tester.tap(find.text('Focus'));
-    await tester.pumpAndSettle();
-    expect(_uri(router).toString(), '/projects/p1/roadmap/a1?view=canvas');
-  });
+      await tester.tap(find.text('Open in roadmap'));
+      await tester.pumpAndSettle();
+      expect(_uri(router).toString(), '/projects/p1/roadmap/a1?view=canvas');
+    },
+  );
 
   testWidgets('deleting the open task from its menu says it is gone', (
     tester,

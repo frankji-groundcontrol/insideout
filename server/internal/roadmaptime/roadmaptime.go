@@ -94,6 +94,7 @@ type ProgressItem struct {
 // Next shows at most three justified (deadlined) items, Done counts
 // with its evidence. Work without a deadline cannot enter Now —
 // in-progress items missing one are surfaced as NeedsDeadline instead.
+// Bands shows the same Now, NeedsDeadline and Next.
 type Progress struct {
 	Now           []ProgressItem `json:"now"`
 	NeedsDeadline []ProgressItem `json:"needsDeadline"`
@@ -104,17 +105,16 @@ type Progress struct {
 	DoneItems []ProgressItem `json:"doneItems"`
 }
 
-// Assemble builds the Progress view. Now: in-progress leaves with a
-// deadline (pressure computed), the earliest first. Next: pending leaves with deadlines, the
-// ready ones (waiting on nothing unfinished) before the waiting ones, each
-// by deadline, first three. Done: the finished leaves, listed.
+// Assemble builds the Progress view. Now: in-progress nodes with a deadline
+// (pressure computed), the earliest first; one with sub-tasks counts, since
+// someone started it. Next: pending leaves with deadlines, and any other
+// pending node that is late, the ready ones (waiting on nothing unfinished)
+// before the waiting ones, each by deadline, first three. Done: the finished
+// leaves, listed.
 func Assemble(nodes []Node, now time.Time) Progress {
 	p := Progress{Now: []ProgressItem{}, NeedsDeadline: []ProgressItem{}, Next: []ProgressItem{}, DoneItems: []ProgressItem{}}
 	var pending []Node
 	for _, n := range nodes {
-		if !n.Leaf {
-			continue
-		}
 		switch {
 		case n.Status == "in_progress":
 			item := item(n, now)
@@ -124,10 +124,10 @@ func Assemble(nodes []Node, now time.Time) Progress {
 				p.Now = append(p.Now, item)
 			}
 		case n.Status == "pending":
-			if n.Deadline != nil {
+			if n.Deadline != nil && (n.Leaf || Pressure(*n.Deadline, now) == Overdue) {
 				pending = append(pending, n)
 			}
-		case Finished(n.Status):
+		case n.Leaf && Finished(n.Status):
 			p.DoneCount++
 			p.DoneItems = append(p.DoneItems, item(n, now))
 		}
@@ -154,7 +154,7 @@ func Glance(nodes []Node, now time.Time) []ProgressItem {
 			continue
 		}
 		it := item(n, now)
-		if (n.Leaf && n.Status == "in_progress") || it.Pressure != Normal {
+		if n.Status == "in_progress" || it.Pressure != Normal {
 			out = append(out, it)
 		}
 	}

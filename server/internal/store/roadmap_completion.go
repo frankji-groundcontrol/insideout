@@ -65,3 +65,29 @@ func claimStartedLeaf(ctx context.Context, tx pgx.Tx, nodeID, actorID uuid.UUID,
 	f.OwnerID, f.ClearOwner = &actorID, false
 	return nil
 }
+
+// legalStatusTransitions is the node status machine: the documented flow a
+// leaf may walk, with a short cut for work that was finished without anyone
+// marking its start. Unchanged status is always allowed; anything else must be
+// listed here or the update is refused. 'validated' is deliberately absent
+// as a target: entering it takes the human confirm in ValidateRoadmapNode
+// (with a reason); leaving it reopens the node like done.
+var legalStatusTransitions = map[string][]string{
+	"locked":      {"pending"},
+	"pending":     {"in_progress", "done", "locked"},
+	"in_progress": {"done", "pending"},
+	"done":        {"in_progress"},
+	"validated":   {"in_progress"},
+}
+
+func statusTransitionAllowed(from, to string) bool {
+	if from == to {
+		return true
+	}
+	for _, next := range legalStatusTransitions[from] {
+		if next == to {
+			return true
+		}
+	}
+	return false
+}

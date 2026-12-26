@@ -10,6 +10,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_form.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
+import 'due.dart';
 
 /// Where a date stands between its two sides, and what the reader may answer:
 /// agree, accept or keep, or suggest another date.
@@ -228,7 +229,16 @@ class _DeadlineDetailState extends State<DeadlineDetail> {
     spacing: Cobalt.space1,
     children: [
       if (_node.deadline case final date?)
-        Text(isoDate(date), style: Theme.of(context).textTheme.bodyMedium),
+        Wrap(
+          spacing: Cobalt.space2,
+          runSpacing: Cobalt.space1,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(isoDate(date), style: Theme.of(context).textTheme.bodyMedium),
+            if (_node.daysLeft case final days? when days <= 7)
+              DueChip(daysLeft: days, date: date),
+          ],
+        ),
       if (_node.agreement case final agreement?)
         DeadlineAnswer(
           nodeId: _node.id,

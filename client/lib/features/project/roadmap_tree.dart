@@ -20,6 +20,24 @@ List<RoadmapNode> roadmapRoots(List<RoadmapNode> all) {
     ..sort((a, b) => a.position.compareTo(b.position));
 }
 
+/// [all] as the tree reads: each node, then what sits below it, siblings in
+/// their order.
+List<RoadmapNode> roadmapInOrder(List<RoadmapNode> all) {
+  final below = <String?, List<RoadmapNode>>{};
+  for (final n in all) {
+    (below[n.parentId] ??= []).add(n);
+  }
+  List<RoadmapNode> from(List<RoadmapNode> level) => [
+    for (final n in level) ...[
+      n,
+      ...from(
+        [...?below[n.id]]..sort((a, b) => a.position.compareTo(b.position)),
+      ),
+    ],
+  ];
+  return from(roadmapRoots(all));
+}
+
 /// The caller's work tree within [all]: every node [userId] owns or that
 /// sits below one they own. Its roots are their topmost owned nodes.
 List<RoadmapNode> roadmapMine(List<RoadmapNode> all, String userId) {

@@ -9,6 +9,7 @@ import '../../theme/block_button.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/field_card.dart';
+import 'roadmap_evidence_line.dart';
 import 'roadmap_node_detail.dart';
 
 const _kinds = {
@@ -174,8 +175,9 @@ class LeafEvidenceCard extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
           for (final row in rows)
-            Text(
-              '${_kind(t, row.kind)}: ${row.detail}',
+            RoadmapEvidenceLine(
+              row,
+              text: '${_kind(t, row.kind)}: ${row.detail}',
               style: theme.textTheme.bodySmall,
             ),
         ],

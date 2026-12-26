@@ -10,6 +10,7 @@ import 'package:insideout/features/access/ask_access.dart';
 import 'package:insideout/features/alerts/urgent_ask.dart';
 import 'package:insideout/features/deadlines/deadlines_page.dart';
 import 'package:insideout/features/my_work/my_work_page.dart';
+import 'package:insideout/features/project/project_page.dart';
 import 'package:insideout/session/alerts.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/session.dart';
@@ -26,6 +27,12 @@ class _Api extends TreeApi {
   final calls = <String>[];
   Completer<void>? hold;
   Object? fails;
+  var gone = false;
+
+  @override
+  Future<ProjectDetail> getProject(String id) async => gone
+      ? throw ApiException('gone', status: 404, code: 'not_found')
+      : super.getProject(id);
 
   @override
   Future<Alerts> alerts() async => Alerts.fromJson(body);
@@ -272,5 +279,21 @@ void main() {
       },
     );
     expect(find.text('Lee: “The launch waits”'), findsOneWidget);
+  });
+
+  testWidgets('a project that was taken away says so once the bell changes', (
+    tester,
+  ) async {
+    final (api, alerts) = await _pump(tester, const ProjectPage(id: 'p1'));
+    expect(find.text('Post an update'), findsOneWidget);
+    await alerts.refresh();
+    api.gone = true;
+    api.body = {
+      'answers': [_date('n1')],
+    };
+    await alerts.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Post an update'), findsNothing);
+    expect(find.text('You cannot open this page'), findsOneWidget);
   });
 }

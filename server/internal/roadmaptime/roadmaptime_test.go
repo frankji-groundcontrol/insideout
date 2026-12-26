@@ -55,7 +55,7 @@ func TestAssemble(t *testing.T) {
 		{ID: "g", Title: "branch active", Status: "in_progress", Deadline: ptr(now), Leaf: false},
 	}
 	p := Assemble(nodes, now)
-	if len(p.Now) != 1 || p.Now[0].ID != "a" || p.Now[0].Pressure != HighRisk {
+	if idsOf(p.Now) != "ga" || p.Now[0].Pressure != HighRisk {
 		t.Errorf("Now wrong: %+v", p.Now)
 	}
 	if len(p.NeedsDeadline) != 1 || p.NeedsDeadline[0].ID != "b" {

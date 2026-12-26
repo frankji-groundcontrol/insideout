@@ -298,7 +298,7 @@ class DeadlineRow extends StatelessWidget {
         if (onAnswered case final onAnswered? when agreement != null)
           Padding(
             padding: const EdgeInsets.only(
-              left: Cobalt.space8,
+              left: 10 + Cobalt.space3, // the mark and its gap
               bottom: Cobalt.space3,
             ),
             child: DeadlineAnswer(

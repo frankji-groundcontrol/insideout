@@ -118,4 +118,5 @@ const enShell = <String, String>{
   'error.network': 'Network problem — check the connection',
   'error.generic': 'Something went wrong — try again',
   'write.failed': 'Save failed — {error}',
+  'write.notDeleted': 'Not deleted — {error}',
 };

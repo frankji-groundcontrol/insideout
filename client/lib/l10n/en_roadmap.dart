@@ -61,6 +61,15 @@ const enRoadmap = <String, String>{
       'Delete “{title}” and its sub-task? You cannot undo this.',
   'roadmap.deleteConfirmMany':
       'Delete “{title}” and its {n} sub-tasks? You cannot undo this.',
+  'roadmap.deleteConfirmWith':
+      'Delete “{title}” and its {what}? You cannot undo this.',
+  'roadmap.finishedCount': '{n} finished tasks',
+  'roadmap.finishedCountOne': '1 finished task',
+  'roadmap.moveFailed': 'Not moved — {error}',
+  'roadmap.changedMeanwhile':
+      'Changed meanwhile by {name}: “{text}”. Save again to put your text in its place.',
+  'roadmap.clearedMeanwhile':
+      'Cleared meanwhile by {name}. Save again to put your text there.',
   'roadmap.delegateTitle': 'Delegate “{title}”',
   'roadmap.handBackTitle': 'Hand back “{title}”',
   'roadmap.handBackTo': 'Hand “{title}” back to {name}',
@@ -105,7 +114,7 @@ const enRoadmap = <String, String>{
   'roadmap.ownerVia': '{name} (via {via})',
   'roadmap.deleteHistoryTitle': 'This branch has recorded work',
   'roadmap.deleteHistoryConfirm':
-      'Deleting it removes {nodes}, {evidence}, {done} done and {validated} validated items. This cannot be undone.',
+      'Deleting “{title}” also removes {what}. You cannot undo this.',
   'roadmap.deleteHistoryAction': 'Delete anyway',
   'roadmap.prdLink': 'PRD section…',
   'roadmap.prdLinkHint':

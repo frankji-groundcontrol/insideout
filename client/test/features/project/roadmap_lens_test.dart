@@ -123,7 +123,7 @@ void main() {
     (tester) async {
       await _open(
         tester,
-        '/projects/p1/roadmap/a1',
+        '/projects/p1/roadmap/a',
         glance: _glance(via: {'id': 'a', 'title': 'Payments'}),
       );
       expect(
@@ -133,7 +133,7 @@ void main() {
 
       await _open(
         tester,
-        '/projects/p1/roadmap/a1',
+        '/projects/p1/roadmap/a',
         glance: _glance(projectOwner: true),
       );
       expect(

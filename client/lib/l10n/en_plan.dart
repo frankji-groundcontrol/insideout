@@ -21,6 +21,7 @@ const enPlan = <String, String>{
   'plan.review': 'Review',
   'plan.made': 'Changes made: {n}',
   'plan.undo': 'Undo',
+  'plan.undoFailed': 'Not undone — {error}',
   'plan.attention': 'Needs attention: {n}',
   'plan.unset': 'Without a date: {undated}. With nobody in charge: {nobody}.',
   'plan.prdChanged': 'Its PRD text has changed',

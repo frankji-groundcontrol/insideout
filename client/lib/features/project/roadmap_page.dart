@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/loop_focus.dart';
+import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
@@ -15,6 +16,7 @@ import '../../theme/cobalt_chip.dart';
 import '../../widgets/guarded_action.dart';
 import '../access/ask_access.dart';
 import 'plan_coach.dart';
+import 'roadmap_band_scaffold.dart';
 import 'roadmap_bands.dart';
 import 'roadmap_breadcrumb.dart';
 import 'roadmap_canvas.dart';
@@ -206,19 +208,26 @@ class _RoadmapPageState extends State<RoadmapPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
-    final choices = _choices(l10n);
+    // A task with nothing below it has no roadmap to view, a closed page none
+    // to show.
+    final task = widget.embedded ? null : _c.single;
+    final plain = task != null || _c.closed;
+    final choices = plain ? const <Widget>[] : _choices(l10n);
     // Four toggles plus four utility icons run off a phone's left edge, so
     // there the toggles move into the header; a window has no utility block.
     // Side by side, the Back block, four views and five icons need 144 more.
     final narrow = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow + 144;
     final header = _header(choices, narrow || widget.embedded);
-    final body = _view == _RoadmapView.progress
+    final body = task != null
+        ? _task(task, [task])
+        : _view == _RoadmapView.progress
         ? _progressBody(l10n)
         : _treeBody(l10n);
     // Progress and Bands scroll the header away with their content (roadmap
     // critique 2026-11-21); the canvas pans under a pinned one, which
     // scrolls itself past most of a short window.
-    final page = _view == _RoadmapView.progress || _view == _RoadmapView.bands
+    final page =
+        plain || _view == _RoadmapView.progress || _view == _RoadmapView.bands
         ? NestedScrollView(
             headerSliverBuilder: (context, _) => [
               SliverToBoxAdapter(child: header),
@@ -239,7 +248,7 @@ class _RoadmapPageState extends State<RoadmapPage> {
           );
     if (widget.embedded) return _windowBody(page);
     return AppScaffold(
-      actions: narrow ? null : choices,
+      actions: narrow || plain ? null : choices,
       body: RoadmapWindowLayer(
         projectId: widget.projectId,
         resolve: _resolve,
@@ -248,45 +257,25 @@ class _RoadmapPageState extends State<RoadmapPage> {
         child: Stack(
           children: [
             Positioned.fill(child: page),
-            Positioned.fill(
-              child: PlanCoach(
-                controller: _c,
-                ask: widget.ask == 'commit' ? l10n.t('plan.askCommit') : null,
+            if (!_c.closed)
+              Positioned.fill(
+                child: PlanCoach(
+                  controller: _c,
+                  ask: widget.ask == 'commit' ? l10n.t('plan.askCommit') : null,
+                ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  /// Progress, Bands, Canvas, and Mine or the person in charge's.
-  List<Widget> _choices(Appearance l10n) {
-    final them = _theirs;
-    return [
-      for (final view in _RoadmapView.values)
-        BlockChoice(
-          label: l10n.t(
-            switch (view) {
-              _RoadmapView.progress => 'roadmap.viewProgress',
-              _RoadmapView.bands => 'roadmap.viewBands',
-              _RoadmapView.canvas => 'roadmap.viewCanvas',
-              _RoadmapView.mine =>
-                them == null ? 'roadmap.viewMine' : 'roadmap.viewTheirs',
-            },
-            {'name': them?.firstName},
-          ),
-          selected: _view == view,
-          onTap: () => _pick(view),
-        ),
-    ];
-  }
-
   /// The title block, then who else is here: one chip per user, however
   /// many sessions they hold open.
   Widget _header(List<Widget> choices, bool narrow) {
     final people = {for (final e in _c.presence) e.userId: e.name};
-    final glance = _c.glance;
+    final task = !widget.embedded && _c.single != null;
+    final glance = task ? null : _c.glance;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -295,7 +284,11 @@ class _RoadmapPageState extends State<RoadmapPage> {
           top: widget.embedded ? Cobalt.space3 : 64,
           windowed: widget.embedded,
           viewChoices: choices,
-          onAdd: (widget.rootId == null ? _c.projectEditor : _c.rootWritable)
+          // A lone task has "Add sub-task" beside its Edit.
+          onAdd:
+              !task &&
+                  !_c.closed &&
+                  (widget.rootId == null ? _c.projectEditor : _c.rootWritable)
               ? _addRoot
               : null,
           breadcrumb: _c.read == null
@@ -319,18 +312,20 @@ class _RoadmapPageState extends State<RoadmapPage> {
         ),
         if (people.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
-            child: Wrap(
-              spacing: Cobalt.space2,
-              children: [
-                Icon(
-                  Icons.groups_2_outlined,
-                  size: 16,
-                  color: Cobalt.of(context).brand,
-                ),
-                for (final name in people.values)
-                  ShadeChip(label: name, tone: ShadeTone.neutral),
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+            child: RoadmapBandScaffold.capped(
+              Wrap(
+                spacing: Cobalt.space2,
+                children: [
+                  Icon(
+                    Icons.groups_2_outlined,
+                    size: 16,
+                    color: Cobalt.of(context).brand,
+                  ),
+                  for (final name in people.values)
+                    ShadeChip(label: name, tone: ShadeTone.neutral),
+                ],
+              ),
             ),
           ),
         if (glance != null)

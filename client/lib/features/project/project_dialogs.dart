@@ -102,13 +102,21 @@ Future<bool> showProjectEdit(
   );
 }
 
-/// The delete-project confirm; true only when the user confirmed.
-Future<bool> showProjectDelete(BuildContext context) {
+/// The delete-project confirm, naming it and how many [tasks] go with it (null
+/// when that is not known); true only when the user confirmed.
+Future<bool> showProjectDelete(BuildContext context, String title, int? tasks) {
   final t = context.read<Appearance>().t;
   return showBlockConfirm(
     context: context,
     title: t('project.delete'),
-    message: t('project.deleteConfirm'),
+    message: t(
+      switch (tasks) {
+        null || 0 => 'project.deleteConfirm',
+        1 => 'project.deleteConfirmOne',
+        _ => 'project.deleteConfirmMany',
+      },
+      {'title': title, 'n': tasks},
+    ),
     confirmText: t('common.delete'),
     danger: true,
   );

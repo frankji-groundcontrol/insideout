@@ -202,7 +202,11 @@ class _PlanCoachState extends State<PlanCoach>
 
   Future<void> _undo(ChangeList list) async {
     final api = context.read<Session>().api;
-    final done = await guardWrite(context, () => api.undoChanges(list.id));
+    final done = await guardWrite(
+      context,
+      () => api.undoChanges(list.id),
+      failedKey: 'plan.undoFailed',
+    );
     if (!done || !mounted) return;
     await _reloaded();
   }

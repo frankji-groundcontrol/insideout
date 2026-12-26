@@ -307,7 +307,7 @@ class _AlertsPageState extends State<AlertsPage> {
         if (action != null)
           Padding(
             padding: const EdgeInsets.only(
-              left: Cobalt.space6,
+              left: 10 + Cobalt.space3, // the dot and its gap
               bottom: Cobalt.space3,
             ),
             child: action,

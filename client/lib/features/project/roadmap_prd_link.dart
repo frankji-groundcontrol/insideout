@@ -213,7 +213,7 @@ Future<void> editPrdLink(
   final read = await guardWrite(context, () async {
     final project = await api.getProject(node.projectId);
     prds = await api.listWorkspacePrds(project.project.workspaceId);
-  });
+  }, failedKey: 'myWork.openFailed');
   if (!read || !context.mounted) return;
   // The linked PRD, else the one this project was built from.
   var prdId =

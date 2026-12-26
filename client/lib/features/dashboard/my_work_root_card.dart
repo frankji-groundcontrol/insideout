@@ -23,6 +23,7 @@ class MyWorkRootCard extends StatelessWidget {
     final theme = Theme.of(context);
     final e = root.read;
     final small = theme.textTheme.bodySmall;
+    final days = e.node.daysLeft;
     // The project root opens the project roadmap; any other its own tree.
     final at = e.node.parentId == null ? '' : '/${e.node.id}';
     return FieldCard(
@@ -36,16 +37,15 @@ class MyWorkRootCard extends StatelessWidget {
               Expanded(
                 child: Text(e.node.title, style: theme.textTheme.titleMedium),
               ),
-              if (root.late > 0) ...[
-                if (e.node.daysLeft case final days? when days < 0)
-                  DueChip(daysLeft: days, date: e.node.deadline!)
-                else
-                  ShadeChip(
-                    label: l10n.t('myWork.lateInside', {'n': root.late}),
-                    tone: ShadeTone.danger,
-                  ),
-                const SizedBox(width: Cobalt.space2),
-              ],
+              // Late itself, then late inside, then due within the week.
+              if (days != null && (days < 0 || (days <= 7 && root.late == 0)))
+                DueChip(daysLeft: days, date: e.node.deadline!)
+              else if (root.late > 0)
+                ShadeChip(
+                  label: l10n.t('myWork.lateInside', {'n': root.late}),
+                  tone: ShadeTone.danger,
+                ),
+              const SizedBox(width: Cobalt.space2),
               ShadeChip(
                 label: l10n.t('roadmap.status.${e.node.status}'),
                 tone: ShadeChip.fromStatus(e.node.status),
@@ -70,7 +70,8 @@ class MyWorkRootCard extends StatelessWidget {
               style: small,
             ),
           RoadmapGlanceLines(
-            now: root.now,
+            // The title above is the task itself.
+            now: root.now.where((i) => i.id != e.node.id).toList(),
             waitsOn: root.waitsOn,
             blocking: root.blocking,
           ),

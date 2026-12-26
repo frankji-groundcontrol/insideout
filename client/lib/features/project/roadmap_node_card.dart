@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
@@ -32,6 +33,7 @@ import 'roadmap_window_layer.dart';
 
 part 'roadmap_expand_draft.dart';
 part 'roadmap_node_delegate.dart';
+part 'roadmap_node_delete.dart';
 part 'roadmap_node_edit.dart';
 part 'roadmap_node_menu.dart';
 part 'roadmap_observe.dart';

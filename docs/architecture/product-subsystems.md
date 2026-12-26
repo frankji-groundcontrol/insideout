@@ -72,7 +72,9 @@ views (PRODUCT.md principle 3).
 - `internal/roadmaptime`: pressure states (normal → near → high risk →
   overdue) and the Progress assembly — **Now admits deadlined work
   only**; in-progress items without a deadline surface as
-  `needsDeadline`; Next caps at three by earliest deadline.
+  `needsDeadline`, with or without sub-tasks. Next caps at three by earliest
+  deadline: tasks without sub-tasks, and a late one with them. The web's Bands
+  shows the same three lists; `testdata/now_cases.json` is checked by both sides.
 	`GET /projects/{id}/roadmap/progress` (`?root={nid}` for one subtree);
 	node views carry `deadline` + computed `pressure` and a `rollup` over the
 	leaves below (`roadmaptime.Rollups`, counting done and validated as

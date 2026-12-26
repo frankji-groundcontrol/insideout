@@ -1,7 +1,7 @@
 part of 'roadmap_page.dart';
 
-/// A node window whose node has no sub-tasks: there is no roadmap to show, so
-/// it shows the task itself, with Edit at hand.
+/// A node without sub-tasks, in its window or on its own page: there is no
+/// roadmap to show, so it shows the task itself, with Edit at hand.
 extension _RoadmapTask on _RoadmapPageState {
   Widget _windowBody(Widget page) => FutureBuilder(
     future: _c.nodes,
@@ -29,61 +29,70 @@ extension _RoadmapTask on _RoadmapPageState {
       ),
       inheritedOwner: _inherited(node, all),
       openedRoot: true,
-      onDeleted: () {
-        RoadmapWindowScope.maybeOf(context)?.onWrite?.call();
-        widget.onDeleted?.call();
-      },
+      onDeleted: !widget.embedded
+          ? null
+          : () {
+              RoadmapWindowScope.maybeOf(context)?.onWrite?.call();
+              widget.onDeleted?.call();
+            },
     );
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: widget.embedded
+          ? const EdgeInsets.all(20)
+          : const EdgeInsets.fromLTRB(24, 8, 24, ProductDock.clearance),
       children: [
-        RoadmapBreadcrumb(
-          projectId: widget.projectId,
-          read: _c.read!,
-          onAncestor: widget.onReroot,
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Wrap(
-                spacing: Cobalt.space2,
-                runSpacing: Cobalt.space2,
-                children: [
-                  if (node.canWrite) ...[
-                    BlockButton(
-                      label: t('roadmap.edit'),
-                      icon: Icons.edit_outlined,
-                      onPressed: () => menu.edit(context),
-                    ),
-                    BlockButton(
-                      label: t('roadmap.addChild'),
-                      icon: Icons.add,
-                      variant: BlockButtonVariant.secondary,
-                      onPressed: _addRoot,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            menu,
-          ],
-        ),
-        const SizedBox(height: Cobalt.space4),
-        RoadmapNodeDetailBody(
-          node: node,
-          inheritedOwner: _inherited(node, all),
-          onReload: _written,
-        ),
-        if (glance != null) ...[
-          const SizedBox(height: Cobalt.space4),
-          RoadmapGlanceLines(
-            now: const [],
-            waitsOn: glance.waitsOn,
-            blocking: glance.blocking,
-            full: true,
+        // The page's header names the task and what it hangs from.
+        if (widget.embedded)
+          RoadmapBreadcrumb(
+            projectId: widget.projectId,
+            read: _c.read!,
+            onAncestor: widget.onReroot,
           ),
-        ],
+        for (final part in [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: Cobalt.space2,
+                  runSpacing: Cobalt.space2,
+                  children: [
+                    if (node.canWrite) ...[
+                      BlockButton(
+                        label: t('roadmap.edit'),
+                        icon: Icons.edit_outlined,
+                        onPressed: () => menu.edit(context),
+                      ),
+                      BlockButton(
+                        label: t('roadmap.addChild'),
+                        icon: Icons.add,
+                        variant: BlockButtonVariant.secondary,
+                        onPressed: _addRoot,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              menu,
+            ],
+          ),
+          const SizedBox(height: Cobalt.space4),
+          RoadmapNodeDetailBody(
+            node: node,
+            inheritedOwner: _inherited(node, all),
+            onReload: _written,
+          ),
+          if (glance != null) ...[
+            const SizedBox(height: Cobalt.space4),
+            RoadmapGlanceLines(
+              now: const [],
+              waitsOn: glance.waitsOn,
+              blocking: glance.blocking,
+              full: true,
+            ),
+          ],
+        ])
+          RoadmapBandScaffold.capped(part),
       ],
     );
   }

@@ -1,0 +1,38 @@
+{
+ "cases": [
+  {
+   "name": "a started parent is in Now, with or without started sub-tasks",
+   "nodes": [
+    {"id": "refund", "status": "in_progress", "days": -2},
+    {"id": "form", "parentId": "refund", "status": "pending"},
+    {"id": "launch", "status": "in_progress", "days": 20},
+    {"id": "mail", "parentId": "launch", "status": "in_progress", "days": 5}
+   ],
+   "now": ["refund", "mail", "launch"],
+   "needsDeadline": [],
+   "next": []
+  },
+  {
+   "name": "started work without a date needs one, a parent too",
+   "nodes": [
+    {"id": "goal", "status": "in_progress"},
+    {"id": "step", "parentId": "goal", "status": "in_progress"}
+   ],
+   "now": [],
+   "needsDeadline": ["goal", "step"],
+   "next": []
+  },
+  {
+   "name": "a parent that is late and not started is in Next",
+   "nodes": [
+    {"id": "old", "status": "pending", "days": -9},
+    {"id": "part", "parentId": "old", "status": "pending"},
+    {"id": "far", "status": "pending", "days": 9},
+    {"id": "bit", "parentId": "far", "status": "pending", "days": 8}
+   ],
+   "now": [],
+   "needsDeadline": [],
+   "next": ["old", "bit"]
+  }
+ ]
+}
