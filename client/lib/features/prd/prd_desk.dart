@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
+import '../../app.dart';
 import '../../chrome/product_dock.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
@@ -105,9 +106,11 @@ class PrdDeskColumn extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
         // Every section is built, so the page can open at any of them.
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             Cobalt.space6,
-            64,
+            MediaQuery.paddingOf(context).top +
+                AppScaffold.utilityHeight +
+                Cobalt.space2,
             Cobalt.space6,
             ProductDock.clearance,
           ),

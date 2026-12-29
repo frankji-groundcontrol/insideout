@@ -73,16 +73,18 @@ class RoadmapStepBox extends StatelessWidget {
           children: [
             Row(
               children: [
-                ShadeChip(
-                  label: t('roadmap.status.${node.status}'),
-                  tone: ShadeChip.fromStatus(node.status),
+                Flexible(
+                  child: ShadeChip(
+                    label: t('roadmap.status.${node.status}'),
+                    tone: ShadeChip.fromStatus(node.status),
+                  ),
                 ),
                 if (node.restricted) ...[
-                  const SizedBox(width: Cobalt.space2),
+                  const SizedBox(width: Cobalt.space1),
                   const RestrictedMark(),
                 ],
                 if (node.prd case final link?) ...[
-                  const SizedBox(width: Cobalt.space2),
+                  const SizedBox(width: Cobalt.space1),
                   PrdLinkMark(link),
                 ],
                 DeadlineMark(node.agreement),

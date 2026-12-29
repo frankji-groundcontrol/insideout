@@ -5,9 +5,22 @@ extension _NodeDelete on _NodeMenu {
   /// with it. The server counts that: the page does not hold the evidence.
   Future<void> _delete(BuildContext context, Appearance l10n) async {
     final api = context.read<Session>().api;
+    final RoadmapBranch? initial = await (() async {
+      try {
+        return await api.roadmapBranch(node.id);
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(localizedError(e, l10n.t))),
+          );
+        }
+        return null;
+      }
+    })();
+    if (initial == null || !context.mounted) return;
+    var branch = initial;
     var deleted = false;
     final done = await guardWrite(context, () async {
-      var branch = await api.roadmapBranch(node.id);
       while (context.mounted && await _confirmDelete(context, l10n.t, branch)) {
         try {
           await api.deleteRoadmapNode(

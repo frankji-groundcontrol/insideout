@@ -81,6 +81,7 @@ class _ProjectLeafEvidenceState extends State<ProjectLeafEvidence>
           return (node: node, rows: rows);
         }),
       );
+      if (!mounted) return;
       _loaded.addAll(batch);
     } on Exception catch (error) {
       // Retry starts at the same leaf, without losing the previous pages.

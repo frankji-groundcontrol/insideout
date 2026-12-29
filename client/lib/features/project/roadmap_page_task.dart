@@ -42,7 +42,7 @@ extension _RoadmapTask on _RoadmapPageState {
           : const EdgeInsets.fromLTRB(24, 8, 24, ProductDock.clearance),
       children: [
         // The page's header names the task and what it hangs from.
-        if (widget.embedded)
+        if (widget.embedded && _c.read != null)
           RoadmapBreadcrumb(
             projectId: widget.projectId,
             read: _c.read!,

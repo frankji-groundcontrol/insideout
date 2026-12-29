@@ -281,7 +281,11 @@ class _RoadmapPageState extends State<RoadmapPage> {
       children: [
         RoadmapHeader(
           compact: narrow,
-          top: widget.embedded ? Cobalt.space3 : 64,
+          top: widget.embedded
+              ? Cobalt.space3
+              : MediaQuery.paddingOf(context).top +
+                    AppScaffold.utilityHeight +
+                    Cobalt.space2,
           windowed: widget.embedded,
           viewChoices: choices,
           // A lone task has "Add sub-task" beside its Edit.

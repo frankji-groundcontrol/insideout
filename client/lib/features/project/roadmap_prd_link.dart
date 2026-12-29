@@ -8,6 +8,7 @@ import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_field.dart';
 import '../../theme/block_modal.dart';
+import '../../theme/block_modal_close.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
@@ -193,7 +194,11 @@ class _PrdLinkDetailState extends State<PrdLinkDetail> {
           icon: Icons.description_outlined,
           size: BlockButtonSize.sm,
           variant: BlockButtonVariant.secondary,
-          onPressed: () => context.go('/prd/$prdId?section=$section'),
+          onPressed: () {
+            final router = GoRouter.maybeOf(context);
+            if (ModalRoute.of(context) is PopupRoute) closeModal(context);
+            router?.go('/prd/$prdId?section=$section');
+          },
         ),
       ],
     );
