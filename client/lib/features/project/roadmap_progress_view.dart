@@ -29,6 +29,7 @@ class RoadmapProgressView extends StatelessWidget {
     this.more = 0,
     this.onMore,
     this.ownerOf,
+    this.isBranch,
   });
 
   /// How many tasks no list here shows, and the way to all of them.
@@ -37,6 +38,9 @@ class RoadmapProgressView extends StatelessWidget {
 
   /// The owner line of an item with no owner of its own (the one above it).
   final String? Function(String nodeId)? ownerOf;
+
+  /// Whether [nodeId] has sub-tasks; branches drill straight into their tree.
+  final bool Function(String nodeId)? isBranch;
 
   final RoadmapProgress progress;
   final String emptyLabel;
@@ -105,6 +109,7 @@ class RoadmapProgressView extends StatelessWidget {
             now: true,
             items: progress.now,
             ownerOf: ownerOf,
+            isBranch: isBranch,
           ),
           if (progress.needsDeadline.isNotEmpty) ...[
             const SizedBox(height: 16),
@@ -112,6 +117,7 @@ class RoadmapProgressView extends StatelessWidget {
               label: l10n.t('roadmap.needsDeadline'),
               items: progress.needsDeadline,
               ownerOf: ownerOf,
+              isBranch: isBranch,
             ),
           ],
           const SizedBox(height: 16),
@@ -119,6 +125,7 @@ class RoadmapProgressView extends StatelessWidget {
             label: l10n.t('roadmap.bandNext'),
             items: progress.next,
             ownerOf: ownerOf,
+            isBranch: isBranch,
           ),
           if (more > 0) ...[
             const SizedBox(height: Cobalt.space2),
@@ -140,6 +147,7 @@ class RoadmapProgressView extends StatelessWidget {
               label: l10n.t('roadmap.bandDone'),
               items: progress.doneItems,
               ownerOf: ownerOf,
+              isBranch: isBranch,
             ),
           ],
         ],
@@ -153,6 +161,7 @@ class _ProgressBand extends StatelessWidget {
     required this.label,
     required this.items,
     required this.ownerOf,
+    required this.isBranch,
     this.now = false,
   });
 
@@ -160,22 +169,26 @@ class _ProgressBand extends StatelessWidget {
   final bool now;
   final List<ProgressItem> items;
   final String? Function(String nodeId)? ownerOf;
+  final bool Function(String nodeId)? isBranch;
 
   @override
   Widget build(BuildContext context) {
     return RoadmapBandScaffold(
       label: label,
       now: now,
-      itemCards: [for (final item in items) _ProgressCard(item, ownerOf)],
+      itemCards: [
+        for (final item in items) _ProgressCard(item, ownerOf, isBranch),
+      ],
     );
   }
 }
 
 class _ProgressCard extends StatelessWidget {
-  const _ProgressCard(this.item, this.ownerOf);
+  const _ProgressCard(this.item, this.ownerOf, this.isBranch);
 
   final ProgressItem item;
   final String? Function(String nodeId)? ownerOf;
+  final bool Function(String nodeId)? isBranch;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +199,14 @@ class _ProgressCard extends StatelessWidget {
         ? ownerOf?.call(item.id)
         : item.ownerName;
     return FieldCard(
-      onTap: () => RoadmapWindowScope.maybeOf(context)?.tap(item.id),
+      onTap: () {
+        final scope = RoadmapWindowScope.maybeOf(context);
+        if (isBranch?.call(item.id) ?? false) {
+          scope?.drill(item.id);
+        } else {
+          scope?.tap(item.id);
+        }
+      },
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

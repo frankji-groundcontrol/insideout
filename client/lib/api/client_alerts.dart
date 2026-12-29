@@ -9,8 +9,11 @@ mixin _AlertVerbs on _ApiCore {
 
   /// Marks one alert as read; `late` stands for the late tasks, until
   /// tomorrow, and `quiet` for every message in the bell.
-  Future<void> readAlert(String id) async {
-    await _parse(await _exec(req.postAlertRead(id)), (d) => d);
+  Future<void> readAlert(String id, {int? eventRev}) async {
+    await _parse(
+      await _exec(req.postAlertRead(id, eventRev: eventRev)),
+      (d) => d,
+    );
   }
 
   /// Answers a request for access with "not now".

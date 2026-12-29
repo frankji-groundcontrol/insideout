@@ -5,7 +5,7 @@ What waits for one person, across their workspaces (2026-12-26). Two loudness le
 | | What | When it goes |
 | --- | --- | --- |
 | **Urgent** | An urgent request about a task they are in charge of; their own late tasks, as one alert | Greets them at every login and reopening until "Mark as read". Read is not done: the request stays in the bell until the task is finished. Late work is back the next day while any is late |
-| **Quiet** (the bell) | Dates that wait for their word; work handed to them or back; answers to dates they suggested; an urgent request of theirs that is finished; access asked for, given or refused; a PRD that asks for review; what became of their own PRD; what happened to their place in a workspace | A date: once it is answered. The rest: once read |
+| **Quiet** (the bell) | Dates that wait for their word; work handed to them or back; answers to dates they suggested; an urgent request of theirs that is finished; access asked for, given or refused; a PRD that asks for review; what became of their own PRD; what happened to their place in a workspace; updates inside a bookmarked subtree (`followed_update`) | A date: once it is answered. The rest: once read |
 
 ## Urgent requests
 
@@ -68,6 +68,14 @@ rejection is its reason (`prds.review_note`, `20270106100000_prd_life.sql`).
 - Late tasks and dates to answer are not stored: they are read from `ListDeadlines` and cannot go
   stale. `users.overdue_read_at` says when late work was last read; the day turns in each task's
   workspace time zone.
+- `followed_update` rows are maintained by `roadmap_nodes_notice_followers` (`_notice_followers()`,
+  `20270107100000`–`20270107130000`): cycle-safe `UNION` ancestor walk, checks view access to both the
+  bookmarked node and the changed node, skips the acting user and direct notices created in the same
+  transaction, updates unread rows in place (backed by partial unique index
+  `notices_one_unread_followed_update`) while incrementing `event_rev`, and is capped separately at
+  50 rows so neither `urgent` nor direct quiet notices can be displaced
+  (`server/internal/store/notices.go`). Clients pass `?rev=` when reading a notice; `409 notice_changed`
+  or `404` refreshes cleanly without swallowing a newer unread update (`AlertsPage`).
 - A message about a page the reader can no longer open is left out.
 
 | Route | Effect |

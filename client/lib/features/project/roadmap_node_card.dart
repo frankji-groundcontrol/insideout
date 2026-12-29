@@ -8,6 +8,7 @@ import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../chrome/time_ago.dart';
 import '../../session/appearance.dart';
+import '../../session/bookmarks.dart';
 import '../../session/session.dart';
 import '../../theme/block_menu_item.dart';
 import '../../theme/block_button.dart';
@@ -88,8 +89,15 @@ class RoadmapNodeCard extends StatelessWidget {
     final showRollup = descendants > 0 && rollup.leaves > 0;
     final ownerLabel = roadmapOwnerLabel(l10n.t, node, inheritedOwner);
     return FieldCard(
-      // A tap opens the node's window; a double-click opens its own tree.
-      onTap: () => RoadmapWindowScope.maybeOf(context)?.tap(node.id),
+      // A branch card opens straight into its subtree; a leaf opens its window.
+      onTap: () {
+        final scope = RoadmapWindowScope.maybeOf(context);
+        if (descendants > 0) {
+          scope?.drill(node.id);
+        } else {
+          scope?.tap(node.id);
+        }
+      },
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

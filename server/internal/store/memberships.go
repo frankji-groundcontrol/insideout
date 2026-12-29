@@ -173,6 +173,13 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUs
 			workspaceID, targetUserID); err != nil {
 			return err
 		}
+		if err := lockUserBookmarksTx(ctx, tx, targetUserID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `SELECT insideout._clear_member_bookmarks($1, $2)`,
+			workspaceID, targetUserID); err != nil {
+			return err
+		}
 
 		tag, err := tx.Exec(ctx, `
 			DELETE FROM insideout.workspace_memberships WHERE workspace_id = $1 AND user_id = $2`,

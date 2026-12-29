@@ -1,7 +1,11 @@
 import 'requests.dart';
 
 /// [id]: an alert, or `late`, or `quiet`.
-ApiCall postAlertRead(String id) => ApiCall('POST', '/alerts/$id/read');
+/// Optional [eventRev] refuses acknowledging a newer update on the same row.
+ApiCall postAlertRead(String id, {int? eventRev}) => ApiCall(
+  'POST',
+  eventRev == null ? '/alerts/$id/read' : '/alerts/$id/read?rev=$eventRev',
+);
 
 /// Answers a request for access, alert [id], with "not now".
 ApiCall postAccessRefuse(String id) => ApiCall('POST', '/alerts/$id/refuse');

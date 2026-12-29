@@ -40,6 +40,8 @@ func localhostOrigin(origin string) bool {
 	return host == "localhost" || host == "127.0.0.1"
 }
 
+const corsAllowedMethods = "GET, POST, PATCH, PUT, DELETE, OPTIONS"
+
 func (s *Server) withAllowlistCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Allowed or not, the answer depends on Origin, so a cache must key
@@ -49,7 +51,7 @@ func (s *Server) withAllowlistCORS(next http.Handler) http.Handler {
 		if originAllowed(origin, s.cfg.CORSOrigins) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", corsAllowedMethods)
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+idempotencyHeader)
 		}
 		if r.Method == http.MethodOptions {

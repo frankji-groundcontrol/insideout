@@ -74,7 +74,7 @@ Future<GoRouter> _openPayments(WidgetTester tester, [_EmbedApi? api]) async {
   final router = await pumpTreeRouter(tester, treeSession(api ?? _EmbedApi()));
   router.go('/projects/p1/roadmap?view=canvas');
   await tester.pumpAndSettle();
-  await tapNode(tester, stepBox('a'));
+  await openNodeWindow(tester, stepBox('a'));
   return router;
 }
 
@@ -249,7 +249,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     router.go('/projects/p1/roadmap?view=canvas');
     await tester.pumpAndSettle();
-    await tapNode(tester, stepBox('a'));
+    await openNodeWindow(tester, stepBox('a'));
     expect(find.byType(Dialog), findsOneWidget);
 
     await tapNode(tester, _refunds('a'));

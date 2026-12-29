@@ -7,6 +7,7 @@ import '../../app.dart';
 import '../../chrome/loop_focus.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
+import '../../session/bookmarks.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_form.dart';
@@ -18,6 +19,7 @@ import '../access/ask_access.dart';
 import 'plan_coach.dart';
 import 'roadmap_band_scaffold.dart';
 import 'roadmap_bands.dart';
+import 'roadmap_bookmarks_bar.dart';
 import 'roadmap_breadcrumb.dart';
 import 'roadmap_canvas.dart';
 import 'roadmap_controller.dart';
@@ -123,6 +125,7 @@ class _RoadmapPageState extends State<RoadmapPage> {
       rootId: widget.rootId,
       live: !widget.embedded,
     )..addListener(_changed);
+    if (!widget.embedded) _c.changes.addListener(_onRoadmapStreamChange);
     // The page lets its streams go while its tab is hidden.
     if (!widget.embedded) {
       _lifecycle = AppLifecycleListener(
@@ -146,6 +149,9 @@ class _RoadmapPageState extends State<RoadmapPage> {
   }
 
   void _reloadFromPage() => _c.refresh();
+  void _onRoadmapStreamChange() {
+    if (mounted) context.read<BookmarksController?>()?.refresh();
+  }
 
   void _changed() {
     setState(() {});
@@ -175,6 +181,7 @@ class _RoadmapPageState extends State<RoadmapPage> {
   @override
   void dispose() {
     _pageChanges?.removeListener(_reloadFromPage);
+    if (!widget.embedded) _c.changes.removeListener(_onRoadmapStreamChange);
     _lifecycle?.dispose();
     _c.dispose();
     super.dispose();
@@ -295,6 +302,9 @@ class _RoadmapPageState extends State<RoadmapPage> {
                   (widget.rootId == null ? _c.projectEditor : _c.rootWritable)
               ? _addRoot
               : null,
+          bookmarkAction: widget.rootId != null && !_c.closed
+              ? RoadmapBookmarkButton(nodeId: widget.rootId!)
+              : null,
           breadcrumb: _c.read == null
               ? null
               : Column(
@@ -314,24 +324,12 @@ class _RoadmapPageState extends State<RoadmapPage> {
               : _c.opened?.node.title,
           about: widget.rootId == null ? _c.opening?.description : null,
         ),
-        if (people.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-            child: RoadmapBandScaffold.capped(
-              Wrap(
-                spacing: Cobalt.space2,
-                children: [
-                  Icon(
-                    Icons.groups_2_outlined,
-                    size: 16,
-                    color: Cobalt.of(context).brand,
-                  ),
-                  for (final name in people.values)
-                    ShadeChip(label: name, tone: ShadeTone.neutral),
-                ],
-              ),
-            ),
+        if (!widget.embedded && !_c.closed)
+          RoadmapBookmarksBar(
+            projectId: widget.projectId,
+            rootId: widget.rootId,
           ),
+        if (people.isNotEmpty) _presenceBar(people),
         if (glance != null)
           // Below the window layer, so a Now item opens in a window.
           Builder(

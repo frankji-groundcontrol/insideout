@@ -1,5 +1,6 @@
 export 'models_access.dart';
 export 'models_alert.dart';
+export 'models_bookmark.dart';
 export 'models_coaching.dart';
 export 'models_conversation.dart';
 export 'models_my_roadmap.dart';

@@ -14,11 +14,15 @@ import 'my_work_root_card.dart';
 /// One GET /roadmap/mine for all workspaces. Count all roots needing
 /// attention even when the preview is collapsed.
 class MyWorkSection extends StatefulWidget {
-  const MyWorkSection({super.key, this.onPressedCount});
+  const MyWorkSection({super.key, this.onPressedCount, this.future});
 
   /// Called once with how many roots have overdue or high-risk Now work, or
   /// with null when the read failed: the page then says so and offers a retry.
   final ValueChanged<int?>? onPressedCount;
+
+  /// Optional pre-started future from [DashboardPage] so attention counts load
+  /// even when a long Bookmarks list pushes this section out of view.
+  final Future<List<MyRoadmapRoot>>? future;
 
   @override
   State<MyWorkSection> createState() => _MyWorkSectionState();
@@ -31,10 +35,7 @@ class _MyWorkSectionState extends State<MyWorkSection> {
   void initState() {
     super.initState();
     // A failed read leaves the rest of the landing as it is.
-    _future = context
-        .read<Session>()
-        .api
-        .listMyRoadmap()
+    _future = (widget.future ?? context.read<Session>().api.listMyRoadmap())
         .then((roots) {
           if (mounted) {
             widget.onPressedCount?.call(roots.where((r) => r.pressed).length);

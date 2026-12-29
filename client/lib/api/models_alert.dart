@@ -17,6 +17,7 @@ class Notice {
     required this.projectName,
     required this.createdAt,
     required this.read,
+    this.eventRev = 1,
   });
 
   final String id;
@@ -48,6 +49,7 @@ class Notice {
   final String projectName;
   final String createdAt;
   final bool read;
+  final int eventRev;
 
   /// Where the page opens, '' for nowhere; a task's details stand over the
   /// alerts.
@@ -74,6 +76,7 @@ class Notice {
       projectName: (j['projectName'] as String?) ?? '',
       createdAt: j['createdAt'] as String,
       read: j['read'] == true,
+      eventRev: (j['eventRev'] as num?)?.toInt() ?? 1,
     );
   }
 }
@@ -130,9 +133,9 @@ class Alerts {
             .length;
   }
 
-  /// Changes when something comes, goes or moves; not when it is read.
+  /// Changes when something comes, goes, moves or updates in place; not when it is read.
   String get mark => [
-    for (final n in [...urgent, ...quiet, ...sent]) n.id,
+    for (final n in [...urgent, ...quiet, ...sent]) '${n.id}:${n.eventRev}',
     for (final i in [...late, ...answers])
       '${i.id} ${i.deadline} ${i.agreement?.suggested} ${i.answer}',
   ].join(',');

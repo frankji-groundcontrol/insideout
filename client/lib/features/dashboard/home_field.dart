@@ -33,9 +33,11 @@ class HomeField extends StatelessWidget {
     required this.onOpenProject,
     required this.onCapture,
     this.onRetry,
+    this.bookmarks,
     this.myWork,
   });
 
+  final Widget? bookmarks;
   final Widget? myWork;
   final List<Workspace> workspaces;
   final DashboardSummary summary;
@@ -171,6 +173,7 @@ class HomeField extends StatelessWidget {
             ),
             const SizedBox(height: Cobalt.space6),
             if (wide) ...[
+              ?bookmarks,
               ?myWork,
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -194,6 +197,7 @@ class HomeField extends StatelessWidget {
                 ],
               ),
             ] else ...[
+              ?bookmarks,
               ?myWork,
               if (startCard != null) ...[
                 startCard,

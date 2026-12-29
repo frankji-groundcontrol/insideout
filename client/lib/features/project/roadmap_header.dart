@@ -6,19 +6,14 @@ import '../../theme/block_button.dart';
 import '../../theme/cobalt.dart';
 import 'roadmap_band_scaffold.dart';
 
-/// The roadmap's title block and its "New item" button.
-///
-/// [compact] (a phone-width screen) stacks them: beside the button the title
-/// was squeezed until "ROADMAP" broke mid-word at 390px. The view toggles,
-/// which no longer fit the top-right utility cluster there, are passed in and
-/// sit with the button. On a wide screen it keeps to the column the views
-/// below it are centred in.
+/// The roadmap's title block, optional bookmark button, and "New item" button.
 class RoadmapHeader extends StatelessWidget {
   const RoadmapHeader({
     super.key,
     required this.compact,
     required this.viewChoices,
     required this.onAdd,
+    this.bookmarkAction,
     this.breadcrumb,
     this.title,
     this.about,
@@ -27,8 +22,7 @@ class RoadmapHeader extends StatelessWidget {
   });
 
   /// In a node's window: the title bar already names the node, so the big
-  /// title goes, and the toggles share one row with the
-  /// button.
+  /// title goes, and the toggles wrap cleanly with the action buttons.
   final bool windowed;
 
   /// The room above the title: the page clears the utility block; a node's
@@ -40,6 +34,9 @@ class RoadmapHeader extends StatelessWidget {
 
   /// Null hides "New item": the caller may not write where it would add.
   final VoidCallback? onAdd;
+
+  /// Optional bookmark button for the opened node.
+  final Widget? bookmarkAction;
 
   /// The path back to the whole tree, when a node is open as its own tree.
   final Widget? breadcrumb;
@@ -53,6 +50,38 @@ class RoadmapHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
+    final add = onAdd == null
+        ? null
+        : BlockButton(
+            label: l10n.t('roadmap.newItem'),
+            icon: Icons.add,
+            onPressed: onAdd,
+          );
+    if (windowed) return _buildWindowed(add);
+    return _buildPage(context, l10n, add);
+  }
+
+  Widget _buildWindowed(Widget? add) => Padding(
+    padding: EdgeInsets.fromLTRB(24, top, 24, 4),
+    child: RoadmapBandScaffold.capped(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ?breadcrumb,
+          const SizedBox(height: Cobalt.space2),
+          // Wrap controls and actions together so narrow 320px windows never overflow.
+          Wrap(
+            spacing: Cobalt.space2,
+            runSpacing: Cobalt.space2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [...viewChoices, ?bookmarkAction, ?add],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildPage(BuildContext context, Appearance l10n, Widget? add) {
     final theme = Theme.of(context);
     final name = l10n.t('roadmap.title').toUpperCase();
     final heading = Column(
@@ -77,43 +106,6 @@ class RoadmapHeader extends StatelessWidget {
         ],
       ],
     );
-    final add = onAdd == null
-        ? null
-        : BlockButton(
-            label: l10n.t('roadmap.newItem'),
-            icon: Icons.add,
-            onPressed: onAdd,
-          );
-    if (windowed) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(24, top, 24, 4),
-        child: RoadmapBandScaffold.capped(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ?breadcrumb,
-              const SizedBox(height: Cobalt.space2),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: Cobalt.space2,
-                      runSpacing: Cobalt.space2,
-                      children: viewChoices,
-                    ),
-                  ),
-                  if (add != null) ...[
-                    const SizedBox(width: Cobalt.space2),
-                    add,
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    }
     return Padding(
       padding: EdgeInsets.fromLTRB(24, top, 24, 8),
       child: RoadmapBandScaffold.capped(
@@ -127,13 +119,17 @@ class RoadmapHeader extends StatelessWidget {
                     spacing: Cobalt.space2,
                     runSpacing: Cobalt.space2,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [...viewChoices, ?add],
+                    children: [...viewChoices, ?bookmarkAction, ?add],
                   ),
                 ],
               )
             : Row(
                 children: [
                   Expanded(child: heading),
+                  if (bookmarkAction != null) ...[
+                    bookmarkAction!,
+                    const SizedBox(width: Cobalt.space2),
+                  ],
                   ?add,
                 ],
               ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/errors.dart';
 import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../app.dart';
@@ -75,13 +76,30 @@ class _AlertsPageState extends State<AlertsPage> {
     if (mounted) setState(() => _busy = false);
   }
 
-  /// Opens what a message is about. A quiet one is read by that; an urgent
-  /// one only by its button.
+  /// Opens what a message is about. A quiet one is read by that (with its
+  /// eventRev); a 404 or 409 (superseded update) refreshes without swallowing
+  /// the newer unread event.
   Future<void> _open(Notice n) async {
     if (!n.read && n.kind != 'urgent') {
-      await _write((s) => s.api.readAlert(n.id));
+      if (_busy) return;
+      final session = context.read<Session>();
+      setState(() => _busy = true);
+      try {
+        await session.api.readAlert(n.id, eventRev: n.eventRev);
+        if (mounted) await _alerts.refresh();
+      } on Object catch (e) {
+        if (mounted) {
+          await _alerts.refresh();
+          final stale = e is ApiException && (e.status == 404 || e.status == 409);
+          if (!stale && mounted) {
+            final msg = localizedError(e, context.read<Appearance>().t);
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+          }
+        }
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
     }
-    // The page behind "not now" stays closed.
     if (mounted && n.kind != 'access_refused' && n.path.isNotEmpty) {
       context.go(n.path);
     }
@@ -180,6 +198,11 @@ class _AlertsPageState extends State<AlertsPage> {
               'name': n.from.isEmpty ? t('alerts.goneName') : n.from,
               'date': n.note,
             }),
+            if (n.kind == 'followed_update' && n.note.isNotEmpty)
+              if (t('alerts.followed_update.${n.note}')
+                  case final detail
+                  when detail != 'alerts.followed_update.${n.note}')
+                detail,
             // For a date the note is the day, which the sentence has.
             if (const {
                   'access_asked',
