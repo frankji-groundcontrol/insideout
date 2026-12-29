@@ -127,8 +127,14 @@ class MyWorkRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (node.restricted) const RestrictedMark(),
-                if (node.prd case final link?) PrdLinkMark(link),
+                if (node.restricted) ...[
+                  const SizedBox(width: Cobalt.space1),
+                  const RestrictedMark(),
+                ],
+                if (node.prd case final link?) ...[
+                  const SizedBox(width: Cobalt.space1),
+                  PrdLinkMark(link),
+                ],
                 DeadlineMark(node.agreement),
                 if (!phone)
                   for (final chip in chips) ...[

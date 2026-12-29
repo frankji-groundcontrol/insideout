@@ -26,10 +26,6 @@ import 'project_leaf_evidence.dart';
 import 'project_updates_feed.dart';
 import 'withheld_project.dart';
 
-/// Clears the top-right utility block on the field; the body extends behind
-/// the dock (AppScaffold extendBody).
-const double _topInset = 64;
-
 class ProjectPage extends StatefulWidget {
   const ProjectPage({super.key, required this.id});
 
@@ -168,9 +164,11 @@ class _ProjectPageState extends State<ProjectPage>
                     ),
                     child: ListView(
                       controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(
+                      padding: EdgeInsets.fromLTRB(
                         28,
-                        _topInset,
+                        MediaQuery.paddingOf(context).top +
+                            AppScaffold.utilityHeight +
+                            Cobalt.space2,
                         28,
                         ProductDock.clearance,
                       ),

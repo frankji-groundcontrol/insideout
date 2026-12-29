@@ -214,9 +214,13 @@ class _PlanCoachState extends State<PlanCoach>
   /// Opens a task of this project where the person is; anything else is a page.
   void _openPath(BuildContext context, String path) {
     final task = '/projects/$_project/roadmap/';
-    path.startsWith(task)
-        ? RoadmapWindowScope.maybeOf(context)?.open(path.substring(task.length))
-        : GoRouter.maybeOf(context)?.go(path);
+    final scope = RoadmapWindowScope.maybeOf(context);
+    if (path.startsWith(task) && scope != null) {
+      final id = path.substring(task.length).split('?').first.split('#').first;
+      scope.open(id);
+      return;
+    }
+    GoRouter.maybeOf(context)?.go(path);
   }
 
   @override

@@ -51,7 +51,10 @@ class _UrgentAskState extends State<UrgentAsk> {
   @override
   void didUpdateWidget(UrgentAsk oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (node != oldWidget.node) _glance = null;
+    if (node.id != oldWidget.node.id ||
+        node.ownerId != oldWidget.node.ownerId) {
+      _glance = null;
+    }
   }
 
   Future<void> _ask(BuildContext context) async {
@@ -113,7 +116,7 @@ class _UrgentAskState extends State<UrgentAsk> {
     // The label in the detail view has no user ID. Read the actual person
     // once for this task, not on every refresh of the bell.
     return FutureBuilder(
-      key: ObjectKey(node),
+      key: ValueKey((node.id, node.ownerId)),
       future: _glance ??= session.api.roadmapGlance(node.id),
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {

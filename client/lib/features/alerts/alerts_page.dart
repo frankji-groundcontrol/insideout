@@ -190,7 +190,7 @@ class _AlertsPageState extends State<AlertsPage> {
                 n.note.isNotEmpty)
               n.note,
           ].join(' — '),
-          action: n.kind == 'access_asked'
+          action: n.kind == 'access_asked' && n.page != null
               ? Wrap(
                   spacing: Cobalt.space2,
                   runSpacing: Cobalt.space2,

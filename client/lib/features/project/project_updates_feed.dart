@@ -146,6 +146,7 @@ class _ProjectUpdatesFeedState extends State<ProjectUpdatesFeed> {
     final off = pressed != null || _decided.contains(u.id);
     return Wrap(
       spacing: Cobalt.space2,
+      runSpacing: Cobalt.space2,
       children: [
         BlockButton(
           label: l10n.t('proposal.accept'),

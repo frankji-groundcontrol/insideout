@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../features/prd/unsaved_edits.dart';
 import '../session/appearance.dart';
 import '../theme/block_chrome.dart';
 import '../theme/cobalt.dart';
@@ -48,9 +47,9 @@ class AppNavBlock extends StatelessWidget {
     return path != '/' && path != '/dashboard';
   }
 
-  Future<void> _goBack(BuildContext context, GoRouter router) async {
-    if (!await mayLeaveEdits(context)) return;
-    if (!context.mounted) return;
+  void _goBack(BuildContext context, GoRouter router) {
+    // GoRoute.onExit runs mayLeaveEdits once for /prd/:id; calling it here too
+    // produced a double "Leave without saving?" dialog.
     if (router.canPop()) {
       router.pop();
       return;
@@ -60,9 +59,7 @@ class AppNavBlock extends StatelessWidget {
     router.go(parentRouteFor(path, workspaceId: focus.workspaceId));
   }
 
-  Future<void> _goDashboard(BuildContext context, GoRouter router) async {
-    if (!await mayLeaveEdits(context)) return;
-    if (!context.mounted) return;
+  void _goDashboard(BuildContext context, GoRouter router) {
     router.go('/dashboard');
   }
 

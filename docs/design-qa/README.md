@@ -28,6 +28,11 @@ English only.
   ([use cases](./2026-12-26-e2e-persona-pass/use-cases.md),
   [findings](./2026-12-26-e2e-persona-pass/findings.md)).
 
+- [2026-12-26 — Round 2 E2E audit (`main` @ `94091c8b`)](./2026-12-26-e2e-round-2.md)
+  — 13 P0/P1/P2 fixes across embedded leaf window, double leave prompt, stuck
+  PRD link modal, badge row overflow, phone top clearance, `PlanCoach`,
+  `UrgentAsk`, `MyWorkDetail`, Deadlines, and Alerts.
+
 - [2026-12-26 — Full E2E audit report (functional & visual)](./2026-12-26-e2e-audit.md)
   — `browser-use` live walkthrough across desktop, phone (`390×844`), light/dark,
   and `en-US`/`zh-CN` plus 3 research subagents. Includes the follow-up fixes,

@@ -172,7 +172,7 @@ class _MyWorkPageState extends State<MyWorkPage> with FollowsAlerts {
           )
         else
           MyWorkDetail(
-            key: ValueKey((node.id, _loads)),
+            key: ValueKey(node.id),
             work: work,
             node: node,
             onReload: _load,

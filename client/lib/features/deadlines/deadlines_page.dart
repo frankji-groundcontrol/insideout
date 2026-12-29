@@ -113,6 +113,12 @@ class _DeadlinesPageState extends State<DeadlinesPage> with FollowsAlerts {
           icon: Icons.event_outlined,
           title: t('deadline.emptyTitle'),
           body: t('deadline.emptyBody'),
+        )
+      else if (shown.isEmpty)
+        BlockEmpty(
+          icon: Icons.event_outlined,
+          title: t('deadline.emptyTitle'),
+          body: t('deadline.emptyBody'),
         ),
       if (asked.isNotEmpty) ...[
         _heading(t('deadline.yourAnswer', {'n': asked.length})),
