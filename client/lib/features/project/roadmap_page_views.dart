@@ -45,34 +45,34 @@ extension _RoadmapViews on _RoadmapPageState {
         // not mean there are no goals.
         return FutureBuilder(
           future: _c.nodes,
-          builder: (context, nodes) => RoadmapProgressView(
-            docked: !widget.embedded,
-            progress: progress,
-            more: _unlisted(nodes.data ?? const [], progress),
-            onMore: () => _pick(_RoadmapView.bands),
-            ownerOf: (id) {
-              final all = nodes.data ?? const <RoadmapNode>[];
-              final node = all.where((n) => n.id == id).firstOrNull;
-              return node == null
-                  ? null
-                  : roadmapOwnerLabel(l10n.t, node, _inherited(node, all));
-            },
-            isBranch: (id) {
-              if (id == widget.rootId) return false;
-              final all = nodes.data ?? const <RoadmapNode>[];
-              final node = all.where((n) => n.id == id).firstOrNull;
-              return node != null && roadmapDescendantCount(all, node) > 0;
-            },
-            // Blank until the goals are known, so the wrong
-            // sentence never flashes.
-            emptyLabel: nodes.hasData
-                ? l10n.t(
-                    nodes.data!.isEmpty
-                        ? 'roadmap.empty'
-                        : 'roadmap.noneScheduled',
-                  )
-                : '',
-          ),
+          builder: (context, nodes) {
+            final all = nodes.data ?? const <RoadmapNode>[];
+            final byId = {for (final n in all) n.id: n};
+            final parentIds = {
+              for (final n in all)
+                if (n.parentId != null) n.parentId!,
+            };
+            return RoadmapProgressView(
+              docked: !widget.embedded,
+              progress: progress,
+              more: _unlisted(all, progress),
+              onMore: () => _pick(_RoadmapView.bands),
+              ownerOf: (id) {
+                final node = byId[id];
+                return node == null
+                    ? null
+                    : roadmapOwnerLabel(l10n.t, node, _inherited(node, all));
+              },
+              isBranch: (id) => id != widget.rootId && parentIds.contains(id),
+              // Blank until the goals are known, so the wrong
+              // sentence never flashes.
+              emptyLabel: nodes.hasData
+                  ? l10n.t(
+                      all.isEmpty ? 'roadmap.empty' : 'roadmap.noneScheduled',
+                    )
+                  : '',
+            );
+          },
         );
       },
     );
@@ -165,7 +165,8 @@ extension _RoadmapViews on _RoadmapPageState {
         ? roadmapOpenFirst(roadmapRoots(shown))
         : roadmapSteps(all);
     final layer = mine ? null : _layerParent(steps, all);
-    return RoadmapCanvas(
+    final loneRoot = !mine && widget.rootId == null ? loneRootOf(all) : null;
+    final canvas = RoadmapCanvas(
       // Mine shows other steps, so it keeps a zoom of its own.
       key: ValueKey(mine),
       projectId: widget.projectId,
@@ -185,16 +186,20 @@ extension _RoadmapViews on _RoadmapPageState {
         onReload: _c.reload,
         descendants: roadmapDescendantCount(all, n),
         planWriter: _c.planWriter,
-        parentWritable: roadmapParentWritable(
-          all,
-          n,
-          projectEditor: _c.projectEditor,
-        ),
+        parentWritable:
+            n.parentWritable ||
+            roadmapParentWritable(all, n, projectEditor: _c.projectEditor),
         inheritedOwner: _inherited(n, all),
         moves: roadmapMoves(all, n),
         openedRoot: n.id == widget.rootId,
         onAddAfter: addAfter,
         onAddParallel: addParallel,
+        onDeleted: widget.embedded && n.id == widget.rootId
+            ? () {
+                RoadmapWindowScope.maybeOf(context)?.onWrite?.call();
+                widget.onDeleted?.call();
+              }
+            : null,
       ),
       onAddStep: layer == null
           ? null
@@ -221,6 +226,22 @@ extension _RoadmapViews on _RoadmapPageState {
       cursors: mine ? const [] : _c.cursors.values.toList(),
       docked: !widget.embedded,
     );
+    if (loneRoot == null) return canvas;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RoadmapLoneRootAnchor(
+          projectId: widget.projectId,
+          root: loneRoot,
+          all: all,
+          planWriter: _c.planWriter,
+          projectEditor: _c.projectEditor,
+          inheritedOwner: _inherited(loneRoot, all),
+          onReload: _c.reload,
+        ),
+        Expanded(child: canvas),
+      ],
+    );
   }
 
   /// The parent a new step of the shown layer goes under (id null: a
@@ -243,15 +264,16 @@ extension _RoadmapViews on _RoadmapPageState {
     return who == null || who.userId.isEmpty || who.userId == uid ? null : who;
   }
 
-  /// The loaded node [id] for its window: from the shown tree, else the
-  /// whole project (someone else's view reads it).
+  /// The loaded node [id] for its window: from the shown tree, falling back
+  /// lazily to the whole project only when not found locally.
   Future<RoadmapNode?> _resolve(String id) async {
-    for (final nodes in [_c.nodes, _c.projectNodes]) {
-      final all = await nodes.catchError((_) => <RoadmapNode>[]);
-      final node = all.where((n) => n.id == id).firstOrNull;
-      if (node != null) return node;
-    }
-    return null;
+    final local = await _c.nodes.catchError((_) => <RoadmapNode>[]);
+    if (!mounted) return null;
+    final hit = local.where((n) => n.id == id).firstOrNull;
+    if (hit != null || widget.rootId == null) return hit;
+    final all = await _c.projectNodes.catchError((_) => <RoadmapNode>[]);
+    if (!mounted) return null;
+    return all.where((n) => n.id == id).firstOrNull;
   }
 
   /// The owner [node] holds through an ancestor, read against every loaded
@@ -279,14 +301,18 @@ extension _RoadmapViews on _RoadmapPageState {
     compact: compact,
     descendants: roadmapDescendantCount(all, node),
     planWriter: _c.planWriter,
-    parentWritable: roadmapParentWritable(
-      all,
-      node,
-      projectEditor: _c.projectEditor,
-    ),
+    parentWritable:
+        node.parentWritable ||
+        roadmapParentWritable(all, node, projectEditor: _c.projectEditor),
     inheritedOwner: _inherited(node, all),
     moves: roadmapMoves(all, node),
     openedRoot: node.id == widget.rootId,
+    onDeleted: widget.embedded && node.id == widget.rootId
+        ? () {
+            RoadmapWindowScope.maybeOf(context)?.onWrite?.call();
+            widget.onDeleted?.call();
+          }
+        : null,
   );
 
   Widget _presenceBar(Map<String, String> people) => Padding(
@@ -298,7 +324,7 @@ extension _RoadmapViews on _RoadmapPageState {
           Icon(
             Icons.groups_2_outlined,
             size: 16,
-            color: Cobalt.of(context).brand,
+            color: Cobalt.of(context).fgBrand,
           ),
           for (final name in people.values)
             ShadeChip(label: name, tone: ShadeTone.neutral),

@@ -84,7 +84,16 @@ class RoadmapWindowFrame extends StatelessWidget {
   Widget _titleBar(BuildContext context) {
     final t = context.watch<Appearance>().t;
     final palette = Cobalt.of(context);
-    final bar = Container(
+    final move = onMove;
+    final roomy = move == null;
+    final title = Text(
+      node.title,
+      key: Key('roadmap-window-title-${node.id}'),
+      style: Theme.of(context).textTheme.titleSmall,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    return Container(
       color: palette.surfaceSunken,
       padding: const EdgeInsets.fromLTRB(
         Cobalt.space4,
@@ -94,24 +103,35 @@ class RoadmapWindowFrame extends StatelessWidget {
       ),
       child: Row(
         children: [
-          ShadeChip(
-            label: t('roadmap.status.${node.status}'),
-            tone: ShadeChip.fromStatus(node.status),
+          Flexible(
+            flex: 0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: ShadeChip(
+                label: t('roadmap.status.${node.status}'),
+                tone: ShadeChip.fromStatus(node.status),
+              ),
+            ),
           ),
           const SizedBox(width: Cobalt.space2),
           Expanded(
-            child: Text(
-              node.title,
-              key: Key('roadmap-window-title-${node.id}'),
-              style: Theme.of(context).textTheme.titleSmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: move == null
+                ? title
+                : MouseRegion(
+                    cursor: SystemMouseCursors.move,
+                    child: GestureDetector(
+                      key: Key('roadmap-window-bar-${node.id}'),
+                      behavior: HitTestBehavior.opaque,
+                      onPanUpdate: (d) => move(d.delta),
+                      child: title,
+                    ),
+                  ),
           ),
           const SizedBox(width: Cobalt.space2),
           BlockIconButton(
             key: Key('roadmap-window-open-${node.id}'),
             icon: Icons.open_in_new,
+            roomy: roomy,
             tooltip: t('roadmap.window.open'),
             semanticLabel: t('roadmap.window.open'),
             onPressed: onOpenRoadmap,
@@ -120,21 +140,12 @@ class RoadmapWindowFrame extends StatelessWidget {
           BlockIconButton(
             key: Key('roadmap-window-close-${node.id}'),
             icon: Icons.close,
+            roomy: roomy,
             tooltip: t('roadmap.window.close'),
             semanticLabel: t('roadmap.window.close'),
             onPressed: onClose,
           ),
         ],
-      ),
-    );
-    final move = onMove;
-    if (move == null) return bar;
-    return MouseRegion(
-      cursor: SystemMouseCursors.move,
-      child: GestureDetector(
-        key: Key('roadmap-window-bar-${node.id}'),
-        onPanUpdate: (d) => move(d.delta),
-        child: bar,
       ),
     );
   }

@@ -17,14 +17,17 @@ mixin _AccessVerbs on _ApiCore {
   }
 
   /// Gives [userId] a level on the page, in place of the one it gave them.
+  /// When [noticeId] is given, the server refuses with 409 if that
+  /// `access_asked` request was already answered concurrently.
   Future<void> sharePage(
     PageKind kind,
     String id,
     String userId,
-    PageGrant grant,
-  ) async {
+    PageGrant grant, {
+    String? noticeId,
+  }) async {
     await _parse(
-      await _exec(req.putPageGrant(kind, id, userId, grant)),
+      await _exec(req.putPageGrant(kind, id, userId, grant, noticeId: noticeId)),
       (d) => d,
     );
   }

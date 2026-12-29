@@ -72,8 +72,9 @@ type pageGrantFields struct {
 }
 
 var pageAccessMsgs = errMsgs{
-	store.ErrNotFound:  "page or person not found",
-	store.ErrForbidden: "only someone who manages this page can see or change who opens it",
+	store.ErrNotFound:      "page or person not found",
+	store.ErrForbidden:     "only someone who manages this page can see or change who opens it",
+	store.ErrNoticeChanged: "this request was already answered",
 }
 
 func (s *Server) handleReadPageAccess(w http.ResponseWriter, r *http.Request) {
@@ -125,7 +126,12 @@ func (s *Server) handleSharePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	req := pageGrantFields{Below: true}
+	var req struct {
+		Level    string     `json:"level"`
+		Below    bool       `json:"below"`
+		NoticeID *uuid.UUID `json:"noticeId,omitempty"`
+	}
+	req.Below = true
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
 		return
@@ -135,7 +141,11 @@ func (s *Server) handleSharePage(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "level must be view, edit or manage", "", nil)
 		return
 	}
-	s.answerAccessChange(w, s.store.SharePage(r.Context(), userID, pageKind(r), id, person, store.PageGrant{Level: level, Below: req.Below}))
+	var noticeArg []uuid.UUID
+	if req.NoticeID != nil {
+		noticeArg = []uuid.UUID{*req.NoticeID}
+	}
+	s.answerAccessChange(w, s.store.SharePage(r.Context(), userID, pageKind(r), id, person, store.PageGrant{Level: level, Below: req.Below}, noticeArg...))
 }
 
 func (s *Server) handleUnsharePage(w http.ResponseWriter, r *http.Request) {

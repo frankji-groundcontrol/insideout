@@ -35,7 +35,7 @@ const zhShell = <String, String>{
   'dock.roadmap': '路线图',
   'dock.evidence': '证据',
   'dock.unfinished': '未完成：{step}',
-  'home.attention': '需要关注',
+  'home.attention': '需重点关注',
   'home.startEyebrow': '从这里开始',
   'home.pathCapture': '记下',
   'home.pathPrd': '打磨 PRD',

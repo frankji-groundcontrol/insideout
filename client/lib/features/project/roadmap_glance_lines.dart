@@ -8,6 +8,7 @@ import '../../session/appearance.dart';
 import '../../theme/cobalt.dart';
 import '../../theme/cobalt_chip.dart';
 import '../access/ask_access.dart';
+import 'roadmap_window_layer.dart';
 
 /// A first glance at a node, as My work and the opened node's banner show
 /// it: its Now items with their pressure, then what it waits on and what it
@@ -41,15 +42,21 @@ class RoadmapGlanceLines extends StatelessWidget {
           _NowRow(item, onTap: onOpen == null ? null : () => onOpen!(item)),
         if (waitsOn.isNotEmpty)
           _LinkLine(
-            t('roadmap.waitsOn', {'titles': roadmapLinkNames(t, waitsOn)}),
-            full,
+            label: t(
+              'roadmap.waitsOn',
+              {'titles': ''},
+            ).replaceAll(RegExp(r'[:：]\s*$'), ''),
+            links: waitsOn,
+            full: full,
           ),
         if (blocking.isNotEmpty)
           _LinkLine(
-            t('home.myWork.blocking', {
-              'titles': roadmapLinkNames(t, blocking),
-            }),
-            full,
+            label: t(
+              'home.myWork.blocking',
+              {'titles': ''},
+            ).replaceAll(RegExp(r'[:：]\s*$'), ''),
+            links: blocking,
+            full: full,
           ),
         AskAccessToLinks([...waitsOn, ...blocking]),
       ],
@@ -110,19 +117,56 @@ class _NowRow extends StatelessWidget {
 }
 
 class _LinkLine extends StatelessWidget {
-  const _LinkLine(this.text, this.full);
+  const _LinkLine({
+    required this.label,
+    required this.links,
+    required this.full,
+  });
 
-  final String text;
+  final String label;
+  final List<RoadmapLink> links;
   final bool full;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: Cobalt.space1),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.bodySmall,
-      maxLines: full ? null : 2,
-      overflow: full ? null : TextOverflow.ellipsis,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final t = context.watch<Appearance>().t;
+    final scope = RoadmapWindowScope.maybeOf(context);
+    final palette = Cobalt.of(context);
+    final small = Theme.of(context).textTheme.bodySmall;
+    if (scope == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: Cobalt.space1),
+        child: Text(
+          '$label: ${roadmapLinkNames(t, links)}',
+          style: small,
+          maxLines: full ? null : 2,
+          overflow: full ? null : TextOverflow.ellipsis,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: Cobalt.space1),
+      child: Wrap(
+        spacing: Cobalt.space1,
+        runSpacing: Cobalt.space1,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('$label:', style: small),
+          for (final l in links)
+            l.restricted
+                ? Text(roadmapLinkName(t, l), style: small)
+                : InkWell(
+                    onTap: () => scope.open(l.id),
+                    child: Text(
+                      roadmapLinkName(t, l),
+                      style: small?.copyWith(
+                        color: palette.fgBrand,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+        ],
+      ),
+    );
+  }
 }

@@ -36,6 +36,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   /// How many of the person's tasks press; null when that could not be read.
   int? _pressedRoots = 0;
+  Set<String> _myWorkIds = const {};
   var _summarySeq = 0;
 
   @override
@@ -56,18 +57,19 @@ class _DashboardPageState extends State<DashboardPage> {
       context.read<Session>().api.listMyRoadmap().then((roots) {
         if (mounted && seq == _summarySeq) {
           final count = roots.where((r) => r.pressed).length;
-          if (count != _pressedRoots) {
-            setState(() {
-              _pressedRoots = count;
-              _summary = _summary.withPressedRoots(count);
-            });
-          }
+          final ids = {for (final r in roots) r.read.node.id};
+          setState(() {
+            _pressedRoots = count;
+            _myWorkIds = ids;
+            _summary = _summary.withPressedRoots(count);
+          });
         }
         return roots;
       }, onError: (Object _) {
         if (mounted && seq == _summarySeq) {
           setState(() {
             _pressedRoots = null;
+            _myWorkIds = const {};
             _summary = _summary.withPressedRoots(null);
           });
         }
@@ -208,7 +210,7 @@ class _DashboardPageState extends State<DashboardPage> {
         onOpenProject: _openProject,
         onCapture: () => _capture(data.workspaces),
         onRetry: _reload,
-        bookmarks: const BookmarksSection(),
+        bookmarks: BookmarksSection(excludeIds: _myWorkIds),
         myWork: MyWorkSection(
           key: ValueKey(generation),
           future: _myWorkFuture,

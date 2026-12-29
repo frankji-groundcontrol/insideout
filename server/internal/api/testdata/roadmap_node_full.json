@@ -32,6 +32,7 @@
   "creatorName": "owner",
   "editorName": "owner",
   "canWrite": true,
+  "parentWritable": true,
   "rollup": {
     "leaves": 1,
     "done": 0,

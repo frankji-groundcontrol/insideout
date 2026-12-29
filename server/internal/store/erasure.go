@@ -17,6 +17,11 @@ import (
 // is none.
 func (s *Store) EraseUser(ctx context.Context, userID uuid.UUID) error {
 	return s.withUserContext(ctx, userID, func(tx pgx.Tx) error {
+		// Acquire user bookmark lock before deleting sole-owner workspaces
+		// (which cascade into bookmarks) or touching notices.
+		if err := lockUserBookmarksTx(ctx, tx, userID); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `SELECT id FROM insideout.workspaces WHERE creator_id = $1`, userID)
 		if err != nil {
 			return err
@@ -81,9 +86,6 @@ func (s *Store) EraseUser(ctx context.Context, userID uuid.UUID) error {
 			if _, err := tx.Exec(ctx, q, userID); err != nil {
 				return err
 			}
-		}
-		if err := lockUserBookmarksTx(ctx, tx, userID); err != nil {
-			return err
 		}
 		if _, err := tx.Exec(ctx, `SELECT insideout._purge_my_bookmarks()`); err != nil {
 			return err

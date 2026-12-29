@@ -72,6 +72,10 @@ type roadmapNodeView struct {
 	// CanWrite: the caller may write this node (insideout._can_write_node),
 	// so a client shows write controls only where they would succeed.
 	CanWrite bool `json:"canWrite"`
+	// ParentWritable: the caller has Edit on the parent node (or project for
+	// a root), matching requireNodeManager so opened subtrees keep Move,
+	// Delete and Delegate accurate.
+	ParentWritable bool `json:"parentWritable"`
 	// Rollup counts the leaves at or below the node (a leaf counts itself):
 	// done includes validated, as in Progress (rv5-TREEB-08).
 	Rollup nodeRollupView `json:"rollup"`
@@ -135,6 +139,7 @@ func roadmapNodeResponse(n store.RoadmapNode, now time.Time) roadmapNodeView {
 	v.ValidationReason = n.ValidationReason
 	v.CompletionReason = n.CompletionReason
 	v.CanWrite = n.CanWrite
+	v.ParentWritable = n.ParentWritable
 	v.DependsOn = uuidStrings(n.DependsOn)
 	v.Access, v.Restricted = n.Access.String(), n.Restricted
 	for _, h := range n.HiddenWaits {

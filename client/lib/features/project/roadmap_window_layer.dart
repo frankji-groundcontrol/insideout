@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -13,8 +12,8 @@ import 'roadmap_window_frame.dart';
 import 'roadmap_windows.dart';
 
 /// How a node on the roadmap page, or in a window over it, opens its window:
-/// [tap] opens it after a double-click's wait and drills into the node on a
-/// second tap; [open] opens it now; [drill] goes to the node's own roadmap.
+/// [tap] / [open] open it immediately (0ms lag); [drill] opens its subtree
+/// page (or re-roots locally when inside an embedded window/sheet).
 class RoadmapWindowScope extends InheritedWidget {
   const RoadmapWindowScope({
     super.key,
@@ -22,17 +21,14 @@ class RoadmapWindowScope extends InheritedWidget {
     required this.open,
     required this.drill,
     required this.changes,
+    this.embedded = false,
     this.onWrite,
     required super.child,
   });
 
-  /// Reads the page below again after a write in a window.
   final VoidCallback? onWrite;
-
-  /// Ticks when the page's live stream says the roadmap changed: windows
-  /// hold no stream of their own and reload on it.
   final Listenable changes;
-
+  final bool embedded;
   final void Function(String nodeId) tap;
   final void Function(String nodeId) open;
   final void Function(String nodeId) drill;
@@ -81,8 +77,6 @@ class RoadmapWindowLayer extends StatefulWidget {
 class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
   final _windows = RoadmapWindows();
   var _view = Size.zero;
-  Timer? _pending;
-  String? _pendingId;
 
   @override
   void initState() {
@@ -96,7 +90,6 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_key);
-    _pending?.cancel();
     _windows.dispose();
     super.dispose();
   }
@@ -113,33 +106,21 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
     return closed;
   }
 
-  /// A first tap waits out a double-click; a second tap on the same node
-  /// in that wait drills in instead.
-  void _tap(String id) {
-    final prior = _pendingId;
-    _pending?.cancel();
-    _pendingId = null;
-    if (prior == id) return _drill(id);
-    if (prior != null) _open(prior);
-    _pendingId = id;
-    _pending = Timer(kDoubleTapTimeout, () {
-      _pendingId = null;
-      _open(id);
-    });
-  }
+  /// Single tap opens the node window immediately (0ms lag).
+  void _tap(String id) => _open(id);
 
   Future<void> _open(String id) async {
     final found = await widget.resolve(id);
-    if (!mounted) return;
-    if (found == null) return _drill(id); // made since the page was read
+    if (!mounted || found == null) return;
     if (MediaQuery.sizeOf(context).width < Cobalt.bpNarrow) {
       return _sheet(found);
     }
     _windows.open(found, _view);
   }
 
-  /// A breadcrumb inside [id]'s window roots it at the ancestor [to].
+  /// Re-roots window [id] locally at [to] (guarding self-reroot and failed lookups).
   Future<void> _reroot(String id, String to) async {
+    if (id == to) return;
     final found = await widget.resolve(to);
     if (found != null && mounted) _windows.reroot(id, found);
   }
@@ -149,38 +130,46 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
   )?.go('/projects/${widget.projectId}/roadmap/$id');
 
   /// The narrow screen's window: the same chrome and page, full screen,
-  /// with no drag or resize; a breadcrumb re-roots it in place.
+  /// with no drag or resize; branches and breadcrumbs re-root it in place.
   Future<void> _sheet(RoadmapNode first) {
     var node = first;
     return showDialog<void>(
       context: context,
-      builder: (_) => _scope(
-        StatefulBuilder(
-          builder: (ctx, setSheet) => Dialog.fullscreen(
-            child: RoadmapWindowFrame(
-              node: node,
-              onClose: () => closeModal<void>(ctx),
-              onOpenRoadmap: () {
-                if (closeModal<void>(ctx)) _drill(node.id);
-              },
-              body: _page(
-                node,
-                (to) async {
-                  final found = await widget.resolve(to);
-                  if (found != null && ctx.mounted) {
-                    setSheet(() => node = found);
-                  }
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          Future<void> rerootSheet(String to) async {
+            if (to == node.id) return;
+            final found = await widget.resolve(to);
+            if (found != null && ctx.mounted) {
+              setSheet(() => node = found);
+            }
+          }
+
+          return _scope(
+            Dialog.fullscreen(
+              child: RoadmapWindowFrame(
+                node: node,
+                onClose: () => closeModal<void>(ctx),
+                onOpenRoadmap: () {
+                  if (closeModal<void>(ctx)) _drill(node.id);
                 },
-                onNode: (read) {
-                  if (ctx.mounted && read.id == node.id) {
-                    setSheet(() => node = read);
-                  }
-                },
-                onDeleted: () => closeModal<void>(ctx),
+                body: _page(
+                  node,
+                  rerootSheet,
+                  onNode: (read) {
+                    if (ctx.mounted && read.id == node.id) {
+                      setSheet(() => node = read);
+                    }
+                  },
+                  onDeleted: () => closeModal<void>(ctx),
+                ),
               ),
             ),
-          ),
-        ),
+            embedded: true,
+            drillOverride: rerootSheet,
+            openOverride: rerootSheet,
+          );
+        },
       ),
     );
   }
@@ -213,22 +202,30 @@ class _RoadmapWindowLayerState extends State<RoadmapWindowLayer> {
         onOpenRoadmap: () => _drill(id),
         onMove: (d) => _windows.move(id, d, _view),
         onResize: (d) => _windows.resize(id, d, _view),
-        body: _page(
-          w.node,
-          (to) => _reroot(id, to),
-          onNode: _windows.refresh,
-          onDeleted: () => _windows.close(id),
+        body: _scope(
+          _page(
+            w.node,
+            (to) => _reroot(id, to),
+            onNode: _windows.refresh,
+            onDeleted: () => _windows.close(id),
+          ),
+          embedded: true,
+          drillOverride: (to) => _reroot(id, to),
         ),
       ),
     );
   }
 
-  /// The dialog route of a sheet sits outside this layer, so its page gets
-  /// the scope again.
-  Widget _scope(Widget child) => RoadmapWindowScope(
-    tap: _tap,
-    open: _open,
-    drill: _drill,
+  Widget _scope(
+    Widget child, {
+    bool embedded = false,
+    void Function(String nodeId)? drillOverride,
+    void Function(String nodeId)? openOverride,
+  }) => RoadmapWindowScope(
+    tap: embedded ? (drillOverride ?? _drill) : _tap,
+    open: openOverride ?? _open,
+    drill: drillOverride ?? _drill,
+    embedded: embedded,
     changes: widget.changes,
     onWrite: widget.onWrite,
     child: child,

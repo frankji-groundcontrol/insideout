@@ -205,29 +205,43 @@ class BlockChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Cobalt.of(context);
-    return PressableBlock(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Cobalt.space3,
-          vertical: Cobalt.space2,
-        ),
-        decoration: BoxDecoration(
-          color: selected ? palette.brand : palette.surfaceRaised,
-          border: Border.all(
-            color: selected ? Cobalt.lightInk : palette.strokeSubtle,
-            width: Cobalt.borderContainer,
+    return Semantics(
+      selected: selected,
+      child: PressableBlock(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: Cobalt.controlHeightDense),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Cobalt.space3,
+            vertical: Cobalt.space2,
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: Cobalt.sans,
-            fontFamilyFallback: Cobalt.sansFallback,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.6,
-            color: selected ? palette.btnFg : palette.fgPrimary,
+          decoration: BoxDecoration(
+            color: selected ? palette.brand : palette.surfaceRaised,
+            border: Border.all(
+              color: selected ? Cobalt.lightInk : palette.strokeSubtle,
+              width: Cobalt.borderContainer,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: Cobalt.sans,
+                    fontFamilyFallback: Cobalt.sansFallback,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                    color: selected ? palette.btnFg : palette.fgPrimary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

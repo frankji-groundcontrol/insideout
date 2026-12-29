@@ -186,7 +186,7 @@ void main() {
     await _pump(tester, locale: 'en-US', size: _phone);
 
     expect(find.text('Payment retry'), findsOneWidget);
-    await tester.tap(find.text('Bands'));
+    await tester.tap(find.text('Groups'));
     await tester.pumpAndSettle();
     expect(find.text('Payment retry'), findsNothing);
     expect(find.textContaining('No roadmap yet'), findsOneWidget);

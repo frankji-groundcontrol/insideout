@@ -60,15 +60,9 @@ class RoadmapStepBox extends StatelessWidget {
     return SizedBox(
       width: width,
       child: FieldCard(
-        // A branch opens straight into its subtree; a leaf opens its window.
-        onTap: () {
-          final scope = RoadmapWindowScope.maybeOf(context);
-          if (inside > 0) {
-            scope?.drill(node.id);
-          } else {
-            scope?.tap(node.id);
-          }
-        },
+        // Single click opens the node window immediately (0ms lag); branches
+        // expose an explicit chevron button to drill into their subtree.
+        onTap: () => RoadmapWindowScope.maybeOf(context)?.tap(node.id),
         padding: const EdgeInsets.fromLTRB(
           Cobalt.space3,
           Cobalt.space2,
@@ -98,9 +92,27 @@ class RoadmapStepBox extends StatelessWidget {
                 ],
                 DeadlineMark(node.agreement),
                 const Spacer(),
-                SizedBox.square(
-                  dimension: Cobalt.controlHeightDense,
-                  child: menu,
+                if (inside > 0)
+                  Semantics(
+                    container: true,
+                    child: IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: t('roadmap.openTree'),
+                      icon: Icon(
+                        Icons.chevron_right,
+                        size: 20,
+                        color: Cobalt.of(context).fgBrand,
+                      ),
+                      onPressed: () =>
+                          RoadmapWindowScope.maybeOf(context)?.drill(node.id),
+                    ),
+                  ),
+                Semantics(
+                  container: true,
+                  child: SizedBox.square(
+                    dimension: Cobalt.controlHeightDense,
+                    child: menu,
+                  ),
                 ),
               ],
             ),

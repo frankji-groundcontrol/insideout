@@ -73,7 +73,7 @@ void main() {
     for (final item in _writeItems) {
       expect(find.text(item), findsNothing, reason: item);
     }
-    expect(find.text('Open as tree'), findsOneWidget);
+    expect(find.text('Open section'), findsOneWidget);
     expect(find.text('Details'), findsOneWidget);
   });
 

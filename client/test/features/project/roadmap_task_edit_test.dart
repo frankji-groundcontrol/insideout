@@ -243,7 +243,7 @@ void main() {
         'inCharge': {'userId': 'u-olive', 'name': 'Olive Grant'},
       };
     await _pumpDetail(tester, api, _task('pending'));
-    expect(find.text('Olive Grant (no owner set)'), findsOneWidget);
+    expect(find.text('Olive Grant (fallback owner)'), findsOneWidget);
   });
 
   testWidgets('Progress names an inherited owner', (tester) async {
@@ -252,6 +252,6 @@ void main() {
       treeSession(_Api()),
     ).then((router) => router.go('/projects/p1/roadmap'));
     await tester.pumpAndSettle();
-    expect(find.text('Owner: dana (via Payments)'), findsOneWidget);
+    expect(find.text('Owner: dana (from Payments)'), findsOneWidget);
   });
 }

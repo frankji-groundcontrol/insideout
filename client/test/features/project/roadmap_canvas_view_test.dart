@@ -113,7 +113,14 @@ void main() {
     );
     expect((_shift(tester) - before).dx, greaterThan(60));
 
+    // Single tap opens a floating window immediately; explicit chevron drills.
     await tapNode(tester, find.text('Payments'));
+    expect(find.byKey(const Key('roadmap-window-a')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('roadmap-window-close-a')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Open section').first);
+    await tester.pumpAndSettle();
     final uri = router.routerDelegate.currentConfiguration.uri;
     expect(uri.path, '/projects/p1/roadmap/a');
     expect(uri.queryParameters['view'], isNull);

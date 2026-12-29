@@ -52,6 +52,7 @@ class RoadmapNodeCard extends StatelessWidget {
     this.inheritedOwner,
     this.moves = (up: null, down: null),
     this.openedRoot = false,
+    this.onDeleted,
   });
 
   final String projectId;
@@ -79,6 +80,9 @@ class RoadmapNodeCard extends StatelessWidget {
   /// parent's tree, since this route no longer exists.
   final bool openedRoot;
 
+  /// Optional callback when deleting this node inside an embedded window.
+  final VoidCallback? onDeleted;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.watch<Appearance>();
@@ -88,16 +92,11 @@ class RoadmapNodeCard extends StatelessWidget {
     final rollup = node.rollup;
     final showRollup = descendants > 0 && rollup.leaves > 0;
     final ownerLabel = roadmapOwnerLabel(l10n.t, node, inheritedOwner);
+    final isBranch = descendants > 0;
     return FieldCard(
-      // A branch card opens straight into its subtree; a leaf opens its window.
-      onTap: () {
-        final scope = RoadmapWindowScope.maybeOf(context);
-        if (descendants > 0) {
-          scope?.drill(node.id);
-        } else {
-          scope?.tap(node.id);
-        }
-      },
+      // Single click opens the node window immediately (0ms lag); branches
+      // expose an explicit chevron button to drill into their subtree.
+      onTap: () => RoadmapWindowScope.maybeOf(context)?.tap(node.id),
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,16 +119,34 @@ class RoadmapNodeCard extends StatelessWidget {
               ],
               DeadlineMark(node.agreement),
               const Spacer(),
-              _NodeMenu(
-                projectId: projectId,
-                node: node,
-                onReload: onReload,
-                descendants: descendants,
-                planWriter: planWriter,
-                parentWritable: parentWritable,
-                inheritedOwner: inheritedOwner,
-                moves: moves,
-                openedRoot: openedRoot,
+              if (isBranch)
+                Semantics(
+                  container: true,
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: l10n.t('roadmap.openTree'),
+                    icon: Icon(
+                      Icons.chevron_right,
+                      color: Cobalt.of(context).fgBrand,
+                    ),
+                    onPressed: () =>
+                        RoadmapWindowScope.maybeOf(context)?.drill(node.id),
+                  ),
+                ),
+              Semantics(
+                container: true,
+                child: _NodeMenu(
+                  projectId: projectId,
+                  node: node,
+                  onReload: onReload,
+                  descendants: descendants,
+                  planWriter: planWriter,
+                  parentWritable: parentWritable,
+                  inheritedOwner: inheritedOwner,
+                  moves: moves,
+                  openedRoot: openedRoot,
+                  onDeleted: onDeleted,
+                ),
               ),
             ],
           ),

@@ -35,7 +35,7 @@ const enShell = <String, String>{
   'dock.roadmap': 'Roadmap',
   'dock.evidence': 'Evidence',
   'dock.unfinished': 'Unfinished: {step}',
-  'home.attention': 'Needs attention',
+  'home.attention': 'At risk',
   'home.startEyebrow': 'Start here',
   'home.pathCapture': 'Capture',
   'home.pathPrd': 'Refine into PRD',
@@ -59,7 +59,7 @@ const enShell = <String, String>{
       'Write one sentence about what you want to build. You can refine it anytime.',
   'home.openProject': 'Open project',
   'home.openIdeas': 'Open ideas',
-  'home.openBoard': 'Open board',
+  'home.openBoard': 'Open workspace',
   'home.historyTitle': 'Recent history',
   'home.historyEmptyTitle': 'No work history yet',
   'home.historyEmptyBody':

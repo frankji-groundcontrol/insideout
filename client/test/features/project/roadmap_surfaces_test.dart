@@ -161,7 +161,7 @@ void main() {
           find.ancestor(of: find.text(label), matching: find.byType(ShadeChip)),
         )
         .tone;
-    expect(tone('near'), ShadeTone.neutral);
+    expect(tone('due soon'), ShadeTone.neutral);
     expect(tone('overdue'), ShadeTone.danger);
     expect(tone('high risk'), ShadeTone.danger);
     expect(find.text('normal'), findsNothing);

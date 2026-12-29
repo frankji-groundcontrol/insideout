@@ -8,7 +8,7 @@ import (
 	"os"
 )
 
-const alertsUsage = "insideout alerts | insideout alerts read <alert-id>|late|quiet"
+const alertsUsage = "insideout alerts | insideout alerts read [--rev N] <alert-id>|late"
 
 // runDueCommand runs the two reads of what is due from the caller.
 func runDueCommand(cmd string, args []string) (bool, int) {
@@ -25,12 +25,20 @@ func runAlertsCommand(args []string) (bool, int) {
 	}
 	fs := flag.NewFlagSet("alerts", flag.ContinueOnError)
 	api := apiFlag(fs)
-	if err := fs.Parse(args); err != nil || (read && fs.NArg() != 1) || (!read && fs.NArg() != 0) {
+	rev := fs.Int("rev", 0, "optional expected eventRev for revision-checked reads")
+	if err := fs.Parse(args); err != nil || (read && fs.NArg() != 1) || (!read && fs.NArg() != 0) || *rev < 0 {
 		fmt.Fprintln(os.Stderr, "usage: "+alertsUsage)
 		return true, 2
 	}
 	c := clientFromFlag(*api)
 	if read {
+		if fs.Arg(0) == "quiet" {
+			fmt.Fprintln(os.Stderr, "quiet bulk read is no longer supported; read individual alerts by id (or use the web UI)")
+			return true, 2
+		}
+		if *rev > 0 {
+			return printJSON(c.ReadAlert(fs.Arg(0), *rev))
+		}
 		return printJSON(c.ReadAlert(fs.Arg(0)))
 	}
 	return printJSON(c.Alerts())

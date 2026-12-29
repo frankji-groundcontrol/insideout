@@ -56,6 +56,9 @@ type RoadmapNode struct {
 	// insideout._can_write_node, computed by every read and by the re-read
 	// that ends every write (roadmap_views.go).
 	CanWrite bool
+	// ParentWritable: the reading actor has Edit on what this node hangs from
+	// (its parent node, or its project for a root), matching requireNodeManager.
+	ParentWritable bool
 	// Rollup counts the leaves at or below the node (rv5-TREEB-08).
 	Rollup roadmaptime.Rollup
 	// DependsOn lists the nodes this one waits on, oldest link first; set by

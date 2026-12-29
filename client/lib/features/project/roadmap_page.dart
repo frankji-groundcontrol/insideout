@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/loop_focus.dart';
@@ -26,6 +27,7 @@ import 'roadmap_controller.dart';
 import 'roadmap_glance_lines.dart';
 import 'roadmap_header.dart';
 import 'roadmap_lens_banner.dart';
+import 'roadmap_lone_root_anchor.dart';
 import 'roadmap_node_card.dart';
 import 'roadmap_node_detail.dart';
 import 'roadmap_progress_view.dart';
@@ -37,6 +39,7 @@ import 'roadmap_prd_link.dart';
 
 part 'roadmap_page_task.dart';
 part 'roadmap_page_address.dart';
+part 'roadmap_page_header.dart';
 part 'roadmap_page_views.dart';
 
 class RoadmapPage extends StatefulWidget {
@@ -187,14 +190,36 @@ class _RoadmapPageState extends State<RoadmapPage> {
     super.dispose();
   }
 
-  /// "New item": a top-level goal for a plan writer, or in an opened node a
-  /// child of that node for whoever may write it.
+  /// "New item": on a project with a single implicit root on Canvas, adds
+  /// under that lone root (matching "+ Next step") so adding never collapses
+  /// the canvas; otherwise adds under [rootId] (null: top-level goal).
+  /// Never silently falls back to creating a second root if the read failed.
   Future<void> _addRoot() async {
     final api = context.read<Session>().api;
     final t = context.read<Appearance>().t;
+    String? targetParent = widget.rootId;
+    if (targetParent == null && _view == _RoadmapView.canvas) {
+      final List<RoadmapNode> all;
+      try {
+        all = await _c.nodes;
+      } on Object {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t('home.partial'))),
+          );
+        }
+        return;
+      }
+      final lone = loneRootOf(all);
+      if (lone != null) {
+        if (!lone.canWrite) return;
+        targetParent = lone.id;
+      }
+    }
+    if (!mounted) return;
     final values = await showBlockForm(
       context: context,
-      title: t(widget.rootId == null ? 'roadmap.newItem' : 'roadmap.addChild'),
+      title: t(targetParent == null ? 'roadmap.newItem' : 'roadmap.addChild'),
       confirmLabel: t('roadmap.add'),
       fields: [
         BlockFormField(
@@ -206,7 +231,7 @@ class _RoadmapPageState extends State<RoadmapPage> {
       onSubmit: (values) => api.createRoadmapNode(
         widget.projectId,
         values.first.trim(),
-        parentId: widget.rootId,
+        parentId: targetParent,
       ),
     );
     if (values != null && mounted) await _written();
@@ -246,7 +271,7 @@ class _RoadmapPageState extends State<RoadmapPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.6),
+                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.4),
                   child: SingleChildScrollView(child: header),
                 ),
                 Expanded(child: body),
@@ -274,74 +299,6 @@ class _RoadmapPageState extends State<RoadmapPage> {
           ],
         ),
       ),
-    );
-  }
-
-  /// The title block, then who else is here: one chip per user, however
-  /// many sessions they hold open.
-  Widget _header(List<Widget> choices, bool narrow) {
-    final people = {for (final e in _c.presence) e.userId: e.name};
-    final task = !widget.embedded && _c.single != null;
-    final glance = task ? null : _c.glance;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        RoadmapHeader(
-          compact: narrow,
-          top: widget.embedded
-              ? Cobalt.space3
-              : MediaQuery.paddingOf(context).top +
-                    AppScaffold.utilityHeight +
-                    Cobalt.space2,
-          windowed: widget.embedded,
-          viewChoices: choices,
-          // A lone task has "Add sub-task" beside its Edit.
-          onAdd:
-              !task &&
-                  !_c.closed &&
-                  (widget.rootId == null ? _c.projectEditor : _c.rootWritable)
-              ? _addRoot
-              : null,
-          bookmarkAction: widget.rootId != null && !_c.closed
-              ? RoadmapBookmarkButton(nodeId: widget.rootId!)
-              : null,
-          breadcrumb: _c.read == null
-              ? null
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    RoadmapBreadcrumb(
-                      projectId: widget.projectId,
-                      read: _c.read!,
-                      onAncestor: widget.onReroot,
-                    ),
-                    if (_c.opened?.node.prd != null)
-                      PrdLinkButton(node: _c.opened!.node, onReload: _c.reload),
-                  ],
-                ),
-          title: widget.rootId == null
-              ? _c.opening?.title
-              : _c.opened?.node.title,
-          about: widget.rootId == null ? _c.opening?.description : null,
-        ),
-        if (!widget.embedded && !_c.closed)
-          RoadmapBookmarksBar(
-            projectId: widget.projectId,
-            rootId: widget.rootId,
-          ),
-        if (people.isNotEmpty) _presenceBar(people),
-        if (glance != null)
-          // Below the window layer, so a Now item opens in a window.
-          Builder(
-            builder: (context) => RoadmapLensBanner(
-              glance: glance,
-              full: widget.embedded,
-              viewerId: context.read<Session>().user?.id ?? '',
-              onOpen: (item) =>
-                  RoadmapWindowScope.maybeOf(context)?.open(item.id),
-            ),
-          ),
-      ],
     );
   }
 }

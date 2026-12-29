@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:insideout/api/client.dart';
 import 'package:insideout/api/models.dart';
 import 'package:insideout/features/project/roadmap_bookmarks_bar.dart';
 import 'package:insideout/features/project/roadmap_node_card.dart';
@@ -13,90 +12,11 @@ import 'package:insideout/l10n/en_alerts.dart';
 import 'package:insideout/l10n/zh_alerts.dart';
 import 'package:insideout/session/appearance.dart';
 import 'package:insideout/session/bookmarks.dart';
-import 'package:insideout/session/session.dart';
 import 'package:insideout/theme/cobalt.dart';
 import 'package:insideout/theme/cobalt_theme.dart';
 import 'package:provider/provider.dart';
 
-class _FakeApi extends ApiClient {
-  _FakeApi(this.items)
-    : super(
-        baseUrl: 'http://test',
-        readAccess: () async => null,
-        readRefresh: () async => null,
-        writeTokens: (_, _) async {},
-        clearTokens: () async {},
-      );
-
-  List<RoadmapBookmark> items;
-  Future<List<RoadmapBookmark>> Function()? onList;
-  final added = <String>[];
-  final removed = <String>[];
-
-  @override
-  Future<List<RoadmapBookmark>> listBookmarks() =>
-      onList != null ? onList!() : Future.value(items);
-
-  @override
-  Future<void> addBookmark(String nodeId) async {
-    added.add(nodeId);
-    if (!items.any((b) => b.id == nodeId)) {
-      items = [
-        ...items,
-        RoadmapBookmark(
-          read: RoadmapNodeRead(
-            node: _node(nodeId, 'Added $nodeId'),
-            ancestors: const [],
-            projectId: 'p1',
-            projectName: 'Core',
-          ),
-        ),
-      ];
-    }
-  }
-
-  @override
-  Future<void> removeBookmark(String nodeId) async {
-    removed.add(nodeId);
-    items = items.where((b) => b.id != nodeId).toList();
-  }
-}
-
-RoadmapNode _node(String id, String title, {String? parentId}) => RoadmapNode(
-  id: id,
-  projectId: 'p1',
-  parentId: parentId,
-  title: title,
-  description: '',
-  status: 'in_progress',
-  position: 0,
-);
-
-Session _session(_FakeApi api) => Session()
-  ..api = api
-  ..user = UserProfile(
-    id: 'u1',
-    username: 'alice',
-    email: 'alice@example.com',
-    bio: '',
-    keywords: const [],
-  );
-
-Widget _wrap({
-  required Widget child,
-  required Session session,
-  required BookmarksController bookmarks,
-}) => MultiProvider(
-  providers: [
-    ChangeNotifierProvider.value(value: session),
-    ChangeNotifierProvider.value(value: bookmarks),
-    ChangeNotifierProvider(create: (_) => Appearance()),
-  ],
-  child: MaterialApp(
-    theme: cobaltTheme(Cobalt.light, brightness: Brightness.light),
-    home: Scaffold(body: child),
-  ),
-);
+import '_bookmarks_test_helpers.dart';
 
 void main() {
   test('followed_update alert strings exist in both English and Chinese', () {
@@ -116,10 +36,10 @@ void main() {
     }
   });
 
-  test('parentless root bookmarks keep distinct node paths', () {
+  test('parentless root bookmarks keep distinct node paths and views', () {
     final r1 = RoadmapBookmark(
       read: RoadmapNodeRead(
-        node: _node('r1', 'Goal A'),
+        node: bookmarkNode('r1', 'Goal A'),
         ancestors: const [],
         projectId: 'p1',
         projectName: 'Core',
@@ -127,13 +47,14 @@ void main() {
     );
     final r2 = RoadmapBookmark(
       read: RoadmapNodeRead(
-        node: _node('r2', 'Goal B'),
+        node: bookmarkNode('r2', 'Goal B'),
         ancestors: const [],
         projectId: 'p1',
         projectName: 'Core',
       ),
     );
     expect(r1.path, '/projects/p1/roadmap/r1');
+    expect(r1.pathWithView('canvas'), '/projects/p1/roadmap/r1?view=canvas');
     expect(r2.path, '/projects/p1/roadmap/r2');
     expect(r1.path, isNot(r2.path));
   });
@@ -142,20 +63,20 @@ void main() {
     final stale = Completer<List<RoadmapBookmark>>();
     final b1 = RoadmapBookmark(
       read: RoadmapNodeRead(
-        node: _node('n1', 'Frontend'),
+        node: bookmarkNode('n1', 'Frontend'),
         ancestors: const [],
         projectId: 'p1',
         projectName: 'Core',
       ),
     );
-    final api = _FakeApi([b1]);
+    final api = FakeBookmarksApi([b1]);
     var call = 0;
     api.onList = () {
       call++;
       if (call == 1) return stale.future;
       return Future.value(api.items);
     };
-    final session = _session(api);
+    final session = bookmarkSession(api);
     final bookmarks = BookmarksController(session);
     addTearDown(bookmarks.dispose);
 
@@ -171,8 +92,8 @@ void main() {
 
   test('disposing during in-flight refresh does not notify listeners', () async {
     final pending = Completer<List<RoadmapBookmark>>();
-    final api = _FakeApi(const [])..onList = () => pending.future;
-    final session = _session(api);
+    final api = FakeBookmarksApi(const [])..onList = () => pending.future;
+    final session = bookmarkSession(api);
     final bookmarks = BookmarksController(session);
     var calls = 0;
     bookmarks.addListener(() => calls++);
@@ -185,40 +106,40 @@ void main() {
     expect(calls, before);
   });
 
-  testWidgets('branch cards drill straight in; leaf cards open window', (
+  testWidgets('card bodies open window immediately; branch chevrons drill in', (
     tester,
   ) async {
     final drilled = <String>[];
-    final tapped = <String>[];
-    final api = _FakeApi(const []);
-    final session = _session(api);
+    final opened = <String>[];
+    final api = FakeBookmarksApi(const []);
+    final session = bookmarkSession(api);
     final bookmarks = BookmarksController(session);
     addTearDown(bookmarks.dispose);
 
     await tester.pumpWidget(
-      _wrap(
+      wrapBookmarkWidget(
         session: session,
         bookmarks: bookmarks,
         child: RoadmapWindowScope(
-          tap: tapped.add,
-          open: (_) {},
+          tap: opened.add,
+          open: opened.add,
           drill: drilled.add,
           changes: ChangeNotifier(),
           child: Column(
             children: [
               RoadmapStepBox(
                 projectId: 'p1',
-                node: _node('b1', 'Frontend Branch'),
+                node: bookmarkNode('b1', 'Frontend Branch'),
                 inside: 3,
               ),
               RoadmapStepBox(
                 projectId: 'p1',
-                node: _node('l1', 'Leaf Task', parentId: 'b1'),
+                node: bookmarkNode('l1', 'Leaf Task', parentId: 'b1'),
                 inside: 0,
               ),
               RoadmapNodeCard(
                 projectId: 'p1',
-                node: _node('b2', 'Backend Branch'),
+                node: bookmarkNode('b2', 'Backend Branch'),
                 onReload: () async {},
                 descendants: 2,
               ),
@@ -231,8 +152,12 @@ void main() {
     await tester.tap(find.text('Frontend Branch'));
     await tester.tap(find.text('Leaf Task'));
     await tester.tap(find.text('Backend Branch'));
+    expect(opened, ['b1', 'l1', 'b2']);
+    expect(drilled, isEmpty);
+
+    await tester.tap(find.byIcon(Icons.chevron_right).first);
+    await tester.tap(find.byIcon(Icons.chevron_right).last);
     expect(drilled, ['b1', 'b2']);
-    expect(tapped, ['l1']);
   });
 
   testWidgets('RoadmapBookmarksBar shows chips and navigates on tap', (
@@ -240,14 +165,14 @@ void main() {
   ) async {
     final b1 = RoadmapBookmark(
       read: RoadmapNodeRead(
-        node: _node('n1', 'Frontend', parentId: 'root'),
+        node: bookmarkNode('n1', 'Frontend', parentId: 'root'),
         ancestors: const [RoadmapNodeRef(id: 'root', title: 'Company')],
         projectId: 'p1',
         projectName: 'Core',
       ),
     );
-    final api = _FakeApi([b1]);
-    final session = _session(api);
+    final api = FakeBookmarksApi([b1]);
+    final session = bookmarkSession(api);
     final bookmarks = BookmarksController(session);
     addTearDown(bookmarks.dispose);
     await bookmarks.refresh();
@@ -259,13 +184,17 @@ void main() {
         GoRoute(
           path: '/projects/p1/roadmap',
           builder: (_, _) => const Scaffold(
-            body: RoadmapBookmarksBar(projectId: 'p1', rootId: null),
+            body: RoadmapBookmarksBar(
+              projectId: 'p1',
+              rootId: null,
+              view: 'canvas',
+            ),
           ),
         ),
         GoRoute(
           path: '/projects/p1/roadmap/n1',
           builder: (_, state) {
-            navigated = state.uri.path;
+            navigated = state.uri.toString();
             return const Scaffold(body: Text('Frontend Tree'));
           },
         ),
@@ -290,7 +219,7 @@ void main() {
     expect(find.text('Frontend'), findsOneWidget);
     await tester.tap(find.text('Frontend'));
     await tester.pumpAndSettle();
-    expect(navigated, '/projects/p1/roadmap/n1');
+    expect(navigated, '/projects/p1/roadmap/n1?view=canvas');
   });
 
   test('Notice.eventRev updates Alerts.mark when revised in place', () {
@@ -313,10 +242,18 @@ void main() {
     expect(a1.mark, isNot(a2.mark));
   });
 
+  test('Alerts counts hiddenFollowedUnread in bell badge and mark', () {
+    final a1 = Alerts(hiddenFollowedUnread: 5);
+    final a2 = Alerts(hiddenFollowedUnread: 6);
+    expect(a1.count, 5);
+    expect(a2.count, 6);
+    expect(a1.mark, isNot(a2.mark));
+  });
+
   test('failed add after invalidating GET clears loading flag', () async {
     final stale = Completer<List<RoadmapBookmark>>();
-    final api = _FailingAddApi(stale.future);
-    final session = _session(api);
+    final api = FailingAddBookmarksApi(stale.future);
+    final session = bookmarkSession(api);
     final bookmarks = BookmarksController(session);
     addTearDown(bookmarks.dispose);
 
@@ -329,16 +266,47 @@ void main() {
     await pendingGet;
     expect(bookmarks.loading, isFalse);
   });
-}
 
-class _FailingAddApi extends _FakeApi {
-  _FailingAddApi(this._future) : super(const []);
-  final Future<List<RoadmapBookmark>> _future;
+  test('SSE GET started during DELETE cannot resurrect deleted bookmark', () async {
+    final b1 = RoadmapBookmark(
+      read: RoadmapNodeRead(
+        node: bookmarkNode('n1', 'Frontend'),
+        ancestors: const [],
+        projectId: 'p1',
+        projectName: 'Core',
+      ),
+    );
+    final midWriteGet = Completer<List<RoadmapBookmark>>();
+    final trailingGet = Completer<List<RoadmapBookmark>>();
+    final deleteGate = Completer<void>();
+    var listCalls = 0;
+    final api = FakeBookmarksApi([b1]);
+    api.onList = () {
+      listCalls++;
+      if (listCalls == 2) return midWriteGet.future;
+      if (listCalls == 3) return trailingGet.future;
+      return Future.value(api.items);
+    };
+    api.onRemove = (_) => deleteGate.future;
+    final session = bookmarkSession(api);
+    final bookmarks = BookmarksController(session);
+    addTearDown(bookmarks.dispose);
+    await Future<void>.delayed(Duration.zero);
 
-  @override
-  Future<List<RoadmapBookmark>> listBookmarks() => _future;
+    final rm = bookmarks.remove('n1');
+    final sseGet = bookmarks.refresh();
+    deleteGate.complete();
+    await rm;
+    // Stale GET started mid-DELETE returns the old snapshot AFTER DELETE dropped
+    // overlay while trailing GET #3 is still pending (cannot mask resurrection).
+    midWriteGet.complete([b1]);
+    await sseGet;
+    await Future<void>.delayed(Duration.zero);
 
-  @override
-  Future<void> addBookmark(String nodeId) async =>
-      throw Exception('network down');
+    expect(bookmarks.contains('n1'), isFalse);
+    expect(bookmarks.items, isEmpty);
+    trailingGet.complete(const []);
+    await Future<void>.delayed(Duration.zero);
+    expect(bookmarks.contains('n1'), isFalse);
+  });
 }

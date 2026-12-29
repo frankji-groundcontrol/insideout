@@ -84,6 +84,9 @@ class RoadmapHeader extends StatelessWidget {
   Widget _buildPage(BuildContext context, Appearance l10n, Widget? add) {
     final theme = Theme.of(context);
     final name = l10n.t('roadmap.title').toUpperCase();
+    final titleStyle = (breadcrumb != null || compact)
+        ? theme.textTheme.headlineMedium
+        : theme.textTheme.displaySmall;
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -93,7 +96,7 @@ class RoadmapHeader extends StatelessWidget {
         Text(
           title ?? name,
           key: const Key('roadmap-title'),
-          style: theme.textTheme.displaySmall,
+          style: titleStyle,
         ),
         if (about?.trim() case final about? when about.isNotEmpty) ...[
           const SizedBox(height: 8),

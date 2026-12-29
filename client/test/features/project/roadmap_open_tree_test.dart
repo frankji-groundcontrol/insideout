@@ -49,14 +49,20 @@ void main() {
     expect(find.byKey(const Key('roadmap-breadcrumb')), findsNothing);
   });
 
-  testWidgets('tapping a parent card opens its tree', (tester) async {
+  testWidgets('chevron on a branch card opens its tree', (tester) async {
     final api = TreeApi();
     final router = await pumpTreeRouter(tester, treeSession(api));
     router.go('/projects/p1/roadmap');
     await tester.pumpAndSettle();
     await _canvas(tester);
 
-    await tapNode(tester, find.text('Payments').first);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('roadmap-step-a')),
+        matching: find.byIcon(Icons.chevron_right),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     expect(
       router.routeInformationProvider.value.uri.path,
@@ -81,7 +87,7 @@ void main() {
     expect(api.subtreeRoots, ['a1', 'a']);
     expect(_crumb('Loop project'), findsOneWidget);
     expect(_crumb('Ship'), findsOneWidget);
-    expect(_crumb('Payments'), findsOneWidget);
+    expect(_crumb('Payments'), findsNothing); // heading below shows current node
     expect(_crumb('Refunds'), findsNothing);
     await _canvas(tester);
     expect(find.text('Refunds'), findsWidgets);

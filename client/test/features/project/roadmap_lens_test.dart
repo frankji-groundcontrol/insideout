@@ -98,11 +98,13 @@ void main() {
     expect(api.glanceCalls, ['a']);
     expect(find.text("PRIYA NAIR'S VIEW · in charge"), findsOneWidget);
     expect(find.text('Refunds'), findsOneWidget);
-    expect(_chip(tester, 'near').tone, ShadeTone.neutral);
+    expect(_chip(tester, 'due soon').tone, ShadeTone.neutral);
     expect(_chip(tester, 'overdue').tone, ShadeTone.danger);
     expect(find.text('normal'), findsNothing);
-    expect(find.text('Waits on: Search (leo)'), findsOneWidget);
-    expect(find.text('Blocking: Launch'), findsOneWidget);
+    expect(find.text('Waits on:'), findsOneWidget);
+    expect(find.text('Search (leo)'), findsOneWidget);
+    expect(find.text('Blocking:'), findsOneWidget);
+    expect(find.text('Launch'), findsOneWidget);
     expect(find.text("Priya's"), findsOneWidget);
   });
 
@@ -127,7 +129,7 @@ void main() {
         glance: _glance(via: {'id': 'a', 'title': 'Payments'}),
       );
       expect(
-        find.text("PRIYA NAIR'S VIEW · in charge · via Payments"),
+        find.text("PRIYA NAIR'S VIEW · in charge · from Payments"),
         findsOneWidget,
       );
 

@@ -105,7 +105,7 @@ void main() {
   ) async {
     await _openPayments(tester);
     expect(_in('a', find.byType(RoadmapProgressView)), findsOneWidget);
-    for (final view in ['Progress', 'Bands', 'Canvas', "Priya's"]) {
+    for (final view in ['Progress', 'Groups', 'Canvas', "Priya's"]) {
       expect(_in('a', find.text(view)), findsOneWidget);
     }
     await tester.tap(_in('a', find.text('Canvas')));
@@ -132,20 +132,21 @@ void main() {
     expect(_in('a', find.text('New item')), findsNothing);
   });
 
-  testWidgets('a tap inside a window opens another window', (tester) async {
+  testWidgets('a tap inside a window re-roots it locally', (tester) async {
     final router = await _openPayments(tester);
     await tapNode(tester, _refunds('a'));
-    expect(_window('a'), findsOneWidget);
+    expect(_window('a'), findsNothing);
     expect(_window('a1'), findsOneWidget);
     expect(_path(router), '/projects/p1/roadmap');
   });
 
-  testWidgets('a double-click inside a window opens the node as the page', (
+  testWidgets('Open roadmap in a window opens the node as the page', (
     tester,
   ) async {
     final router = await _openPayments(tester);
-    await doubleTapNode(tester, _refunds('a'));
-    expect(_path(router), '/projects/p1/roadmap/a1');
+    await tester.tap(find.byKey(const Key('roadmap-window-open-a')));
+    await tester.pumpAndSettle();
+    expect(_path(router), '/projects/p1/roadmap/a');
     expect(_window('a'), findsNothing);
   });
 
@@ -238,7 +239,7 @@ void main() {
     expect(query().size.width, lessThan(Cobalt.bpNarrow));
   });
 
-  testWidgets('a tap inside a phone sheet opens the next sheet', (
+  testWidgets('a tap inside a phone sheet re-roots the sheet in place', (
     tester,
   ) async {
     final router = await pumpTreeRouter(tester, treeSession(_EmbedApi()));
@@ -253,6 +254,7 @@ void main() {
     expect(find.byType(Dialog), findsOneWidget);
 
     await tapNode(tester, _refunds('a'));
-    expect(find.byType(Dialog), findsNWidgets(2));
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(_window('a1'), findsOneWidget);
   });
 }

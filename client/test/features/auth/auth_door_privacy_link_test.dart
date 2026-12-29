@@ -115,7 +115,13 @@ void main() {
     expect(address.scheme, 'https');
     expect(address.path, endsWith('/PRIVACY.md'));
     expect(find.textContaining('Link copied'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(BlockButton, 'Link copied'),
+        matching: find.byIcon(Icons.check),
+      ),
+      findsOneWidget,
+    );
   });
 
   test('the notice address is one named constant in the auth door', () {

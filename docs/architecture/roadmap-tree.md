@@ -158,7 +158,7 @@ enforced only in the store (`requireNodeManager`, `requirePlanWriter`).
 | `POST /api/v1/changes/{id}/decision` and `/undo` | Make the ticked changes `{accept: [0, 2]}`, or take them back; human-only | `server/internal/api/roadmap_changes.go` |
 | `GET`, `POST /api/v1/roadmap/{nid}/evidence` | Read evidence, add an observation | `server/internal/api/roadmap_validation.go` |
 | `POST /api/v1/roadmap/{nid}/validate` | Human validation | `server/internal/api/roadmap_validation.go` |
-| `GET /api/v1/bookmarks`, `PUT`/`DELETE /api/v1/roadmap/{nid}/bookmark` | Personal node shortcuts + subtree alert subscriptions (human-only; never grants access) | `server/internal/api/roadmap_bookmarks.go`, `server/internal/store/roadmap_bookmarks.go` |
+| `GET /api/v1/bookmarks`, `PUT`/`PATCH`/`DELETE /api/v1/roadmap/{nid}/bookmark` | Personal node shortcuts with `notifyMode` (`none\|node\|subtree`), cycle-safe health hydration (`late`, `waitsOn`, `blocking`, `unreadCount`), urgency ordering; `PATCH` updates existing rows only (human-only; never grants access) | `server/internal/api/roadmap_bookmarks.go`, `server/internal/store/roadmap_bookmarks.go`, `roadmap_bookmarks_health.go` |
 | `POST /api/v1/prds/{pid}/build` and `/confirm` | Draft (read-only, approved PRD only; drafted in the language of the PRD's text, Chinese or English; for a PRD without text in `?locale=`, else that of the caller's coach chats) and replace the tree; confirm creates the project and refuses to erase evidence or done or validated nodes without `force` | `server/internal/api/roadmap_ai.go` |
 | `POST /api/v1/roadmap/{nid}/expand` and `/confirm` | Break a node down; `locale` in the draft request sets its language, else the PRD chat's, else the task's own text | `server/internal/api/roadmap_expand.go` |
 | `GET /api/v1/agent/context` | Agent briefing; with no focus it opens on what the caller is in charge of (see Agent context focus below) | `server/internal/api/agent_routes.go`, `server/internal/api/agent_context_charge.go` |
@@ -575,11 +575,11 @@ per-person `mine` read, roll-ups and subtree Progress, agent tokens carrying a
 root node, and the history guard on a subtree delete; on the Go client, the
 CLI and MCP, owner and acceptance edits, the subtree root, the node and `mine`
 reads, delegation, its history and the member list. On the web: the
-`/projects/:id/roadmap/:nodeId` route with its breadcrumb, a branch card tap
-that drills straight into its subtree across Canvas, Bands, and Progress (leaf
-taps open a node window, and any non-`openedRoot` node offers "Open in window"
-in its menu; a task without sub-tasks shows its details there, with Edit and
-Add sub-task; `roadmap_page_task.dart`), the "Open as tree", "Bookmark" /
+`/projects/:id/roadmap/:nodeId` route with its breadcrumb, a single card tap
+that opens the node window immediately (0ms lag, with an explicit `>` chevron
+on branches to drill into their subtree across Canvas, Groups, and Progress;
+a task without sub-tasks shows its details there, with Edit and Add sub-task;
+`roadmap_page_task.dart`), the "Open as tree", "Bookmark" /
 "Remove bookmark", "Details", "Delegate to…" and "Hand back" menu items, and write items
 shown only where `canWrite` (and, for move, delete, delegate and validate, the
 plan-writer or parent rule) says they succeed

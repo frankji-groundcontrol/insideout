@@ -120,8 +120,10 @@ func nameFollowers(ctx context.Context, tx pgx.Tx, actorID, workspaceID uuid.UUI
 }
 
 // SharePage gives userID a level on the page, in place of the one they had
-// from it.
-func (s *Store) SharePage(ctx context.Context, actorID uuid.UUID, kind PageKind, id, userID uuid.UUID, g PageGrant) error {
+// from it. When noticeID is given, the grant only succeeds if that
+// access_asked notice to actorID is still open (locked FOR UPDATE so a
+// concurrent refusal cannot race ahead and get silently overridden).
+func (s *Store) SharePage(ctx context.Context, actorID uuid.UUID, kind PageKind, id, userID uuid.UUID, g PageGrant, noticeID ...uuid.UUID) error {
 	if g.Level < AccessView || g.Level > AccessManage {
 		return ErrValidation
 	}
@@ -130,6 +132,20 @@ func (s *Store) SharePage(ctx context.Context, actorID uuid.UUID, kind PageKind,
 			return ErrGranteeNotMember
 		}
 		column := pageTables[kind][1]
+		if len(noticeID) > 0 && noticeID[0] != uuid.Nil {
+			var openID uuid.UUID
+			err := tx.QueryRow(ctx, `
+				SELECT id FROM insideout.notices
+				WHERE id = $1 AND kind = 'access_asked' AND closed_at IS NULL
+				  AND user_id = $2 AND sender_id = $3 AND `+column+` = $4
+				FOR UPDATE`, noticeID[0], actorID, userID, id).Scan(&openID)
+			if err != nil {
+				if err == pgx.ErrNoRows {
+					return ErrNoticeChanged
+				}
+				return err
+			}
+		}
 		_, err := tx.Exec(ctx, `
 			INSERT INTO insideout.page_grants (workspace_id, `+column+`, user_id, level, below, created_by)
 			VALUES ($1, $2, $3, $4, $5, $6)

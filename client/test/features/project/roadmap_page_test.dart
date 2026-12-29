@@ -131,7 +131,7 @@ void main() {
       // Items land in their server-assigned band with deadline and pressure.
       expect(find.text('Payment retry'), findsOneWidget);
       expect(find.text('2026-10-06'), findsOneWidget);
-      expect(find.text('near'), findsOneWidget);
+      expect(find.text('due soon'), findsOneWidget);
       // "normal" is the quiet default and is not printed (critique 2026-11-21).
       expect(find.text('normal'), findsNothing);
       expect(find.text('roadmap.pressure.normal'), findsNothing);
@@ -143,7 +143,7 @@ void main() {
 
       // Bands and canvas remain reachable as secondary modes.
       expect(find.text('Progress'), findsOneWidget);
-      expect(find.text('Bands'), findsOneWidget);
+      expect(find.text('Groups'), findsOneWidget);
       expect(find.text('Canvas'), findsOneWidget);
     },
   );
