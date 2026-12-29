@@ -16,8 +16,9 @@ import 'roadmap_window_layer.dart';
 
 /// One step on the Canvas: a block as tall as its content, with the status,
 /// title, owner, roll-up, how many items it holds, the deadline and pressure,
-/// and what it waits on out of view. A tap opens the step's window; a
-/// double-click opens it as its own steps, the hierarchy one level down.
+/// and what it waits on out of view. Clicking a branch opens straight into its
+/// subtree; clicking a leaf opens its window (branches also offer "Open in
+/// window" in the menu).
 class RoadmapStepBox extends StatelessWidget {
   const RoadmapStepBox({
     super.key,
@@ -59,7 +60,15 @@ class RoadmapStepBox extends StatelessWidget {
     return SizedBox(
       width: width,
       child: FieldCard(
-        onTap: () => RoadmapWindowScope.maybeOf(context)?.tap(node.id),
+        // A branch opens straight into its subtree; a leaf opens its window.
+        onTap: () {
+          final scope = RoadmapWindowScope.maybeOf(context);
+          if (inside > 0) {
+            scope?.drill(node.id);
+          } else {
+            scope?.tap(node.id);
+          }
+        },
         padding: const EdgeInsets.fromLTRB(
           Cobalt.space3,
           Cobalt.space2,

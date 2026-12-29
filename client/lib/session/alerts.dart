@@ -93,8 +93,8 @@ class AlertsController extends ChangeNotifier {
   }
 
   /// Marks an alert as read (see [ApiClient.readAlert]); throws when it fails.
-  Future<void> markRead(String id) async {
-    await _session.api.readAlert(id);
+  Future<void> markRead(String id, {int? eventRev}) async {
+    await _session.api.readAlert(id, eventRev: eventRev);
     await refresh();
   }
 

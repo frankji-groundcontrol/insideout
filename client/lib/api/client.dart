@@ -18,6 +18,7 @@ part 'client_core.dart';
 part 'client_once.dart';
 part 'client_access.dart';
 part 'client_alerts.dart';
+part 'client_bookmarks.dart';
 part 'client_auth.dart';
 part 'client_workspace.dart';
 part 'client_project.dart';
@@ -34,6 +35,7 @@ class ApiClient = _ApiCore
     with
         _AccessVerbs,
         _AlertVerbs,
+        _BookmarkVerbs,
         _AuthVerbs,
         _WorkspaceVerbs,
         _ProjectVerbs,

@@ -1,5 +1,6 @@
 export 'requests_access.dart';
 export 'requests_alerts.dart';
+export 'requests_bookmarks.dart';
 export 'requests_plan.dart';
 export 'requests_roadmap.dart';
 export 'requests_prd.dart';

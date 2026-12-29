@@ -7,10 +7,12 @@ import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/loop_focus.dart';
 import '../../session/appearance.dart';
+import '../../session/bookmarks.dart';
 import '../../session/session.dart';
 import '../../theme/block_form.dart';
 import '../../theme/block_state.dart';
 import '../workspace/block_refresh.dart';
+import 'bookmarks_section.dart';
 import 'dashboard_data.dart';
 import 'home_field.dart';
 import 'my_work_section.dart';
@@ -29,6 +31,7 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   late Future<List<Workspace>> _workspacesFuture;
+  late Future<List<MyRoadmapRoot>> _myWorkFuture;
   DashboardSummary _summary = const DashboardSummary();
 
   /// How many of the person's tasks press; null when that could not be read.
@@ -39,7 +42,37 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     _workspacesFuture = _fetchWorkspaces();
+    _myWorkFuture = _fetchMyWork(_summarySeq);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final bookmarks = context.read<BookmarksController?>();
+      if (bookmarks != null && bookmarks.loaded && !bookmarks.loading) {
+        bookmarks.refresh();
+      }
+    });
   }
+
+  Future<List<MyRoadmapRoot>> _fetchMyWork(int seq) =>
+      context.read<Session>().api.listMyRoadmap().then((roots) {
+        if (mounted && seq == _summarySeq) {
+          final count = roots.where((r) => r.pressed).length;
+          if (count != _pressedRoots) {
+            setState(() {
+              _pressedRoots = count;
+              _summary = _summary.withPressedRoots(count);
+            });
+          }
+        }
+        return roots;
+      }, onError: (Object _) {
+        if (mounted && seq == _summarySeq) {
+          setState(() {
+            _pressedRoots = null;
+            _summary = _summary.withPressedRoots(null);
+          });
+        }
+        return const <MyRoadmapRoot>[];
+      });
 
   Future<List<Workspace>> _fetchWorkspaces() async {
     final api = context.read<Session>().api;
@@ -60,8 +93,12 @@ class _DashboardPageState extends State<DashboardPage> {
       _pressedRoots = 0;
       _summary = const DashboardSummary();
       _workspacesFuture = _fetchWorkspaces();
+      _myWorkFuture = _fetchMyWork(_summarySeq);
     });
-    await _workspacesFuture;
+    await Future.wait([
+      _workspacesFuture,
+      ?context.read<BookmarksController?>()?.refresh(),
+    ]);
   }
 
   Future<String?> _create() async {
@@ -171,22 +208,10 @@ class _DashboardPageState extends State<DashboardPage> {
         onOpenProject: _openProject,
         onCapture: () => _capture(data.workspaces),
         onRetry: _reload,
+        bookmarks: const BookmarksSection(),
         myWork: MyWorkSection(
           key: ValueKey(generation),
-          onPressedCount: (count) {
-            if (!mounted ||
-                generation != _summarySeq ||
-                count == _pressedRoots) {
-              return;
-            }
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted || generation != _summarySeq) return;
-              setState(() {
-                _pressedRoots = count;
-                _summary = _summary.withPressedRoots(count);
-              });
-            });
-          },
+          future: _myWorkFuture,
         ),
       ),
     );

@@ -10,6 +10,7 @@ import 'safari_accessibility_stub.dart'
     if (dart.library.ui_web) 'safari_accessibility_web.dart';
 import 'session/alerts.dart';
 import 'session/appearance.dart';
+import 'session/bookmarks.dart';
 import 'session/boot.dart';
 import 'session/dock_start.dart';
 import 'session/session.dart';
@@ -48,6 +49,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: appearance),
         ChangeNotifierProvider.value(value: boot),
         ChangeNotifierProvider(create: (_) => AlertsController(session)),
+        ChangeNotifierProvider(create: (_) => BookmarksController(session)),
         ChangeNotifierProvider.value(value: focus),
       ],
       child: InsideOutApp(router: buildRouter(session)),

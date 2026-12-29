@@ -44,7 +44,7 @@ void main() {
     expect(tester.state(find.byType(RoadmapPage)), same(page));
     expect(stepBox('a'), findsOneWidget);
 
-    await doubleTapNode(tester, find.text('Payments').first);
+    await tapNode(tester, find.text('Payments').first);
     expect(at(), '/projects/p1/roadmap/a');
     // The app's Back leads to the plain address of the roadmap.
     router.go('/projects/p1/roadmap');

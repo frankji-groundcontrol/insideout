@@ -57,6 +57,12 @@ extension _RoadmapViews on _RoadmapPageState {
                   ? null
                   : roadmapOwnerLabel(l10n.t, node, _inherited(node, all));
             },
+            isBranch: (id) {
+              if (id == widget.rootId) return false;
+              final all = nodes.data ?? const <RoadmapNode>[];
+              final node = all.where((n) => n.id == id).firstOrNull;
+              return node != null && roadmapDescendantCount(all, node) > 0;
+            },
             // Blank until the goals are known, so the wrong
             // sentence never flashes.
             emptyLabel: nodes.hasData
@@ -281,5 +287,23 @@ extension _RoadmapViews on _RoadmapPageState {
     inheritedOwner: _inherited(node, all),
     moves: roadmapMoves(all, node),
     openedRoot: node.id == widget.rootId,
+  );
+
+  Widget _presenceBar(Map<String, String> people) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+    child: RoadmapBandScaffold.capped(
+      Wrap(
+        spacing: Cobalt.space2,
+        children: [
+          Icon(
+            Icons.groups_2_outlined,
+            size: 16,
+            color: Cobalt.of(context).brand,
+          ),
+          for (final name in people.values)
+            ShadeChip(label: name, tone: ShadeTone.neutral),
+        ],
+      ),
+    ),
   );
 }

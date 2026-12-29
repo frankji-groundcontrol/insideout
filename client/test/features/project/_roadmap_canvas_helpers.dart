@@ -85,3 +85,13 @@ List<({String from, String to, int count})> canvasEdges(WidgetTester tester) =>
                 .painter!
             as RoadmapFlowPainter)
         .edges;
+
+/// Opens a node's floating window via its menu ("Open in window").
+Future<void> openNodeWindow(WidgetTester tester, Finder node) async {
+  await tester.tap(
+    find.descendant(of: node, matching: find.byType(PopupMenuButton<String>)),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Open in window').last);
+  await tester.pumpAndSettle();
+}

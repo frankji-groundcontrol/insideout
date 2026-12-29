@@ -1,7 +1,9 @@
 package api
 
 import (
+	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,6 +46,7 @@ type noticeView struct {
 	ProjectName string      `json:"projectName,omitempty"`
 	CreatedAt   time.Time   `json:"createdAt"`
 	Read        bool        `json:"read"`
+	EventRev    int         `json:"eventRev"`
 }
 
 func noticeResponse(n store.Notice) noticeView {
@@ -53,7 +56,7 @@ func noticeResponse(n store.Notice) noticeView {
 	}
 	return noticeView{ID: n.ID.String(), Kind: n.Kind, FromID: n.SenderID.String(), From: n.SenderName, To: n.ToName, Note: n.Note,
 		Page: page, ProjectID: idString(n.ProjectID), ProjectName: n.ProjectName,
-		CreatedAt: n.CreatedAt, Read: n.ReadAt != nil}
+		CreatedAt: n.CreatedAt, Read: n.ReadAt != nil, EventRev: n.EventRev}
 }
 
 type alertsView struct {
@@ -132,7 +135,20 @@ func (s *Server) handleReadAlert(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		err = s.store.ReadNotice(r.Context(), userID, id)
+		if raw := r.URL.Query().Get("rev"); raw != "" {
+			rev, parseErr := strconv.Atoi(raw)
+			if parseErr != nil || rev < 1 {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid rev", "", nil)
+				return
+			}
+			err = s.store.ReadNotice(r.Context(), userID, id, rev)
+		} else {
+			err = s.store.ReadNotice(r.Context(), userID, id)
+		}
+	}
+	if errors.Is(err, store.ErrNoticeChanged) {
+		httpx.WriteError(w, http.StatusConflict, err.Error(), "notice_changed", nil)
+		return
 	}
 	if err != nil {
 		s.writeStoreError(w, "read alert", err, errMsgs{store.ErrNotFound: "alert not found"})

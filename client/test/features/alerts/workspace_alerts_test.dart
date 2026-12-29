@@ -26,7 +26,7 @@ class _Api extends TreeApi {
   });
 
   @override
-  Future<void> readAlert(String id) async => read.add(id);
+  Future<void> readAlert(String id, {int? eventRev}) async => read.add(id);
 }
 
 Map<String, dynamic> _about(String kind, String id, {String from = 'Lee'}) => {

@@ -119,6 +119,9 @@ var agentAllowedRoutes = []string{
 var humanOnlyRoutes = []string{
 	"POST /api/v1/alerts/{id}/read",
 	"POST /api/v1/alerts/{id}/refuse",
+	"GET /api/v1/bookmarks",
+	"PUT /api/v1/roadmap/{nid}/bookmark",
+	"DELETE /api/v1/roadmap/{nid}/bookmark",
 	"DELETE /api/v1/roadmap/{nid}/urgent",
 	"POST /api/v1/projects/{pid}/access/ask",
 	"POST /api/v1/prds/{pid}/access/ask",

@@ -107,6 +107,9 @@ var agentRoutePolicy = map[string]agentAccess{
 	"GET /api/v1/alerts":                              agentOK,
 	"POST /api/v1/alerts/{id}/read":                   humanOnly, // reading is the person's own act
 	"POST /api/v1/alerts/{id}/refuse":                 humanOnly,
+	"GET /api/v1/bookmarks":                           humanOnly, // personal shortcuts and alert subscriptions
+	"PUT /api/v1/roadmap/{nid}/bookmark":              humanOnly,
+	"DELETE /api/v1/roadmap/{nid}/bookmark":           humanOnly,
 	"POST /api/v1/roadmap/{nid}/urgent":               agentOK,
 	"DELETE /api/v1/roadmap/{nid}/urgent":             humanOnly,
 	"POST /api/v1/projects/{pid}/access/ask":          humanOnly,

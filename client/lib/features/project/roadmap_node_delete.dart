@@ -42,6 +42,7 @@ extension _NodeDelete on _NodeMenu {
       }
     }, failedKey: 'write.notDeleted');
     if (!done || !deleted || !context.mounted) return;
+    context.read<BookmarksController?>()?.refresh();
     if (onDeleted != null) {
       onDeleted!();
     } else if (openedRoot) {

@@ -145,6 +145,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerDelegationRoutes(mux)
 	s.registerPageAccessRoutes(mux)
 	s.registerAlertRoutes(mux)
+	s.registerBookmarkRoutes(mux)
 	s.registerDependencyRoutes(mux)
 	s.registerGithubRoutes(mux)
 	s.registerRoadmapAIRoutes(mux)

@@ -37,7 +37,7 @@ class _Api extends TreeApi {
   }
 
   @override
-  Future<void> readAlert(String id) async {
+  Future<void> readAlert(String id, {int? eventRev}) async {
     if (offline) throw ApiException('down', status: 500);
     calls.add('read $id');
     if (id == 'late') {

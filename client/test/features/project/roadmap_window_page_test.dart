@@ -74,9 +74,11 @@ List<String> _order(WidgetTester tester) => [
 ];
 
 void main() {
-  testWidgets('a tap on a step opens its roadmap in a window', (tester) async {
+  testWidgets('Open in window opens a branch roadmap in a window', (
+    tester,
+  ) async {
     final router = await _open(tester);
-    await tapNode(tester, stepBox('a'));
+    await openNodeWindow(tester, stepBox('a'));
 
     expect(_path(router), '/projects/p1/roadmap');
     expect(_window('a'), findsOneWidget);
@@ -91,7 +93,7 @@ void main() {
 
   testWidgets('a window shows every waits-on title, unclamped', (tester) async {
     await _open(tester);
-    await tapNode(tester, stepBox('a'));
+    await openNodeWindow(tester, stepBox('a'));
     final line = tester.widget<Text>(
       find.descendant(
         of: _window('a'),
@@ -105,7 +107,7 @@ void main() {
     tester,
   ) async {
     await _open(tester);
-    await tapNode(tester, stepBox('a'));
+    await openNodeWindow(tester, stepBox('a'));
     final start = tester.getRect(_window('a'));
 
     await tester.drag(
@@ -128,7 +130,7 @@ void main() {
     tester,
   ) async {
     await _open(tester);
-    await tapNode(tester, stepBox('a'));
+    await openNodeWindow(tester, stepBox('a'));
     await _lower(tester, 'a');
     await tapNode(tester, stepBox('b'));
     expect(_order(tester), ['a', 'b']);
@@ -146,7 +148,7 @@ void main() {
 
   testWidgets('the close button and Escape close windows', (tester) async {
     await _open(tester);
-    await tapNode(tester, stepBox('a'));
+    await openNodeWindow(tester, stepBox('a'));
     await _lower(tester, 'a');
     await tapNode(tester, stepBox('b'));
 
@@ -159,11 +161,9 @@ void main() {
     expect(find.byType(RoadmapWindowFrame), findsNothing);
   });
 
-  testWidgets('a double-click opens the node as its own roadmap', (
-    tester,
-  ) async {
+  testWidgets('a tap opens a branch node as its own roadmap', (tester) async {
     final router = await _open(tester);
-    await doubleTapNode(tester, stepBox('a'));
+    await tapNode(tester, stepBox('a'));
     expect(_path(router), '/projects/p1/roadmap/a');
     expect(find.byType(RoadmapWindowFrame), findsNothing);
   });

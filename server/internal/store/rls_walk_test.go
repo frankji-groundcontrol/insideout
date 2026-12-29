@@ -55,6 +55,7 @@ var rlsTables = map[string]bool{
 	"projects":                 false,
 	"proposal_decisions":       false,
 	"proposal_items":           false,
+	"roadmap_bookmarks":        false,
 	"roadmap_change_lists":     false,
 	"roadmap_dependencies":     false,
 	"roadmap_evidence":         false,
@@ -140,6 +141,7 @@ func seedRLSWalk(t *testing.T, st *Store) (member, outsider *User) {
 	must("proposal decision", err)
 	node, err := st.CreateRoadmapNode(ctx, member.ID, proj.ID, nil, "Walk node", "")
 	must("roadmap node", err)
+	must("roadmap bookmark", st.AddBookmark(ctx, member.ID, node.ID))
 	must("roadmap evidence", st.AddRoadmapEvidence(ctx, member.ID, node.ID, "commit", "walk evidence", "", nil))
 	_, err = st.DelegateRoadmapNode(ctx, member.ID, node.ID, member.ID, "walk")
 	must("node assignment", err)

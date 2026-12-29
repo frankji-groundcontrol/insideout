@@ -70,6 +70,12 @@ class _NodeMenu extends StatelessWidget {
     final mine =
         node.ownerId != null &&
         node.ownerId == context.read<Session>().user?.id;
+    final bookmarks = context.watch<BookmarksController?>();
+    final bookmarked = bookmarks?.contains(node.id) ?? false;
+    final canBookmark =
+        bookmarks != null && bookmarks.loaded && !bookmarks.isPending(node.id);
+    final hasWindow =
+        RoadmapWindowScope.maybeOf(context) != null && !openedRoot;
     return PopupMenuButton<String>(
       tooltip: context.watch<Appearance>().t('roadmap.menuOf', {
         'title': node.title,
@@ -81,6 +87,12 @@ class _NodeMenu extends StatelessWidget {
       itemBuilder: (_) => _grouped([
         [
           item('open', 'roadmap.openTree'),
+          if (hasWindow) item('window', 'roadmap.openWindow'),
+          if (canBookmark)
+            item(
+              bookmarked ? 'bookmark_remove' : 'bookmark_add',
+              bookmarked ? 'roadmap.unbookmark' : 'roadmap.bookmark',
+            ),
           item('details', 'roadmap.details'),
           if (node.canWrite) item('edit', 'roadmap.edit'),
         ],
@@ -151,6 +163,17 @@ class _NodeMenu extends StatelessWidget {
       onAddParallel?.call();
     } else if (value == 'open') {
       GoRouter.maybeOf(context)?.go('/projects/$projectId/roadmap/${node.id}');
+    } else if (value == 'window') {
+      RoadmapWindowScope.maybeOf(context)?.open(node.id);
+    } else if (value == 'bookmark_add' || value == 'bookmark_remove') {
+      final bookmarks = context.read<BookmarksController?>();
+      if (bookmarks != null) {
+        final add = value == 'bookmark_add';
+        await guardWrite(
+          context,
+          () => add ? bookmarks.add(node.id) : bookmarks.remove(node.id),
+        );
+      }
     } else if (value == 'details') {
       await showRoadmapNodeDetail(
         context,

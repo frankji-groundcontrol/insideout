@@ -95,7 +95,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('a double-click opens a step as its own tree, on Progress; a '
+  testWidgets('a tap opens a branch step as its own tree, on Progress; a '
       'drag on it pans instead', (tester) async {
     final router = await pumpTreeRouter(tester, treeSession(TreeApi()));
     router.go('/projects/p1/roadmap?view=canvas');
@@ -113,7 +113,7 @@ void main() {
     );
     expect((_shift(tester) - before).dx, greaterThan(60));
 
-    await doubleTapNode(tester, find.text('Payments'));
+    await tapNode(tester, find.text('Payments'));
     final uri = router.routerDelegate.currentConfiguration.uri;
     expect(uri.path, '/projects/p1/roadmap/a');
     expect(uri.queryParameters['view'], isNull);

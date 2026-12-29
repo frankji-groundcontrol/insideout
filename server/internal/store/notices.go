@@ -19,6 +19,7 @@ var (
 	ErrUrgentOpen     = errors.New("your urgent request for this task is still open")
 	ErrUrgentFinished = errors.New("this task is finished")
 	ErrUrgentLimit    = errors.New("five urgent requests a day is the limit")
+	ErrNoticeChanged  = errors.New("this alert was updated meanwhile")
 )
 
 // UrgentPerDay is how many urgent requests one person sends in 24 hours,
@@ -41,30 +42,46 @@ type Notice struct {
 	ProjectName        string
 	CreatedAt          time.Time
 	ReadAt             *time.Time
+	EventRev           int
 }
 
 // noticeQuery leaves out a message about a page the reader can no longer open,
-// but for the answer "not now", which then has no title. It keeps the unread
-// and the newest hundred. Who sent a message about a workspace is named even
-// when the reader shares none with them any more.
+// but for the answer "not now", which then has no title. Open urgent requests
+// and direct quiet notices are always returned so followed_update traffic can
+// never push them out; followed_update rows are capped at the newest 50.
 const noticeQuery = `
-	SELECT m.id, m.kind, m.sender_id, m.user_id, COALESCE(s.username, insideout._notice_sender(m.id), ''), u.username, m.note,
-	       CASE WHEN m.workspace_title IS NOT NULL THEN 'workspace' WHEN m.node_id IS NOT NULL THEN 'task' WHEN m.prd_id IS NOT NULL THEN 'prd' ELSE 'project' END,
-	       COALESCE(m.node_id, m.prd_id, m.project_id, m.workspace_id, '00000000-0000-0000-0000-000000000000'),
-	       COALESCE(n.title, d.title, p.title, m.workspace_title, ''), n.project_id, COALESCE(np.title, ''),
-	       m.created_at, m.read_at
-	FROM insideout.notices m
-	LEFT JOIN insideout.users s ON s.id = m.sender_id
-	JOIN insideout.users u ON u.id = m.user_id
-	LEFT JOIN insideout.roadmap_nodes n ON n.id = m.node_id
-	LEFT JOIN insideout.projects np ON np.id = n.project_id
-	LEFT JOIN insideout.prds d ON d.id = m.prd_id
-	LEFT JOIN insideout.projects p ON p.id = m.project_id
-	WHERE (m.user_id = $1 OR m.sender_id = $1) AND m.closed_at IS NULL
-	  AND (m.workspace_title IS NOT NULL
-	       OR s.id IS NOT NULL AND (m.kind = 'access_refused' OR COALESCE(n.title, d.title, p.title) IS NOT NULL))
-	  AND ($2::uuid IS NULL OR m.id = $2)
-	ORDER BY m.read_at IS NOT NULL, m.created_at DESC, m.id LIMIT 100`
+	WITH visible AS (
+		SELECT m.id, m.kind, m.sender_id, m.user_id, COALESCE(s.username, insideout._notice_sender(m.id), '') AS sender_name,
+		       u.username AS to_name, m.note,
+		       CASE WHEN m.workspace_title IS NOT NULL THEN 'workspace' WHEN m.node_id IS NOT NULL THEN 'task' WHEN m.prd_id IS NOT NULL THEN 'prd' ELSE 'project' END AS page_kind,
+		       COALESCE(m.node_id, m.prd_id, m.project_id, m.workspace_id, '00000000-0000-0000-0000-000000000000') AS page_id,
+		       COALESCE(n.title, d.title, p.title, m.workspace_title, '') AS title,
+		       n.project_id, COALESCE(np.title, '') AS project_name,
+		       m.created_at, m.read_at, m.event_rev
+		FROM insideout.notices m
+		LEFT JOIN insideout.users s ON s.id = m.sender_id
+		JOIN insideout.users u ON u.id = m.user_id
+		LEFT JOIN insideout.roadmap_nodes n ON n.id = m.node_id
+		LEFT JOIN insideout.projects np ON np.id = n.project_id
+		LEFT JOIN insideout.prds d ON d.id = m.prd_id
+		LEFT JOIN insideout.projects p ON p.id = m.project_id
+		WHERE (m.user_id = $1 OR m.sender_id = $1) AND m.closed_at IS NULL
+		  AND (m.workspace_title IS NOT NULL
+		       OR s.id IS NOT NULL AND (m.kind = 'access_refused' OR COALESCE(n.title, d.title, p.title) IS NOT NULL))
+		  AND ($2::uuid IS NULL OR m.id = $2)
+	), direct AS (
+		SELECT * FROM visible WHERE kind <> 'followed_update'
+	), followed AS (
+		SELECT * FROM visible WHERE kind = 'followed_update'
+		ORDER BY read_at IS NOT NULL, created_at DESC, id
+		LIMIT 50
+	)
+	SELECT * FROM (
+		SELECT * FROM direct
+		UNION ALL
+		SELECT * FROM followed
+	) combined
+	ORDER BY read_at IS NOT NULL, created_at DESC, id`
 
 func noticesTx(ctx context.Context, tx pgx.Tx, actorID uuid.UUID, id *uuid.UUID) ([]Notice, error) {
 	rows, err := tx.Query(ctx, noticeQuery, actorID, id)
@@ -74,7 +91,7 @@ func noticesTx(ctx context.Context, tx pgx.Tx, actorID uuid.UUID, id *uuid.UUID)
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Notice, error) {
 		var n Notice
 		err := row.Scan(&n.ID, &n.Kind, &n.SenderID, &n.UserID, &n.SenderName, &n.ToName, &n.Note,
-			&n.Page, &n.PageID, &n.Title, &n.ProjectID, &n.ProjectName, &n.CreatedAt, &n.ReadAt)
+			&n.Page, &n.PageID, &n.Title, &n.ProjectID, &n.ProjectName, &n.CreatedAt, &n.ReadAt, &n.EventRev)
 		return n, err
 	})
 }
@@ -92,14 +109,33 @@ func (s *Store) ListNotices(ctx context.Context, actorID uuid.UUID) (out []Notic
 	return out, overdueRead, err
 }
 
-// ReadNotice marks one message to the actor as read.
-func (s *Store) ReadNotice(ctx context.Context, actorID, id uuid.UUID) error {
+// ReadNotice marks one message to the actor as read. When expectedRev is given,
+// an alert whose event_rev moved ahead returns ErrNoticeChanged instead of
+// silently acknowledging an unseen update.
+func (s *Store) ReadNotice(ctx context.Context, actorID, id uuid.UUID, expectedRev ...int) error {
 	return s.withUserContext(ctx, actorID, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE insideout.notices SET read_at = COALESCE(read_at, now()) WHERE id = $1 AND user_id = $2`, id, actorID)
-		if err == nil && tag.RowsAffected() == 0 {
+		if len(expectedRev) == 0 {
+			tag, err := tx.Exec(ctx, `UPDATE insideout.notices SET read_at = COALESCE(read_at, now()) WHERE id = $1 AND user_id = $2`, id, actorID)
+			if err == nil && tag.RowsAffected() == 0 {
+				return ErrNotFound
+			}
+			return err
+		}
+		tag, err := tx.Exec(ctx, `UPDATE insideout.notices SET read_at = COALESCE(read_at, now()) WHERE id = $1 AND user_id = $2 AND event_rev = $3`, id, actorID, expectedRev[0])
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			var exists bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM insideout.notices WHERE id = $1 AND user_id = $2 AND closed_at IS NULL)`, id, actorID).Scan(&exists); err != nil {
+				return err
+			}
+			if exists {
+				return ErrNoticeChanged
+			}
 			return ErrNotFound
 		}
-		return err
+		return nil
 	})
 }
 

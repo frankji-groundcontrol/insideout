@@ -82,6 +82,12 @@ func (s *Store) EraseUser(ctx context.Context, userID uuid.UUID) error {
 				return err
 			}
 		}
+		if err := lockUserBookmarksTx(ctx, tx, userID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `SELECT insideout._purge_my_bookmarks()`); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `SELECT insideout.tombstone_user($1)`, userID)
 		return err
 	})
