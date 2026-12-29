@@ -116,9 +116,19 @@ func (c *Client) Alerts() (json.RawMessage, error) {
 }
 
 // ReadAlert marks one alert as read; `late` stands for the late tasks (until
-// tomorrow) and `quiet` for all of the bell (POST /alerts/{id}/read).
-func (c *Client) ReadAlert(id string) (json.RawMessage, error) {
-	return c.requestJSON(http.MethodPost, apiPath("alerts", id, "read"), nil)
+// tomorrow) (POST /alerts/{id}/read). When expectedRev > 0, passes ?rev=<n>
+// so stale updates return 409 notice_changed. Bulk reads use POST /alerts/read.
+func (c *Client) ReadAlert(id string, expectedRev ...int) (json.RawMessage, error) {
+	path := apiPath("alerts", id, "read")
+	if len(expectedRev) > 0 && expectedRev[0] > 0 {
+		path = withQuery(path, "rev", fmtInt(expectedRev[0]))
+	}
+	return c.requestJSON(http.MethodPost, path, nil)
+}
+
+func fmtInt(n int) string {
+	b, _ := json.Marshal(n)
+	return string(b)
 }
 
 // AskUrgently puts a node before the person in charge of it, with the reason

@@ -25,6 +25,16 @@ type myRoadmapRootView struct {
 	Late     int            `json:"late"`
 	WaitsOn  []nodeLinkView `json:"waitsOn"`
 	Blocking []nodeLinkView `json:"blocking"`
+	// AssignedInside lists nodes explicitly owned by the caller beneath an
+	// unowned fallback root (never erased from My Work).
+	AssignedInside []assignedNodeView `json:"assignedInside,omitempty"`
+}
+
+type assignedNodeView struct {
+	ID       string  `json:"id"`
+	Title    string  `json:"title"`
+	Status   string  `json:"status"`
+	Deadline *string `json:"deadline,omitempty"`
 }
 
 // nodeLinkView is a node across a dependency from the root.
@@ -72,6 +82,11 @@ func myRoadmapResponse(roots []store.MyRoadmapRoot, now time.Time) []myRoadmapRo
 		}
 		for j, a := range root.Ancestors {
 			out[i].Ancestors[j] = nodeRefResponse(a)
+		}
+		for _, a := range root.AssignedInside {
+			out[i].AssignedInside = append(out[i].AssignedInside, assignedNodeView{
+				ID: a.ID.String(), Title: a.Title, Status: a.Status, Deadline: rfc3339(a.Deadline),
+			})
 		}
 	}
 	return out

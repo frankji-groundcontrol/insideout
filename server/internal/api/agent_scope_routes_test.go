@@ -117,10 +117,12 @@ var agentAllowedRoutes = []string{
 // (proposal decision, Commit, approve or reject), the instance (admin), every
 // delete, and anything no agent tool calls.
 var humanOnlyRoutes = []string{
+	"POST /api/v1/alerts/read",
 	"POST /api/v1/alerts/{id}/read",
 	"POST /api/v1/alerts/{id}/refuse",
 	"GET /api/v1/bookmarks",
 	"PUT /api/v1/roadmap/{nid}/bookmark",
+	"PATCH /api/v1/roadmap/{nid}/bookmark",
 	"DELETE /api/v1/roadmap/{nid}/bookmark",
 	"DELETE /api/v1/roadmap/{nid}/urgent",
 	"POST /api/v1/projects/{pid}/access/ask",

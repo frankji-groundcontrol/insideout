@@ -8,12 +8,27 @@ mixin _AlertVerbs on _ApiCore {
   );
 
   /// Marks one alert as read; `late` stands for the late tasks, until
-  /// tomorrow, and `quiet` for every message in the bell.
+  /// tomorrow.
   Future<void> readAlert(String id, {int? eventRev}) async {
     await _parse(
       await _exec(req.postAlertRead(id, eventRev: eventRev)),
       (d) => d,
     );
+  }
+
+  /// Marks the specified visible alerts matching [kind] and `eventRev`.
+  Future<({int applied, int skipped})> readAlertsBatch(
+    String kind,
+    List<({String id, int eventRev})> items,
+  ) async {
+    final res = await _exec(req.postAlertsReadBatch(kind, items));
+    return _parse(res, (d) {
+      final m = d as Map<String, dynamic>;
+      return (
+        applied: (m['applied'] as num?)?.toInt() ?? 0,
+        skipped: (m['skipped'] as num?)?.toInt() ?? 0,
+      );
+    });
   }
 
   /// Answers a request for access with "not now".

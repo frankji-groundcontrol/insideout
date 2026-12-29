@@ -132,7 +132,7 @@ void main() {
     expect(find.text('Ideas'), findsWidgets);
     expect(find.text('PRDs'), findsWidgets);
     expect(find.text('Projects'), findsWidgets);
-    expect(find.text('Needs attention'), findsOneWidget);
+    expect(find.text('At risk'), findsOneWidget);
 
     // Start here card gives concrete next guidance.
     expect(find.text('START HERE'), findsOneWidget);
@@ -199,6 +199,6 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('从这里开始'), findsOneWidget);
     expect(find.text('最近记录'), findsOneWidget);
-    expect(find.text('需要关注'), findsOneWidget);
+    expect(find.text('需重点关注'), findsOneWidget);
   });
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 
 func (s *Server) registerAlertRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/alerts", s.requireAuth(s.handleListAlerts))
+	mux.HandleFunc("POST /api/v1/alerts/read", s.requireAuth(s.handleReadAlertsBatch))
 	mux.HandleFunc("POST /api/v1/alerts/{id}/read", s.requireAuth(s.handleReadAlert))
 	mux.HandleFunc("POST /api/v1/alerts/{id}/refuse", s.requireAuth(s.handleRefuseAccess))
 	mux.HandleFunc("POST /api/v1/roadmap/{nid}/urgent", s.requireAuth(s.handleAskUrgently))
@@ -41,22 +43,30 @@ type noticeView struct {
 	Note string `json:"note,omitempty"`
 	// Page: of kind "workspace" for those, with the id "" when it is closed
 	// to the reader or gone.
-	Page        pageRefView `json:"page"`
-	ProjectID   *string     `json:"projectId,omitempty"`
-	ProjectName string      `json:"projectName,omitempty"`
-	CreatedAt   time.Time   `json:"createdAt"`
-	Read        bool        `json:"read"`
-	EventRev    int         `json:"eventRev"`
+	Page        pageRefView           `json:"page"`
+	ProjectID   *string               `json:"projectId,omitempty"`
+	ProjectName string                `json:"projectName,omitempty"`
+	CreatedAt   time.Time             `json:"createdAt"`
+	Read        bool                  `json:"read"`
+	EventRev    int                   `json:"eventRev"`
+	EventDetail *store.FollowedDetail `json:"eventDetail,omitempty"`
 }
 
-func noticeResponse(n store.Notice) noticeView {
+func noticeResponse(n store.Notice, agent bool) noticeView {
 	page := pageRefView{Kind: string(n.Page), ID: n.PageID.String(), Title: n.Title}
 	if n.PageID == uuid.Nil {
 		page.ID = ""
 	}
+	detail := n.EventDetail
+	if agent && detail != nil {
+		// Bookmarks are human-only; strip personal bookmark attribution for agent tokens.
+		cp := *detail
+		cp.ViaNodeID, cp.ViaTitle = nil, ""
+		detail = &cp
+	}
 	return noticeView{ID: n.ID.String(), Kind: n.Kind, FromID: n.SenderID.String(), From: n.SenderName, To: n.ToName, Note: n.Note,
 		Page: page, ProjectID: idString(n.ProjectID), ProjectName: n.ProjectName,
-		CreatedAt: n.CreatedAt, Read: n.ReadAt != nil, EventRev: n.EventRev}
+		CreatedAt: n.CreatedAt, Read: n.ReadAt != nil, EventRev: n.EventRev, EventDetail: detail}
 }
 
 type alertsView struct {
@@ -68,6 +78,8 @@ type alertsView struct {
 	// Answers: dates that wait for the caller's word.
 	Answers []deadlineView `json:"answers"`
 	Quiet   []noticeView   `json:"quiet"`
+	// HiddenFollowedUnread: unread followed_update rows beyond the 50-row cap.
+	HiddenFollowedUnread int `json:"hiddenFollowedUnread"`
 	// Sent: the caller's own open urgent requests.
 	Sent []noticeView `json:"sent"`
 	// Asked: ids of the closed pages the caller asked for, not answered yet.
@@ -76,11 +88,13 @@ type alertsView struct {
 
 func (s *Server) handleListAlerts(w http.ResponseWriter, r *http.Request) {
 	userID, _ := UserID(r.Context())
-	notices, lateRead, err := s.store.ListNotices(r.Context(), userID)
+	agent := isAgentToken(r)
+	snap, err := s.store.ListNoticesSnapshot(r.Context(), userID)
 	if err != nil {
 		s.writeStoreError(w, "list alerts", err, nil)
 		return
 	}
+	notices, lateRead := snap.Notices, snap.OverdueRead
 	asked, err := s.store.AskedAccess(r.Context(), userID)
 	if err != nil {
 		s.writeStoreError(w, "list alerts", err, nil)
@@ -91,18 +105,18 @@ func (s *Server) handleListAlerts(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, "list alerts", err, nil)
 		return
 	}
-	out := alertsView{Urgent: []noticeView{}, Late: []deadlineView{}, LateRead: true, Answers: []deadlineView{}, Quiet: []noticeView{}, Sent: []noticeView{}, Asked: []string{}}
+	out := alertsView{Urgent: []noticeView{}, Late: []deadlineView{}, LateRead: true, Answers: []deadlineView{}, Quiet: []noticeView{}, HiddenFollowedUnread: snap.HiddenFollowedUnread, Sent: []noticeView{}, Asked: []string{}}
 	for _, id := range asked {
 		out.Asked = append(out.Asked, id.String())
 	}
 	for _, n := range notices {
 		switch {
 		case n.Kind != "urgent":
-			out.Quiet = append(out.Quiet, noticeResponse(n))
+			out.Quiet = append(out.Quiet, noticeResponse(n, agent))
 		case n.UserID == userID:
-			out.Urgent = append(out.Urgent, noticeResponse(n))
+			out.Urgent = append(out.Urgent, noticeResponse(n, agent))
 		default:
-			out.Sent = append(out.Sent, noticeResponse(n))
+			out.Sent = append(out.Sent, noticeResponse(n, agent))
 		}
 	}
 	for _, it := range items {
@@ -120,8 +134,55 @@ func (s *Server) handleListAlerts(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-// handleReadAlert marks one message as read, or `late` (until tomorrow), or
-// `quiet`: all of the bell. Reading is the person's own act, never an agent's.
+// handleReadAlertsBatch performs a bounded, revision-checked bulk mark-read
+// scoped to "direct" or "followed_update" so unseen >50-capped rows, other
+// kinds, and concurrently updated revisions are never wiped.
+func (s *Server) handleReadAlertsBatch(w http.ResponseWriter, r *http.Request) {
+	userID, _ := UserID(r.Context())
+	var req struct {
+		Kind  string `json:"kind"`
+		Items []struct {
+			ID       string `json:"id"`
+			EventRev int    `json:"eventRev"`
+		} `json:"items"`
+	}
+	if err := httpx.DecodeJSON(r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid request body", "", nil)
+		return
+	}
+	if req.Kind != "direct" && req.Kind != "followed_update" {
+		httpx.WriteError(w, http.StatusBadRequest, "kind must be direct or followed_update", "", nil)
+		return
+	}
+	if len(req.Items) == 0 || len(req.Items) > 100 {
+		httpx.WriteError(w, http.StatusBadRequest, "items must contain 1 to 100 alerts", "", nil)
+		return
+	}
+	seen := make(map[uuid.UUID]struct{}, len(req.Items))
+	batch := make([]store.NoticeReadItem, 0, len(req.Items))
+	for _, it := range req.Items {
+		id, err := uuid.Parse(it.ID)
+		if err != nil || it.EventRev < 1 || it.EventRev > math.MaxInt32 {
+			httpx.WriteError(w, http.StatusBadRequest, "each item requires a valid id and positive int32 eventRev", "", nil)
+			return
+		}
+		if _, dup := seen[id]; dup {
+			httpx.WriteError(w, http.StatusBadRequest, "duplicate alert id in items", "", nil)
+			return
+		}
+		seen[id] = struct{}{}
+		batch = append(batch, store.NoticeReadItem{ID: id, EventRev: it.EventRev})
+	}
+	applied, skipped, err := s.store.ReadNoticesScoped(r.Context(), userID, req.Kind, batch)
+	if err != nil {
+		s.writeStoreError(w, "read alerts batch", err, nil)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]int{"applied": applied, "skipped": skipped})
+}
+
+// handleReadAlert marks one message as read, or `late` (until tomorrow).
+// Unbounded `quiet` bulk reads are refused in favor of POST /api/v1/alerts/read.
 func (s *Server) handleReadAlert(w http.ResponseWriter, r *http.Request) {
 	userID, _ := UserID(r.Context())
 	var err error
@@ -129,7 +190,8 @@ func (s *Server) handleReadAlert(w http.ResponseWriter, r *http.Request) {
 	case "late":
 		err = s.store.ReadOverdue(r.Context(), userID)
 	case "quiet":
-		err = s.store.ReadQuietNotices(r.Context(), userID)
+		httpx.WriteError(w, http.StatusBadRequest, "upgrade required: use POST /api/v1/alerts/read with explicit items and eventRev", "bulk_read_scoped", nil)
+		return
 	default:
 		id, ok := pathUUID(w, r, "id")
 		if !ok {
@@ -137,7 +199,7 @@ func (s *Server) handleReadAlert(w http.ResponseWriter, r *http.Request) {
 		}
 		if raw := r.URL.Query().Get("rev"); raw != "" {
 			rev, parseErr := strconv.Atoi(raw)
-			if parseErr != nil || rev < 1 {
+			if parseErr != nil || rev < 1 || rev > math.MaxInt32 {
 				httpx.WriteError(w, http.StatusBadRequest, "invalid rev", "", nil)
 				return
 			}
@@ -180,7 +242,7 @@ func (s *Server) handleAskUrgently(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, "ask urgently", err, errMsgs{store.ErrNotFound: "node not found"})
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, noticeResponse(*n))
+	httpx.WriteJSON(w, http.StatusCreated, noticeResponse(*n, isAgentToken(r)))
 }
 
 func (s *Server) handleWithdrawUrgent(w http.ResponseWriter, r *http.Request) {

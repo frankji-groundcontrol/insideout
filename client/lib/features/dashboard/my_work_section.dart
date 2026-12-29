@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
 import '../../session/appearance.dart';
+import '../../session/bookmarks.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
 import '../../theme/cobalt.dart';
@@ -76,7 +77,8 @@ class _MyWorkPreviewState extends State<MyWorkPreview> {
 
   @override
   Widget build(BuildContext context) {
-    final roots = _byPriority(widget.roots);
+    final bookmarks = context.watch<BookmarksController?>();
+    final roots = _byPriority(widget.roots, bookmarks);
     final visible = _expanded ? roots : roots.take(_limit);
     final l10n = context.watch<Appearance>();
     return Padding(
@@ -138,22 +140,42 @@ String _due(MyRoadmapRoot root) {
   ].reduce((a, b) => a.compareTo(b) < 0 ? a : b);
 }
 
-/// What presses comes first, the longest late leading; the other groups keep
-/// the server's order. A late child takes priority
-/// even if its parent is already marked done.
-List<MyRoadmapRoot> _byPriority(List<MyRoadmapRoot> roots) {
-  final pressed = <MyRoadmapRoot>[];
-  final active = <MyRoadmapRoot>[];
-  final done = <MyRoadmapRoot>[];
-  for (final root in roots) {
-    if (root.pressed) {
-      pressed.add(root);
-    } else if (MyWork.isFinished(root.read.node)) {
-      done.add(root);
-    } else {
-      active.add(root);
+/// Ranks roots by urgency before slicing top 3: late/pressed first (earliest
+/// date leading), then blocked (waitsOn/blocking), then bookmarked unread
+/// updates, then remaining active, then finished.
+List<MyRoadmapRoot> _byPriority(
+  List<MyRoadmapRoot> roots,
+  BookmarksController? bookmarks,
+) {
+  int rank(MyRoadmapRoot r) {
+    final bm = bookmarks?.find(r.read.node.id);
+    if (r.pressed || (bm?.late ?? 0) > 0) return 0;
+    if (r.blocking.isNotEmpty ||
+        r.waitsOn.isNotEmpty ||
+        (bm?.blocking.isNotEmpty ?? false) ||
+        (bm?.waitsOn.isNotEmpty ?? false)) {
+      return 1;
     }
+    if ((bm?.unreadCount ?? 0) > 0) return 2;
+    if (MyWork.isFinished(r.read.node)) return 4;
+    return 3;
   }
-  mergeSort(pressed, compare: (a, b) => _due(a).compareTo(_due(b)));
-  return [...pressed, ...active, ...done];
+
+  final sorted = [...roots];
+  mergeSort(
+    sorted,
+    compare: (a, b) {
+      final ra = rank(a);
+      final rb = rank(b);
+      if (ra != rb) return ra.compareTo(rb);
+      if (ra == 0) return _due(a).compareTo(_due(b));
+      if (ra == 2) {
+        final ua = bookmarks?.find(a.read.node.id)?.unreadCount ?? 0;
+        final ub = bookmarks?.find(b.read.node.id)?.unreadCount ?? 0;
+        if (ua != ub) return ub.compareTo(ua);
+      }
+      return 0;
+    },
+  );
+  return sorted;
 }

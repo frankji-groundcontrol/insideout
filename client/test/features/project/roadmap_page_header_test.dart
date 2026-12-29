@@ -60,7 +60,7 @@ void main() {
     final router = await pumpTreeRouter(tester, treeSession(_LongApi()));
     router.go('/projects/p1/roadmap');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bands'));
+    await tester.tap(find.text('Groups'));
     await tester.pumpAndSettle();
 
     final before = tester.getRect(_title).top;

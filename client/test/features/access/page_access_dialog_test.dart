@@ -66,8 +66,9 @@ class _Api extends ApiClient {
     PageKind kind,
     String id,
     String userId,
-    PageGrant grant,
-  ) async {
+    PageGrant grant, {
+    String? noticeId,
+  }) async {
     calls.add('share $userId ${grant.level} ${grant.below}');
     grants[userId] = grant;
   }

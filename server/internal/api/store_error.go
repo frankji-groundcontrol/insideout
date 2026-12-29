@@ -46,6 +46,7 @@ var storeErrors = []storeError{
 	{store.ErrUrgentOpen, http.StatusConflict, "urgent_open", store.ErrUrgentOpen.Error()},
 	{store.ErrUrgentFinished, http.StatusConflict, "urgent_finished", store.ErrUrgentFinished.Error()},
 	{store.ErrUrgentLimit, http.StatusTooManyRequests, "urgent_limit", store.ErrUrgentLimit.Error()},
+	{store.ErrNoticeChanged, http.StatusConflict, "notice_changed", store.ErrNoticeChanged.Error()},
 	{store.ErrPrdLink, http.StatusBadRequest, "prd_link", "prdSection must be a section of a PRD in this workspace that you can open"},
 	{store.ErrInvalidTransition, http.StatusBadRequest, "invalid_transition", ""},
 	{store.ErrRepoTaken, http.StatusConflict, "github_repo_already_linked", "this repository is already linked to another project"},

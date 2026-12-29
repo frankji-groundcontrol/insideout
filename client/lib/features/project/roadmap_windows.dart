@@ -68,15 +68,11 @@ class RoadmapWindows extends ChangeNotifier {
   }
 
   /// Roots [id]'s window at [node] in place (a breadcrumb inside it); when
-  /// [node] has a window already, that one comes to the front instead.
+  /// [node] has a window already, focuses that window without closing [id].
   void reroot(String id, RoadmapNode node) {
     final w = _of(id);
     if (w == null) return;
-    if (_of(node.id) != null) {
-      windows.remove(w);
-      notifyListeners();
-      return focus(node.id);
-    }
+    if (_of(node.id) != null) return focus(node.id);
     windows[windows.indexOf(w)] = RoadmapWindow(node: node, rect: w.rect);
     notifyListeners();
   }

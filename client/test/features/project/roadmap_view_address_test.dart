@@ -44,7 +44,9 @@ void main() {
     expect(tester.state(find.byType(RoadmapPage)), same(page));
     expect(stepBox('a'), findsOneWidget);
 
-    await tapNode(tester, find.text('Payments').first);
+    // Explicit chevron button on branch step drills into its subtree.
+    await tester.tap(find.byTooltip('Open section').first);
+    await tester.pumpAndSettle();
     expect(at(), '/projects/p1/roadmap/a');
     // The app's Back leads to the plain address of the roadmap.
     router.go('/projects/p1/roadmap');

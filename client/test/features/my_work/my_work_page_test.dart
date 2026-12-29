@@ -102,7 +102,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_uri(router).queryParameters['task'], 'a1');
       expect(find.text('Loop project › Ship › Payments'), findsOneWidget);
-      expect(find.text('dana (via Payments)'), findsOneWidget);
+      expect(find.text('dana (from Payments)'), findsOneWidget);
       expect(find.text('retry the charge once'), findsOneWidget);
       expect(find.text('Payments'), findsOneWidget, reason: 'the tree stays');
 

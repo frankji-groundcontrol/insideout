@@ -162,10 +162,13 @@ void main() {
     expect(find.textContaining('normal'), findsNothing);
   });
 
-  testWidgets('the canvas has no fold toggles', (tester) async {
+  testWidgets('the canvas has no fold toggles (branch chevrons drill in)', (
+    tester,
+  ) async {
     await pumpCanvas(tester, _flow);
     expect(find.byIcon(Icons.expand_more), findsNothing);
-    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    expect(find.byIcon(Icons.expand_less), findsNothing);
+    expect(find.byIcon(Icons.chevron_right), findsNWidgets(4));
   });
 
   testWidgets('a collaborator cursor label stays on the 12px floor', (

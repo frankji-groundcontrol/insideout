@@ -20,16 +20,14 @@ class RoadmapLensBanner extends StatelessWidget {
     required this.viewerId,
     this.onOpen,
     this.full = false,
+    this.delegatedHint,
   });
 
   final RoadmapGlance glance;
-
-  /// Every linked title, in a node's window.
   final bool full;
-
-  /// The signed-in user: their own charge reads "Your view".
   final String viewerId;
   final void Function(ProgressItem item)? onOpen;
+  final String? delegatedHint;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +43,7 @@ class RoadmapLensBanner extends StatelessWidget {
             viewerId: viewerId,
             onOpen: onOpen,
             full: full,
+            delegatedHint: delegatedHint,
           ),
         ),
       ),
@@ -61,6 +60,7 @@ class RoadmapLensBody extends StatelessWidget {
     required this.viewerId,
     this.onOpen,
     this.full = false,
+    this.delegatedHint,
   });
 
   /// Show every linked title (a node's window), not two lines of them.
@@ -68,6 +68,7 @@ class RoadmapLensBody extends StatelessWidget {
   final RoadmapGlance glance;
   final String viewerId;
   final void Function(ProgressItem item)? onOpen;
+  final String? delegatedHint;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +100,14 @@ class RoadmapLensBody extends StatelessWidget {
               ],
             ),
             style: small,
+          ),
+        if (delegatedHint != null && delegatedHint!.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: Cobalt.space2),
+            child: Text(
+              delegatedHint!,
+              style: small?.copyWith(color: Cobalt.of(context).fgMuted),
+            ),
           ),
         if (glance.isEmpty)
           Padding(

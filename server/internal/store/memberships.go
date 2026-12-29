@@ -159,6 +159,11 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUs
 		if owner {
 			return ErrWorkspaceOwner
 		}
+		// Lock the user's bookmark namespace before clearing ownership (which
+		// writes notices) so lock order matches guarded bookmark mutes.
+		if err := lockUserBookmarksTx(ctx, tx, targetUserID); err != nil {
+			return err
+		}
 		// Owning a node is write authority over its subtree, and authority needs
 		// membership: a member who leaves stops owning the workspace's nodes
 		// (rv5-TREEB-12). Before the delete, so a member leaving on their own
@@ -171,9 +176,6 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, workspaceID, targetUs
 		// What pages were shared with them goes too: coming back is a new start.
 		if _, err := tx.Exec(ctx, `DELETE FROM insideout.page_grants WHERE workspace_id = $1 AND user_id = $2`,
 			workspaceID, targetUserID); err != nil {
-			return err
-		}
-		if err := lockUserBookmarksTx(ctx, tx, targetUserID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `SELECT insideout._clear_member_bookmarks($1, $2)`,

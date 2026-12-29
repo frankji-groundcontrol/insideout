@@ -137,7 +137,7 @@ const _branchWording =
 const _leafWording = 'Delete “Leaf”? You cannot undo this.';
 
 void main() {
-  for (final view in ['Bands', 'Canvas']) {
+  for (final view in ['Groups', 'Canvas']) {
     testWidgets('$view: deleting a branch root counts the sub-tasks it takes', (
       tester,
     ) async {
@@ -151,7 +151,7 @@ void main() {
 
       // A middle node counts only its own branch: itself and Grandchild.
       // The Canvas shows only the top steps, so Child is a Bands card.
-      if (view == 'Bands') {
+      if (view == 'Groups') {
         await _askToDelete(tester, 'Child');
         expect(
           find.text('Delete “Child” and its sub-task? You cannot undo this.'),

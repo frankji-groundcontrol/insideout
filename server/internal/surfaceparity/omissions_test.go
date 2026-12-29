@@ -79,6 +79,11 @@ var omissions = []omission{
 	{"POST /api/v1/roadmap/{nid}/expand", "locale", "client,cli,mcp", false, "the web sends its interface language; elsewhere the PRD's or the task's own language decides"},
 	{"POST /api/v1/workspaces", "timeZone", "client,cli,mcp", false, "the web sends the browser's; workspace update sets it"},
 
+	// Personal alerts and bookmarks: human-only web UI state.
+	{"POST /api/v1/alerts/read", "*", "client,cli,mcp", true, "reading is the person's own act; bulk CAS reads run in the web UI"},
+	{"PUT /api/v1/roadmap/{nid}/bookmark", "*", "client,cli,mcp", true, "personal shortcuts and alert subscriptions, managed in the web UI"},
+	{"PATCH /api/v1/roadmap/{nid}/bookmark", "*", "client,cli,mcp", true, "personal shortcuts and alert subscriptions, managed in the web UI"},
+
 	// Session plumbing no verb sets.
 	{"POST /api/v1/auth/refresh", "*", "client,cli,mcp", false, "the client renews a session by itself on a 401"},
 	{"POST /api/v1/auth/logout", "*", "mcp", false, "auth_logout clears the MCP process's own session; revoking a saved login is the CLI's logout"},

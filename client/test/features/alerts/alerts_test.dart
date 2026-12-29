@@ -52,12 +52,41 @@ class _Api extends TreeApi {
   }
 
   @override
+  Future<({int applied, int skipped})> readAlertsBatch(
+    String kind,
+    List<({String id, int eventRev})> items,
+  ) async {
+    if (offline) throw ApiException('down', status: 500);
+    calls.add('batch $kind ${items.length}');
+    var applied = 0;
+    for (final it in items) {
+      for (final n in [...?body['quiet']]) {
+        final matchesKind = kind == 'followed_update'
+            ? n['kind'] == 'followed_update'
+            : n['kind'] != 'urgent' && n['kind'] != 'followed_update';
+        final rev = (n['eventRev'] as num?)?.toInt() ?? 1;
+        if (n['id'] == it.id &&
+            matchesKind &&
+            rev == it.eventRev &&
+            n['read'] != true) {
+          n['read'] = true;
+          applied++;
+        }
+      }
+    }
+    return (applied: applied, skipped: items.length - applied);
+  }
+  @override
   Future<void> sharePage(
     PageKind kind,
     String id,
     String userId,
-    PageGrant grant,
-  ) async => calls.add('share ${kind.name} $id $userId ${grant.level}');
+    PageGrant grant, {
+    String? noticeId,
+  }) async => calls.add(
+    'share ${kind.name} $id $userId ${grant.level}'
+    '${noticeId != null ? ' notice:$noticeId' : ''}',
+  );
 }
 
 Map<String, dynamic> _notice(String id, String kind, [String note = '']) => {
@@ -205,15 +234,15 @@ void main() {
       find.text('Lee accepted the date you suggested, 2027-01-04.'),
       findsOneWidget,
     );
-    expect(find.text('Lee asks to open this — I test it'), findsOneWidget);
+    expect(find.text('Lee asks to open this · I test it'), findsOneWidget);
     await tester.tap(_button('Let them view it'));
     await tester.pump();
     await tester.pump();
-    await tester.tap(_button('Mark all as read'));
+    await tester.tap(_button('Mark shown as read'));
     await tester.pump();
     await tester.pump();
-    expect(_button('Mark all as read'), findsNothing);
-    expect(api.calls, ['share task n-w lee view', 'read quiet']);
+    expect(_button('Mark shown as read'), findsNothing);
+    expect(api.calls, ['share task n-w lee view notice:w', 'batch direct 2']);
   });
 
   testWidgets('a failed first read says so and can be tried again', (
@@ -270,7 +299,7 @@ void main() {
       ],
     }, child: const AlertsPage());
     expect(find.text('Lee approved this PRD.'), findsOneWidget);
-    expect(find.text('Lee rejected this PRD. — No numbers.'), findsOneWidget);
+    expect(find.text('Lee rejected this PRD. · No numbers.'), findsOneWidget);
   });
 
   testWidgets('a handover shows its note, a hand-back is called that', (
@@ -286,39 +315,21 @@ void main() {
     expect(find.textContaining('handed this back to you'), findsOneWidget);
     expect(find.textContaining('On leave'), findsOneWidget);
   });
-
-  testWidgets('a link to a task opens its details, and so does each alert', (
-    tester,
-  ) async {
+  testWidgets('a link to a task opens its details, and so does each alert', (tester) async {
     await pump(tester, {});
     final router = GoRouter.of(tester.element(find.text('the app')));
     router.go('/alerts?task=a1');
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
-    expect(
-      find.descendant(of: find.byType(Dialog), matching: find.text('Refunds')),
-      findsWidgets,
-    );
-    // Closed, the address no longer names it: the same link works again.
+    expect(find.descendant(of: find.byType(Dialog), matching: find.text('Refunds')), findsWidgets);
     Navigator.of(tester.element(find.byType(Dialog))).pop();
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.toString(), '/alerts');
   });
-
   test('a task with a date to agree counts once', () {
     final both = Alerts.fromJson({
       'quiet': [_notice('a', 'assigned')],
-      'answers': [
-        {
-          'id': 'n-a',
-          'title': 'Task a',
-          'status': 'pending',
-          'projectId': 'p1',
-          'projectName': 'Shop',
-          'deadline': '2026-12-30',
-          'agreement': {'by': 'lee', 'byId': 'lee', 'answer': 'agree'},
-        },
-      ],
+      'answers': [{'id': 'n-a', 'title': 'Task a', 'status': 'pending', 'projectId': 'p1', 'projectName': 'Shop', 'deadline': '2026-12-30', 'agreement': {'by': 'lee', 'byId': 'lee', 'answer': 'agree'}}],
     });
     expect(both.count, 1);
   });

@@ -23,6 +23,7 @@ class RoadmapNode {
     this.validationReason = '',
     this.completionReason = '',
     this.canWrite = false,
+    this.parentWritable = false,
     this.rollup = const RoadmapRollup(),
     this.dependsOn = const [],
     this.access = 'view',
@@ -61,6 +62,10 @@ class RoadmapNode {
   /// The caller may write this node (the server's authority rule): write
   /// controls show only where they would succeed.
   final bool canWrite;
+
+  /// The caller has Edit on this node's parent (or project for a root),
+  /// matching server requireNodeManager even inside opened child subtrees.
+  final bool parentWritable;
 
   /// The leaves at or below this node (a leaf counts itself).
   final RoadmapRollup rollup;
@@ -101,6 +106,7 @@ class RoadmapNode {
     validationReason: (j['validationReason'] as String?) ?? '',
     completionReason: (j['completionReason'] as String?) ?? '',
     canWrite: (j['canWrite'] as bool?) ?? false,
+    parentWritable: (j['parentWritable'] as bool?) ?? false,
     rollup: j['rollup'] is Map<String, dynamic>
         ? RoadmapRollup.fromJson(j['rollup'] as Map<String, dynamic>)
         : const RoadmapRollup(),

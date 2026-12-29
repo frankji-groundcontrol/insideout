@@ -10,6 +10,15 @@ import (
 	"github.com/frankji-groundcontrol/insideout/server/internal/roadmaptime"
 )
 
+// AssignedNodeRef is a node explicitly owned by the actor beneath an unowned
+// root that only appeared in My Work via plan-writer fallback.
+type AssignedNodeRef struct {
+	ID       uuid.UUID
+	Title    string
+	Status   string
+	Deadline *time.Time
+}
+
 // MyRoadmapRoot is one root of a person's work tree: a node they are in
 // charge of whose ancestors they are not, with its project, its path and what
 // a first glance needs (2026-11-22 plan, S2).
@@ -25,6 +34,9 @@ type MyRoadmapRoot struct {
 	// waits on. Blocking: unfinished nodes outside that wait on unfinished
 	// work inside. Both by title.
 	WaitsOn, Blocking []RoadmapLink
+	// AssignedInside lists nodes explicitly owned by the actor beneath an
+	// unowned root fallback (never under an intermediate owned ancestor).
+	AssignedInside []AssignedNodeRef
 }
 
 // RoadmapLink is a node at the other end of a dependency, with its owner.
@@ -120,6 +132,9 @@ func (s *Store) listMyRoadmapRoots(ctx context.Context, actorID uuid.UUID, works
 		if err := firstGlanceTx(ctx, tx, roots); err != nil {
 			return err
 		}
+		if err := assignedInsideTx(ctx, tx, actorID, roots); err != nil {
+			return err
+		}
 		out = append(out, roots...)
 		return nil
 	})
@@ -151,4 +166,54 @@ func ancestorsTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID
 		out[start] = append(out[start], a)
 	}
 	return out, rows.Err()
+}
+
+// assignedInsideTx finds nodes explicitly assigned to actorID beneath roots
+// that only matched via the unowned-root plan-writer fallback (stopping at
+// any intermediate node already explicitly owned by actorID).
+func assignedInsideTx(ctx context.Context, tx pgx.Tx, actorID uuid.UUID, roots []MyRoadmapRoot) error {
+	var fallback []uuid.UUID
+	byID := make(map[uuid.UUID]*MyRoadmapRoot)
+	for i := range roots {
+		r := &roots[i]
+		if r.Node.ParentID == nil && r.Node.OwnerID == nil {
+			fallback = append(fallback, r.Node.ID)
+			byID[r.Node.ID] = r
+		}
+	}
+	if len(fallback) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `
+		WITH RECURSIVE walk AS (
+			SELECT n.parent_id AS root, n.id, n.title, n.status, n.deadline, n.owner_user_id, n.position, n.created_at,
+			       ARRAY[n.parent_id, n.id] AS seen, (n.owner_user_id = $2) AS found
+			FROM insideout.roadmap_nodes n
+			WHERE n.parent_id = ANY($1)
+			UNION ALL
+			SELECT w.root, c.id, c.title, c.status, c.deadline, c.owner_user_id, c.position, c.created_at,
+			       w.seen || c.id, (c.owner_user_id = $2)
+			FROM walk w
+			JOIN insideout.roadmap_nodes c ON c.parent_id = w.id
+			WHERE w.found IS NOT TRUE AND NOT (c.id = ANY(w.seen))
+		)
+		SELECT DISTINCT ON (root, id) root, id, title, status, deadline
+		FROM walk
+		WHERE found
+		ORDER BY root, id`, fallback, actorID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var root uuid.UUID
+		var a AssignedNodeRef
+		if err := rows.Scan(&root, &a.ID, &a.Title, &a.Status, &a.Deadline); err != nil {
+			return err
+		}
+		if r, ok := byID[root]; ok {
+			r.AssignedInside = append(r.AssignedInside, a)
+		}
+	}
+	return rows.Err()
 }

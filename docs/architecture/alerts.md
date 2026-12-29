@@ -69,19 +69,28 @@ rejection is its reason (`prds.review_note`, `20270106100000_prd_life.sql`).
   stale. `users.overdue_read_at` says when late work was last read; the day turns in each task's
   workspace time zone.
 - `followed_update` rows are maintained by `roadmap_nodes_notice_followers` (`_notice_followers()`,
-  `20270107100000`–`20270107130000`): cycle-safe `UNION` ancestor walk, checks view access to both the
-  bookmarked node and the changed node, skips the acting user and direct notices created in the same
-  transaction, updates unread rows in place (backed by partial unique index
-  `notices_one_unread_followed_update`) while incrementing `event_rev`, and is capped separately at
-  50 rows so neither `urgent` nor direct quiet notices can be displaced
-  (`server/internal/store/notices.go`). Clients pass `?rev=` when reading a notice; `409 notice_changed`
-  or `404` refreshes cleanly without swallowing a newer unread update (`AlertsPage`).
+  `20270107100000`–`20270108140000`): cycle-safe `seen[]` `UNION ALL` ancestor walk honoring
+  `roadmap_bookmarks.notify_mode` (`none | node | subtree`), checks view access to both the
+  bookmarked node and the changed node before deterministic nearest-bookmark ranking, skips the
+  acting user and applies field-scoped dedup against direct notices created in the same transaction
+  (restoring urgent requests closed by an intermediate completion on same-tx reopen),
+  stores privacy-safe typed refs and scalar diffs only in `event_detail jsonb` (no snapshot names
+  or titles; resolved at read time under live RLS, and personal `viaNodeId`/`viaTitle` attribution
+  is stripped on agent-token responses), merges earliest `from` / latest `to` in place while
+  incrementing `event_rev`, and is capped separately at 50 rows with `hiddenFollowedUnread` computed
+  from the same authorized snapshot before `LIMIT`. Web clients pass `?rev=` for single reads (CLI
+  supports optional `alerts read --rev N <id>`) and use
+  `POST /api/v1/alerts/read` (`{kind, items: [{id, eventRev}]}`) for CAS-safe scoped bulk reads
+  (`direct` vs `followed_update`). Legacy unbounded `POST /api/v1/alerts/quiet/read` returns `400`.
+  When a same-transaction reopen assigns a task back to its urgent requester directly, the urgent
+  request closes under the self-assignment rule even if reassigned again later in the same list.
 - A message about a page the reader can no longer open is left out.
 
 | Route | Effect |
 | --- | --- |
-| `GET /api/v1/alerts` | `{urgent, late, lateRead, answers, quiet, sent, asked}` |
-| `POST /api/v1/alerts/{id}/read` | One message; `late` until tomorrow; `quiet` all of the bell. Never an agent token |
+| `GET /api/v1/alerts` | `{urgent, late, lateRead, answers, quiet, hiddenFollowedUnread, sent, asked}` |
+| `POST /api/v1/alerts/read` | Bounded CAS bulk read `{kind: "direct"\|"followed_update", items: [{id, eventRev}]}` → `{applied, skipped}`. Never an agent token |
+| `POST /api/v1/alerts/{id}/read` | One message; `late` until tomorrow (`quiet` refused with `400`). Never an agent token |
 | `POST /api/v1/alerts/{id}/refuse` | "Not now" to a request for access made to the caller; 404 for any other. Never an agent token |
 | `POST`, `DELETE /api/v1/roadmap/{nid}/urgent` | Ask with `{reason}`; withdraw (a person only) |
 | `POST …/access/ask` on `/projects/{id}`, `/prds/{id}`, `/roadmap/{id}` | Ask to open the page, `{note}`; always 202. Never an agent token |

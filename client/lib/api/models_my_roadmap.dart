@@ -29,6 +29,28 @@ class RoadmapLink {
   );
 }
 
+/// A node explicitly assigned to the caller beneath an unowned fallback root.
+class AssignedNodeRef {
+  const AssignedNodeRef({
+    required this.id,
+    required this.title,
+    this.status = 'pending',
+    this.deadline,
+  });
+
+  final String id;
+  final String title;
+  final String status;
+  final String? deadline;
+
+  factory AssignedNodeRef.fromJson(Map<String, dynamic> j) => AssignedNodeRef(
+    id: j['id'] as String,
+    title: (j['title'] as String?) ?? '',
+    status: (j['status'] as String?) ?? 'pending',
+    deadline: j['deadline'] as String?,
+  );
+}
+
 /// One root of GET /roadmap/mine: a topmost node the caller is in charge of,
 /// with its first glance (Now, waits on, blocking). Fields an older server
 /// leaves out read as empty.
@@ -39,6 +61,7 @@ class MyRoadmapRoot {
     this.now = const [],
     this.waitsOn = const [],
     this.blocking = const [],
+    this.assignedInside = const [],
     this.late = 0,
   });
 
@@ -48,6 +71,7 @@ class MyRoadmapRoot {
   final List<ProgressItem> now;
   final List<RoadmapLink> waitsOn;
   final List<RoadmapLink> blocking;
+  final List<AssignedNodeRef> assignedInside;
 
   /// How much unfinished work of it is past its date, started or not.
   final int late;
@@ -66,6 +90,10 @@ class MyRoadmapRoot {
     ],
     waitsOn: roadmapLinks(j['waitsOn']),
     blocking: roadmapLinks(j['blocking']),
+    assignedInside: [
+      for (final e in (j['assignedInside'] as List?) ?? const [])
+        AssignedNodeRef.fromJson(e as Map<String, dynamic>),
+    ],
     late: (j['late'] as num?)?.toInt() ?? 0,
   );
 }

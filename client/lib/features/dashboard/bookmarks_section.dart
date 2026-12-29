@@ -2,21 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../api/models.dart';
 import '../../session/appearance.dart';
 import '../../session/bookmarks.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
-import '../../theme/cobalt_chip.dart';
-import '../../theme/field_card.dart';
-import '../../widgets/guarded_action.dart';
-import '../deadlines/due.dart';
+import 'roadmap_summary_card.dart';
 
-/// Bookmarked roadmap nodes on the Dashboard: quick shortcuts to any tree the
-/// person wants to manage or follow across projects and roles.
+/// Bookmarked roadmap nodes on the Dashboard, excluding nodes already shown as
+/// top-level "My work" roots so work is never duplicated.
 class BookmarksSection extends StatefulWidget {
-  const BookmarksSection({super.key});
+  const BookmarksSection({super.key, this.excludeIds = const {}});
+
+  final Set<String> excludeIds;
 
   @override
   State<BookmarksSection> createState() => _BookmarksSectionState();
@@ -30,12 +28,16 @@ class _BookmarksSectionState extends State<BookmarksSection> {
   Widget build(BuildContext context) {
     final bookmarks = context.watch<BookmarksController?>();
     if (bookmarks == null) return const SizedBox.shrink();
-    final items = bookmarks.items;
+    final items = [
+      for (final b in bookmarks.items)
+        if (!widget.excludeIds.contains(b.id)) b,
+    ];
     final l10n = context.watch<Appearance>();
     if (items.isEmpty && bookmarks.error == null) {
       return const SizedBox.shrink();
     }
     final visible = _expanded ? items : items.take(_limit);
+    final palette = Cobalt.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: Cobalt.space6),
       child: Column(
@@ -46,11 +48,7 @@ class _BookmarksSectionState extends State<BookmarksSection> {
             runSpacing: Cobalt.space2,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Icon(
-                Icons.bookmark_outline,
-                size: 20,
-                color: Cobalt.of(context).brand,
-              ),
+              Icon(Icons.bookmark_outline, size: 20, color: palette.fgBrand),
               Text(
                 l10n.t('roadmap.bookmarks'),
                 style: Theme.of(context).textTheme.titleLarge,
@@ -69,10 +67,15 @@ class _BookmarksSectionState extends State<BookmarksSection> {
           ),
           if (bookmarks.error != null) ...[
             const SizedBox(height: Cobalt.space2),
-            Row(
+            Wrap(
+              spacing: Cobalt.space3,
+              runSpacing: Cobalt.space2,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(child: BlockBanner(message: l10n.t('home.partial'))),
-                const SizedBox(width: Cobalt.space3),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: BlockBanner(message: l10n.t('home.partial')),
+                ),
                 BlockButton(
                   label: l10n.t('common.retry'),
                   icon: Icons.refresh,
@@ -84,78 +87,16 @@ class _BookmarksSectionState extends State<BookmarksSection> {
             ),
           ],
           for (final b in visible) ...[
-            const SizedBox(height: Cobalt.space2),
-            _BookmarkCard(bookmark: b),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _BookmarkCard extends StatelessWidget {
-  const _BookmarkCard({required this.bookmark});
-
-  final RoadmapBookmark bookmark;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.watch<Appearance>();
-    final theme = Theme.of(context);
-    final bookmarks = context.watch<BookmarksController>();
-    final e = bookmark.read;
-    final node = e.node;
-    final small = theme.textTheme.bodySmall;
-    final path = [e.projectName, ...e.ancestors.map((a) => a.title)].join(' › ');
-    return FieldCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Cobalt.space4,
-        vertical: Cobalt.space3,
-      ),
-      onTap: () => context.go(bookmark.path),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: Cobalt.space2,
-                  runSpacing: Cobalt.space1,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(node.title, style: theme.textTheme.titleMedium),
-                    ShadeChip(
-                      label: l10n.t('roadmap.status.${node.status}'),
-                      tone: ShadeChip.fromStatus(node.status),
-                    ),
-                    if (node.daysLeft != null &&
-                        node.deadline != null &&
-                        node.daysLeft! <= 7)
-                      DueChip(daysLeft: node.daysLeft!, date: node.deadline!),
-                  ],
-                ),
-                const SizedBox(height: Cobalt.space1),
-                Text(path, style: small),
-                if (node.rollup.leaves > 1)
-                  Text(
-                    l10n.t('roadmap.rollupShort', {
-                      'done': node.rollup.done,
-                      'leaves': node.rollup.leaves,
-                    }),
-                    style: small,
-                  ),
-              ],
+            const SizedBox(height: Cobalt.space3),
+            RoadmapSummaryCard(
+              read: b.read,
+              lateCount: b.late,
+              unreadCount: b.unreadCount,
+              waitsOn: b.waitsOn,
+              blocking: b.blocking,
+              onTap: () => context.go(b.path),
             ),
-          ),
-          IconButton(
-            tooltip: l10n.t('roadmap.unbookmark'),
-            icon: Icon(Icons.bookmark, color: Cobalt.of(context).brand),
-            onPressed: bookmarks.isPending(node.id)
-                ? null
-                : () => guardWrite(context, () => bookmarks.remove(node.id)),
-          ),
+          ],
         ],
       ),
     );

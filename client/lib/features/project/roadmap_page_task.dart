@@ -15,18 +15,41 @@ extension _RoadmapTask on _RoadmapPageState {
   Widget _task(RoadmapNode node, List<RoadmapNode> all) {
     final t = context.watch<Appearance>().t;
     final glance = _c.glance;
+    final canMove =
+        node.parentWritable ||
+        roadmapParentWritable(all, node, projectEditor: _c.projectEditor);
+    if (!canMove || widget.rootId == null) {
+      return _taskView(node, all, (up: null, down: null), t, glance);
+    }
+    return FutureBuilder<List<RoadmapNode>>(
+      future: _c.projectNodes,
+      builder: (context, snap) => _taskView(
+        node,
+        all,
+        snap.hasData ? roadmapMoves(snap.data!, node) : (up: null, down: null),
+        t,
+        glance,
+      ),
+    );
+  }
+
+  Widget _taskView(
+    RoadmapNode node,
+    List<RoadmapNode> all,
+    ({int? up, int? down}) moves,
+    TFn t,
+    RoadmapGlance? glance,
+  ) {
     final menu = RoadmapNodeMenu(
       projectId: widget.projectId,
       node: node,
       onReload: _written,
       descendants: 0,
-      moves: (up: null, down: null),
+      moves: moves,
       planWriter: _c.planWriter,
-      parentWritable: roadmapParentWritable(
-        all,
-        node,
-        projectEditor: _c.projectEditor,
-      ),
+      parentWritable:
+          node.parentWritable ||
+          roadmapParentWritable(all, node, projectEditor: _c.projectEditor),
       inheritedOwner: _inherited(node, all),
       openedRoot: true,
       onDeleted: !widget.embedded
@@ -56,6 +79,7 @@ extension _RoadmapTask on _RoadmapPageState {
                 child: Wrap(
                   spacing: Cobalt.space2,
                   runSpacing: Cobalt.space2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (node.canWrite) ...[
                       BlockButton(
@@ -70,6 +94,8 @@ extension _RoadmapTask on _RoadmapPageState {
                         onPressed: _addRoot,
                       ),
                     ],
+                    if (widget.embedded)
+                      RoadmapBookmarkButton(nodeId: node.id),
                   ],
                 ),
               ),

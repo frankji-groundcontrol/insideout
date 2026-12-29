@@ -7,24 +7,27 @@ import '../../api/errors_l10n.dart';
 import '../../api/models.dart';
 import '../../app.dart';
 import '../../chrome/product_dock.dart';
-import '../../chrome/time_ago.dart';
 import '../../session/alerts.dart';
 import '../../session/appearance.dart';
+import '../../session/bookmarks.dart';
 import '../../session/session.dart';
 import '../../theme/block_button.dart';
+import '../../theme/block_chrome.dart';
 import '../../theme/block_state.dart';
 import '../../theme/cobalt.dart';
 import '../../widgets/guarded_action.dart';
 import '../deadlines/deadline_answers.dart';
 import '../deadlines/show_task.dart';
+import 'alert_row.dart';
+import 'alerts_detail_text.dart';
 
-/// The bell: urgent requests, dates that wait for an answer, and the quiet
-/// messages.
+part 'alerts_sections.dart';
+
+/// The bell: urgent requests, dates awaiting answer, Direct messages, and
+/// Following updates (with CAS-safe scoped bulk read and inline Unfollow).
 class AlertsPage extends StatefulWidget {
   const AlertsPage({super.key, this.taskId});
 
-  /// The task whose details stand over the page (`?task=`), so that a link
-  /// from anywhere opens them.
   final String? taskId;
 
   @override
@@ -32,8 +35,7 @@ class AlertsPage extends StatefulWidget {
 }
 
 class _AlertsPageState extends State<AlertsPage> {
-  /// A write is on its way: a second click would answer twice.
-  var _busy = false;
+  final Set<String> _pending = {};
 
   @override
   void initState() {
@@ -58,7 +60,6 @@ class _AlertsPageState extends State<AlertsPage> {
     final id = widget.taskId;
     if (id == null) return;
     final left = await showTask(context, id);
-    // The address names the task only while it is open.
     if (!left && mounted && widget.taskId == id) {
       Router.neglect(context, () => context.go('/alerts'));
     }
@@ -66,44 +67,129 @@ class _AlertsPageState extends State<AlertsPage> {
 
   AlertsController get _alerts => context.read<AlertsController>();
 
-  Future<void> _write(Future<void> Function(Session s) write) async {
-    if (_busy) return;
+  Future<void> _writeKey(
+    String key,
+    Future<void> Function(Session s) write,
+  ) async {
+    if (_pending.contains(key)) return;
     final session = context.read<Session>();
-    setState(() => _busy = true);
-    if (await guardWrite(context, () => write(session)) && mounted) {
-      await _alerts.refresh();
+    setState(() => _pending.add(key));
+    try {
+      if (await guardWrite(context, () => write(session)) && mounted) {
+        await _alerts.refresh();
+      }
+    } finally {
+      if (mounted) setState(() => _pending.remove(key));
     }
-    if (mounted) setState(() => _busy = false);
   }
 
-  /// Opens what a message is about. A quiet one is read by that (with its
-  /// eventRev); a 404 or 409 (superseded update) refreshes without swallowing
-  /// the newer unread event.
-  Future<void> _open(Notice n) async {
+  Future<void> _markBatch(String kind, List<Notice> list) async {
+    final unread = [
+      for (final n in list)
+        if (!n.read) (id: n.id, eventRev: n.eventRev),
+    ];
+    if (unread.isEmpty || _pending.contains('batch:$kind')) return;
+    final t = context.read<Appearance>().t;
+    final bookmarks = context.read<BookmarksController?>();
+    setState(() => _pending.add('batch:$kind'));
+    try {
+      final res = await _alerts.markReadBatch(kind, unread);
+      if (kind == 'followed_update') {
+        await bookmarks?.refresh();
+      }
+      if (mounted && res.skipped > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('alerts.followed_update.partialRead'))),
+        );
+      }
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(localizedError(e, t))));
+      }
+    } finally {
+      if (mounted) setState(() => _pending.remove('batch:$kind'));
+    }
+  }
+
+  Future<void> _unfollow(
+    String viaNodeId, {
+    String? noticeId,
+    int? eventRev,
+  }) async {
+    final bookmarks = context.read<BookmarksController?>();
+    if (bookmarks == null ||
+        bookmarks.isPending(viaNodeId) ||
+        _pending.contains('unfollow:$viaNodeId')) {
+      return;
+    }
+    final t = context.read<Appearance>().t;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _pending.add('unfollow:$viaNodeId'));
+    try {
+      final ok = await guardWrite(
+        context,
+        () => bookmarks.setNotifyMode(
+          viaNodeId,
+          BookmarkNotifyMode.none,
+          noticeId: noticeId,
+          eventRev: eventRev,
+        ),
+      );
+      if (mounted) {
+        if (ok) {
+          messenger.showSnackBar(
+            SnackBar(content: Text(t('alerts.unfollowed'))),
+          );
+        }
+        await Future.wait([_alerts.refresh(), bookmarks.refresh()]);
+      }
+    } finally {
+      if (mounted) setState(() => _pending.remove('unfollow:$viaNodeId'));
+    }
+  }
+
+  Future<void> _open(Notice n, {String? navigateTo}) async {
     if (!n.read && n.kind != 'urgent') {
-      if (_busy) return;
+      if (_pending.contains(n.id)) return;
       final session = context.read<Session>();
-      setState(() => _busy = true);
+      setState(() => _pending.add(n.id));
       try {
         await session.api.readAlert(n.id, eventRev: n.eventRev);
-        if (mounted) await _alerts.refresh();
+        if (mounted) {
+          await _alerts.refresh();
+          if (n.kind == 'followed_update' && mounted) {
+            context.read<BookmarksController?>()?.refresh();
+          }
+        }
       } on Object catch (e) {
         if (mounted) {
           await _alerts.refresh();
           final stale = e is ApiException && (e.status == 404 || e.status == 409);
           if (!stale && mounted) {
             final msg = localizedError(e, context.read<Appearance>().t);
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(msg)));
           }
         }
       } finally {
-        if (mounted) setState(() => _busy = false);
+        if (mounted) setState(() => _pending.remove(n.id));
       }
     }
-    if (mounted && n.kind != 'access_refused' && n.path.isNotEmpty) {
-      context.go(n.path);
+    final dest = navigateTo ?? n.path;
+    if (mounted && n.kind != 'access_refused' && dest.isNotEmpty) {
+      context.go(dest);
     }
   }
+
+  Widget _btn(String key, String label, VoidCallback onPressed) =>
+      alertRowButton(
+        label: label,
+        busy: _pending.contains(key),
+        onPressed: onPressed,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +218,21 @@ class _AlertsPageState extends State<AlertsPage> {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
+                if (alerts.known && alerts.error != null) ...[
+                  const SizedBox(height: Cobalt.space3),
+                  Row(
+                    children: [
+                      Expanded(child: BlockBanner(message: t('home.partial'))),
+                      const SizedBox(width: Cobalt.space2),
+                      BlockButton(
+                        label: t('common.retry'),
+                        size: BlockButtonSize.sm,
+                        variant: BlockButtonVariant.secondary,
+                        onPressed: alerts.refresh,
+                      ),
+                    ],
+                  ),
+                ],
                 if (!alerts.known)
                   alerts.error == null
                       ? const BlockLoading()
@@ -151,197 +252,75 @@ class _AlertsPageState extends State<AlertsPage> {
     );
   }
 
-  List<Widget> _rows(Alerts now, TFn t) => [
-    if (now.urgent.isNotEmpty) ...[
-      _heading(t('alerts.urgent')),
-      for (final n in now.urgent)
-        _row(
-          n,
-          t('alerts.reason', {'name': n.from, 'reason': n.note}),
-          action: n.read
-              ? null
-              : _button(
-                  t('alerts.markRead'),
-                  () => _write((s) => s.api.readAlert(n.id)),
-                ),
-        ),
-    ],
-    if (now.late.isNotEmpty) ...[
-      _heading(
-        now.late.length == 1
-            ? t('alerts.lateOne')
-            : t('alerts.late', {'n': now.late.length}),
-      ),
-      _button(t('alerts.openLate'), () => context.go('/my-work?view=date')),
-    ],
-    if (now.answers.isNotEmpty) ...[
-      _heading(t('deadline.yourAnswer', {'n': now.answers.length})),
-      DeadlineAnswers(
-        key: const ValueKey('answers'),
-        items: now.answers,
-        onOpen: (i) => context.go('/alerts?task=${i.id}'),
-        onAnswered: () async {}, // an answer reads the alerts again itself
-      ),
-    ],
-    if (now.quiet.isNotEmpty) ...[
-      _heading(t('alerts.messages')),
-      if (now.quiet.any((n) => !n.read))
-        _button(
-          t('alerts.markAllRead'),
-          () => _write((s) => s.api.readAlert('quiet')),
-        ),
-      for (final n in now.quiet)
-        _row(
-          n,
-          [
-            t('alerts.${n.kind}', {
-              'name': n.from.isEmpty ? t('alerts.goneName') : n.from,
-              'date': n.note,
-            }),
-            if (n.kind == 'followed_update' && n.note.isNotEmpty)
-              if (t('alerts.followed_update.${n.note}')
-                  case final detail
-                  when detail != 'alerts.followed_update.${n.note}')
-                detail,
-            // For a date the note is the day, which the sentence has.
-            if (const {
-                  'access_asked',
-                  'assigned',
-                  'returned',
-                  'review_rejected',
-                }.contains(n.kind) &&
-                n.note.isNotEmpty)
-              n.note,
-          ].join(' — '),
-          action: n.kind == 'access_asked' && n.page != null
-              ? Wrap(
-                  spacing: Cobalt.space2,
-                  runSpacing: Cobalt.space2,
-                  children: [
-                    _button(
-                      t('alerts.letView'),
-                      () => _write(
-                        (s) => s.api.sharePage(n.page!, n.pageId, n.fromId, (
-                          level: 'view',
-                          below: true,
-                        )),
-                      ),
-                    ),
-                    _button(
-                      t('alerts.notNow'),
-                      () => _write((s) => s.api.refuseAccess(n.id)),
-                    ),
-                  ],
-                )
-              : null,
-        ),
-    ],
-    if (now.sent.isNotEmpty) ...[
-      _heading(t('alerts.sent')),
-      for (final n in now.sent)
-        _row(
-          n,
-          t(n.read ? 'alerts.sentRead' : 'alerts.sentUnread', {'name': n.to}),
-          quiet: true,
-          action: _button(
-            t('alerts.withdraw'),
-            () => _write((s) => s.api.withdrawUrgent(n.pageId)),
-          ),
-        ),
-    ],
-  ];
-
-  Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.only(top: Cobalt.space6, bottom: Cobalt.space2),
-    child: Semantics(
-      header: true,
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-    ),
-  );
-
-  Widget _button(String label, VoidCallback onPressed) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    widthFactor: 1,
-    child: IntrinsicWidth(
-      child: BlockButton(
-        label: label,
-        expand: true,
-        size: BlockButtonSize.sm,
-        variant: BlockButtonVariant.secondary,
-        onPressed: _busy ? null : onPressed,
-      ),
-    ),
-  );
-
-  /// One message; an unread one has a filled dot and says so. The squares on
-  /// this page are the state of a task.
-  Widget _row(Notice n, String says, {Widget? action, bool quiet = false}) {
-    final t = context.read<Appearance>().t;
-    final text = Theme.of(context).textTheme;
-    final palette = Cobalt.of(context);
-    final unread = !quiet && !n.read;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          button: true,
-          child: InkWell(
+  List<Widget> _rows(Alerts now, TFn t) {
+    final direct = now.directQuiet;
+    final followed = now.followedQuiet;
+    return [
+      if (now.urgent.isNotEmpty) ...[
+        alertSectionHeading(context, t('alerts.urgent')),
+        for (final n in now.urgent)
+          AlertRow(
+            notice: n,
+            body: t('alerts.reason', {'name': n.from, 'reason': n.note}),
             onTap: () => _open(n),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: Cobalt.space2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: Cobalt.space3,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: unread ? palette.brand : null,
-                      ),
-                      child: unread
-                          ? Semantics(label: t('alerts.unread'))
-                          : null,
-                    ),
+            action: n.read
+                ? null
+                : _btn(
+                    n.id,
+                    t('alerts.markRead'),
+                    () => _writeKey(n.id, (s) => s.api.readAlert(n.id)),
                   ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          n.title.isEmpty
-                              ? t('alerts.closedPage.${n.page?.name}')
-                              : n.title,
-                          style: text.titleSmall,
-                        ),
-                        Text(says, style: text.bodyMedium),
-                        Text(
-                          [
-                            if (n.projectName.isNotEmpty) n.projectName,
-                            timeAgo(n.createdAt, t),
-                          ].join(' · '),
-                          style: text.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+          ),
+      ],
+      if (now.late.isNotEmpty) ...[
+        alertSectionHeading(
+          context,
+          now.late.length == 1
+              ? t('alerts.lateOne')
+              : t('alerts.late', {'n': now.late.length}),
+        ),
+        _btn(
+          'late',
+          t('alerts.openLate'),
+          () => context.go('/my-work?view=date'),
+        ),
+        const SizedBox(height: Cobalt.space2),
+      ],
+      if (now.answers.isNotEmpty) ...[
+        alertSectionHeading(
+          context,
+          t('deadline.yourAnswer', {'n': now.answers.length}),
+        ),
+        DeadlineAnswers(
+          key: const ValueKey('answers'),
+          items: now.answers,
+          onOpen: (i) => context.go('/alerts?task=${i.id}'),
+          onAnswered: () async {},
+        ),
+      ],
+      if (direct.isNotEmpty) ..._directSection(direct, t),
+      if (followed.isNotEmpty || now.hiddenFollowedUnread > 0)
+        ..._followedSection(followed, now.hiddenFollowedUnread, t),
+      if (now.sent.isNotEmpty) ...[
+        alertSectionHeading(context, t('alerts.sent')),
+        for (final n in now.sent)
+          AlertRow(
+            notice: n,
+            body: t(n.read ? 'alerts.sentRead' : 'alerts.sentUnread', {
+              'name': n.to,
+            }),
+            quiet: true,
+            onTap: () => _open(n),
+            action: _btn(
+              'withdraw:${n.pageId}',
+              t('alerts.withdraw'),
+              () => _writeKey(
+                'withdraw:${n.pageId}',
+                (s) => s.api.withdrawUrgent(n.pageId),
               ),
             ),
           ),
-        ),
-        if (action != null)
-          Padding(
-            padding: const EdgeInsets.only(
-              left: 10 + Cobalt.space3, // the dot and its gap
-              bottom: Cobalt.space3,
-            ),
-            child: action,
-          ),
       ],
-    );
+    ];
   }
 }

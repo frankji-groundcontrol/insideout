@@ -59,7 +59,7 @@ void main() {
     );
     await pumpTreeCard(tester, treeSession(TreeApi()), parent, descendants: 2);
 
-    expect(find.text('2 of 2 done · 1 validated'), findsOneWidget);
+    expect(find.text('2 of 2 done (1 validated)'), findsOneWidget);
     final bar = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );

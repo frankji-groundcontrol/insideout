@@ -156,10 +156,11 @@ class _MyWorkPageState extends State<MyWorkPage> with FollowsAlerts {
   /// The open task; a task that left the person's trees says so.
   Widget _detail(MyWork work, TFn t) {
     final node = work.task(widget.taskId);
+    final phone = MediaQuery.sizeOf(context).width < Cobalt.bpNarrow;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Cobalt.space4,
-        AppScaffold.utilityHeight + Cobalt.space2,
+        AppScaffold.utilityHeight + Cobalt.space2 + (phone ? 64 : 0),
         Cobalt.space4,
         ProductDock.clearance,
       ),

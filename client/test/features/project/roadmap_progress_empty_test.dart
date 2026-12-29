@@ -85,7 +85,7 @@ void main() {
     ]);
 
     expect(find.textContaining('No roadmap yet'), findsNothing);
-    expect(find.textContaining('Nothing is scheduled yet'), findsOneWidget);
+    expect(find.textContaining('No scheduled tasks yet'), findsOneWidget);
   });
 
   testWidgets('a project with no goals still says there is no roadmap', (

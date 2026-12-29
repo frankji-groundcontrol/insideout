@@ -161,9 +161,24 @@ void main() {
     expect(find.byType(RoadmapWindowFrame), findsNothing);
   });
 
-  testWidgets('a tap opens a branch node as its own roadmap', (tester) async {
+  testWidgets('body tap opens branch window immediately; chevron drills in', (
+    tester,
+  ) async {
     final router = await _open(tester);
-    await tapNode(tester, stepBox('a'));
+    await tester.tap(stepBox('a'));
+    await tester.pumpAndSettle();
+    expect(_window('a'), findsOneWidget);
+    expect(_path(router), '/projects/p1/roadmap');
+
+    await tester.tap(find.byKey(const Key('roadmap-window-close-a')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: stepBox('a'),
+        matching: find.byIcon(Icons.chevron_right),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(_path(router), '/projects/p1/roadmap/a');
     expect(find.byType(RoadmapWindowFrame), findsNothing);
   });

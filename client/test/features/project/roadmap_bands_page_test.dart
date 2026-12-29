@@ -86,7 +86,7 @@ Future<void> _openBands(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Bands'));
+  await tester.tap(find.text('Groups'));
   await tester.pumpAndSettle();
 }
 
@@ -179,7 +179,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Footer'), findsNothing);
 
-    await tester.tap(find.text('+2 more in Bands'));
+    await tester.tap(find.text('+2 more in Groups'));
     await tester.pumpAndSettle();
     expect(find.text('Footer'), findsWidgets);
   });

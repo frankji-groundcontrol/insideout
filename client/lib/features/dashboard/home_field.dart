@@ -3,8 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';
+import '../../app.dart';
 import '../../chrome/product_dock.dart';
 import '../../session/appearance.dart';
+import '../../session/bookmarks.dart';
 import '../../theme/block_button.dart';
 import '../../theme/block_chrome.dart';
 import '../../theme/cobalt.dart';
@@ -14,12 +16,6 @@ import 'home_start_card.dart';
 import 'home_summary_strip.dart';
 import 'home_workspace_column.dart';
 
-/// Clears the top-right utility block on the field.
-const double _topInset = 72;
-
-/// Action-first Dashboard: header + live summary strip + balanced 2-column
-/// row, Start here over the scrollable Recent history | Workspaces, so neither
-/// column leaves dead space.
 class HomeField extends StatelessWidget {
   const HomeField({
     super.key,
@@ -106,13 +102,17 @@ class HomeField extends StatelessWidget {
       onCreate: onCreate,
     );
 
+    final topInset =
+        MediaQuery.paddingOf(context).top +
+        AppScaffold.utilityHeight +
+        Cobalt.space2;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Cobalt.contentMaxWidth),
         child: ListView(
           padding: EdgeInsets.fromLTRB(
             hPad,
-            _topInset,
+            topInset,
             hPad,
             ProductDock.clearance,
           ),
@@ -163,18 +163,39 @@ class HomeField extends StatelessWidget {
                   ? onCreate
                   : () => onOpen(firstWs),
               onTapProjects: firstWs == null ? onCreate : () => onOpen(firstWs),
-              onTapAttention: summary.quietProject != null
-                  ? () => onOpenProject(summary.quietProject!.id)
-                  : summary.attentionCount > 0
-                  ? () => context.go('/my-work?view=date')
-                  : firstWs == null
-                  ? onCreate
-                  : () => onOpen(firstWs),
+              onTapAttention: () {
+                final quietTotal = summary.byWorkspace.values.fold(
+                  0,
+                  (acc, ws) => acc + ws.quietCount,
+                );
+                if (summary.attentionCount > quietTotal) {
+                  context.go('/my-work?view=date');
+                  return;
+                }
+                if (summary.quietProject != null) {
+                  onOpenProject(summary.quietProject!.id);
+                  return;
+                }
+                final lateBm = context
+                    .read<BookmarksController?>()
+                    ?.items
+                    .where((b) => b.late > 0)
+                    .firstOrNull;
+                if (lateBm != null) {
+                  context.go(lateBm.path);
+                  return;
+                }
+                if (firstWs == null) {
+                  onCreate();
+                } else {
+                  onOpen(firstWs);
+                }
+              },
             ),
             const SizedBox(height: Cobalt.space6),
             if (wide) ...[
-              ?bookmarks,
               ?myWork,
+              ?bookmarks,
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -197,8 +218,8 @@ class HomeField extends StatelessWidget {
                 ],
               ),
             ] else ...[
-              ?bookmarks,
               ?myWork,
+              ?bookmarks,
               if (startCard != null) ...[
                 startCard,
                 const SizedBox(height: Cobalt.space6),

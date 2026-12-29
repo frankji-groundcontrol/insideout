@@ -135,6 +135,15 @@ class _NodeMenu extends StatelessWidget {
                 l10n.t('roadmap.delete'),
                 style: TextStyle(color: Cobalt.of(context).fgDanger),
               ),
+            )
+          else if (node.canWrite)
+            PopupMenuItem<String>(
+              enabled: false,
+              height: 36,
+              child: Text(
+                l10n.t('roadmap.requiresParentOwner'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
         ],
       ]),
@@ -162,7 +171,14 @@ class _NodeMenu extends StatelessWidget {
     } else if (value == 'parallel') {
       onAddParallel?.call();
     } else if (value == 'open') {
-      GoRouter.maybeOf(context)?.go('/projects/$projectId/roadmap/${node.id}');
+      final scope = RoadmapWindowScope.maybeOf(context);
+      if (scope != null && scope.embedded) {
+        scope.drill(node.id);
+      } else {
+        GoRouter.maybeOf(
+          context,
+        )?.go('/projects/$projectId/roadmap/${node.id}');
+      }
     } else if (value == 'window') {
       RoadmapWindowScope.maybeOf(context)?.open(node.id);
     } else if (value == 'bookmark_add' || value == 'bookmark_remove') {
@@ -269,11 +285,13 @@ extension _NodeEdit on _NodeMenu {
   Future<void> _edit(BuildContext context, Appearance l10n) async {
     final api = context.read<Session>().api;
     List<WorkspaceMember> members = const [];
-    try {
-      final project = await api.getProject(projectId);
-      members = await api.listMembers(project.project.workspaceId);
-    } on Exception {
-      // Owner picker stays empty; the rest of the edit still works.
+    if (_restructure) {
+      try {
+        final project = await api.getProject(projectId);
+        members = await api.listMembers(project.project.workspaceId);
+      } on Exception {
+        // Owner picker stays empty; the rest of the edit still works.
+      }
     }
     if (!context.mounted) return;
     final form = GlobalKey<_NodeEditFormState>();

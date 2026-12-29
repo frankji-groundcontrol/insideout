@@ -98,6 +98,33 @@ class AlertsController extends ChangeNotifier {
     await refresh();
   }
 
+  /// Scoped CAS bulk mark-read for `direct` or `followed_update`, chunked at
+  /// 100 items per HTTP request so large Direct lists never hit the 400 cap.
+  Future<({int applied, int skipped})> markReadBatch(
+    String kind,
+    List<({String id, int eventRev})> items,
+  ) async {
+    const chunkSize = 100;
+    var applied = 0;
+    var skipped = 0;
+    try {
+      for (var i = 0; i < items.length; i += chunkSize) {
+        final end = i + chunkSize < items.length ? i + chunkSize : items.length;
+        final res = await _session.api.readAlertsBatch(
+          kind,
+          items.sublist(i, end),
+        );
+        applied += res.applied;
+        skipped += res.skipped;
+      }
+      return (applied: applied, skipped: skipped);
+    } finally {
+      if (applied > 0 || items.isNotEmpty) {
+        await refresh();
+      }
+    }
+  }
+
   /// Puts the urgent ones before the app, or back into the bar.
   void greet(bool on) {
     greeting = on;

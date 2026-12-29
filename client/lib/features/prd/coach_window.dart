@@ -227,8 +227,9 @@ class _CoachWindowState extends State<CoachWindow> {
       children: [
         if (!_open)
           Positioned(
-            right: Cobalt.space6,
-            bottom: ProductDock.clearance,
+            top: phone ? Cobalt.space2 : null,
+            right: phone ? Cobalt.space4 : Cobalt.space6,
+            bottom: phone ? null : ProductDock.clearance,
             child: Focus(
               focusNode: _bubbleFocus,
               child: CoachBubble(

@@ -91,7 +91,7 @@ class RoadmapProgressView extends StatelessWidget {
                     Icon(
                       Icons.check_circle_outline,
                       size: 16,
-                      color: palette.brand,
+                      color: palette.fgBrand,
                     ),
                     const SizedBox(width: Cobalt.space2),
                     Text(
@@ -198,24 +198,38 @@ class _ProgressCard extends StatelessWidget {
     final owner = item.ownerName.isEmpty
         ? ownerOf?.call(item.id)
         : item.ownerName;
+    final branch = isBranch?.call(item.id) ?? false;
     return FieldCard(
-      onTap: () {
-        final scope = RoadmapWindowScope.maybeOf(context);
-        if (isBranch?.call(item.id) ?? false) {
-          scope?.drill(item.id);
-        } else {
-          scope?.tap(item.id);
-        }
-      },
+      onTap: () => RoadmapWindowScope.maybeOf(context)?.tap(item.id),
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            item.title,
-            style: theme.textTheme.titleSmall,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.title,
+                  style: theme.textTheme.titleSmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (branch)
+                Semantics(
+                  container: true,
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: l10n.t('roadmap.openTree'),
+                    icon: Icon(
+                      Icons.chevron_right,
+                      color: Cobalt.of(context).fgBrand,
+                    ),
+                    onPressed: () =>
+                        RoadmapWindowScope.maybeOf(context)?.drill(item.id),
+                  ),
+                ),
+            ],
           ),
           if (owner != null)
             Padding(

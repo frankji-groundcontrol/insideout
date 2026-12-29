@@ -84,7 +84,7 @@ void main() {
     // One step down, Payments' own step names it.
     router.go('/projects/p1/roadmap/a?view=canvas');
     await tester.pumpAndSettle();
-    expect(find.text('Owner: dana (via Payments)'), findsOneWidget);
+    expect(find.text('Owner: dana (from Payments)'), findsOneWidget);
 
     // The leaf's window shows its details, which say the same.
     await tapNode(tester, find.text('Refunds'));
@@ -92,7 +92,7 @@ void main() {
       of: find.byKey(const Key('roadmap-window-a1')),
       matching: f,
     );
-    expect(inside(find.text('dana (via Payments)')), findsOneWidget);
+    expect(inside(find.text('dana (from Payments)')), findsOneWidget);
   });
 
   testWidgets('an opened tree inherits from an ancestor above it', (
@@ -102,7 +102,7 @@ void main() {
     router.go('/projects/p1/roadmap/a1');
     await tester.pumpAndSettle();
 
-    expect(find.text('dana (via Payments)'), findsOneWidget);
+    expect(find.text('dana (from Payments)'), findsOneWidget);
   });
 
   testWidgets('the roll-up bar reads its numbers', (tester) async {

@@ -12,11 +12,17 @@ ApiCall getPageAccess(PageKind kind, String id) =>
 ApiCall patchPageAccess(PageKind kind, String id, bool restricted) =>
     ApiCall('PATCH', _access(kind, id), {'restricted': restricted});
 
-ApiCall putPageGrant(PageKind kind, String id, String user, PageGrant grant) =>
-    ApiCall('PUT', _grant(kind, id, user), {
-      'level': grant.level,
-      'below': grant.below,
-    });
+ApiCall putPageGrant(
+  PageKind kind,
+  String id,
+  String user,
+  PageGrant grant, {
+  String? noticeId,
+}) => ApiCall('PUT', _grant(kind, id, user), {
+  'level': grant.level,
+  'below': grant.below,
+  if (noticeId != null) 'noticeId': noticeId,
+});
 
 ApiCall deletePageGrant(PageKind kind, String id, String user) =>
     ApiCall('DELETE', _grant(kind, id, user));

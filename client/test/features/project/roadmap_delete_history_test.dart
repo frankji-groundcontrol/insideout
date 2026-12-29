@@ -105,7 +105,7 @@ void main() {
     final router = await pumpTreeRouter(tester, treeSession(api));
     router.go('/projects/p1/roadmap/a');
     await tester.pumpAndSettle();
-    await _deleteFromMenu(tester, 'Payments', view: 'Bands');
+    await _deleteFromMenu(tester, 'Payments', view: 'Groups');
 
     expect(
       router.routeInformationProvider.value.uri.path,
@@ -123,7 +123,7 @@ void main() {
     final router = await pumpTreeRouter(tester, treeSession(api));
     router.go('/projects/p1/roadmap/r');
     await tester.pumpAndSettle();
-    await _deleteFromMenu(tester, 'Ship', view: 'Bands');
+    await _deleteFromMenu(tester, 'Ship', view: 'Groups');
 
     expect(
       router.routeInformationProvider.value.uri.path,

@@ -1,6 +1,56 @@
 import 'models_access.dart';
 import 'models_deadline.dart';
 
+/// One scalar before/after diff inside a followed_update event detail.
+class FollowedFieldDiff {
+  const FollowedFieldDiff({this.from, this.to});
+
+  final String? from;
+  final String? to;
+
+  factory FollowedFieldDiff.fromJson(Map<String, dynamic> j) =>
+      FollowedFieldDiff(from: j['from'] as String?, to: j['to'] as String?);
+}
+
+/// Read-time structured payload for a followed_update notice.
+class FollowedEventDetail {
+  const FollowedEventDetail({
+    required this.op,
+    this.creatorName = '',
+    this.parentId,
+    this.parentTitle = '',
+    this.viaNodeId,
+    this.viaTitle = '',
+    this.changes = const {},
+  });
+
+  final String op;
+  final String creatorName;
+  final String? parentId;
+  final String parentTitle;
+  final String? viaNodeId;
+  final String viaTitle;
+  final Map<String, FollowedFieldDiff> changes;
+
+  factory FollowedEventDetail.fromJson(Map<String, dynamic> j) =>
+      FollowedEventDetail(
+        op: (j['op'] as String?) ?? 'update',
+        creatorName: (j['creatorName'] as String?) ?? '',
+        parentId: j['parentId'] as String?,
+        parentTitle: (j['parentTitle'] as String?) ?? '',
+        viaNodeId: j['viaNodeId'] as String?,
+        viaTitle: (j['viaTitle'] as String?) ?? '',
+        changes: {
+          for (final e
+              in ((j['changes'] as Map<String, dynamic>?) ?? const {}).entries)
+            if (e.value is Map<String, dynamic>)
+              e.key: FollowedFieldDiff.fromJson(
+                e.value as Map<String, dynamic>,
+              ),
+        },
+      );
+}
+
 /// A message to one person about one page, or their place in a workspace.
 class Notice {
   const Notice({
@@ -18,41 +68,25 @@ class Notice {
     required this.createdAt,
     required this.read,
     this.eventRev = 1,
+    this.eventDetail,
   });
 
   final String id;
-
-  /// urgent, finished, assigned, returned, accepted, declined, access_asked,
-  /// access_refused, shared, review_asked, review_approved or review_rejected;
-  /// about a workspace: made_admin, made_member, workspace_given, removed or
-  /// workspace_deleted.
   final String kind;
   final String fromId;
-
-  /// '' for an account that was deleted.
   final String from;
   final String to;
-
-  /// The reason; for accepted and declined, the suggested day.
   final String note;
-
-  /// null for a workspace; its [pageId] is '' when the reader is outside it
-  /// now or it is gone.
   final PageKind? page;
   final String pageId;
-
-  /// '' for a page that stays closed to the reader (access_refused).
   final String title;
-
-  /// A task's project; else ''.
   final String projectId;
   final String projectName;
   final String createdAt;
   final bool read;
   final int eventRev;
+  final FollowedEventDetail? eventDetail;
 
-  /// Where the page opens, '' for nowhere; a task's details stand over the
-  /// alerts.
   String get path => switch (page) {
     PageKind.task => '/alerts?task=$pageId',
     PageKind.prd => '/prd/$pageId',
@@ -62,6 +96,7 @@ class Notice {
 
   factory Notice.fromJson(Map<String, dynamic> j) {
     final page = j['page'] as Map<String, dynamic>;
+    final rawDetail = j['eventDetail'];
     return Notice(
       id: j['id'] as String,
       kind: j['kind'] as String,
@@ -77,6 +112,9 @@ class Notice {
       createdAt: j['createdAt'] as String,
       read: j['read'] == true,
       eventRev: (j['eventRev'] as num?)?.toInt() ?? 1,
+      eventDetail: rawDetail is Map<String, dynamic>
+          ? FollowedEventDetail.fromJson(rawDetail)
+          : null,
     );
   }
 }
@@ -89,28 +127,20 @@ class Alerts {
     this.lateRead = true,
     this.answers = const [],
     this.quiet = const [],
+    this.hiddenFollowedUnread = 0,
     this.sent = const [],
     this.asked = const {},
   });
 
-  /// Urgent requests to the reader, open until the task is finished.
   final List<Notice> urgent;
-
-  /// Their own late tasks. [lateRead]: marked as read today.
   final List<DeadlineItem> late;
   final bool lateRead;
-
-  /// Dates that wait for their word.
   final List<DeadlineItem> answers;
   final List<Notice> quiet;
-
-  /// Their own open urgent requests.
+  final int hiddenFollowedUnread;
   final List<Notice> sent;
-
-  /// Ids of the closed pages they asked for, not answered yet.
   final Set<String> asked;
 
-  /// What greets them until it is marked as read.
   List<Notice> get loud => [
     for (final n in urgent)
       if (!n.read) n,
@@ -118,12 +148,23 @@ class Alerts {
   bool get lateLoud => late.isNotEmpty && !lateRead;
   int get loudCount => loud.length + (lateLoud ? 1 : 0);
 
-  /// The number on the bell. A task handed over with a date to agree to
-  /// counts once.
+  List<Notice> get directQuiet => [
+    for (final n in quiet)
+      if (n.kind != 'followed_update') n,
+  ];
+
+  List<Notice> get followedQuiet => [
+    for (final n in quiet)
+      if (n.kind == 'followed_update') n,
+  ];
+
+  /// The number on the bell, including unread followed_update rows hidden
+  /// beyond the 50-row display cap.
   int get count {
     final dates = {for (final i in answers) i.id};
     return loudCount +
         answers.length +
+        hiddenFollowedUnread +
         quiet
             .where(
               (n) =>
@@ -133,9 +174,11 @@ class Alerts {
             .length;
   }
 
-  /// Changes when something comes, goes, moves or updates in place; not when it is read.
+  /// Changes when something arrives, updates in place, or hidden count shifts.
   String get mark => [
-    for (final n in [...urgent, ...quiet, ...sent]) '${n.id}:${n.eventRev}',
+    'h:$hiddenFollowedUnread',
+    for (final n in [...urgent, ...quiet, ...sent])
+      '${n.id}:${n.eventRev}:${n.read ? 1 : 0}',
     for (final i in [...late, ...answers])
       '${i.id} ${i.deadline} ${i.agreement?.suggested} ${i.answer}',
   ].join(',');
@@ -151,6 +194,7 @@ class Alerts {
       lateRead: j['lateRead'] != false,
       answers: list('answers', DeadlineItem.fromJson),
       quiet: list('quiet', Notice.fromJson),
+      hiddenFollowedUnread: (j['hiddenFollowedUnread'] as num?)?.toInt() ?? 0,
       sent: list('sent', Notice.fromJson),
       asked: {...?(j['asked'] as List?)?.cast<String>()},
     );
